@@ -71,6 +71,14 @@ namespace RestaurantEmpire.Core.Tests
             yield return ("deadFeel", (double)Tuning.RoomFeelsDeadScore, "what a cavernous room scores — must stay below GRUMBLE");
             yield return ("GRUMBLE", (double)Tuning.GrumbleThreshold, "below this, a guest mentions it");
             yield return ("SLOW_PASS_SHARE", (double)Tuning.SlowPassComplaintShare, "slow-plate share that means the kitchen is slow, not small");
+            // Prefixed keys on purpose: `neutral` and `floor` are both already taken elsewhere in
+            // the browser build (the reputation drift table and MORALE), and an unprefixed guard
+            // would have matched the wrong one and agreed with it.
+            yield return ("nameNeutral", (double)Tuning.NamePullNeutral, "standing at which your name pulls nobody either way");
+            yield return ("nameSwing", (double)Tuning.NamePullSwing, "how hard a name moves WHO walks in");
+            yield return ("nameFloor", (double)Tuning.NamePullFloor, "least a ruined name can leave a crowd at");
+            yield return ("namePriceSwing", (double)Tuning.NamePriceSwing, "how hard a name moves WHAT they will pay");
+            yield return ("namePriceFloor", (double)Tuning.NamePriceFloor, "least forgiving a disgraced room's guests get");
             yield return ("EXTRA_DIMINISH", (double)Tuning.ExtraDiminishing, "what each further thing on a plate is worth");
             yield return ("WOM_FLOOR", (double)Tuning.WordOfMouthFloor, "what a forgettable meal still does for word of mouth");
             yield return ("WOM_FROM", (double)Tuning.WordOfMouthFrom, "where word of mouth starts to grow");

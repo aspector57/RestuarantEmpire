@@ -216,6 +216,36 @@ namespace RestaurantEmpire.Core.Model
         // fortnight.
         public const decimal SlowPassComplaintShare = 0.10m;
 
+        // A REPUTATION HAS TO BE WORTH SOMETHING WHEN YOU ARE ALREADY FULL.
+        //
+        // Standing used to buy exactly one thing: how many people had heard of you. That is worth
+        // nothing once more people want a table than you own seats, and Aaron's 6,064-day run
+        // proved it the hard way. He moved to the cheapest stock in the game while still
+        // advertising his ingredients, drove his standing from 78 to 14, watched walk-ins fall from
+        // 183 a night to 86 — and MADE $71 A DAY MORE, because he could only seat 44 either way
+        // and the whole punishment landed on people already being turned away at the door.
+        // Wrecking your reputation was profitable. So was lying about your food.
+        //
+        // So a name now buys two things that still bite at a fixed number of covers:
+        //   WHO comes  — CustomerArchetype.Fame is how much a crowd picks a restaurant for its
+        //                name. An influencer is there because of it; a local is there because it
+        //                is nearby. Swing scales that, Floor stops a bad name erasing a crowd.
+        //   WHAT THEY PAY — a party's price sensitivity is DIVIDED by the price tolerance below,
+        //                so a famous restaurant faces a more forgiving version of the same guest.
+        //                This half is the one that carries the money: crowd mix alone moved
+        //                revenue per cover by 2.5% and nothing else, because standing reached the
+        //                decision to COME and never the decision of what to PAY.
+        //
+        // Neutral is the standing at which a name pulls nobody either way, so a middling
+        // restaurant behaves as it did before any of this existed and the balance already measured
+        // still holds. Measured after: reputation is worth 48% of profit at his prices, and the
+        // cheap-and-dishonest route went from +$71/day to -$52/day.
+        public const decimal NamePullNeutral = 0.50m;
+        public const decimal NamePullSwing = 1.20m;
+        public const decimal NamePullFloor = 0.15m;
+        public const decimal NamePriceSwing = 0.30m;
+        public const decimal NamePriceFloor = 0.60m;
+
         // THE ROOM COSTS MONEY TO KEEP. Aaron: "I bought as many seats as I could, didn't
         // hire, and we crushed it with one server." He was right, and the reason was that
         // seats and floor space cost you ONCE and nothing thereafter -- a 2,620 sq ft dining

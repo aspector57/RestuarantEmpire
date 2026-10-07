@@ -811,17 +811,72 @@ const SITES = [
     traffic:[22,20,14,6,2,1,0,0,0,1,2,4,9,11,8,6,7,11,17,22,26,28,27,25] }
 ];
 
+/* `fame` is HOW MUCH THIS CROWD PICKS A RESTAURANT FOR ITS NAME, and it is the whole of
+   Aaron's option 1.
+   Reputation used to work on one thing only: how MANY people had heard of you. That is worth
+   nothing once more people want a table than you own seats — and his 6,064-day run proved it
+   the hard way. He switched to the cheapest stock in the game while still advertising his
+   ingredients, drove his standing from 78 to 14, watched walk-ins fall from 183 a night to 86,
+   and MADE $71 A DAY MORE, because he could only ever seat 44 and the entire punishment landed
+   on people who were already being turned away at the door. Wrecking your reputation was
+   profitable. So was lying.
+   Who walks in was decided by `menuAppealTo(a) * marketingPull(a)` — your card and your
+   advertising — and your name was not in it anywhere. Now it is. An influencer is there BECAUSE
+   of the name; a local is there because it is nearby and would come if you were a canteen. So a
+   ruined reputation does not thin the queue, it changes the queue: the people who pay $35 and
+   wait fifty minutes stop choosing you, and you are left with the bargain hunters who balk at
+   your prices and mind a twelve-minute pizza. Same 44 covers, worth far less each.
+   That is the point of doing it this way round. It bites AT ANY SIZE, with no need to grow into
+   it first and no new demand economy to balance. */
 const ARCHETYPES = {
-  BusinessLuncher:{ label:"business lunch", pl:14, ph:24, sens:0.7,
+  BusinessLuncher:{ label:"business lunch", pl:14, ph:24, sens:0.7, fame:0.50,
     pull:{quick:3, light:2, refined:1, sharing:-1} },
-  RomanticCouple:{ label:"couple", pl:34, ph:52, sens:0.95,
+  RomanticCouple:{ label:"couple", pl:34, ph:52, sens:0.95, fame:0.80,
     pull:{refined:3, luxury:2, rich:2, quick:-2} },
-  Family:{ label:"family", pl:22, ph:36, sens:1.35,
+  Family:{ label:"family", pl:22, ph:36, sens:1.35, fame:0.25,
     pull:{sharing:3, classic:2, pizza:2, luxury:-3} },
-  Influencer:{ label:"influencer", pl:16, ph:26, sens:0.85,
+  Influencer:{ label:"influencer", pl:16, ph:26, sens:0.85, fame:1.00,
     pull:{luxury:4, refined:3, seafood:2, classic:-1} },
-  Local:{ label:"local", pl:24, ph:38, sens:1.05, pull:{} }
+  Local:{ label:"local", pl:24, ph:38, sens:1.05, fame:0.20, pull:{} }
 };
+/* `neutral` is the standing at which your name pulls nobody either way, so a middling restaurant
+   behaves exactly as it did before this existed and the balance already measured still holds.
+   `floor` stops a bad name from erasing a crowd outright — even a disgraced restaurant gets the
+   occasional couple who did not check. */
+/* EVERY KEY PREFIXED, because the drift guard matches on `name: value` and the short words were
+   already taken: there is a `neutral:0.5` in the reputation drift table and a `floor:0.15` in
+   MORALE. An unprefixed `floor` here would have been checked against MORALE's and silently
+   "agreed" with the wrong number — the same collision that forced doorFloor/doorCeiling and
+   DWELL_BREAKFAST to be renamed. */
+const NAME_PULL = { nameNeutral:0.50, nameSwing:1.20, nameFloor:0.15,
+                    namePriceSwing:0.30, namePriceFloor:0.60 };
+/* How far this standing is from the middle: -1 at a ruined name, 0 at the middle, +1 at the best
+   in town. Both halves of the mechanism read it, so they cannot disagree about what "good" means. */
+function nameOffset(){ return (G.rep.standing - NAME_PULL.nameNeutral) / NAME_PULL.nameNeutral; }
+
+function standingPull(arch){
+  const cares = ARCHETYPES[arch].fame || 0;
+  if(cares <= 0) return 1;
+  return Math.max(NAME_PULL.nameFloor, 1 + cares*NAME_PULL.nameSwing*nameOffset());
+}
+
+/* A GOOD NAME IS WHAT LETS YOU CHARGE. This is the half of option 1 that the crowd mix alone
+   could not deliver, and the first measurement said so plainly: shifting who walked in moved
+   revenue per cover from $10.93 to $11.20 — two and a half percent, nothing. The whole 22% profit
+   gap was simply MORE COVERS arriving, which is the old awareness channel and the exact thing
+   that is worthless when you are already turning away ninety people a night.
+   The reason it did not bite: standing reached the decision to COME (through valueOnOffer, inside
+   wouldConsider) and never reached the decision of what to PAY. priceAppeal and the dish weighting
+   had no idea whether they were in a famous restaurant or a disgraced one.
+   So a party's price sensitivity is divided by this. One multiplier on the one number that already
+   feeds every price judgement a guest makes — whether to come, which dish, and whether it was
+   worth it — so the three can never drift apart. Famous restaurants face a more forgiving version
+   of the same guest; disgraced ones face a harder one, and have to cut prices to keep the covers.
+   Which is the consequence the whole exercise was missing: you cannot wreck your name and keep
+   your prices. */
+function nameTolerance(){
+  return Math.max(NAME_PULL.namePriceFloor, 1 + NAME_PULL.namePriceSwing*nameOffset());
+}
 const TASTES = ["seafood","vegetarian","pizza","luxury","light","rich","classic"];
 
 function daypartAt(h){
@@ -876,7 +931,9 @@ function menuDrawAt(dp){
    One number consumed, like the uniform pick it replaced. */
 function pickWhoWalksIn(pool){
   if(pool.length === 1) return pool[0];
-  const w = pool.map(a => menuAppealTo(a) * marketingPull(a));
+  // Your card, your advertising, and your NAME. The third one was missing, which is why a
+  // reputation could be destroyed at a profit — see the note on ARCHETYPES.fame.
+  const w = pool.map(a => menuAppealTo(a) * marketingPull(a) * standingPull(a));
   const total = w.reduce((a,b)=>a+b, 0);
   if(total <= 0) return pool[Math.floor(G.rand()*pool.length)];
   let roll = G.rand() * total, running = 0;
@@ -2550,7 +2607,9 @@ function runDay(){
     const arch = pickWhoWalksIn(pool);
     const A = ARCHETYPES[arch];
     const patience = A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
-    const sens = A.sens * (0.9 + G.rand()*0.2);
+    // Divided by the name, so one number carries it into every price judgement that follows:
+    // whether they come at all, which dish they pick, and whether it felt worth it afterwards.
+    const sens = A.sens * (0.9 + G.rand()*0.2) / nameTolerance();
 
     // Decided before they set off, not at the door.
     if(G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; continue; }
@@ -2756,9 +2815,16 @@ function runDay(){
       // this restaurant is so empty". Overbuilding is a property of the room against the trade —
       // sixty seats that never fill past twenty — and that is exactly what the smoothed peak
       // measures. Same number the door already judges you on, so the two halves now agree.
-      const occupancy = howFullWeLooked() !== null
-        ? howFullWeLooked()
-        : (G.seats > 0 ? seatsBusy.length / G.seats : 1);    // day one: nothing to look back on
+      // OPENING NIGHT GETS NO OPINION. Aaron, on the first version of this: "if the restaurant
+      // opens right and the first person comes in and is upset that it's empty that doesn't
+      // really make sense." Quite right, and the fallback was doing exactly that — with no
+      // history to look back on it reached for the arrival instant, which on a first service is
+      // zero, so the people who took a chance on an unknown restaurant were the ones who got
+      // punished for nobody else having heard of it yet. Tuning already says so in as many words:
+      // a new place is quiet because nobody has heard of it, and punishing that punishes the
+      // opening. So until there is a night to judge, there is no verdict on the room.
+      const looked = howFullWeLooked();
+      const occupancy = looked === null ? 1 : looked;
       const feel = roomFeel(occupancy);
       const cRoom  = judgedAgainstClaim("room",  clamp01(comfortOf() * feel));
 
