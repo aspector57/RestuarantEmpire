@@ -4274,13 +4274,38 @@ function checkInterrupts(d){
         : [{ label:"Go to hiring", fn:()=>{ TAB="team"; } }] };
   }
 
+  // "MARKED UP 1.1x WHAT IT COSTS TO MAKE" WAS A FALSEHOOD, and Aaron was shown it on day 30.
+  //
+  // markup() is price over DESIGNED PRICE -- what the dish is meant to sell for -- not price over
+  // cost. 1.1x cost would mean a 91% food cost and a restaurant in freefall; 1.1x designed price is
+  // an ordinary card, slightly firm. So the game told him his focaccia was priced near its ingredient
+  // cost and then offered to cut it 15%, which would have taken a perfectly sound dish under water.
+  // The same name-not-definition mistake as the original Markup port, in the text this time.
+  //
+  // It also fired at 1.1x, which is not a dear restaurant by any reading. Balks at an ordinary price
+  // position are a STANDING problem -- nobody has heard of you yet -- and cutting prices is the wrong
+  // answer to that. So the dish is only named when it is genuinely out of step with its own card.
   if(d.balkedPrice > 4){
-    const worst = RECIPES.filter(r=>G.onMenu.has(r.id))
-      .sort((a,b)=>markup(b)-markup(a))[0];
+    const onCard = RECIPES.filter(r=>G.onMenu.has(r.id));
+    const worst = onCard.slice().sort((a,b)=>markup(b)-markup(a))[0];
+    const dear = worst && markup(worst) > 1.25;
+    const foodPct = worst ? Math.round(plateCost(worst)/Math.max(0.01,G.prices[worst.id])*100) : 0;
     return { kind:"price", title:`${d.balkedPrice} parties read the menu and walked.`,
-      body:`They are not objecting to the food — they never ate any. ${worst.name} is marked up ${markup(worst).toFixed(1)}× what it costs to make.`,
-      why:`Your standing is ${Math.round(G.rep.standing*100)}/100. A better-regarded restaurant can charge more for exactly the same plate; yours cannot yet.`,
-      acts:[{ label:`Drop ${worst.name} by 15%`, fn:()=>{ G.prices[worst.id] = round2(G.prices[worst.id]*0.85); say("good",`${worst.name} now $${G.prices[worst.id].toFixed(2)}.`); } }] };
+      body:`They are not objecting to the food — they never ate any. ` +
+           (dear
+             ? `${worst.name} is at ${markup(worst).toFixed(2)}× what a dish like it is designed to sell ` +
+               `for, which is the firmest thing on your card. At $${G.prices[worst.id].toFixed(2)} the ` +
+               `ingredients are ${foodPct}% of it, so there is room to come down.`
+             : `Your card is not actually dear — the firmest thing on it, ${worst.name}, is only ` +
+               `${markup(worst).toFixed(2)}× what a dish like it is designed to sell for. This is your ` +
+               `NAME, not your prices: at ${Math.round(G.rep.standing*100)}/100 people have no reason to ` +
+               `take a chance on you yet. Cutting prices now buys covers at a loss and makes the ` +
+               `reputation harder to build, not easier.`),
+      why:`A better-regarded restaurant charges more for exactly the same plate. Standing is what moves ` +
+          `that, and standing comes from the food, the room and the service — not from the price tag.`,
+      acts: dear
+        ? [{ label:`Drop ${worst.name} by 15%`, fn:()=>{ G.prices[worst.id] = round2(G.prices[worst.id]*0.85); say("good",`${worst.name} now $${G.prices[worst.id].toFixed(2)}.`); } }]
+        : [] };
   }
 
   if(livingOnPastGlory() && G.rep.meals > 400){
@@ -6871,19 +6896,29 @@ function fitOutOpening(concept){
   // is a hundred and thirty plates, against a four-day shelf life and a sixteen-seat room that might
   // sell six a night: you would use twenty and bin a hundred and ten. Dry goods keep, so they can be
   // stocked properly; perishables get roughly what a couple of opening nights will actually eat.
-  const firstNight = Math.max(12, servableSeats() * 2);
-  const dishes = Math.max(1, cardFor(daypartAt(G.windows[0] ? G.windows[0].from : 19)).length);
+  // AND THEN IT WAS TOO LEAN, which Aaron's very next cold open showed: TWO OF FOUR DISHES ran dry
+  // during the first service. Two mistakes in the first estimate. `servableSeats() * 2` guessed 28
+  // covers when the room actually did 34 -- covers come from SITTINGS, a fourteen-seat room turning
+  // three times in a five-hour dinner is nearer fifty. And dividing evenly by four dishes assumed a
+  // flat mix, when the cheap end of a card always outsells the dear end.
+  //
+  // So: covers from sittings, a generous share of them for every dish, and then the SAME par formula
+  // the daily restock uses, rather than a second rule that can disagree with it.
+  const sittings = dwellNow() > 0 ? (openHours()*60)/dwellNow() : 2;
+  const firstNight = Math.max(12, Math.round(servableSeats() * sittings));
   for(const id of menuIngredients()){
     if(!wantedByACookableDish(id)) continue;
-    let qty = 30;
-    if(keepsFor(id) > 0){
-      // The most any one plate needs of it, times a plausible first night, times two days.
+    let qty = 30;                                  // dry goods keep; stock the shelf properly
+    const keeps = keepsFor(id);
+    if(keeps > 0){
       let per = 0;
       for(const r of RECIPES){
         if(!G.onMenu.has(r.id) || !r.ing[id]) continue;
         per = Math.max(per, r.ing[id]);
       }
-      qty = Math.max(2, Math.ceil(per * (firstNight/dishes) * 2));
+      // Any one dish could be 40% of an opening night -- you do not know the mix yet.
+      const estUsage = per * firstNight * 0.4;
+      qty = Math.max(2, Math.ceil(estUsage * Math.min(keeps, 2) * 1.25));
     }
     orderStock(id, qty);
   }
