@@ -248,6 +248,9 @@ button{font:inherit; color:inherit; cursor:pointer}
 .tag.star{color:var(--good); border-color:var(--good)}
 .tag.puzzle{color:var(--warn); border-color:var(--warn)}
 .tag.dog{color:var(--bad); border-color:var(--bad)}
+/* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells
+   at all, and the old card gave it the same quiet grey tag as a dish that was working. */
+.tag.nostation{color:var(--bad); border-color:var(--bad); background:color-mix(in oklab, var(--bad) 12%, transparent)}
 
 /* shop */
 .shop{display:grid; gap:8px}
@@ -1419,6 +1422,20 @@ function scoreSpeed(wait, patience){
   const win = patience - comfy;
   return win<=0 ? 0 : clamp01(1 - (wait-comfy)/win);
 }
+/* THE WAIT AT WHICH A CROWD STARTS TO MIND — derived from the two constants scoreSpeed already
+   uses rather than guessed at, so the advice and the judgement can never drift apart. They are
+   relaxed up to COMFY_WAIT of their patience, then slide to zero at the point they walk out;
+   this is where that slide crosses GRUMBLE and becomes a complaint. */
+function mindsPast(A){
+  const mid = (A.pl + A.ph)/2, comfy = mid*COMFY_WAIT;
+  return comfy + (1 - GRUMBLE)*(mid - comfy);
+}
+/* How long a dish takes with NOTHING ahead of it. The same arithmetic placePlate does, minus the
+   queue — which is the whole point: when this alone is over the line, no amount of hiring or
+   buying a second unit helps, because the plate was never waiting for a free slot. */
+function soloCookTime(r){
+  return Math.max(1, Math.round(r.prep*complexityLoad()/stationSpeed(r.station)));
+}
 function priceAppeal(rel, sens){
   if(rel<=0) return 1;
   const a = 1 - (rel-1)*sens*0.55;
@@ -1830,7 +1847,16 @@ function reads(claim){
  * of the game." So there is no Advisor rule telling you the ceiling. The complaint tells you
  * afterwards, in the guests' words, which is the same bargain every other mistake here gets.
  */
-const ROOM_FEEL = { dead:0.20, thin:0.45, buzzing:0.70, lift:0.06 };
+/* `deadFeel` is the score a cavernous room earns, and it was 0.55 — EXACTLY GRUMBLE.
+   The complaint reads `ctx.room < GRUMBLE` against `comfortOf() * feel`, so with decent chairs
+   (comfortOf 1.0) a completely empty room landed on 0.55 and never cleared the bar. "This place
+   is dead" could only be said when the FURNITURE was also below par, which is a different
+   complaint with a different fix, and it made the emptiness penalty depend on something
+   unrelated to it. 0.45 puts a dead room under the bar on its own merits. */
+const ROOM_FEEL = { dead:0.20, thin:0.45, buzzing:0.70, lift:0.06, deadFeel:0.45 };
+/* How many plates in a hundred have to be called slow before the advice says the kitchen is slow
+   rather than small. One night is noise — Aaron's run sat at 16% for six hundred days. */
+const SLOW_PASS_SHARE = 0.10;
 
 /*
  * AND AN EMPTY-LOOKING RESTAURANT IS ONE PEOPLE WALK PAST.
@@ -1943,9 +1969,10 @@ function roomFeel(occupancy){
   const o = occupancy < 0 ? 0 : occupancy > 1 ? 1 : occupancy;
   if(o >= ROOM_FEEL.buzzing) return 1 + ROOM_FEEL.lift;          // a full house is part of it
   if(o >= ROOM_FEEL.thin)    return 1;                            // normal, nobody notices
-  if(o <= ROOM_FEEL.dead)    return 0.55;                         // cavernous, and it shows
+  if(o <= ROOM_FEEL.dead)    return ROOM_FEEL.deadFeel;           // cavernous, and it shows
   // Between dead and thin it slides, so there is no cliff to fall off.
-  return 0.55 + 0.45 * ((o - ROOM_FEEL.dead) / (ROOM_FEEL.thin - ROOM_FEEL.dead));
+  return ROOM_FEEL.deadFeel +
+         (1 - ROOM_FEEL.deadFeel) * ((o - ROOM_FEEL.dead) / (ROOM_FEEL.thin - ROOM_FEEL.dead));
 }
 
 function comfortOf(){
@@ -2021,6 +2048,26 @@ function cardFor(dp){
     G.onMenu.has(r.id) && r.cat !== "drink" &&
     (r.dayparts.length===0 || r.dayparts.includes(dp)) &&
     stationUnits(r.station) > 0);
+}
+
+/* A DISH ON THE CARD THAT THE KITCHEN CANNOT COOK, which until now was dropped in silence.
+ *
+ * Aaron ran 6,064 days with a Grilled Sea Bass on his card at $35. It needs a grill; he had two
+ * ovens and a garde-manger. `menuFor` filters on `stationUnits(r.station) > 0`, so it was never
+ * once ordered — while still appearing in the header's menu line, still carrying a price, still
+ * getting repriced along with everything else when he moved the whole card to 1.42x. His average
+ * check was $11 on a menu with a $35 main and nothing said why.
+ *
+ * The eighth instance of the same shape: a thing present on the side that DISPLAYS it and absent
+ * on the side that DECIDES. So this is the counterpart of what menuFor drops, and it exists to be
+ * shown — on the dish row and in the advice — rather than inferred from a check average.
+ */
+function unsellable(dp){
+  return RECIPES.filter(r =>
+    G.onMenu.has(r.id) &&
+    (r.dayparts.length===0 || r.dayparts.includes(dp || "dinner")) &&
+    stationUnits(r.station) === 0 &&
+    !(r.cat === "drink" && r.licence && !G.licence));   // no licence is its own separate complaint
 }
 
 function drinksFor(dp){
@@ -2708,10 +2755,27 @@ function runDay(){
       const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(G.cooks)*0.8)*recipeFreshness(pick) + extrasLift(pick.id)));
       const cSpeed = judgedAgainstClaim("speed", scoreSpeed(wait, patience));
       const cValue = judgedAgainstClaim("value", scoreValue(markup(pick), sens, q, G.rep.standing));
-      // How full it LOOKS at the moment this party sits down -- not an average over the night,
-      // because walking into an empty room is a first impression and first impressions are
-      // when they happen.
-      const occupancy = G.seats > 0 ? seatsBusy.length / G.seats : 1;
+      // HOW FULL THIS ROOM ACTUALLY GETS, not how full it was the second this party sat down.
+      //
+      // The arrival instant was wrong and Aaron's run proved it. He was turning away between 42
+      // and 140 covers a night on sixteen seats, `lookedFull` was 1.0, and "the place was half
+      // empty" was still the worst thing said on roughly a third of six hundred days. Of course
+      // it was: occupancy at the arrival instant is near zero at the start of every service and
+      // again after every turnover, so a permanently full restaurant fails the test several
+      // times a night, for ever, with no move that fixes it.
+      //
+      // The old reasoning — "walking into an empty room is a first impression" — also mismeasured
+      // the meal. A party sits for a full dwell, ninety minutes at dinner, so what they actually
+      // see is the room at its busiest, not the room at the minute they were seated.
+      //
+      // This is meant to be the cost of OVERBUILDING, which is Aaron's own ask: "there is no
+      // direct downside to being over built in terms of seats... unless we can have customers say
+      // this restaurant is so empty". Overbuilding is a property of the room against the trade —
+      // sixty seats that never fill past twenty — and that is exactly what the smoothed peak
+      // measures. Same number the door already judges you on, so the two halves now agree.
+      const occupancy = howFullWeLooked() !== null
+        ? howFullWeLooked()
+        : (G.seats > 0 ? seatsBusy.length / G.seats : 1);    // day one: nothing to look back on
       const feel = roomFeel(occupancy);
       const cRoom  = judgedAgainstClaim("room",  clamp01(comfortOf() * feel));
 
@@ -2978,6 +3042,119 @@ function advise(){
   `take it off the card until the kitchen has grown into it, or hire someone who ` +
   `can already cook it — a better brigade is the only thing that fixes this.`,
   needsWage: true, role: "cook" });
+  }
+
+  // --- 1b. A DISH NOBODY CAN ORDER. Rank 1: this is revenue going nowhere, silently. ---
+  //
+  // Aaron's 6,064-day run had a $35 Grilled Sea Bass on the card the whole time and no grill to
+  // cook it on. `menuFor` drops it, so it was never ordered once; the header still listed it, the
+  // price slider still moved it, and a card-wide reprice still repriced it. His check average was
+  // $11 on a menu with a $35 main. Nothing in the game said a word.
+  //
+  // Ranked above the waste advice deliberately: a dish that goes WRONG is still selling, and a
+  // dish with no station is a hole in the card that no amount of good cooking reaches.
+  const dead = unsellable(daypartAt(G.windows[0] ? G.windows[0].from : 19));
+  if(dead.length){
+    const d0 = dead[0];
+    const kit = cheapestFor(d0.station);
+    const any = EQUIPMENT.filter(e => e.station === d0.station).sort((a,b)=>a.cost-b.cost)[0];
+    const names = dead.map(x => x.name).join(", ");
+    const plural = dead.length > 1;
+    out.push({ rank:1, id:"nostation",
+      head: plural
+        ? `${dead.length} dishes on the card cannot be cooked here.`
+        : `The ${d0.name} is on the card and cannot be cooked here.`,
+      body: `${names} need${plural?"":"s"} a ${dead.map(x=>x.station).filter((v,i,a)=>a.indexOf(v)===i).join(" and a ")}, ` +
+        `and there ${plural?"are":"is"} none in this kitchen. ${plural?"They are":"It is"} priced, ` +
+        `${plural?"they appear":"it appears"} on the card, and ${plural?"they have":"it has"} never been ` +
+        `ordered — the guest is never offered ${plural?"them":"it"} at all, so ${plural?"they cost":"it costs"} ` +
+        `nothing and earn${plural?"":"s"} nothing. Either buy the station or take ${plural?"them":"it"} off, ` +
+        `but do not leave ${plural?"them":"it"} sitting there looking like part of the business. ` +
+        (kit
+          ? `A ${kit.name} is $${kit.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
+          : any
+            ? `The cheapest is a ${any.name} at $${any.cost.toLocaleString()}, which ` +
+              (G.cash < any.cost ? `is more than the ${money(G.cash)} you have.` : `will not fit in the space left.`)
+            : `There is no equipment in the catalogue for that station at all, so the only move is to take it off.`),
+      buy: kit || null });
+  }
+
+  // --- 1c. A SLOW KITCHEN IS NOT THE SAME PROBLEM AS A SMALL ONE, and only one of them had advice.
+  //
+  // Measured on Aaron's day-6064 restaurant: binding on the ROOM at 11 covers an hour against a
+  // pass rated 17, median wait 13 minutes, of which 12 was the margherita cooking and 0.7 was
+  // queueing. 15% of all plates grumbled on speed. "The food took too long" was the worst thing
+  // said on nearly every one of six hundred days — and the advisor said "nothing here is broken",
+  // because nothing in its CAPACITY model was. The `kitchen` rule below only fires when a station
+  // is the binding constraint, which is a question about how MANY units you own. This is the other
+  // question: how FAST they are. His oven was a second-hand deck at 0.75x, so a nine-minute pizza
+  // took twelve, and no amount of hiring or buying a second slow oven would ever have moved it.
+  const dpNow = daypartAt(G.windows[0] ? G.windows[0].from : 19);
+  const bindNowAdv = bindingConstraint(dpNow);
+  if(G.recent.length >= 5 && bindNowAdv && bindNowAdv.kind !== "station"){
+    // TRIGGERED ON WHAT GUESTS ACTUALLY SAID, not on a theoretical overshoot.
+    //
+    // The first version of this asked "is the dish alone slower than the average crowd's bar"
+    // and never fired once: his margherita cooks in 12 minutes and the midpoint family does not
+    // mind until 19. The complaint was real on 16% of plates all the same — patience is rolled
+    // per party, so the impatient tail minds at 12, and the queue carries everyone else past it.
+    // Reasoning from the average crowd threw away both effects. So the measured grumble rate is
+    // the trigger and the patience arithmetic is kept only to explain it.
+    const recentDays = G.metrics.slice(-14);
+    let waitSaid = 0, coversSeen = 0;
+    for(const row of recentDays){
+      coversSeen += row.covers;
+      if(row.complaints && row.complaints.wait) waitSaid += row.complaints.wait.count;
+    }
+    const waitRate = coversSeen > 0 ? waitSaid/coversSeen : 0;
+
+    // The dish worth naming is the one whose cooking costs the most TIME ACROSS THE NIGHT — a slow
+    // dish nobody orders is costing nothing, which is the lesson the waste advice had to learn
+    // before it stopped accusing his best seller.
+    let worst = null;
+    if(waitRate >= SLOW_PASS_SHARE){
+      for(const r of cardFor(dpNow)){
+        const solo = soloCookTime(r);
+        const share = totalSold() > 0 ? (G.sold[r.id]||0)/totalSold() : 1/Math.max(1,cardFor(dpNow).length);
+        const cost = solo * share;
+        if(!worst || cost > worst.cost) worst = { r, solo, share, cost,
+          minds: Object.keys(ARCHETYPES).filter(a => mindsPast(ARCHETYPES[a]) < solo) };
+      }
+    }
+    if(worst){
+      const st = worst.r.station, nowSpeed = stationSpeed(st);
+      const faster = EQUIPMENT.filter(e => e.station === st && e.speed > nowSpeed)
+                              .sort((a,b)=>b.speed-a.speed)[0];
+      const fits = faster && G.cash >= faster.cost && freeArea() >= faster.foot;
+      const wouldBe = faster ? Math.max(1, Math.round(worst.r.prep*complexityLoad()/faster.speed)) : null;
+      const beyond = G.onMenu.size - FREE_MENU_SIZE;
+
+      out.push({ rank:2, id:"slowpass",
+        head: `The food is being called slow, and the kitchen is not busy.`,
+        body: `${Math.round(waitRate*100)} plates in every hundred came with a complaint about the wait ` +
+          `over the last fortnight — but the pass has room to spare and the ` +
+          `${bindNowAdv.kind === "room" ? "room" : "floor"} is what is capping covers, so nothing is queueing. ` +
+          `It is the cooking itself. The ${worst.r.name} takes ${worst.solo} minutes with an empty kitchen ` +
+          `in front of it, and it is ${Math.round(worst.share*100)}% of what you sell` +
+          (worst.minds.length
+            ? ` — ${worst.minds.map(a => ARCHETYPES[a].label).join(" and ")} start minding before the plate even ` +
+              `leaves the kitchen, and the impatient end of every other crowd does too.`
+            : `, which the patient half of the room forgives and the impatient half does not.`) +
+          ` Hiring another cook will not touch this and nor will a second unit of the same kit, ` +
+          `because nothing was waiting for a free slot. ` +
+          (faster
+            ? `Your ${st} runs at ${nowSpeed.toFixed(2)}×; a ${faster.name} runs at ${faster.speed}× and would ` +
+              `bring it to about ${wouldBe} minutes. ` +
+              (fits ? `It is $${faster.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
+                    : G.cash < faster.cost ? `It is $${faster.cost.toLocaleString()} against the ${money(G.cash)} you have.`
+                                           : `It is $${faster.cost.toLocaleString()} but there is not ${faster.foot} sq ft free to put it in.`)
+            : `There is nothing faster than your ${st} in the catalogue, so the only lever left is the card itself.`) +
+          (beyond > 0
+            ? ` The card is also costing you here: ${G.onMenu.size} dishes is ${beyond} past the ${FREE_MENU_SIZE} that are free, ` +
+              `which adds ${Math.round((complexityLoad()-1)*100)}% to every ticket in the kitchen. Dropping a dish speeds up all the rest.`
+            : ``),
+        buy: fits ? faster : null });
+    }
   }
 
   // --- 2. Runway. Know before you spend. ---
@@ -4981,6 +5158,9 @@ function panelMenu(){
         <span class="verdict">${on?rt.verdict:"not on the menu"}</span>
         <span class="seg">
           ${label?`<span class="tag ${klass}" title="${GLOSSARY[klass]||""}">${label}</span>`:""}
+          ${on && stationUnits(r.station)===0
+            ? `<span class="tag nostation" title="This dish needs a ${r.station} and you do not own one. It stays on the card and is never ordered.">no ${r.station}</span>`
+            : ""}
           <span class="tag">${r.station}</span>
           <span class="tag">${r.prep} min</span>
         </span>

@@ -162,6 +162,18 @@ namespace RestaurantEmpire.Core.Model
         public const decimal RoomFeelsBuzzing = 0.70m;
         public const decimal RoomBuzzLift = 0.06m;
 
+        // WHAT A CAVERNOUS ROOM SCORES, and this was 0.55m — exactly GrumbleThreshold.
+        //
+        // The complaint fires on `room < GrumbleThreshold` against `comfort * feel`, so with
+        // decent chairs (comfort 1.0) a completely empty room landed ON the bar and never
+        // cleared it. "This place is dead" could only be said when the FURNITURE was also below
+        // par — a different complaint with a different fix — which left the emptiness penalty
+        // depending on something unrelated to emptiness. Found from Aaron's 6,064-day run the
+        // other way round: the complaint fired constantly on a restaurant turning away 140
+        // covers a night, because it was being judged on occupancy at the arrival instant rather
+        // than on how full the room ever gets. Fixing that aim exposed this knife-edge.
+        public const decimal RoomFeelsDeadScore = 0.45m;
+
         // AND AN EMPTY-LOOKING RESTAURANT IS ONE PEOPLE WALK PAST. The room score alone only
         // disappoints the people already inside, and the room is the smallest satisfaction
         // weight on purpose, so overbuilding cost about $5k a month -- narration rather than a
@@ -190,6 +202,19 @@ namespace RestaurantEmpire.Core.Model
         public const decimal AdminPerHead = 38m;
         public const decimal PayrollTaxShare = 0.11m;
         public const decimal UpkeepShare = 0.008m;
+
+        // HOW MANY PLATES IN A HUNDRED HAVE TO BE CALLED SLOW before the advice says the kitchen
+        // is SLOW rather than SMALL. Two different problems that looked identical from the
+        // outside: the existing advice only fires when a station is the binding constraint, which
+        // is a question about how many units you own. Aaron's day-6064 restaurant was binding on
+        // the ROOM at 11 covers an hour against a pass rated 17 — and still had "the food took
+        // too long" as its worst complaint on nearly every one of six hundred days, because his
+        // second-hand oven turned a nine-minute pizza into a twelve-minute one. The advisor said
+        // "nothing here is broken", which was true of its capacity model and false of his night.
+        //
+        // Measured at 0.16 on that save, sustained. One night is noise, so the advice reads a
+        // fortnight.
+        public const decimal SlowPassComplaintShare = 0.10m;
 
         // THE ROOM COSTS MONEY TO KEEP. Aaron: "I bought as many seats as I could, didn't
         // hire, and we crushed it with one server." He was right, and the reason was that

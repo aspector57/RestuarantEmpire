@@ -62,6 +62,21 @@ namespace RestaurantEmpire.Core.Model
         /// How full the room looked when they sat down, 0 to 1. Separates "the room is tired"
         /// from "the room is empty" — decor and overbuilding are different mistakes.
         /// </summary>
+        /// <summary>
+        /// HOW FULL THE ROOM GETS, not how full it was the second this party sat down.
+        ///
+        /// The browser build populated this from occupancy at the arrival instant and it was
+        /// wrong in a way that took a 6,064-day playthrough to see: that number is near zero at
+        /// the start of every service and again after every turnover, so a restaurant turning
+        /// away 140 covers a night with peak occupancy at 1.0 was still told its room felt dead,
+        /// several times a night, for ever, with no move that fixed it. A party also sits for a
+        /// full dwell — ninety minutes at dinner — so what they see is the room at its busiest.
+        ///
+        /// This is meant to be the cost of OVERBUILDING, which is a property of the room against
+        /// the trade: sixty seats that never fill past twenty. Feed it the SMOOTHED NIGHTLY PEAK,
+        /// the same number the door judges you on. Whatever service loop eventually drives this
+        /// from C#, feed it that and not the instant.
+        /// </summary>
         public decimal Occupancy;
     }
 

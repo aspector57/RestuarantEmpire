@@ -63,7 +63,14 @@ namespace RestaurantEmpire.Core.Tests
             yield return ("dead", (double)Tuning.RoomFeelsDead, "occupancy at which a room reads as empty");
             yield return ("thin", (double)Tuning.RoomFeelsThin, "occupancy below which people notice");
             yield return ("buzzing", (double)Tuning.RoomFeelsBuzzing, "occupancy that feels like a full house");
+            // Guarded BECAUSE these two were accidentally equal. deadFeel was 0.55 and so is
+            // GRUMBLE, which meant a dead room landed exactly ON the complaint threshold and
+            // could never clear it -- the emptiness penalty only showed up when the FURNITURE was
+            // also below par. Drift here silently disarms the whole overbuilding mechanic, so the
+            // pair wants watching together rather than one at a time.
+            yield return ("deadFeel", (double)Tuning.RoomFeelsDeadScore, "what a cavernous room scores — must stay below GRUMBLE");
             yield return ("GRUMBLE", (double)Tuning.GrumbleThreshold, "below this, a guest mentions it");
+            yield return ("SLOW_PASS_SHARE", (double)Tuning.SlowPassComplaintShare, "slow-plate share that means the kitchen is slow, not small");
             yield return ("EXTRA_DIMINISH", (double)Tuning.ExtraDiminishing, "what each further thing on a plate is worth");
             yield return ("WOM_FLOOR", (double)Tuning.WordOfMouthFloor, "what a forgettable meal still does for word of mouth");
             yield return ("WOM_FROM", (double)Tuning.WordOfMouthFrom, "where word of mouth starts to grow");
@@ -479,6 +486,38 @@ namespace RestaurantEmpire.Core.Tests
             foreach (var (text, expected, name) in js)
                 Assert.True(decimal.Parse(text, CultureInfo.InvariantCulture) == expected,
                     $"the browser build weighs {name} at {text}, the engine at {expected}");
+        }
+
+        /// <summary>
+        /// AN EMPTY ROOM HAS TO BE ABLE TO SAY SO ON ITS OWN.
+        ///
+        /// <see cref="Complaints"/> fires the "empty" line on `Room &lt; GrumbleThreshold`, and Room is
+        /// `comfort * RoomFeel(occupancy)`. RoomFeel's floor was 0.55m and GrumbleThreshold is
+        /// 0.55m, so a completely deserted room with decent chairs (comfort 1.0) landed exactly ON
+        /// the bar and never cleared it — the mechanic Aaron asked for ("there is no direct
+        /// downside to being over built... unless we can have customers say this restaurant is so
+        /// empty") could only speak when the FURNITURE was also below par, which is a different
+        /// complaint with a different fix.
+        ///
+        /// Two unrelated constants being accidentally equal is not something a reader would catch,
+        /// so the relationship is asserted rather than left to be noticed.
+        /// </summary>
+        [Fact]
+        public void ADeadRoomIsAComplaintWithoutNeedingBadFurniture()
+        {
+            Assert.True(Tuning.RoomFeelsDeadScore < Tuning.GrumbleThreshold,
+                $"a dead room scores {Tuning.RoomFeelsDeadScore} and a guest only mentions things " +
+                $"below {Tuning.GrumbleThreshold}, so emptiness alone can never be complained about");
+
+            // At the comfort of a well-furnished room, the complaint must still fire.
+            var deserted = 1.0m * SatisfactionModel.RoomFeel(0m);
+            Assert.True(deserted < Tuning.GrumbleThreshold,
+                $"an empty room with good chairs scores {deserted}, which clears the grumble bar");
+
+            // And a room that fills must not be accused of being empty.
+            var full = 1.0m * SatisfactionModel.RoomFeel(1m);
+            Assert.True(full >= Tuning.GrumbleThreshold,
+                $"a full room scores {full} and would be complained about");
         }
 
         /// <summary>

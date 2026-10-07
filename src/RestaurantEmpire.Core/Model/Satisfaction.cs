@@ -204,11 +204,12 @@ namespace RestaurantEmpire.Core.Model
             var o = Clamp(occupancy);
             if (o >= Tuning.RoomFeelsBuzzing) return 1m + Tuning.RoomBuzzLift;
             if (o >= Tuning.RoomFeelsThin) return 1m;
-            if (o <= Tuning.RoomFeelsDead) return 0.55m;
+            if (o <= Tuning.RoomFeelsDead) return Tuning.RoomFeelsDeadScore;
 
             // Between dead and thin it slides, so there is no cliff to fall off.
-            return 0.55m + (0.45m * ((o - Tuning.RoomFeelsDead)
-                                     / (Tuning.RoomFeelsThin - Tuning.RoomFeelsDead)));
+            return Tuning.RoomFeelsDeadScore
+                   + ((1m - Tuning.RoomFeelsDeadScore) * ((o - Tuning.RoomFeelsDead)
+                                                          / (Tuning.RoomFeelsThin - Tuning.RoomFeelsDead)));
         }
 
         public static decimal ValueOnOffer(decimal ingredientQuality, decimal kitchenSkill,
