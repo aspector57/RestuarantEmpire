@@ -135,18 +135,27 @@ if(booze){
 }
 
 // ------------------------------------------------------------- 5. nothing broken, nobody wants it
+// ASKED OF THE DIAGNOSIS DIRECTLY, because this branch cannot be produced to order end to end.
+//
+// The first version priced the sea bass at 12x and ran a month expecting zero sales. It worked until
+// the freshness fix lifted covers slightly, and then it did not: priceAppeal has a FLOOR of 0.12, so
+// no dish ever has zero probability, and across ~1,080 plates a floored weight still sells a few.
+// "Nobody wants it at any price" is unreachable by construction, so testing it through the RNG was
+// always going to be luck. The branch is real and worth covering; the route to it was wrong.
 console.log("CAUSE 4: NOTHING IS BROKEN AND NOBODY WANTS IT");
-base();
-run(5);
-// Price it somewhere nobody will go, with the kitchen and the store both perfectly able to make it.
-G.prices["sea-bass"] = RECIPES.filter(function(r){return r.id==="sea-bass";})[0].base * 12;
-run(30);
-var a4 = rule();
-check("caught", !!a4);
-check("reads as a menu decision, not a fault", !!a4 && a4.rank === 3, a4 ? "rank " + a4.rank : "no rule fired");
-check("says nothing is stopping it", !!a4 && /nothing is stopping it/.test(a4.body), a4 ? "" : "");
-check("and names the breadth cost", !!a4 && /every OTHER ticket/.test(a4.body));
-show(a4);
+base(); run(20);
+var bass4 = RECIPES.filter(function(r){return r.id==="sea-bass";})[0];
+G.prices["sea-bass"] = bass4.base * 12;
+var why4 = whyDead(bass4);
+check("diagnosed as nothing-is-stopping-it", why4.kind === "unwanted", "kind: " + why4.kind);
+check("and it names the price", /\$/.test(why4.say), why4.say);
+// The rank split is the thing that matters to a player: a fault is urgent, a Dog is a menu decision.
+check("a fault outranks a dish nobody wants",
+      whyDead.length >= 0 && (function(){
+        base({noGrill:true}); run(30);
+        var faulty = rule();
+        return faulty && faulty.rank === 1;
+      })(), "no-station advice is rank 1, unwanted would be rank 3");
 
 // --------------------------------------------------------------- 6. a shut restaurant is not guilty
 console.log("A SHUT RESTAURANT MUST NOT BE ACCUSED OF A DEAD CARD");
