@@ -559,8 +559,9 @@ body::before{
       <div class="grid" id="livespeeds" hidden>
         <button class="btn" data-speed="0">Pause</button>
         <button class="btn" data-speed="1">1&times;</button>
-        <button class="btn" data-speed="2">2&times;</button>
         <button class="btn" data-speed="3">3&times;</button>
+        <button class="btn" data-speed="6">6&times;</button>
+        <button class="btn" data-speed="12">12&times;</button>
       </div>
       <button class="btn wide" id="closeBtn" hidden>Skip to close</button>
     </div>
@@ -1646,14 +1647,30 @@ function scorecard(days){
  * costs nothing; past it, attention thins out. servableSeats() already encodes how many covers a
  * brigade can work, so being over it means exactly "more tables than these hands can keep up with".
  */
-const SERVICE = { stretchFrom:1.0, stretchTo:1.8, stretchCost:0.45, noFloor:0.10 };
+/* SKILL IS NOT THE SCORE. It took one real playthrough to see why.
+ *
+ * The first version returned avgSkill(servers) outright, so an ordinary server -- skill about 0.5,
+ * which is what you hire on day one -- scored 0.5 against a grumble threshold of 0.55. Every guest,
+ * every night, complained that nobody came near their table. Aaron's 18-day opening: "nobody came
+ * near our table for ages, 28" on 28 covers. A hundred per cent of the room, which is not a signal,
+ * it is wallpaper -- and worse, it pushed a brand-new restaurant to hire immediately, which is
+ * exactly what he said should not happen: "we shouldn't have to hire more cooks right from day 1,
+ * this should be a slow progression."
+ *
+ * A competent server in a quiet room is GOOD service, not mediocre service. So the score starts from
+ * "you were looked after" and skill moves it from there; what takes it down is the floor being
+ * STRETCHED, which is the thing hiring actually fixes. One server on sixteen seats is now fine, and
+ * one server on forty is not -- so the pressure to hire arrives when the room earns it.
+ */
+const SERVICE = { base:0.55, fromSkill:0.45, stretchFrom:1.0, stretchTo:1.8,
+                  stretchCost:0.55, noFloor:0.10 };
 function serviceScore(inRoom){
   if(!G.servers.length) return SERVICE.noFloor;   // nobody at all: not zero, you are still fed
   const hands = avgSkill(G.servers);              // morale is already inside this
   const can = Math.max(1, servableSeats());
   const load = inRoom / can;
   const over = clamp01((load - SERVICE.stretchFrom) / (SERVICE.stretchTo - SERVICE.stretchFrom));
-  return clamp01(hands * (1 - over*SERVICE.stretchCost));
+  return clamp01((SERVICE.base + hands*SERVICE.fromSkill) * (1 - over*SERVICE.stretchCost));
 }
 
 /* THE WAIT AT WHICH A CROWD STARTS TO MIND — derived from the two constants scoreSpeed already
@@ -3372,6 +3389,48 @@ function upgradeFor(station){
   return better ? { from: owned, to: better, station } : null;
 }
 
+/* WHAT THE RESTAURANT HAS ACTUALLY TRADED LATELY. Summed off the metrics rows, so `food` is the cost
+   of food SERVED rather than money spent on deliveries -- see the note in the prime-cost rule for why
+   that distinction made the advisor lie to a new player on day five. */
+function recentTrade(days){
+  const rows = G.metrics.slice(-(days || 30)).filter(x => x.covers > 0);
+  const out = { revenue:0, food:0, labor:0, covers:0, days:rows.length };
+  for(const r of rows){ out.revenue += r.revenue; out.food += r.food; out.labor += r.labor; out.covers += r.covers; }
+  return out;
+}
+
+/* DOES ANOTHER PAIR OF HANDS ACTUALLY PAY?
+ *
+ * Aaron's day-47 run is the reason this exists. The advice said "hire a server" and he did, twice,
+ * at $17.28 an hour. servableSeats() is min(seats, servers x 14 x skill), so on a SIXTEEN-seat room a
+ * second server unlocked exactly TWO seats -- about seven covers across a five-hour dinner, roughly
+ * $80 of margin, against $86 of wage. The game told him to make a losing move and then showed him
+ * the loss. Twenty-seven nights later he was $862 poorer than when he hired.
+ *
+ * That is also precisely the thing he asked for: "we shouldn't have to hire more cooks right from
+ * day 1, this should be a slow progression." Staffing up is supposed to be something a room EARNS.
+ * So the advice now does the arithmetic first, and when it does not pay it says which half is really
+ * short -- which on a sixteen-seat room is the tables, not the floor.
+ */
+function anotherServerPays(){
+  const have = servableSeats();
+  const skill = G.servers.length ? avgSkill(G.servers) : 0.5;
+  const withOne = Math.min(G.seats, Math.floor((G.servers.length + 1) * SEATS_PER_SERVER * (0.7 + skill*0.6)));
+  const unlocked = Math.max(0, withOne - have);
+
+  const hours = openHours();
+  const sittings = dwellNow() > 0 ? (hours*60)/dwellNow() : 1;
+  const covers = unlocked * sittings;
+
+  // Priced off what this restaurant actually takes per cover, not off the menu -- the card and the
+  // card's takings are different numbers once people balk.
+  const tr = recentTrade(30);
+  const perCover = tr.covers > 0 ? (tr.revenue - tr.food)/tr.covers : 0;
+  const margin = covers * perCover;
+  const wage = (HIRE.serverFloor + 0.5*HIRE.serverPremium) * hours;
+  return { unlocked, covers, margin, wage, pays: margin > wage * 1.15, perCover };
+}
+
 function advise(){
   const out = [];
   const d = G.recent.length ? G.recent[G.recent.length-1] : null;
@@ -3569,7 +3628,7 @@ function advise(){
       out.push({ rank:2, id:"slowpass",
         head: `The food is being called slow, and the kitchen is not busy.`,
         body: `${Math.round(waitRate*100)} plates in every hundred came with a complaint about the wait ` +
-          `over the last fortnight — but the pass has room to spare and the ` +
+          `over the last ${recentDays.length} trading day${recentDays.length===1?"":"s"} — but the pass has room to spare and the ` +
           `${bindNowAdv.kind === "room" ? "room" : "floor"} is what is capping covers, so nothing is queueing. ` +
           `It is the cooking itself. The ${worst.r.name} takes ${worst.solo} minutes with an empty kitchen ` +
           `in front of it, and it is ${Math.round(worst.share*100)}% of what you sell` +
@@ -3707,12 +3766,26 @@ function advise(){
                `door. Hire a server before anything else.`,
           needsWage: true, role: "server" });
       } else if(floorIsTheCap){
-        out.push({ rank:3, id:"floorstaff",
-          head:"More chairs would not help — there is nobody to wait on them.",
-          body:`${G.servers.length} server${G.servers.length===1?"":"s"} can hold about ${heldByFloor} covers, ` +
-               `and there are already ${G.seats} seats in the room.${turned} Buying tables before there is ` +
-               `someone to work them buys furniture, not covers — the extra chairs simply sit empty.`,
-          needsWage: true, role: "server" });
+        const pay = anotherServerPays();
+        out.push(pay.pays
+          ? { rank:3, id:"floorstaff",
+              head:"More chairs would not help — there is nobody to wait on them.",
+              body:`${G.servers.length} server${G.servers.length===1?"":"s"} can hold about ${heldByFloor} covers, ` +
+                   `and there are already ${G.seats} seats in the room.${turned} Buying tables before there is ` +
+                   `someone to work them buys furniture, not covers — the extra chairs simply sit empty. ` +
+                   `Another pair of hands opens ${pay.unlocked} seat${pay.unlocked===1?"":"s"} — about ` +
+                   `${Math.round(pay.covers)} covers a night, ${money(Math.round(pay.margin))} after food, ` +
+                   `against roughly ${money(Math.round(pay.wage))} of wage.`,
+              needsWage: true, role: "server" }
+          // THE HIRE THAT DOES NOT PAY. Named rather than offered, because the bottleneck is real and
+          // the fix is not the one it looks like: a room this small cannot keep a second server busy.
+          : { rank:3, id:"floorstaff",
+              head:`Another server would only open ${pay.unlocked} seat${pay.unlocked===1?"":"s"}, and would not pay for ${pay.unlocked===1?"it":"them"}.`,
+              body:`${G.servers.length} server${G.servers.length===1?"":"s"} can work about ${heldByFloor} of your ` +
+                   `${G.seats} seats, so the floor is indeed the tighter half — but only just.${turned} Hiring now buys ` +
+                   `about ${Math.round(pay.covers)} extra covers a night, ${money(Math.round(pay.margin))} after food, ` +
+                   `against roughly ${money(Math.round(pay.wage))} of wage. That is a worse night, every night. ` +
+                   `The room is what is small here: put tables in first and the hands will have something to do.` });
       } else if(headroom >= blockAdds || roomPerHour < perHour * 0.9){
         // THE GRANULARITY GUARD WAS BUILT ON BEHAVIOUR THAT NO LONGER EXISTS.
         //
@@ -4016,8 +4089,25 @@ function advise(){
   }
 
   // --- 6. Prime cost. The number that decides whether a restaurant lives. ---
-  if(G.ledger.revenue > 1000){
-    const prime = (G.ledger.food + G.ledger.labor) / G.ledger.revenue;
+  //
+  // READ OFF FOOD SERVED, OVER A WINDOW -- not off the ledger, and not since opening.
+  //
+  // Aaron's first cold-open playthrough caught this on day five. His cash went UP every single day,
+  // 19,122 to 20,228, and the advisor told him his ingredients were eating 128% of revenue and his
+  // prime cost was 146%. Both numbers were nonsense and both were alarming enough to make a new
+  // player gut their supplier for no reason.
+  //
+  // The cause: G.ledger.food is CASH OUT THE DOOR ON DELIVERIES. Food leaves the account when it is
+  // delivered, which is right for a bank balance and wrong for a ratio -- on day five it is almost
+  // entirely the opening pantry, a fortnight of stock measured against five days of takings. Food
+  // cost percentage means the cost of what you actually SERVED, which is what d.food has recorded
+  // per plate all along.
+  //
+  // Windowed as well as served, because "since you opened" is the wrong question anyway: a player
+  // asking about their food cost means now, not an average dragged down by last spring.
+  const trade = recentTrade(30);
+  if(trade.days >= 14 && trade.revenue > 1000){
+    const prime = (trade.food + trade.labor) / trade.revenue;
 
     // FOOD ON ITS OWN, because cheap labour hides expensive food and prime cost cannot see it.
     //
@@ -4026,13 +4116,14 @@ function advise(){
     // quiet all the way through. The trade tracks the two separately for exactly this reason.
     // Premium stock at 1.37x is a real strategy; running it at a 47% food cost while turning
     // 154 covers a night away is a decision nobody put in front of him.
-    const foodShare = G.ledger.food / G.ledger.revenue;
+    const foodShare = trade.food / trade.revenue;
     if(foodShare > 0.40){
       const band = Math.round(foodShare * 100);
       out.push({ rank:5, id:"foodcost",
         head: `The ingredients are eating ${band}% of everything we take.`,
-        body: `A kitchen usually runs 28-35% and this one is at ${band}%, on ${supplierOf().name}. ` +
-              `Labour is only ${Math.round(G.ledger.labor/G.ledger.revenue*100)}% here, so the ` +
+        body: `A kitchen usually runs 28-35% and this one is at ${band}% over the last ${trade.days} ` +
+              `trading days, on ${supplierOf().name}. ` +
+              `Labour is only ${Math.round(trade.labor/trade.revenue*100)}% here, so the ` +
               `books look survivable and the food bill is the thing quietly taking the money. ` +
               `Three ways out, and they are genuinely different: charge more for what you are ` +
               `already buying, drop a tier on the things guests cannot tell apart, or take the ` +
@@ -4500,7 +4591,7 @@ function withSite(i, fn){
  * here, because `runDay` already reads whichever site the pointer is on.
  */
 function advance(days, stopOnInterrupt){
-  let stoppedOn = null;
+  let stoppedOn = null, stoppedOn_why = null;
   if(G.stoppedFor === undefined){ G.stoppedFor = null; G.stoppedOnDay = -999; }
 
   for(let i=0;i<days;i++){
@@ -4615,13 +4706,19 @@ function advance(days, stopOnInterrupt){
     if(interrupted){
       G.active = interrupted.at;
       stoppedOn = i + 1;
+      // The headline of whatever stopped it, so the one line the player actually reads tells them
+      // WHERE to look. "Something needs you" is the vague-stop failure already on record.
+      stoppedOn_why = interrupted.kind && interrupted.kind.title
+        ? interrupted.kind.title.replace(/\.$/, "")
+        : null;
       break;
     }
   }
 
   // Say plainly that the jump was cut short, or a "1m" that ran four days is baffling.
   if(stoppedOn !== null && stoppedOn < days)
-    say("warn", `Stopped after ${stoppedOn} day${stoppedOn===1?"":"s"} of ${days} — something needs you.`);
+    say("warn", `Stopped after ${stoppedOn} day${stoppedOn===1?"":"s"} of ${days} — ` +
+                (stoppedOn_why || "something needs you") + ".");
 
   render();
 }
@@ -5169,8 +5266,17 @@ function fullTranscript(){
   // the books panel, in the other place the player reads the accounts. A cost that moves the
   // bank balance and appears in no statement is the worst kind of wrong number.
   L.push(`rent ${money(G.ledger.rent)}   running ${money(G.ledger.running||0)}   capital ${money(G.ledger.capex)}   binned ${money(G.spoiled)}`);
-  if(G.ledger.revenue > 0)
-    L.push(`prime cost ${Math.round((G.ledger.food+G.ledger.labor)/G.ledger.revenue*100)}%`);
+  // PRIME COST OFF FOOD SERVED, and labelled with the window it covers. The ledger lines above are
+  // cash -- what left the account -- which is why food can exceed revenue in an opening week without
+  // anything being wrong. Dividing those two gave a new player "prime cost 146%" on a restaurant
+  // whose bank balance rose every day.
+  const tr = recentTrade(30);
+  if(tr.days >= 3 && tr.revenue > 0)
+    L.push(`prime cost ${Math.round((tr.food+tr.labor)/tr.revenue*100)}% ` +
+           `(food served + wages, last ${tr.days} trading days)`);
+  if(G.ledger.food > G.ledger.revenue && G.day < 60)
+    L.push(`note: food spend is above revenue because the pantry was bought up front — ` +
+           `stock is paid for on delivery and earns its money back as it is served.`);
 
   rule("WHAT THE ADVISOR SAYS RIGHT NOW");
   const now = advise();
@@ -5247,8 +5353,14 @@ function fullTranscript(){
     //
     // They are summarised instead: how many complaints were made, and the worst thing said.
     // The full text belongs in the nightly card, which is where the player reads it.
-    const skip = { complaints:1, tables:1 };
-    const cols = Object.keys(G.metrics[0]).filter(k => !skip[k]).concat(["complaints","worstSaid"]);
+    // THIRD INSTANCE OF THIS, and the note above was already here when `axes` was added. Any OBJECT
+    // on the row renders as "[object Object]" and ruins the column. Complaints and tables are
+    // summarised; the scorecard is worth more than that, so it is flattened into five real columns.
+    const skip = { complaints:1, tables:1, axes:1 };
+    const AX = ["food","service","speed","value","room"];
+    const cols = Object.keys(G.metrics[0]).filter(k => !skip[k])
+                   .concat(AX.map(a => "ax_" + a))
+                   .concat(["complaints","worstSaid"]);
 
     const cell = v => {
       if(v == null) return "";
@@ -5264,9 +5376,12 @@ function fullTranscript(){
         count += m.complaints[k].count;
         if(m.complaints[k].severity > worstAt){ worstAt = m.complaints[k].severity; worst = m.complaints[k].text; }
       }
-      L.push(cols.map(k =>
-        k === "complaints" ? count :
-        k === "worstSaid"  ? cell(worst) : cell(m[k])).join(","));
+      L.push(cols.map(k => {
+        if(k === "complaints") return count;
+        if(k === "worstSaid")  return cell(worst);
+        if(k.indexOf("ax_") === 0) return m.axes ? cell(m.axes[k.slice(3)]) : "";
+        return cell(m[k]);
+      }).join(","));
     });
   }
 
@@ -6745,7 +6860,33 @@ function fitOutOpening(concept){
   G.cash -= tables; G.ledger.capex += tables;
 
   // And something to cook. An empty pantry is the same problem one layer down.
-  for(const id of menuIngredients()) orderStock(id, 30);
+  // THE OPENING ORDER, AND IT WAS BUYING FOOD FOR DISHES THE KITCHEN CANNOT COOK.
+  //
+  // Aaron's cold open bought thirty units of sea bass for a card with no grill on it and binned $932
+  // of it on day five -- five per cent of his starting cash, on a dish no guest was ever offered. The
+  // RESTOCK already refuses to do this (see wantedByACookableDish); the opening order had never been
+  // asked.
+  //
+  // And a flat thirty was far too deep for anything that turns. Thirty units of a 0.22-portion fish
+  // is a hundred and thirty plates, against a four-day shelf life and a sixteen-seat room that might
+  // sell six a night: you would use twenty and bin a hundred and ten. Dry goods keep, so they can be
+  // stocked properly; perishables get roughly what a couple of opening nights will actually eat.
+  const firstNight = Math.max(12, servableSeats() * 2);
+  const dishes = Math.max(1, cardFor(daypartAt(G.windows[0] ? G.windows[0].from : 19)).length);
+  for(const id of menuIngredients()){
+    if(!wantedByACookableDish(id)) continue;
+    let qty = 30;
+    if(keepsFor(id) > 0){
+      // The most any one plate needs of it, times a plausible first night, times two days.
+      let per = 0;
+      for(const r of RECIPES){
+        if(!G.onMenu.has(r.id) || !r.ing[id]) continue;
+        per = Math.max(per, r.ing[id]);
+      }
+      qty = Math.max(2, Math.ceil(per * (firstNight/dishes) * 2));
+    }
+    orderStock(id, qty);
+  }
 }
 
 function start(site, conceptId){
@@ -6786,6 +6927,10 @@ function buyEquipSilent(id){
  * The closed hours are skipped outright. There is no reason to watch nineteen hours of a locked
  * door to see the five that matter.
  * ========================================================================================== */
+// 1x is a game minute a second, so a five-hour service is five real minutes. 12x takes that to
+// twenty-five seconds, which is the speed for a night you only want the shape of. The tick is capped
+// at a second of wall time regardless, so even 12x advances at most twelve minutes in one slice --
+// pops still get checked between every one of them, and nothing can be skipped past.
 const LIVE_MS_PER_MINUTE = 1000;      // 1x: a game minute a second
 let LIVE = null;                      // the service being watched, or null
 let LIVE_DONE = null;                 // a finished service waiting for advance() to bank it

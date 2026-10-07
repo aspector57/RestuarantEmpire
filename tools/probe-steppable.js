@@ -102,7 +102,7 @@ console.log("");
 console.log("WHAT THE PLAYER SITS THROUGH");
 console.log("  open " + Math.floor(span.from/60) + ":00 to " + Math.floor(span.to/60) + ":00" +
             "  =  " + (span.to - span.from) + " game minutes");
-[1,2,4].forEach(function(sp){
+[1,3,6,12].forEach(function(sp){
   console.log("    at " + sp + "x: " + ((span.to-span.from)/sp/60).toFixed(1) + " real minutes of watching");
 });
 console.log("  (the other " + (1440 - (span.to - span.from)) + " minutes are a locked door and are skipped)");
