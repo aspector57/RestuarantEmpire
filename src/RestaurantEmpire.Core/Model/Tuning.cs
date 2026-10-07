@@ -109,11 +109,44 @@ namespace RestaurantEmpire.Core.Model
         public const decimal ScoutingError = 0.22m;
 
         // ---- Reputation. Rates are PER MEAL, and a night is a hundred-plus meals. ----
-        // The first version was ten times too fast: a busy restaurant moved a third of the way
-        // to a new standing in a single day, which is a status effect wearing a reputation's
-        // clothes. Set these against meals, never against intuition about nights.
-        public const decimal GoodNewsRate = 0.00008m;
-        public const decimal BadNewsRate = 0.0002m;
+        //
+        // The first version was ten times too fast: a busy restaurant moved a third of the way to a
+        // new standing in a single day, which is a status effect wearing a reputation's clothes. Set
+        // these against meals, never against intuition about nights.
+        //
+        // BUT "A HUNDRED-PLUS MEALS" WAS NOT THE GAME ANYBODY PLAYS. A sixteen-seat neighbourhood
+        // restaurant does thirty, so the real rate was a third of what that note assumed, and the
+        // result was the hole Aaron reported from two separate runs: "standing went 50 to 51 in
+        // thirty days." Measured from a cold open, 0.00008 reaches a standing of 55 on DAY 130 and
+        // never reaches 70 inside a year. A number that cannot move is not a reputation, and it left
+        // the whole game with nothing accruing -- no reason to spend the $21,000 in the bank.
+        //
+        // 2.5x, AND THAT IS AS FAR AS IT GOES WITHOUT A BETTER MODEL. Measured on the cold open: a
+        // standing of 55 now arrives on day 50 instead of day 130, so the first star is reachable in
+        // about two months rather than never. Standing still settles near 67 and never reaches 70,
+        // because it converges on how good the meals actually ARE (satisfaction ~0.70 here) rather
+        // than on the ceiling -- so the upper stars demand a better restaurant, not more patience,
+        // which is the entire point of having them.
+        //
+        // THE LIMIT IS SET BY TWO TESTS, not by taste. 0.0005 broke both; 0.0003 still broke one.
+        // CuttingCornersDoesNotCraterYouOvernight asserts a single bad day costs under 0.05 AND that
+        // a month costs more than eight times a day -- which together require the decay to still be
+        // roughly LINEAR across thirty days, and that is only true while the rate is small.
+        //
+        // Both tests are built on BUSY restaurants, and that is the real shape of the problem:
+        // reputation moves per MEAL, so a hundred-and-fifty-cover room builds a name five times
+        // faster in DAYS than a thirty-cover one. No single per-meal rate is right for both.
+        //
+        // The proper fix is to move standing once per NIGHT against the night's average satisfaction,
+        // which makes it volume-independent -- quality decides your standing, volume decides your
+        // AWARENESS, and word of mouth already handles the second. That is a model change across both
+        // implementations and six tests that call RecordMeal in tight loops, so it is a separate piece
+        // of work. This is the honest ceiling until then.
+        //
+        // The 2.5x ratio between bad and good is kept: a reputation comes down faster than it goes
+        // up, and the interrupt that warns about it says so in as many words.
+        public const decimal GoodNewsRate = 0.0002m;
+        public const decimal BadNewsRate = 0.0005m;
         public const int MealsToBecomeKnown = 12000;
         public const decimal UnknownTrafficShare = 0.35m;
 

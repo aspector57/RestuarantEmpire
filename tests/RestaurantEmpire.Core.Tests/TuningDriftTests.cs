@@ -70,6 +70,10 @@ namespace RestaurantEmpire.Core.Tests
             // pair wants watching together rather than one at a time.
             yield return ("deadFeel", (double)Tuning.RoomFeelsDeadScore, "what a cavernous room scores — must stay below GRUMBLE");
             yield return ("GRUMBLE", (double)Tuning.GrumbleThreshold, "below this, a guest mentions it");
+            // Unguarded until the day they had to change, which is how two numbers this load-bearing
+            // drift. They decide whether a reputation can move at all.
+            yield return ("good", (double)Tuning.GoodNewsRate, "how fast a good meal lifts standing");
+            yield return ("bad", (double)Tuning.BadNewsRate, "and how fast a bad one drops it");
             yield return ("SLOW_PASS_SHARE", (double)Tuning.SlowPassComplaintShare, "slow-plate share that means the kitchen is slow, not small");
             // Prefixed keys on purpose: `neutral` and `floor` are both already taken elsewhere in
             // the browser build (the reputation drift table and MORALE), and an unprefixed guard

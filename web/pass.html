@@ -264,6 +264,24 @@ button{font:inherit; color:inherit; cursor:pointer}
 .scorecard .ax.worst .num{color:var(--bad)}
 .scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}
 
+/* THE CLIMB. Five stars, the one you are on, and what it is waiting for. Deliberately the same
+   label/bar/number grammar as the scorecard -- the goal and the verdict are one instrument. */
+#ladder{display:flex; flex-direction:column; gap:8px}
+#ladder .stars{font-size:19px; letter-spacing:3px; line-height:1; color:var(--heat)}
+#ladder .stars i{color:color-mix(in oklab, var(--line) 85%, transparent); font-style:normal}
+#ladder .tier{font-size:12.5px; font-weight:600}
+#ladder .blurb{font-size:11px; color:var(--faint); line-height:1.45}
+#ladder ul{list-style:none; display:flex; flex-direction:column; gap:5px; margin-top:2px}
+#ladder li{display:grid; grid-template-columns:14px 1fr; gap:6px; font-size:11.5px; line-height:1.4;
+  color:var(--muted)}
+#ladder li .tick{color:var(--faint)}
+#ladder li.on .tick{color:var(--good)}
+#ladder li.on{color:var(--faint); text-decoration:line-through}
+#ladder li .at{display:block; color:var(--faint); font-size:10.5px; font-variant-numeric:tabular-nums}
+#ladder .unlocks{font-size:10.5px; color:var(--faint); font-style:italic;
+  border-top:1px solid var(--line); padding-top:6px}
+#ladder .won{font-size:11.5px; color:var(--good); line-height:1.45}
+
 /* THE SERVICE, AS IT HAPPENS. Two gauges and a ticker: the room, the pass, and what just went
    wrong. Deliberately the same visual language as the scorecard -- a label, a bar, a number -- so
    the live view and the verdict read as the same instrument rather than two different screens. */
@@ -537,6 +555,14 @@ body::before{
       <div class="scorecard" id="scorecard"></div>
     </div>
 
+    <!-- THE LADDER. Kept in the sidebar rather than behind a tab because it is the answer to "what am
+         I doing": Aaron played thirty days with $21,000 in the bank and nothing asking anything of
+         him, which is the hole this fills. -->
+    <div class="controls" id="ladderbox">
+      <span class="eyebrow">The climb</span>
+      <div id="ladder"></div>
+    </div>
+
     <div class="controls">
       <span class="eyebrow">Advance</span>
       <div class="grid">
@@ -708,7 +734,7 @@ const STATION_NAMES = {
 };
 
 const REP = {
-  neutral:0.5, good:0.00008, bad:0.0002,
+  neutral:0.5, good:0.0002, bad:0.0005,
   worstTraffic:0.60, bestTraffic:1.40,
   competence:0.42, fromIngredients:0.50, fromRoom:0.08,
   unknownShare:0.35, mealsToBecomeKnown:12000
@@ -1146,7 +1172,20 @@ function newGame(site, seed){
     name: "",
 
     // The rail and the decision log are the company's, not a restaurant's — one feed.
-    log: [], decisions: [], history: []
+    log: [], decisions: [], history: [],
+
+    // FIVE STARS, AND THE COMPANY OWNS THEM. Aaron's ladder: "you start with 0 and then there are a
+    // list of progressively harder challenges to get more stars... then when you get to 5 stars
+    // you've won the game but can keep playing if you choose."
+    //
+    // Deliberately NOT a site field. You can sell every restaurant you started with and the company
+    // is still the company that won the state competition -- the same reason the group has a name of
+    // its own. A field left off SITE_FIELDS is company-level by construction.
+    //
+    // `done` latches the day an objective was met so it cannot un-earn itself; `held` counts
+    // consecutive days for the ones that have to be SUSTAINED rather than touched once, because
+    // "hold a standing of 55 for two weeks" is a different achievement from brushing 55 one night.
+    goals: { stars: 0, done: {}, held: {}, wonOn: null }
   };
 
   return bindActiveSite(G);
@@ -1262,7 +1301,7 @@ function orderStock(id, qty){
   // whole reason a dish can vanish from the card with the money sitting right there -- and asking
   // `roomFor()` later gets the wrong answer, since by then the rest of the store has been eaten or
   // binned and there is space again. The advice was confidently blaming the supplier for a fridge
-  // that had been full a fortnight earlier. Same shape as G.spoiltBy: the event is the evidence.
+  // that had been full two weeks earlier. Same shape as G.spoiltBy: the event is the evidence.
   // CLEARED THE MOMENT AN ORDER GOES IN WHOLE, which is what keeps the record meaning "an order was
   // cut short and has never been made good" rather than "was once short". suggestedOrder trusts it
   // to decide whether a dish has genuinely failed or merely never had the chance, so a stale entry
@@ -1317,7 +1356,7 @@ function suggestedOrder(id){
   // the difference. Found straight after: a full cold store truncated the opening order for the sea
   // bass to ZERO units, so it never sold, so its usage stayed at zero, so the guard refused to order
   // any -- and by the time the store had drained and there were 2,940 units of room going spare, the
-  // dish had been permanently dead for a fortnight with the money sitting right there. A deadlock
+  // dish had been permanently dead for two weeks with the money sitting right there. A deadlock
   // between two correct rules.
   //
   // `shortOfRoom` is the thing that tells them apart: it is set only when an order is cut short for
@@ -2343,7 +2382,7 @@ function unsellable(dp){
  * exactly as invisibly as it had with no grill. The missing-station version would have said nothing.
  *
  * So the detector is the SYMPTOM, not the cause. Any dish on the card that has not sold a single
- * plate in a fortnight of real trading is wrong, and it does not matter whether that is a missing
+ * plate in two weeks of real trading is wrong, and it does not matter whether that is a missing
  * station, a full fridge, a supplier who does not carry it, a licence you never bought, a price
  * nobody will pay, or the fourth cause nobody has thought of yet. One rule catches the class.
  *
@@ -2351,7 +2390,7 @@ function unsellable(dp){
  * costs nothing to ask.
  */
 const DEAD_DISH_DAYS = 14;
-const DEAD_DISH_MIN_COVERS = 4;      // a quiet fortnight is not evidence; a shut one certainly isn't
+const DEAD_DISH_MIN_COVERS = 4;      // a quiet two weeks is not evidence; a shut one certainly isn't
 function deadOnTheCard(dp){
   const recent = G.metrics.slice(-DEAD_DISH_DAYS);
   if(recent.length < DEAD_DISH_DAYS) return [];
@@ -2383,7 +2422,7 @@ function whyDead(r){
   if(short.length){
     // A full store is a different problem from an empty one: one is a fridge to buy, the other is an
     // order to place. READ FROM THE RECORD rather than from roomFor() now -- the order was cut short
-    // a fortnight ago when the store was full, and by the time anyone asks the store has drained and
+    // two weeks ago when the store was full, and by the time anyone asks the store has drained and
     // reports plenty of space, which had this confidently blaming the supplier for a fridge problem.
     const nowhere = short.filter(k => (G.shortOfRoom[k] || -999) >= G.day - DEAD_DISH_DAYS);
     return nowhere.length
@@ -3254,7 +3293,7 @@ function finishService(S){
      metric every day so you can see how every action impacts every other thing over time."*
      Right — and it is the only way to answer "does marketing actually do anything", which the
      summary line cannot: it shows what happened, not what MOVED. A decision's effect lives in
-     the difference between the fortnight either side of it, and you cannot subtract what was
+     the difference between the two weeks either side of it, and you cannot subtract what was
      never written down. */
   const bindNow = bindingConstraint(daypartAt(G.windows[0] ? G.windows[0].from : 19));
   G.metrics.push({
@@ -3431,6 +3470,203 @@ function anotherServerPays(){
   return { unlocked, covers, margin, wage, pays: margin > wage * 1.15, perCover };
 }
 
+
+/* ==========================================================================================
+ * THE LADDER.
+ *
+ * Aaron's design: "maybe what we can do is like try to get to 5 stars? you start with 0 and then
+ * there are a list of progressively harder challenges to get more stars... then when you get to 5
+ * stars you've won the game but can keep playing if you choose."
+ *
+ * This exists because of a measured hole rather than a wish. His thirty-day run moved standing from
+ * 50 to 51: a month of competent trading and nothing accrued, nothing was asked of him, and there
+ * was no reason to spend the $21,000 sitting in the bank. A restaurant that cannot get better is a
+ * spreadsheet with a clock on it.
+ *
+ * THREE OR FOUR PER STAR, NOT TEN. Fifty objectives is a chore list, and a chore list is something
+ * you stop reading -- the same failure as an interrupt that fires every night. Few enough to hold in
+ * your head is the point.
+ *
+ * AND THEY ARE NOT ALL NUMBERS. "Reach $X" is the weakest kind of objective because it is just
+ * waiting; the interesting ones are structural (a second room, a licence) or have to be HELD, which
+ * asks you to keep a restaurant good rather than spike it for one night.
+ *
+ * Content as data, so the competition ladder Aaron wants -- local, regional, state, national, global
+ * -- drops in as one more entry per star when that mechanic exists, rather than as a rewrite.
+ * ========================================================================================== */
+
+/* Reads that span the whole company rather than the restaurant you happen to be looking at. */
+function eachSite(fn){ return G.sites.map((s, i) => withSite(i, fn)); }
+function bestStanding(){ return Math.max(...G.sites.map(s => s.rep.standing)); }
+function bestNight(key){
+  let best = 0;
+  for(const s of G.sites) for(const m of s.metrics) if(m[key] > best) best = m[key];
+  return best;
+}
+/* A site is trading well if it is taking more than the food and wages it takes to run. */
+function sitesTradingWell(){
+  return eachSite(() => {
+    const t = recentTrade(30);
+    return t.days >= 30 && t.revenue > (t.food + t.labor) * 1.35;
+  });
+}
+function axisStars(days){
+  const c = scorecard(days || 30);
+  if(!c) return null;
+  const out = {};
+  for(const a of c.axes) out[a.key] = a.stars;
+  return out;
+}
+
+const OBJECTIVES = {
+  // ---------------------------------------------------------------------------------- one
+  "covers-30":   { label:"Serve 30 covers in a single night",
+                   note:"One good Saturday. The room has to be worth sitting in before anything else.",
+                   done: () => bestNight("covers") >= 30,
+                   at: () => bestNight("covers") + "/30 covers" },
+  "standing-55": { label:"Hold a standing of 55 for two weeks",
+                   note:"Not touch it — hold it. A name is made of consecutive good nights.",
+                   hold: 14, holds: () => bestStanding() >= 0.55 },
+  "prime-65":    { label:"Keep prime cost under 65% across a month",
+                   note:"Food and wages together. Over 65% and a restaurant cannot breathe, however busy it looks.",
+                   done: () => { const t = recentTrade(30);
+                                 return t.days >= 30 && t.revenue > 0 && (t.food+t.labor)/t.revenue < 0.65; },
+                   at: () => { const t = recentTrade(30);
+                               return t.days < 30 ? t.days + "/30 trading days"
+                                 : Math.round((t.food+t.labor)/t.revenue*100) + "% (need under 65%)"; } },
+
+  // ---------------------------------------------------------------------------------- two
+  "food-4":      { label:"Hold Food at 4.0 for a month",
+                   note:"What you buy, worked by who you have. The heaviest thing guests judge you on.",
+                   hold: 30, holds: () => { const a = axisStars(14); return !!a && a.food >= 4.0; } },
+  "cash-50k":    { label:"Bank $50,000",
+                   note:"Not revenue — money you still have after everyone else has been paid.",
+                   done: () => G.cash >= 50000,
+                   at: () => money(Math.round(G.cash)) + "/$50,000" },
+  "licence":     { label:"Hold a liquor licence",
+                   note:"The highest-margin thing a restaurant sells, and it needs permission.",
+                   done: () => G.sites.some(s => s.licence) },
+
+  // -------------------------------------------------------------------------------- three
+  "second-site": { label:"Open a second restaurant",
+                   note:"The first one taught you how. This asks whether you learned it or just got used to it.",
+                   done: () => G.sites.length >= 2,
+                   at: () => G.sites.length + "/2 restaurants" },
+  "both-paying": { label:"Have every restaurant trading well for a month",
+                   note:"Two rooms, both earning. Opening one that bleeds is not expansion.",
+                   done: () => G.sites.length >= 2 && sitesTradingWell().every(Boolean),
+                   at: () => sitesTradingWell().filter(Boolean).length + "/" + G.sites.length + " paying their way" },
+  "standing-70": { label:"Hold a standing of 70 for a month",
+                   note:"Well regarded, not merely known.",
+                   hold: 30, holds: () => bestStanding() >= 0.70 },
+
+  // --------------------------------------------------------------------------------- four
+  "standing-85": { label:"Hold a standing of 85 for a month",
+                   note:"The sort of name people travel for.",
+                   hold: 30, holds: () => bestStanding() >= 0.85 },
+  "city-site":   { label:"Open a restaurant in the City Center",
+                   note:"The dearest pitch on the board, and the only one with the trade to repay it.",
+                   done: () => G.sites.some(s => s.site.id === "city-center") },
+  "cash-250k":   { label:"Bank $250,000",
+                   note:"Enough to open again without selling anything.",
+                   done: () => G.cash >= 250000,
+                   at: () => money(Math.round(G.cash)) + "/$250,000" },
+
+  // --------------------------------------------------------------------------------- five
+  "standing-95": { label:"Hold a standing of 95 for a month",
+                   note:"Best on the street is one thing. This is best anybody can remember.",
+                   hold: 30, holds: () => bestStanding() >= 0.95 },
+  "three-sites": { label:"Run three restaurants at once",
+                   note:"A group, not a restaurant with a spare.",
+                   done: () => G.sites.length >= 3,
+                   at: () => G.sites.length + "/3 restaurants" },
+  "all-axes-4":  { label:"Every restaurant scoring 4.0 on all five things",
+                   note:"Food, Service, Speed, Value and Vibes. No weak half anywhere in the company.",
+                   done: () => G.sites.length >= 3 && eachSite(() => {
+                     const a = axisStars(30);
+                     return !!a && Object.keys(a).every(k => a[k] >= 4.0);
+                   }).every(Boolean),
+                   at: () => eachSite(() => {
+                     const a = axisStars(30);
+                     return !!a && Object.keys(a).every(k => a[k] >= 4.0);
+                   }).filter(Boolean).length + "/" + G.sites.length + " restaurants there" }
+};
+
+/* The spine. `unlocks` is the half Aaron's sketch did not have: a star that only MEASURES you is a
+   trophy cabinet, and a star that opens something pulls you forward. */
+const STARS = [
+  { n:1, name:"Find your feet",
+    blurb:"One room, working. Full enough to be worth sitting in, cheap enough to survive.",
+    needs:["covers-30","standing-55","prime-65"],
+    unlocks:"The better suppliers start returning your calls." },
+  { n:2, name:"Run it properly",
+    blurb:"Still one restaurant. Learn to run this one before you own another.",
+    needs:["food-4","cash-50k","licence"],
+    unlocks:"Bigger pitches come onto the market." },
+  { n:3, name:"More than one room",
+    blurb:"Two restaurants, both earning. The first real test of whether you can do it twice.",
+    needs:["second-site","both-paying","standing-70"],
+    unlocks:"Chefs with names of their own will take your call." },
+  { n:4, name:"A name",
+    blurb:"Known beyond your own street, and solvent enough to act on it.",
+    needs:["standing-85","city-site","cash-250k"],
+    unlocks:"The best kitchen equipment made." },
+  { n:5, name:"The best there is",
+    blurb:"Three rooms, nothing weak in any of them.",
+    needs:["standing-95","three-sites","all-axes-4"],
+    unlocks:"Nothing left to unlock. Keep going as long as you like." }
+];
+
+function goalsOf(){ return G.goals || (G.goals = { stars:0, done:{}, held:{}, wonOn:null }); }
+function objectiveDone(id){ return goalsOf().done[id] != null; }
+
+/* Where an objective stands right now, for the panel: done, or how far along. */
+function objectiveState(id){
+  const o = OBJECTIVES[id], g = goalsOf();
+  if(!o) return { label:id, done:false, at:"" };
+  if(objectiveDone(id)) return { label:o.label, note:o.note, done:true, at:"done on day " + g.done[id] };
+  if(o.hold) return { label:o.label, note:o.note, done:false,
+                      at:(g.held[id]||0) + "/" + o.hold + " days running" };
+  return { label:o.label, note:o.note, done:false, at: o.at ? o.at() : "" };
+}
+
+/* ONCE A DAY, AFTER EVERY RESTAURANT HAS TRADED. Latching matters: an objective met on a good
+   Saturday stays met, because a ladder you can slide back down is not a ladder, it is a gauge --
+   and the thing being measured here is whether you ever got there. The HELD ones are the opposite
+   by design, and reset the moment the restaurant stops deserving them. */
+function trackGoals(){
+  const g = goalsOf();
+  for(const id in OBJECTIVES){
+    if(g.done[id] != null) continue;
+    const o = OBJECTIVES[id];
+    if(o.hold){
+      g.held[id] = o.holds() ? (g.held[id]||0) + 1 : 0;
+      if(g.held[id] >= o.hold) g.done[id] = G.day;
+    } else if(o.done()){
+      g.done[id] = G.day;
+    }
+  }
+
+  // Stars are earned IN ORDER, so the ladder reads as a ladder even if a later objective happens to
+  // be met early -- banking $250,000 before you have a licence does not make you a four-star group.
+  while(g.stars < STARS.length){
+    const next = STARS[g.stars];
+    if(!next.needs.every(objectiveDone)) break;
+    g.stars++;
+    say("good", `★${g.stars} — ${next.name}. ${next.unlocks}`);
+    if(g.stars === STARS.length){
+      g.wonOn = G.day;
+      say("good", `Five stars. ${G.name || "The group"} is as good as anybody can remember — ` +
+                  `and nothing stops you carrying on.`);
+    }
+  }
+}
+
+/* What a star has opened up. Read live rather than stored, so it can never disagree with the ladder. */
+function starsEarned(){ return goalsOf().stars; }
+function supplierUnlocked(tier){ return tier <= 3 || starsEarned() >= 1; }
+function siteUnlocked(site){ return site.key <= 3000 || starsEarned() >= 2; }
+
 function advise(){
   const out = [];
   const d = G.recent.length ? G.recent[G.recent.length-1] : null;
@@ -3519,7 +3755,7 @@ function advise(){
   // TRIGGERED ON THE SYMPTOM, NOT THE CAUSE. The first version of this asked only "has it got a
   // station", and within the hour a third cause turned up that it would have said nothing about:
   // a full cold store, which makes the restock order buy zero units and drops the dish off the menu
-  // just as silently. So the test is simply that no plate of it sold in a fortnight of trading, and
+  // just as silently. So the test is simply that no plate of it sold in two weeks of trading, and
   // whyDead() names whichever thing is actually in the way.
   const dead = deadOnTheCard(daypartAt(G.windows[0] ? G.windows[0].from : 19));
   if(dead.length){
@@ -3544,7 +3780,7 @@ function advise(){
     out.push({ rank: faulty ? 1 : 3, id:"deaddish",
       head: faulty
         ? `The ${d0.name} is on the card and cannot be sold.`
-        : `Nobody has ordered the ${d0.name} in a fortnight.`,
+        : `Nobody has ordered the ${d0.name} in two weeks.`,
       body: `Not one has gone out in ${DEAD_DISH_DAYS} days of trading, and ${why.say}. ` +
         (faulty
           ? `It is priced, it appears on the card, and the guest is never offered it at all — so it ` +
@@ -4099,7 +4335,7 @@ function advise(){
   //
   // The cause: G.ledger.food is CASH OUT THE DOOR ON DELIVERIES. Food leaves the account when it is
   // delivered, which is right for a bank balance and wrong for a ratio -- on day five it is almost
-  // entirely the opening pantry, a fortnight of stock measured against five days of takings. Food
+  // entirely the opening pantry, two weeks of stock measured against five days of takings. Food
   // cost percentage means the cost of what you actually SERVED, which is what d.food has recorded
   // per plate all along.
   //
@@ -4728,6 +4964,10 @@ function advance(days, stopOnInterrupt){
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
 
+    // AFTER every restaurant has traded and the month has been billed, so an objective about the
+    // whole company is asked of a company whose day has actually finished.
+    trackGoals();
+
     if(interrupted){
       G.active = interrupted.at;
       stoppedOn = i + 1;
@@ -4926,6 +5166,32 @@ function ratingFor(r){
                              : "made with cheaper ingredients than it could be";
 
   return { food, speed, service, value, room, stars:overall*5, weakest, verdict };
+}
+
+function paintLadder(){
+  const box = $("#ladder");
+  if(!box) return;
+  const g = goalsOf(), earned = g.stars;
+  const stars = STARS.map((_, i) => i < earned ? "★" : "<i>★</i>").join("");
+  const tier = earned < STARS.length ? STARS[earned] : null;
+
+  if(!tier){
+    box.innerHTML = `<div class="stars">${stars}</div>` +
+      `<div class="won">Five stars, on day ${g.wonOn}. There is nothing left to prove and no reason ` +
+      `to stop — keep building if you want to.</div>`;
+    return;
+  }
+
+  box.innerHTML = `<div class="stars">${stars}</div>` +
+    `<div class="tier">★${tier.n} — ${tier.name}</div>` +
+    `<div class="blurb">${tier.blurb}</div>` +
+    `<ul>` + tier.needs.map(id => {
+      const o = objectiveState(id);
+      return `<li class="${o.done ? "on" : ""}" title="${(o.note||"").replace(/"/g,"&quot;")}">` +
+             `<span class="tick">${o.done ? "✓" : "○"}</span>` +
+             `<span>${o.label}${o.at ? `<span class="at">${o.at}</span>` : ""}</span></li>`;
+    }).join("") + `</ul>` +
+    `<div class="unlocks">${tier.unlocks}</div>`;
 }
 
 function paintScorecard(){
@@ -5156,7 +5422,7 @@ function render(){
   // NOT WORTH QUOTING IN THE FIRST WEEK. Food is paid on DELIVERY, so the opening stock order
   // lands entirely on day one against a single night's takings — Aaron's first screen read
   // "Prime cost 346%", which is arithmetically true and completely meaningless. It settles as
-  // trading catches up (346% -> 93% -> 75% over a fortnight). Same shape as the day-one runway
+  // trading catches up (346% -> 93% -> 75% over two weeks). Same shape as the day-one runway
   // alarm: a ratio measured over too short a window is not a fact, it is an artefact.
   const rev = G.ledger.revenue;
   const settled = G.day >= 7 && rev > 0;
@@ -5167,6 +5433,7 @@ function render(){
 
   $("#standing").textContent = Math.round(G.rep.standing*100)+"/100";
   paintScorecard();
+  paintLadder();
   $("#repbar").style.width = (G.rep.standing*100)+"%";
   G.rep.ceiling = repCeiling();
   $("#repcap").style.left = "calc("+(G.rep.ceiling*100)+"% - 1px)";
@@ -5338,7 +5605,7 @@ function fullTranscript(){
   // under each. Read literally that says the chargrill was worth +21 covers and so was the
   // basil, which is worse than saying nothing: it is fifteen confident wrong attributions.
   //
-  // A fortnight either side cannot separate two changes made the same afternoon, and
+  // Two weeks either side cannot separate two changes made the same afternoon, and
   // pretending otherwise is the whole problem. So the day is the unit, everything done that
   // day is listed together, and the numbers are stated once as what the DAY did.
   const byDay = {};
@@ -5356,7 +5623,7 @@ function fullTranscript(){
     L.push(`d${String(m.day).padStart(4,"0")}  ${what.length === 1 ? what[0] : what.length + " changes made this day:"}`);
     if(what.length > 1) what.forEach(x => L.push(`          - ${x}`));
     if(what.length > 1)
-      L.push(`        (these cannot be told apart — a fortnight either side measures the DAY, not any one of them)`);
+      L.push(`        (these cannot be told apart — two weeks either side measures the DAY, not any one of them)`);
     L.push(`        covers ${before.covers.toFixed(1)} -> ${after.covers.toFixed(1)} (${d2(before.covers,after.covers)})` +
            `   profit ${Math.round(before.profit)} -> ${Math.round(after.profit)} (${d2(before.profit,after.profit,0)})`);
     L.push(`        satisfaction ${before.sat.toFixed(3)} -> ${after.sat.toFixed(3)} (${d2(before.sat,after.sat,3)})` +
