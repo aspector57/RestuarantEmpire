@@ -577,7 +577,7 @@ body::before{
         <button class="btn" data-speed="0">Pause</button>
         <button class="btn" data-speed="1">1&times;</button>
         <button class="btn" data-speed="2">2&times;</button>
-        <button class="btn" data-speed="4">4&times;</button>
+        <button class="btn" data-speed="3">3&times;</button>
       </div>
       <button class="btn wide" id="closeBtn" hidden>Skip to close</button>
     </div>
@@ -1091,7 +1091,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, lookedFull: null, chefIsYou: true,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, pulledTonight: [], lookedFull: null, chefIsYou: true,
     rep: { standing: REP.neutral, meals: 0, word: 0, ceiling: 1 },
     recent: [], applicants: [],
     today: { covers:0, revenue:0, food:0, labor:0, walkouts:0, balkedWait:0, balkedPrice:0, noTable:0, lostMenu:0 },
@@ -1127,7 +1127,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","lookedFull","chefIsYou"
+  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","pulledTonight","lookedFull","chefIsYou"
 ];
 
 function bindActiveSite(G){
@@ -2293,6 +2293,11 @@ function isOpenAt(h){
 function menuFor(dp){
   return RECIPES.filter(r =>
     G.onMenu.has(r.id) && r.cat !== "drink" &&
+    // 86'd FOR TONIGHT ONLY. The one decision a chef actually makes mid-service: this is nearly
+    // gone, or it is drowning the pass, so it comes off the board until tomorrow. Filtered here
+    // because menuFor is the single gate every order passes through, and cleared by finishService
+    // so it can never leak into another night.
+    !(G.pulledTonight || []).includes(r.id) &&
     (r.dayparts.length===0 || r.dayparts.includes(dp)) &&
     stationUnits(r.station) > 0 &&
     canCook(r));
@@ -3289,6 +3294,7 @@ function finishService(S){
     if(line.length > 90) line.shift();
   }
   G.soldToday = {};
+  G.pulledTonight = [];      // tomorrow the full card is back on
   return d;
 }
 
@@ -5098,14 +5104,14 @@ function render(){
         } else {
           a.fn();
         }
-        G.interrupt = null; render();
+        G.interrupt = null; render(); resumeAfterPop();
       };
       acts.appendChild(b);
     });
     const dismiss = document.createElement("button");
     dismiss.className = "btn";
     dismiss.textContent = i.acts.length ? "Leave it for now" : "Carry on";
-    dismiss.onclick = ()=>{ G.interrupt = null; render(); };
+    dismiss.onclick = ()=>{ G.interrupt = null; render(); resumeAfterPop(); };
     acts.appendChild(dismiss);
     slot.appendChild(el);
   }
@@ -6829,6 +6835,8 @@ function openTheDoors(){
     feed: []
   };
   LIVE.S.m = span.from;                       // straight to opening; nothing happens before it
+  LIVE.startM = span.from;
+  LIVE.fired = {};                            // each kind of pop at most once a night
   $("#doorsBtn").hidden = true;
   $("#livespeeds").hidden = false;
   $("#closeBtn").hidden = false;
@@ -6846,6 +6854,141 @@ function setLiveSpeed(n){
   if(n > 0) requestAnimationFrame(liveTick);
 }
 
+/* ==========================================================================================
+ * SOMETHING NEEDS YOU, MID-SERVICE.
+ *
+ * Aaron: "you'll probably sim through it at like 3x speed but I'm thinking there could be screen
+ * pops, not like every night but some nights where you need to make a decision."
+ *
+ * RAISED OFF REAL STATE, NEVER A DICE ROLL. A random pop is noise, and worse, it is noise the
+ * player learns to click through. You only nearly run out of fish on the nights you nearly run out
+ * of fish, which is what makes these occasional WITHOUT needing a frequency knob — the same reason
+ * the advisor reads the books instead of a schedule.
+ *
+ * Each kind fires at most once a night. Being told twice about a thing you have already decided
+ * about is the M1(b) nagging failure, and it trains people to stop reading.
+ *
+ * Both of these resolve to the same move -- take it off the board for tonight -- which is
+ * deliberate. One real mid-service verb, arrived at from two directions, beats four shallow ones.
+ * ========================================================================================== */
+const SERVICE_POPS = {
+  // JUDGED AGAINST TONIGHT'S OWN RATE, not an absolute count. "Fewer than six portions left" cannot
+  // know whether six is plenty or nothing -- it depends entirely on how fast the dish is going and
+  // how much night is left. The first version used a flat six and never fired on a restaurant that
+  // opened with barely any stock, because six portions of a dish selling one an hour IS enough.
+  minSoldToJudge: 3,        // below this there is no rate to extrapolate from, only noise
+  minMinutesToJudge: 45,    // and nothing to extrapolate it over
+  serviceLeftToCare: 0.30,  // past this point in the night, 86ing it saves nobody anything
+
+  // MEASURED IN PEOPLE LEAVING, not in backlog minutes. Two earlier attempts at this were both
+  // wrong, and measuring the real distribution is what showed why: on a 16-seat restaurant the pass
+  // is IDLE most of the night -- median backlog zero, 75th percentile zero -- and what look like
+  // queues are party-sized bursts. Worse, the fast kitchen backed up harder than the slow one (a
+  // 14-minute run against none at all), because two quick ovens shovel more work into a single
+  // garde-manger. Any threshold on backlog minutes fires on the healthy restaurant and stays silent
+  // on the struggling one.
+  //
+  // What actually costs money is people giving up: reading the quoted wait and walking off, or
+  // sitting down and leaving before the food lands. That is the symptom worth stopping a service
+  // for, it is denominated in lost covers rather than in an internal metric, and it cannot be
+  // confused with a kitchen that is merely busy.
+  gaveUpToCare: 6
+};
+
+function platesLeftOf(r){
+  let worst = Infinity;
+  for(const k in r.ing){
+    const need = r.ing[k];
+    if(need > 0) worst = Math.min(worst, Math.floor(stockOf(k) / need));
+  }
+  return worst === Infinity ? 0 : worst;
+}
+
+function checkServicePops(S){
+  const span = LIVE.endM - (S.d.openedAt != null ? S.d.openedAt : LIVE.startM);
+  const left = span > 0 ? (LIVE.endM - S.m) / span : 0;
+  const onNow = menuFor(daypartAt(Math.floor(S.m/60)));
+
+  // 1. RUNNING DRY. Named rather than discovered: without this the dish simply stops being
+  //    orderable mid-service and the player reads a quieter night with no reason attached.
+  const elapsed = S.m - LIVE.startM;
+  if(!LIVE.fired.dryingup && left > SERVICE_POPS.serviceLeftToCare && elapsed >= SERVICE_POPS.minMinutesToJudge){
+    for(const r of onNow){
+      const soldTonight = G.soldToday[r.id] || 0;
+      if(soldTonight < SERVICE_POPS.minSoldToJudge) continue;      // no rate yet, so no opinion
+      const plates = platesLeftOf(r);
+      // The only question worth asking: at the rate it is going, will it see the night out?
+      const willWant = Math.ceil((soldTonight / elapsed) * (LIVE.endM - S.m));
+      if(plates >= willWant) continue;
+      LIVE.fired.dryingup = true;
+      return {
+        kind: "dryingup",
+        title: `The ${r.name} will not see the night out.`,
+        body: `About ${plates} portion${plates === 1 ? "" : "s"} left, and at tonight's rate you will be ` +
+              `asked for roughly ${willWant} more before close. Keep selling it and the people who order ` +
+              `it late get told no at the table, which is a worse evening than never being offered it.`,
+        why: `${soldTonight} sold in the first ${elapsed} minutes — about ${(soldTonight/elapsed*60).toFixed(1)} an hour.`,
+        acts: [
+          { label: `Take the ${r.name} off for tonight`,
+            fn: ()=>{ G.pulledTonight = (G.pulledTonight||[]).concat([r.id]);
+                      pushFeed(`${r.name} is 86'd.`); } },
+          { label: "Keep selling it until it goes",
+            fn: ()=>{ pushFeed(`Still selling the ${r.name}.`); } }
+        ]
+      };
+    }
+  }
+
+  // 2. THE PASS DROWNING. Read off the same board the kitchen deals onto, so it cannot disagree
+  //    with what is actually happening: how far ahead the busiest station is already committed.
+  let worstStation = null, ahead = 0;
+  for(const st in S.freeAt){
+    if(STORAGE_STATIONS_JS[st]) continue;
+    // The slot that frees up SOONEST is the real wait, because that is the one the next ticket goes
+    // on. Taking the latest slot measured the unluckiest pan rather than the queue.
+    let soonest = Infinity;
+    for(const t of S.freeAt[st]) soonest = Math.min(soonest, t);
+    if(soonest - S.m > ahead){ ahead = soonest - S.m; worstStation = st; }
+  }
+  const gaveUp = S.d.balkedWait + S.d.walkouts;
+  if(!LIVE.fired.drowning && left > SERVICE_POPS.serviceLeftToCare &&
+     gaveUp >= SERVICE_POPS.gaveUpToCare && worstStation){
+    {
+      // The dish to lose is the one eating the most pass time: slowest, among what is selling.
+      const onThat = onNow.filter(r => r.station === worstStation);
+      const hog = onThat.slice().sort((a,b) => soloCookTime(b) - soloCookTime(a))[0];
+      LIVE.fired.drowning = true;
+      return {
+        kind: "drowning",
+        title: `${gaveUp} tables have given up on the wait tonight.`,
+        body: `${S.d.balkedWait} read the wait at the door and went elsewhere, and ${S.d.walkouts} sat down ` +
+              `and left before the food came — with ${Math.round(left*100)}% of the service still to go. ` +
+              `The ${worstStation} is the tightest thing in the kitchen right now. Shortening the board is ` +
+              `the only thing that speeds a pass up tonight; hiring and buying are tomorrow's answers.`,
+        why: hog ? `The ${hog.name} takes ${soloCookTime(hog)} minutes a plate, the longest on the ${worstStation}.` : "",
+        acts: hog ? [
+          { label: `Pull the ${hog.name} for tonight`,
+            fn: ()=>{ G.pulledTonight = (G.pulledTonight||[]).concat([hog.id]);
+                      pushFeed(`${hog.name} is off — the pass needs the room.`); } },
+          { label: "Push through it",
+            fn: ()=>{ pushFeed(`Pushing through.`); } }
+        ] : []
+      };
+    }
+  }
+
+  return null;
+}
+
+/* Paused BY an interrupt, so it knows to start again afterwards. A service that silently stayed
+   frozen after a decision would read as the game having hung. */
+function resumeAfterPop(){
+  if(!LIVE || LIVE.resumeTo == null) return;
+  const back = LIVE.resumeTo;
+  LIVE.resumeTo = null;
+  setLiveSpeed(back);
+}
+
 function liveTick(now){
   if(!LIVE || LIVE.speed <= 0) return;
   const dt = Math.min(1000, now - LIVE.last);   // a backgrounded tab must not dump an hour at once
@@ -6859,6 +7002,18 @@ function liveTick(now){
     runMinutes(LIVE.S, LIVE.S.m, to);
     readFeed();
     paintLive();
+
+    // Checked after the minutes, so the pop describes the kitchen as it is RIGHT NOW rather than as
+    // it was before the tick ran. Pauses rather than merely overlaying: a decision taken while the
+    // clock carries on is a decision about a night that has already moved past it.
+    const pop = checkServicePops(LIVE.S);
+    if(pop){
+      LIVE.resumeTo = LIVE.speed || 1;
+      setLiveSpeed(0);
+      G.interrupt = pop;
+      render();
+      return;
+    }
   }
   if(LIVE.S.m >= LIVE.endM){ closeTheDoors(); return; }
   requestAnimationFrame(liveTick);
