@@ -53,8 +53,13 @@ namespace RestaurantEmpire.Core.Model
         {
             get
             {
+                // Speed stands in for the floor here, exactly as it did before the service weight
+                // was split out of it, so a dish rating keeps summing to a whole verdict. A dish is
+                // not the place to judge the dining room anyway: how stretched the floor is belongs
+                // to the night, not to the recipe.
                 return (Ingredients * SatisfactionModel.FoodQualityWeight)
                      + (Speed * SatisfactionModel.ServiceSpeedWeight)
+                     + (Speed * SatisfactionModel.FloorServiceWeight)
                      + (Value * SatisfactionModel.ValueWeight)
                      + (Room * SatisfactionModel.AmbianceWeight);
             }
@@ -75,7 +80,7 @@ namespace RestaurantEmpire.Core.Model
                 var worst = "ingredients";
                 var loss = (1m - Ingredients) * SatisfactionModel.FoodQualityWeight;
 
-                var speedLoss = (1m - Speed) * SatisfactionModel.ServiceSpeedWeight;
+                var speedLoss = (1m - Speed) * (SatisfactionModel.ServiceSpeedWeight + SatisfactionModel.FloorServiceWeight);
                 if (speedLoss > loss) { worst = "speed"; loss = speedLoss; }
 
                 var valueLoss = (1m - Value) * SatisfactionModel.ValueWeight;

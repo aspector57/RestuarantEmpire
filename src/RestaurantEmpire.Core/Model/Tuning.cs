@@ -30,7 +30,23 @@ namespace RestaurantEmpire.Core.Model
     {
         // ---- What a guest weighs when they judge a meal. Sums to 1.0. ----
         public const decimal FoodQualityWeight = 0.42m;
-        public const decimal ServiceSpeedWeight = 0.33m;
+        // SPLIT, because being looked after is not the same as the food arriving quickly.
+        //
+        // Aaron: "the restaurant is maybe kinda ranked on a few things, like Vibes, Service, Food".
+        // Four of the five already drove everything — Vibes is the ambiance weight, and Value was
+        // doing more work than he realised — but SERVICE had nowhere to land. The floor lived in
+        // staff-skill multipliers and one morale grumble, so "slow" could only ever mean "the kitchen
+        // is slow" and never "nobody came near our table". Two different problems, two different
+        // bills: one sends you to buy an oven, the other to hire.
+        //
+        // Taken OUT of the speed weight, 0.33 -> 0.22 + 0.11, rather than added on top. Part of what
+        // guests called slow was always the floor, so this splits an existing number instead of
+        // inflating the total and silently rebalancing everything else against the room.
+        //
+        // Drinks deliberately stays out: grade it and you invent a loophole where selling no drinks
+        // means being marked down on nothing.
+        public const decimal ServiceSpeedWeight = 0.22m;
+        public const decimal FloorServiceWeight = 0.11m;
         public const decimal ValueWeight = 0.17m;
         public const decimal AmbianceWeight = 0.08m;
 

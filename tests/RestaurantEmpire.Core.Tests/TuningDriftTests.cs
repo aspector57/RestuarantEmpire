@@ -472,7 +472,10 @@ namespace RestaurantEmpire.Core.Tests
         [Fact]
         public void TheSatisfactionWeightsAreShares()
         {
-            var total = Tuning.FoodQualityWeight + Tuning.ServiceSpeedWeight
+            // FIVE now, not four: being looked after was split out of speed. The sum is the whole
+            // point of this test — the split took 0.11 OUT of the speed weight rather than adding it
+            // on top, precisely so this still comes to one and nothing else got quietly rebalanced.
+            var total = Tuning.FoodQualityWeight + Tuning.ServiceSpeedWeight + Tuning.FloorServiceWeight
                       + Tuning.ValueWeight + Tuning.AmbianceWeight;
             Assert.Equal(1.0m, total);
 
@@ -480,15 +483,16 @@ namespace RestaurantEmpire.Core.Tests
             if (path == null) return;
 
             var match = Regex.Match(File.ReadAllText(path),
-                @"const\s+W\s*=\s*\{\s*food:\s*([0-9.]+),\s*speed:\s*([0-9.]+),\s*value:\s*([0-9.]+),\s*room:\s*([0-9.]+)");
+                @"const\s+W\s*=\s*\{\s*food:\s*([0-9.]+),\s*speed:\s*([0-9.]+),\s*service:\s*([0-9.]+),\s*value:\s*([0-9.]+),\s*room:\s*([0-9.]+)");
             Assert.True(match.Success, "could not find the weight table in the browser build");
 
             var js = new[]
             {
                 (match.Groups[1].Value, Tuning.FoodQualityWeight, "food"),
                 (match.Groups[2].Value, Tuning.ServiceSpeedWeight, "speed"),
-                (match.Groups[3].Value, Tuning.ValueWeight, "value"),
-                (match.Groups[4].Value, Tuning.AmbianceWeight, "room"),
+                (match.Groups[3].Value, Tuning.FloorServiceWeight, "service"),
+                (match.Groups[4].Value, Tuning.ValueWeight, "value"),
+                (match.Groups[5].Value, Tuning.AmbianceWeight, "room"),
             };
 
             foreach (var (text, expected, name) in js)

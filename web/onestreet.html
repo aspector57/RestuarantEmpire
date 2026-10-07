@@ -248,6 +248,21 @@ button{font:inherit; color:inherit; cursor:pointer}
 .tag.star{color:var(--good); border-color:var(--good)}
 .tag.puzzle{color:var(--warn); border-color:var(--warn)}
 .tag.dog{color:var(--bad); border-color:var(--bad)}
+/* The five things a restaurant is judged on. Laid out so the eye can rank them without reading:
+   a label, a bar, a number. The worst one is marked, by DRAG rather than by raw score -- a weak
+   room costs a fraction of weak food, and ranking on the score alone would send the player off to
+   fix the cheapest thing on the card. */
+.scorecard{display:flex; flex-direction:column; gap:5px; margin-top:10px;
+  padding-top:9px; border-top:1px solid var(--line)}
+.scorecard .ax{display:grid; grid-template-columns:62px 1fr 30px; align-items:center; gap:7px}
+.scorecard .lab{font-size:11.5px; color:var(--muted); letter-spacing:.02em}
+.scorecard .trk{height:5px; border-radius:3px; background:color-mix(in oklab, var(--line) 70%, transparent); overflow:hidden}
+.scorecard .trk i{display:block; height:100%; background:var(--cool); border-radius:3px}
+.scorecard .num{font-size:11.5px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted)}
+.scorecard .ax.worst .lab{color:var(--bad)}
+.scorecard .ax.worst .trk i{background:var(--bad)}
+.scorecard .ax.worst .num{color:var(--bad)}
+.scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}
 /* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells
    at all, and the old card gave it the same quiet grey tag as a dish that was working. */
 .tag.nostation{color:var(--bad); border-color:var(--bad); background:color-mix(in oklab, var(--bad) 12%, transparent)}
@@ -503,6 +518,11 @@ body::before{
       <div class="row"><span class="k" data-gloss="brigade">Kitchen</span><span class="v" id="brigade">—</span></div>
       <div class="row"><span class="k" data-gloss="menufit">Card suits the street</span><span class="v" id="menufit">—</span></div>
       <div class="row"><span class="k" data-gloss="seats">Seats</span><span class="v" id="seatstat">—</span></div>
+      <!-- WHAT GUESTS ARE SCORING IT ON. Every one of these numbers already drove the simulation
+           and every one was thrown away each night, blended into the single Standing figure above.
+           That is how a restaurant can be told "the food took too long" for six hundred days
+           without ever being shown that Speed was its worst axis and Food was fine. -->
+      <div class="scorecard" id="scorecard"></div>
     </div>
 
     <div class="controls">
@@ -566,7 +586,18 @@ body::before{
    it is noted. The C# core remains the source of truth.
    ========================================================================= */
 
-const W = { food:0.42, speed:0.33, value:0.17, room:0.08 };  // SatisfactionModel weights
+/* FIVE THINGS A RESTAURANT IS JUDGED ON, and until now the floor was not one of them.
+   Aaron: "the restaurant is maybe kinda ranked on a few things, like Vibes, Service, Food,
+   Drinks". Four of those already drove the whole simulation -- Vibes is `room`, Food is `food`,
+   and `value` was doing more work than he realised -- but SERVICE had nowhere to land. Being
+   looked after was buried inside staff skill multipliers and one morale grumble, so "slow" meant
+   only "the kitchen is slow" and never "nobody came near our table". Two different bills.
+   The weight comes out of `speed`, 0.33 -> 0.22 + 0.11, rather than being added on top. Part of
+   what guests were calling slow was always the floor, so this splits an existing number instead
+   of inflating the total and silently rebalancing everything else against the room.
+   Drinks deliberately stays OUT. Make it a grade and you invent a loophole -- sell no drinks, get
+   marked down on nothing -- so it stays a business decision rather than a judgement. */
+const W = { food:0.42, speed:0.22, service:0.11, value:0.17, room:0.08 };  // SatisfactionModel weights
 const WALK_AWAY = 0.40;              // SatisfactionModel.WalkAwayValueThreshold
 
 // A CHANCE rather than a wall. A hard threshold can only produce a cliff -- everybody
@@ -1530,6 +1561,65 @@ function scoreSpeed(wait, patience){
   const win = patience - comfy;
   return win<=0 ? 0 : clamp01(1 - (wait-comfy)/win);
 }
+/* WHAT THE RESTAURANT IS SCORING, on the five things guests actually judge.
+ *
+ * Aaron asked for this directly -- "the restaurant is maybe kinda ranked on a few things" -- and the
+ * numbers already existed; they were simply thrown away every night, blended into one satisfaction
+ * figure. So he could read six hundred days of "the food took too long" without ever being shown
+ * that Speed was his worst axis by a distance, and that Food and Value were fine.
+ *
+ * Weighted by covers, not by day: a 2-cover Tuesday is not evidence against a 48-cover Friday, and
+ * averaging the daily averages would quietly make it so.
+ */
+const AXES = [
+  ["food",    "Food",    "The cooking and what it is made of."],
+  ["service", "Service", "Being looked after: who is on the floor, and whether they are run off their feet."],
+  ["speed",   "Speed",   "How long the plate takes to reach the table."],
+  ["value",   "Value",   "Whether it felt worth the money."],
+  ["room",    "Vibes",   "The room: comfort, and whether it feels alive or deserted."]
+];
+function scorecard(days){
+  const rows = G.metrics.slice(-(days || 30)).filter(x => x.axes && x.covers > 0);
+  if(!rows.length) return null;
+  const out = {}; let covers = 0;
+  for(const [key] of AXES) out[key] = 0;
+  for(const r of rows){
+    covers += r.covers;
+    for(const [key] of AXES) out[key] += r.axes[key] * r.covers;
+  }
+  if(covers <= 0) return null;
+  const scored = AXES.map(([key, label, blurb]) => ({
+    key, label, blurb, score: out[key]/covers, stars: (out[key]/covers)*5,
+    weight: W[key], drag: (1 - out[key]/covers) * W[key]
+  }));
+  // Worst FIRST BY DRAG, not by raw score. A 0.5 on the room costs a fraction of a 0.7 on the food,
+  // and ranking by score alone would send the player to fix the cheapest thing on the card.
+  const byDrag = scored.slice().sort((a,b) => b.drag - a.drag);
+  return { axes:scored, worst:byDrag[0], covers:Math.round(covers), days:rows.length };
+}
+
+/* HOW WELL YOU WERE LOOKED AFTER — the floor's own score, separate from the kitchen's.
+ *
+ * Two things, and they are the two levers a player actually has. WHO is on the floor: skill, already
+ * carrying morale through avgSkill, so an underpaid dining room serves worse and does not need a
+ * second mechanism to say so. And HOW STRETCHED they are: one good server across a packed room is
+ * worse service than the same server across a quiet one, which is the thing that makes a second hire
+ * a service decision and not merely a capacity one.
+ *
+ * `load` is covers in the room against what the floor can properly hold. At or under capacity it
+ * costs nothing; past it, attention thins out. servableSeats() already encodes how many covers a
+ * brigade can work, so being over it means exactly "more tables than these hands can keep up with".
+ */
+const SERVICE = { stretchFrom:1.0, stretchTo:1.8, stretchCost:0.45, noFloor:0.10 };
+function serviceScore(inRoom){
+  if(!G.servers.length) return SERVICE.noFloor;   // nobody at all: not zero, you are still fed
+  const hands = avgSkill(G.servers);              // morale is already inside this
+  const can = Math.max(1, servableSeats());
+  const load = inRoom / can;
+  const over = clamp01((load - SERVICE.stretchFrom) / (SERVICE.stretchTo - SERVICE.stretchFrom));
+  return clamp01(hands * (1 - over*SERVICE.stretchCost));
+}
+
 /* THE WAIT AT WHICH A CROWD STARTS TO MIND — derived from the two constants scoreSpeed already
    uses rather than guessed at, so the advice and the judgement can never drift apart. They are
    relaxed up to COMFY_WAIT of their patience, then slide to zero at the point they walk out;
@@ -1592,7 +1682,9 @@ const CLAIMS = {
   speed:       { label:"How fast we are",   judges:"speed",
                  blurb:"In and out at lunch. Safe if the pass can genuinely keep up." },
   room:        { label:"The room itself",   judges:"room",
-                 blurb:"The setting, the fit-out, the evening. Safe if you have spent on it." }
+                 blurb:"The setting, the fit-out, the evening. Safe if you have spent on it." },
+  service:     { label:"How we look after you", judges:"service",
+                 blurb:"Attentive, unhurried, properly waited on. Safe if the floor is good and not run off its feet." }
 };
 
 /* Each channel costs differently, reaches differently, and brings a DIFFERENT CROWD. A
@@ -1789,6 +1881,13 @@ function complaintsFrom(ctx){
   const add = (code, text, score) => out.push({ code, text, severity: severityOf(score) });
 
   if(ctx.speed < GRUMBLE) add("wait", "the food took too long", ctx.speed);
+  // SAID SEPARATELY FROM THE KITCHEN, because they are two different bills. "The food took too long"
+  // sent a player to buy an oven; "nobody came near our table" sends them to hire. Collapsing both
+  // into speed is what let Aaron run six hundred days being told his kitchen was slow.
+  if(ctx.service != null && ctx.service < GRUMBLE)
+    add("floor", G.servers.length
+          ? "nobody came near our table for ages"
+          : "there was nobody working the floor at all", ctx.service);
   if(ctx.value < GRUMBLE) add("price", "dear for what it was", ctx.value);
   if(ctx.room  < GRUMBLE){
     // A tired room and an empty one are different complaints with different fixes -- one is
@@ -2958,11 +3057,23 @@ function runDay(){
       const feel = roomFeel(occupancy);
       const cRoom  = judgedAgainstClaim("room",  clamp01(comfortOf() * feel));
 
-      const s = cFood*W.food + cSpeed*W.speed + cValue*W.value + cRoom*W.room;
-      logComplaints(d, { food:cFood, speed:cSpeed, value:cValue, room:cRoom,
+      // The floor, judged on how stretched it was WHILE THIS PARTY SAT THERE. Unlike the room, this
+      // one genuinely is a now question: a server spread across a full house at nine o'clock is not
+      // the same server who had four tables at six, and the guest feels the difference at the table.
+      const cService = judgedAgainstClaim("service", serviceScore(seatsBusy.length));
+
+      const s = cFood*W.food + cSpeed*W.speed + cService*W.service + cValue*W.value + cRoom*W.room;
+      logComplaints(d, { food:cFood, speed:cSpeed, service:cService, value:cValue, room:cRoom,
                          dish:pick, wait:wait, fresh:recipeFreshness(pick),
                          occupancy: occupancy,
                          floorMorale: avgMorale(G.servers) });
+      // THE FIVE AXES, KEPT. Only the blended total survived the night, which is why Aaron could read
+      // six hundred days of "the food took too long" without ever seeing that his Speed sat at 0.55.
+      // A number you cannot see is a number you cannot act on.
+      const ax = d.axes || (d.axes = { food:0, speed:0, service:0, value:0, room:0 });
+      ax.food += cFood; ax.speed += cSpeed; ax.service += cService;
+      ax.value += cValue; ax.room += cRoom;
+
       sat += s;
       // Kept at DAY level too. Satisfaction is the leading indicator — it moves the night a
       // decision lands, while standing takes weeks to follow it — and it was computed every
@@ -3057,6 +3168,17 @@ function runDay(){
     // and never survived the night -- which read as "nobody had a bad word" no matter how
     // badly the restaurant was run.
     complaints: d.complaints || null, tables: d.tables || null,
+    // Averaged per cover here rather than at read time, because the row is all that survives and a
+    // sum without its divisor is not a score. Named explicitly, like everything else on this row --
+    // anything left out is silently dropped, which is how complaints, tables and lookedFull each
+    // went missing in turn.
+    axes: d.axes && d.covers
+      ? { food:   +(d.axes.food/d.covers).toFixed(3),
+          speed:  +(d.axes.speed/d.covers).toFixed(3),
+          service:+(d.axes.service/d.covers).toFixed(3),
+          value:  +(d.axes.value/d.covers).toFixed(3),
+          room:   +(d.axes.room/d.covers).toFixed(3) }
+      : null,
     moraleKitchen: +avgMorale(G.cooks).toFixed(3), moraleFloor: +avgMorale(G.servers).toFixed(3),
     lookedFull: d.lookedFull || 0
   });
@@ -4554,9 +4676,13 @@ function ratingFor(r){
   const speed = scoreSpeed(wait, 30);
   const value = scoreValue(markup(r), 1, q, G.rep.standing);
   const room = comfortOf();
-  const overall = food*W.food + speed*W.speed + value*W.value + room*W.room;
+  // The floor is not a property of the dish, but it is part of what the plate scores — asked at a
+  // typical full-ish room rather than right now, since this panel is read between services.
+  const service = serviceScore(servableSeats());
+  const overall = food*W.food + speed*W.speed + service*W.service + value*W.value + room*W.room;
 
   const losses = [["ingredients",(1-food)*W.food],["speed",(1-speed)*W.speed],
+                  ["service",(1-service)*W.service],
                   ["value",(1-value)*W.value],["room",(1-room)*W.room]];
   losses.sort((a,b)=>b[1]-a[1]);
   const weakest = losses[0][0];
@@ -4565,12 +4691,33 @@ function ratingFor(r){
   if(value < WALK_AWAY) verdict = "costs more than it looks worth";
   else if(Math.round(overall*5*10)/10 >= 4) verdict = "people are happy with this";
   else if(weakest==="speed") verdict = "takes too long to reach the table";
+  else if(weakest==="service") verdict = "the floor cannot keep up with the room";
   else if(weakest==="value") verdict = "costs more than it looks worth";
   else if(weakest==="room") verdict = "the room lets it down";
   else verdict = value < 0.5 ? "budget ingredients at a price that implies better"
                              : "made with cheaper ingredients than it could be";
 
-  return { food, speed, value, room, stars:overall*5, weakest, verdict };
+  return { food, speed, service, value, room, stars:overall*5, weakest, verdict };
+}
+
+function paintScorecard(){
+  const box = $("#scorecard");
+  if(!box) return;
+  const card = scorecard(30);
+  if(!card){
+    // Before there is any trading there is nothing to score, and inventing a number would be worse
+    // than an empty panel -- a new restaurant is not a bad one.
+    box.innerHTML = `<div class="why">Nothing scored yet — this fills in once you have served some covers.</div>`;
+    return;
+  }
+  box.innerHTML = card.axes.map(a => {
+    const worst = a.key === card.worst.key ? " worst" : "";
+    return `<div class="ax${worst}" title="${a.blurb} Weighs ${Math.round(a.weight*100)}% of the verdict.">` +
+      `<span class="lab">${a.label}</span>` +
+      `<span class="trk"><i style="width:${Math.round(a.score*100)}%"></i></span>` +
+      `<span class="num">${a.stars.toFixed(1)}</span></div>`;
+  }).join("") +
+  `<div class="why">Worst for you: <b>${card.worst.label}</b> — ${card.worst.blurb}</div>`;
 }
 
 function renderAdvisor(){
@@ -4791,6 +4938,7 @@ function render(){
   $("#prime").className = "v " + (!settled?"":prime<0.55?"good":prime<0.65?"":prime<0.70?"warn":"bad");
 
   $("#standing").textContent = Math.round(G.rep.standing*100)+"/100";
+  paintScorecard();
   $("#repbar").style.width = (G.rep.standing*100)+"%";
   G.rep.ceiling = repCeiling();
   $("#repcap").style.left = "calc("+(G.rep.ceiling*100)+"% - 1px)";
@@ -4898,6 +5046,16 @@ function fullTranscript(){
     const r = RECIPES.filter(x=>x.id===id)[0];
     return r ? `${r.name} $${G.prices[id].toFixed(2)} (${(G.prices[id]/r.base).toFixed(2)}x)` : id;
   }).join("; "));
+
+  const card = scorecard(30);
+  if(card){
+    rule("WHAT GUESTS ARE SCORING IT ON (last " + card.days + " trading days, " + card.covers + " covers)");
+    for(const a of card.axes)
+      L.push(`${(a.label + "        ").slice(0,9)} ${a.stars.toFixed(1)}/5  ` +
+             `${"#".repeat(Math.round(a.score*20)).padEnd(20, ".")}  ` +
+             `weighs ${Math.round(a.weight*100)}% of the verdict`);
+    L.push(`worst for you: ${card.worst.label} — ${card.worst.blurb}`);
+  }
 
   rule("THE BOOKS");
   L.push(`revenue ${money(G.ledger.revenue)}   food ${money(G.ledger.food)}   labor ${money(G.ledger.labor)}`);
@@ -5385,7 +5543,7 @@ function panelMenu(){
     if(on){
       const bars = document.createElement("div");
       bars.className = "bars";
-      [["food",rt.food],["speed",rt.speed],["value",rt.value],["room",rt.room]].forEach(([k,v])=>{
+      [["food",rt.food],["speed",rt.speed],["service",rt.service],["value",rt.value],["room",rt.room]].forEach(([k,v])=>{
         const b = document.createElement("div");
         b.className = "bar" + (k===rt.weakest && rt.stars<4 ? " weak":"");
         b.innerHTML = `<span class="lab">${k}</span><span class="track"><i style="width:${v*100}%"></i></span>`;
