@@ -1309,7 +1309,14 @@ function suggestedOrder(id){
   // gets used before it does -- otherwise you buy a shelf, use a fraction and bin the rest.
   // A few days' cover, not a shelf life's worth -- hold ten days of a ten-day tomato and
   // nothing you serve is ever fresh.
-  const target = keeps > 0 ? usage * Math.min(keeps, 4) * 1.25 : usage * 14;
+  // TWO DAYS, NOT FOUR. At four, the average plate came off stock halfway through its life and the
+  // freshness curve read it as tired: 527 "it did not taste fresh" grumbles across 1,078 covers,
+  // about every other plate, which made Food the worst axis on a perfectly well-run restaurant. The
+  // scorecard found it; nothing before it could have. Measured across the whole range -- 2 days takes
+  // Food from 2.4/5 to 3.0/5 and satisfaction from 0.685 to 0.742 for NO cost: spoilage stays at $36
+  // a day and profit at $220, because par is driven by usage either way. The same stock, held fresher.
+  // 1 day buys nothing further, so it is not worth the fragility of ordering hand to mouth.
+  const target = keeps > 0 ? usage * Math.min(keeps, 2) * 1.25 : usage * 14;
   return Math.max(0, Math.ceil(target - stockOf(id)));
 }
 
