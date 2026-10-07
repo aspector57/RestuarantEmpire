@@ -45,7 +45,20 @@ function hisPlace(){
   G.onMenu = new Set(["margherita","house-focaccia","caprese-salad","sea-bass"]);
   RECIPES.forEach(function(r){ if(!G.onMenu.has(r.id)) return; for(var k in r.ing) orderStock(k,600); });
 }
-function run(days){ for(var i=0;i<days;i++){ runDay(); G.day++; if(G.day%30===0) billTheMonth(); } }
+// Backfilled, like every other probe here, because a server who walks takes covers to zero and then
+// every later assertion is really measuring a shut restaurant. It is the trap at the top of
+// probe-canyoulose.js and it has now caught me twice in one session.
+function run(days){
+  for(var i=0;i<days;i++){
+    runDay(); G.day++;
+    if(G.day%30===0){
+      billTheMonth();
+      while(G.servers.length < 1)
+        G.servers.push({ id:"s"+G.servers.length+"r", name:"S", role:"server",
+                         wage:HIRE.serverFloor + 0.6*HIRE.serverPremium, skill:0.6, claim:0.6, potential:0.7 });
+    }
+  }
+}
 function adviceIds(){ return advise().map(function(a){return a.id;}); }
 function adviceNamed(id){ return advise().filter(function(a){return a.id===id;})[0]; }
 
@@ -55,7 +68,7 @@ hisPlace(); run(30);
 var dead = unsellable("dinner").map(function(r){return r.id;});
 check("sea bass is named as unsellable", dead.indexOf("sea-bass") >= 0, "unsellable: [" + dead.join(", ") + "]");
 check("the cookable dishes are not flagged", dead.length === 1, dead.length + " flagged");
-var nos = adviceNamed("nostation");
+var nos = adviceNamed("deaddish");
 check("the advisor raises it", !!nos, nos ? "rank " + nos.rank : "no [nostation] rule fired");
 if(nos){
   check("it offers something to buy", !!nos.buy, nos.buy ? nos.buy.name + " $" + nos.buy.cost : "no buy offered");
@@ -64,18 +77,23 @@ if(nos){
   console.log("     " + nos.body.replace(/(.{96}\s)/g, "$1\n     "));
   console.log("");
 }
-// And it must go quiet once the grill is there.
+// And it must go quiet once the grill is there -- but NOT INSTANTLY, which is what the first version
+// of this asserted and why it failed. The rule now triggers on the symptom (no plate sold in a
+// fortnight of trading) rather than on the cause, so buying the grill cannot clear it on the spot:
+// the fortnight behind you really did have no sea bass in it. It has to trade its way out.
 var grill = EQUIPMENT.filter(function(e){return e.station==="grill";}).sort(function(a,b){return a.cost-b.cost;})[0];
 G.stations["grill"] = [{id:grill.id,speed:grill.speed,foot:grill.foot,capacity:0,holds:grill.holds}];
-check("silent once a grill is owned", adviceIds().indexOf("nostation") < 0);
-// Restock first: `menuFor` also filters on canCook, and thirty days of never cooking the sea bass
-// means its fish went off and the standing order keeps only a token amount of a dead line. That is
-// correct behaviour and would otherwise read here as the fix not working.
 var bass = RECIPES.filter(function(r){return r.id==="sea-bass";})[0];
-for(var k in bass.ing) orderStock(k, 600);
-check("and the sea bass becomes orderable",
+check("still raised the day the grill arrives", adviceIds().indexOf("deaddish") >= 0,
+      "a fortnight with no sea bass in it is still a fortnight with no sea bass in it");
+// Nor is it orderable the same minute: buying a grill does not put fish in the fridge. It needs the
+// next standing order to go in, which is a day, and then it has to sell its way out of the fortnight.
+run(20);
+check("orderable once the order has been in",
       menuFor("dinner").map(function(r){return r.id;}).indexOf("sea-bass") >= 0,
       "orderable: " + menuFor("dinner").map(function(r){return r.id;}).join(", "));
+check("and silent once it has traded a fortnight", adviceIds().indexOf("deaddish") < 0,
+      (G.sold["sea-bass"]||0) + " sold since the grill went in");
 
 // -------------------------------------------------------------------- 2. the empty-room verdict
 console.log("");

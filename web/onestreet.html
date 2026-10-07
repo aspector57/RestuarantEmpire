@@ -1014,7 +1014,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, lookedFull: null, chefIsYou: true,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, lookedFull: null, chefIsYou: true,
     rep: { standing: REP.neutral, meals: 0, word: 0, ceiling: 1 },
     recent: [], applicants: [],
     today: { covers:0, revenue:0, food:0, labor:0, walkouts:0, balkedWait:0, balkedPrice:0, noTable:0, lostMenu:0 },
@@ -1050,7 +1050,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","lookedFull","chefIsYou"
+  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","lookedFull","chefIsYou"
 ];
 
 function bindActiveSite(G){
@@ -1196,13 +1196,43 @@ function stockOf(id){
 function orderStock(id, qty){
   // You cannot buy what you have nowhere to put. Storage is equipment, so more of it competes
   // for the same floor as the kitchen and the dining room.
-  qty = Math.min(qty, roomFor(id));
+  const room = roomFor(id);
+  // NOTED WHEN IT HAPPENS, because it cannot be worked out afterwards. A truncated order is the
+  // whole reason a dish can vanish from the card with the money sitting right there -- and asking
+  // `roomFor()` later gets the wrong answer, since by then the rest of the store has been eaten or
+  // binned and there is space again. The advice was confidently blaming the supplier for a fridge
+  // that had been full a fortnight earlier. Same shape as G.spoiltBy: the event is the evidence.
+  // CLEARED THE MOMENT AN ORDER GOES IN WHOLE, which is what keeps the record meaning "an order was
+  // cut short and has never been made good" rather than "was once short". suggestedOrder trusts it
+  // to decide whether a dish has genuinely failed or merely never had the chance, so a stale entry
+  // would restock a dish nobody wants for ever -- the exact $73,000 spoilage bug this must not undo.
+  // Cleared only when a REAL order goes in WHOLE. The obvious `else delete` was wrong both ways: a
+  // zero-quantity call -- which happens every single day for anything the standing order has decided
+  // not to buy -- counted as a complete order and wiped the record on the spot, and a partial order
+  // would have wiped it while still leaving the dish short.
+  const cutShort = qty > room;
+  if(cutShort) G.shortOfRoom[id] = G.day;
+  qty = Math.min(qty, room);
   if(qty <= 0) return 0;
+  if(!cutShort) delete G.shortOfRoom[id];
   const cost = qty * unitPrice(id);
   G.cash -= cost;
   G.ledger.food += cost;
   (G.pantry[id] = G.pantry[id] || []).push({ qty, day: G.day });
   return cost;
+}
+
+/* Is anything on the card that the kitchen can ACTUALLY cook asking for this ingredient? Structural
+   blockers only -- no station, no licence -- never "we happen to be out of it", which is the thing
+   ordering exists to solve. Extras count: an addition you have chosen is part of the plate. */
+function wantedByACookableDish(id){
+  return RECIPES.some(r => {
+    if(!G.onMenu.has(r.id)) return false;
+    if(stationUnits(r.station) === 0) return false;
+    if(r.cat === "drink" && r.licence && !G.licence) return false;
+    if(r.ing[id] != null) return true;
+    return extrasOn(r.id).some(x => x.ing[id] != null);
+  });
 }
 
 // What a day of trading needs, from the recent run rate, with a little headroom.
@@ -1221,7 +1251,28 @@ function suggestedOrder(id){
   // The seed order is for things that KEEP, so a new pantry has something in it. Nothing that
   // turns gets bought on a hunch -- if it is not being eaten, buying more of it is not an
   // opening stock level, it is a standing order to the compost heap.
-  if(usage <= 0) return keeps > 0 ? 0 : Math.max(0, 20 - stockOf(id));
+  //
+  // BUT A DISH THAT NEVER GOT THE CHANCE IS NOT A DISH NOBODY WANTS, and this guard could not tell
+  // the difference. Found straight after: a full cold store truncated the opening order for the sea
+  // bass to ZERO units, so it never sold, so its usage stayed at zero, so the guard refused to order
+  // any -- and by the time the store had drained and there were 2,940 units of room going spare, the
+  // dish had been permanently dead for a fortnight with the money sitting right there. A deadlock
+  // between two correct rules.
+  //
+  // `shortOfRoom` is the thing that tells them apart: it is set only when an order is cut short for
+  // want of space and cleared the moment one goes in whole. So "never sold AND an order for it has
+  // never been fulfilled" is a dish to try once, while "never sold and we have been buying it
+  // happily" is the compost heap above. The spoilage case never sets the record, so it stays dead.
+  if(usage <= 0){
+    // NOTHING AT ALL FOR A DISH THE KITCHEN CANNOT COOK. Buying fish for a grill you do not own is
+    // pure waste on its own terms, and it also quietly spends the one trial order below -- which is
+    // how buying the grill a month later could never restart the line. The trial fired on day 30,
+    // went in whole, cleared the record, rotted uncooked, and the dish was then permanently dead.
+    if(!wantedByACookableDish(id)) return 0;
+    const neverGotStocked = G.shortOfRoom[id] != null && stockOf(id) <= 0;
+    if(neverGotStocked && roomFor(id) > 0) return Math.min(roomFor(id), 20);
+    return keeps > 0 ? 0 : Math.max(0, 20 - stockOf(id));
+  }
 
   // Par is a policy for things that KEEP. For anything that turns, never order more than
   // gets used before it does -- otherwise you buy a shelf, use a fraction and bin the rest.
@@ -2125,6 +2176,68 @@ function unsellable(dp){
     (r.dayparts.length===0 || r.dayparts.includes(dp || "dinner")) &&
     stationUnits(r.station) === 0 &&
     !(r.cat === "drink" && r.licence && !G.licence));   // no licence is its own separate complaint
+}
+
+/* A DISH THAT NEVER SELLS, WHATEVER IS STOPPING IT.
+ *
+ * `unsellable` above catches one cause — no station — and the cause-by-cause approach was already
+ * proving too narrow before it shipped. Within the hour a THIRD instance turned up: the cold store
+ * was full, so stocking the sea bass silently put in zero units, and the dish dropped off the menu
+ * exactly as invisibly as it had with no grill. The missing-station version would have said nothing.
+ *
+ * So the detector is the SYMPTOM, not the cause. Any dish on the card that has not sold a single
+ * plate in a fortnight of real trading is wrong, and it does not matter whether that is a missing
+ * station, a full fridge, a supplier who does not carry it, a licence you never bought, a price
+ * nobody will pay, or the fourth cause nobody has thought of yet. One rule catches the class.
+ *
+ * `G.dishHistory` already keeps ninety days of daily sales per dish for the menu graphs, so this
+ * costs nothing to ask.
+ */
+const DEAD_DISH_DAYS = 14;
+const DEAD_DISH_MIN_COVERS = 4;      // a quiet fortnight is not evidence; a shut one certainly isn't
+function deadOnTheCard(dp){
+  const recent = G.metrics.slice(-DEAD_DISH_DAYS);
+  if(recent.length < DEAD_DISH_DAYS) return [];
+  // JUDGED ONLY ON A RESTAURANT THAT WAS OPEN. Aaron's run had stretches of 50+ shut days after a
+  // server walked; without this the advice would wake up and accuse the entire card of not selling.
+  const traded = recent.reduce((a,x) => a + x.covers, 0);
+  if(traded < DEAD_DISH_DAYS * DEAD_DISH_MIN_COVERS) return [];
+
+  return RECIPES.filter(r => {
+    if(!G.onMenu.has(r.id)) return false;
+    if(r.dayparts.length && !r.dayparts.includes(dp || "dinner")) return false;
+    const line = G.dishHistory[r.id] || [];
+    return line.slice(-DEAD_DISH_DAYS).reduce((a,b) => a + b, 0) === 0;
+  });
+}
+
+/* WHY it never sells, named as a thing you can act on. Checked in the order that one cause masks
+   another: with no station the stock question is irrelevant, and with no stock the price question is.
+   The last branch is the honest "nothing is broken, nobody wants it" — which is a menu decision
+   rather than a fault, and has to read differently or the advice cries wolf on a genuine Dog. */
+function whyDead(r){
+  if(r.cat === "drink" && r.licence && !G.licence)
+    return { kind:"licence", say:`you have no liquor licence, and it cannot be served without one` };
+
+  if(stationUnits(r.station) === 0)
+    return { kind:"station", say:`there is no ${r.station} in this kitchen to cook it on`, station:r.station };
+
+  const short = Object.keys(r.ing).filter(k => stockOf(k) < r.ing[k]);
+  if(short.length){
+    // A full store is a different problem from an empty one: one is a fridge to buy, the other is an
+    // order to place. READ FROM THE RECORD rather than from roomFor() now -- the order was cut short
+    // a fortnight ago when the store was full, and by the time anyone asks the store has drained and
+    // reports plenty of space, which had this confidently blaming the supplier for a fridge problem.
+    const nowhere = short.filter(k => (G.shortOfRoom[k] || -999) >= G.day - DEAD_DISH_DAYS);
+    return nowhere.length
+      ? { kind:"storage", say:`there is nowhere to keep the ${nowhere.join(" or ")} — the store filled up, ` +
+                              `so the order for it quietly bought nothing`, missing:nowhere }
+      : { kind:"stock", say:`you have run out of ${short.join(" and ")} and the standing order is not ` +
+                            `replacing it`, missing:short };
+  }
+
+  return { kind:"unwanted", say:`nothing is stopping it — this crowd simply does not choose it at ` +
+                                `$${G.prices[r.id].toFixed(2)}` };
 }
 
 function drinksFor(dp){
@@ -3047,7 +3160,11 @@ function advise(){
   const bare = G.windows.filter(w => menuFor(daypartAt(w.from)).length === 0 && drinksFor(daypartAt(w.from)).length === 0);
   if(bare.length)
     out.push({ rank:0, id:"menu", head:"People are coming in and finding nothing they want.",
-      body:`Nothing on the card suits ${bare.map(w=>w.name.toLowerCase()).join(" or ")}. Put something on for that service, or stop opening for it — the stock you bought for it is spoiling either way.` });
+      // NAMED BY ITS DAYPART IF THE WINDOW HAS NO LABEL. A window carries a name when it came from
+      // an hours preset and does not have to, and this threw a TypeError on `w.name.toLowerCase()`
+      // — taking the WHOLE advisor down at exactly the moment it had something urgent to say, since
+      // this rule only fires when there is nothing on the card you can cook at all.
+      body:`Nothing on the card suits ${bare.map(w => (w.name || daypartAt(w.from)).toLowerCase()).join(" or ")}. Put something on for that service, or stop opening for it — the stock you bought for it is spoiling either way.` });
 
   // --- 1. Paying for hands you did not need. Stops the bleeding, costs nothing. ---
   const seatsHeld = servableSeats();
@@ -3119,30 +3236,63 @@ function advise(){
   //
   // Ranked above the waste advice deliberately: a dish that goes WRONG is still selling, and a
   // dish with no station is a hole in the card that no amount of good cooking reaches.
-  const dead = unsellable(daypartAt(G.windows[0] ? G.windows[0].from : 19));
+  // TRIGGERED ON THE SYMPTOM, NOT THE CAUSE. The first version of this asked only "has it got a
+  // station", and within the hour a third cause turned up that it would have said nothing about:
+  // a full cold store, which makes the restock order buy zero units and drops the dish off the menu
+  // just as silently. So the test is simply that no plate of it sold in a fortnight of trading, and
+  // whyDead() names whichever thing is actually in the way.
+  const dead = deadOnTheCard(daypartAt(G.windows[0] ? G.windows[0].from : 19));
   if(dead.length){
-    const d0 = dead[0];
-    const kit = cheapestFor(d0.station);
-    const any = EQUIPMENT.filter(e => e.station === d0.station).sort((a,b)=>a.cost-b.cost)[0];
-    const names = dead.map(x => x.name).join(", ");
-    const plural = dead.length > 1;
-    out.push({ rank:1, id:"nostation",
-      head: plural
-        ? `${dead.length} dishes on the card cannot be cooked here.`
-        : `The ${d0.name} is on the card and cannot be cooked here.`,
-      body: `${names} need${plural?"":"s"} a ${dead.map(x=>x.station).filter((v,i,a)=>a.indexOf(v)===i).join(" and a ")}, ` +
-        `and there ${plural?"are":"is"} none in this kitchen. ${plural?"They are":"It is"} priced, ` +
-        `${plural?"they appear":"it appears"} on the card, and ${plural?"they have":"it has"} never been ` +
-        `ordered — the guest is never offered ${plural?"them":"it"} at all, so ${plural?"they cost":"it costs"} ` +
-        `nothing and earn${plural?"":"s"} nothing. Either buy the station or take ${plural?"them":"it"} off, ` +
-        `but do not leave ${plural?"them":"it"} sitting there looking like part of the business. ` +
-        (kit
-          ? `A ${kit.name} is $${kit.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
-          : any
-            ? `The cheapest is a ${any.name} at $${any.cost.toLocaleString()}, which ` +
-              (G.cash < any.cost ? `is more than the ${money(G.cash)} you have.` : `will not fit in the space left.`)
-            : `There is no equipment in the catalogue for that station at all, so the only move is to take it off.`),
-      buy: kit || null });
+    const d0 = dead[0], why = whyDead(d0);
+    const kit = why.kind === "station" ? cheapestFor(why.station) : null;
+    const anyKit = why.kind === "station"
+      ? EQUIPMENT.filter(e => e.station === why.station).sort((a,b)=>a.cost-b.cost)[0] : null;
+    // THE RIGHT STORE, not merely the biggest one. roomFor() sorts an ingredient into cold or dry by
+    // whether it has a shelf life, so the advice has to offer a fridge for a fish and a shelf for
+    // flour — otherwise it answers a full cold room by selling you a dry pantry.
+    const needsCold = why.kind === "storage" && why.missing.some(k => (SHELF[k]||0) > 0);
+    const wantStation = needsCold ? "cold-storage" : "dry-storage";
+    const fridge = why.kind === "storage"
+      ? EQUIPMENT.filter(e => e.station === wantStation && G.cash >= e.cost && freeArea() >= e.foot)
+                 .sort((a,b)=>b.capacity-a.capacity)[0] : null;
+    const others = dead.slice(1);
+
+    // A dish nobody chooses is a MENU DECISION, not a fault, and has to read like one or the advice
+    // cries wolf on a perfectly ordinary Dog.
+    const faulty = why.kind !== "unwanted";
+
+    out.push({ rank: faulty ? 1 : 3, id:"deaddish",
+      head: faulty
+        ? `The ${d0.name} is on the card and cannot be sold.`
+        : `Nobody has ordered the ${d0.name} in a fortnight.`,
+      body: `Not one has gone out in ${DEAD_DISH_DAYS} days of trading, and ${why.say}. ` +
+        (faulty
+          ? `It is priced, it appears on the card, and the guest is never offered it at all — so it ` +
+            `costs you nothing and earns you nothing, and it looks from the outside like part of the ` +
+            `business. ${d0.name === "Grilled Sea Bass" ? "" : ""}`
+          : `There is nothing to fix in the kitchen here; it is the card that is wrong. A dish that ` +
+            `sells nothing still costs you breadth — every extra dish past ${FREE_MENU_SIZE} adds to ` +
+            `how long every OTHER ticket takes. `) +
+        (why.kind === "station"
+          ? (kit ? `A ${kit.name} is $${kit.cost.toLocaleString()} and fits; you have ${money(G.cash)}. ` +
+                   `Buy it or take the dish off.`
+                 : anyKit
+                   ? `The cheapest ${why.station} is a ${anyKit.name} at $${anyKit.cost.toLocaleString()}, which ` +
+                     (G.cash < anyKit.cost ? `is more than the ${money(G.cash)} you have — so take the dish off for now.`
+                                           : `will not fit in the space left — so take the dish off, or make room.`)
+                   : `There is no ${why.station} equipment in the catalogue at all, so the only move is to take it off.`)
+          : why.kind === "storage"
+            ? (fridge ? `More cold storage would fix it: a ${fridge.name} is $${fridge.cost.toLocaleString()} ` +
+                        `and holds ${fridge.capacity}. Otherwise take the dish off and give the space to the rest of the card.`
+                      : `There is no room or no money for more storage, so the honest move is to take the dish off ` +
+                        `and let the rest of the card have the fridge.`)
+            : why.kind === "stock"
+              ? `Check the supplier carries it, and that the standing order has not been left at nothing.`
+              : why.kind === "licence"
+                ? `Apply for the licence or take it off the card.`
+                : `Either reprice it, change what it is, or drop it and shorten the kitchen's work.`) +
+        (others.length ? ` The same is true of ${others.map(x=>x.name).join(", ")}.` : ``),
+      buy: kit || fridge || null });
   }
 
   // --- 1c. A SLOW KITCHEN IS NOT THE SAME PROBLEM AS A SMALL ONE, and only one of them had advice.
