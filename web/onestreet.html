@@ -2291,11 +2291,61 @@ function roomFeel(occupancy){
          (1 - ROOM_FEEL.deadFeel) * ((o - ROOM_FEEL.dead) / (ROOM_FEEL.thin - ROOM_FEEL.dead));
 }
 
+/* A ROOM GETS TIRED. Aaron: "if years progress styles change and things can become outdated".
+ *
+ * Deliberately AGEING rather than fashion. Rotating style eras, with the right look for the year and
+ * your concept judged against it, is a whole system and it punishes the player for something they
+ * cannot read off the screen. A room that simply wears out gives the same "this place is dated"
+ * feeling, costs about thirty lines, and is legible: the Vibes score goes down and the advisor says
+ * when it was last done.
+ *
+ * It also fixes something that was plainly wrong. Fittings could only ever be ADDED -- the sixteen
+ * cheap chairs you opened with dragged the average down for the rest of the game, and at thirty-six
+ * seats they were still pulling it to 0.80 with no way to rip them out. Refurbishing is the lever
+ * that should always have existed; ageing is what makes you reach for it more than once.
+ *
+ * And it gives "keep playing after five stars" something to mean, since ★5 wants three rooms at 4.0
+ * on every axis and a room at 4.0 does not stay there by itself.
+ */
+const FIT_AGE = { years:6, keeps:0.70 };
+function fittingAge(f){
+  // Missing date means it predates this and is treated as opening-day stock.
+  return Math.max(0, G.day - (f.installedOn || 0));
+}
+function fittingComfort(f){
+  const span = FIT_AGE.years * 360;
+  const worn = span <= 0 ? 1 : Math.min(1, fittingAge(f)/span);
+  return f.comfort * (1 - (1 - FIT_AGE.keeps)*worn);
+}
 function comfortOf(){
   if(!G.fittings.length) return 0.5;
   let seats = 0, w = 0;
-  for(const f of G.fittings){ seats += f.seats; w += f.seats*f.comfort; }
+  for(const f of G.fittings){ seats += f.seats; w += f.seats*fittingComfort(f); }
   return seats ? w/seats : 0.5;
+}
+/* The oldest block, in years, for the advice and the Build tab. */
+function roomAgeYears(){
+  if(!G.fittings.length) return 0;
+  return Math.max(...G.fittings.map(f => fittingAge(f))) / 360;
+}
+/* What refitting every seat to a given tier would cost, and what it would buy. */
+function refurbishQuote(tier){
+  const f = FURNITURE.filter(x => x.id === tier)[0];
+  if(!f) return null;
+  const seats = G.fittings.reduce((a,x) => a + x.seats, 0);
+  const was = comfortOf();
+  const willBe = f.comfort;          // everything brand new at that tier
+  return { tier:f, seats, cost: f.perSeat*seats, was, willBe, gain: willBe - was };
+}
+function refurbish(tier){
+  const q = refurbishQuote(tier);
+  if(!q || G.cash < q.cost || !q.seats) return false;
+  G.cash -= q.cost; G.ledger.capex += q.cost;
+  // One block, all new, all today -- so the whole room ages together from here.
+  G.fittings = [{ seats:q.seats, comfort:q.tier.comfort, installedOn:G.day }];
+  didThat(`Refitted the whole room — ${q.tier.name.toLowerCase()}, ` +
+          `${q.seats} seats, $${Math.round(q.cost).toLocaleString()}.`);
+  return true;
 }
 function stationUnits(id){ return (G.stations[id]||[]).length; }
 function modelUnits(equipId){
@@ -3906,6 +3956,56 @@ function advise(){
     }
   }
 
+  // --- 1d. THE ROOM ITSELF, which nothing has ever mentioned. ---
+  //
+  // Vibes came out at 2.9/5 in every single run Aaron played, across three different builds, and not
+  // one line of advice ever named it. Measured: better furniture takes the same restaurant from 2.9
+  // to 5.0 and its satisfaction from 0.956 to 0.985 -- the cheapest remaining point on the card, and
+  // it was invisible. An axis the player can see scoring badly, with a fix in the shop and nothing
+  // connecting the two, is the same silent-gap failure as the sea bass with no grill.
+  //
+  // Now that rooms AGE as well, this has to say which of the two it is: chairs that were never good
+  // enough, or chairs that have simply worn out. They are the same purchase and a different story.
+  const vibes = (() => {
+    const card = scorecard(30);
+    if(!card) return null;
+    const room = card.axes.filter(a => a.key === "room")[0];
+    return room && room.stars < 3.6 ? room : null;
+  })();
+  if(vibes && G.fittings.length){
+    const years = roomAgeYears();
+    const best = FURNITURE.slice().sort((a,b) => b.comfort - a.comfort)[0];
+    const now = comfortOf();
+    // What it would be if the same furniture were new -- that is the share that is wear, not quality.
+    const asNew = G.fittings.reduce((a,f) => a + f.seats*f.comfort, 0) /
+                  Math.max(1, G.fittings.reduce((a,f) => a + f.seats, 0));
+    const worn = asNew - now;
+    const affordable = FURNITURE.filter(f => f.comfort > asNew + 0.05)
+                        .map(f => refurbishQuote(f.id))
+                        .filter(q => q && G.cash >= q.cost)
+                        .sort((a,b) => b.gain - a.gain)[0];
+
+    out.push({ rank:4, id:"room",
+      head: worn > 0.06
+        ? `The dining room is looking tired.`
+        : `The room is the cheapest thing you are losing points on.`,
+      body: (worn > 0.06
+              ? `It was last fitted out ${years.toFixed(1)} year${years<1.05?"":"s"} ago and it shows — ` +
+                `the same chairs would score ${(asNew*5).toFixed(1)} new and are scoring ` +
+                `${(now*5).toFixed(1)} now. `
+              : `Vibes is ${vibes.stars.toFixed(1)} out of 5 and it is the only thing on your card that ` +
+                `a single purchase fixes outright. `) +
+            `It is the lightest thing guests weigh — ${Math.round(W.room*100)}% of the verdict — which ` +
+            `is exactly why it is cheap to buy back. ` +
+            (affordable
+              ? `Refitting all ${affordable.seats} seats as ${affordable.tier.name.toLowerCase()} is ` +
+                `$${Math.round(affordable.cost).toLocaleString()}: the furniture itself goes from ` +
+                `${(affordable.was*5).toFixed(1)} to ${(affordable.willBe*5).toFixed(1)} out of 5, and ` +
+                `Vibes follows it up from ${vibes.stars.toFixed(1)}.`
+              : `Better furniture than you have would need more cash than the ${money(G.cash)} you hold.`),
+      refurbish: affordable ? affordable.tier.id : null });
+  }
+
   // --- 2. Runway. Know before you spend. ---
   // NOT BEFORE IT HAS OPENED. With no trading history the burn falls back to gross outgoings,
   // so every new game began with a death warning before serving a single cover — and the brake
@@ -4651,7 +4751,7 @@ function buySeats(f){
     return;
   }
   G.cash -= cost; G.ledger.capex += cost; G.seats += 10; G.seatSpend += area;
-  G.fittings.push({ seats:10, comfort:f.comfort });
+  G.fittings.push({ seats:10, comfort:f.comfort, installedOn:G.day });
   didThat(`Ten more seats — ${f.name.toLowerCase()}, $${(f.perSeat*10).toLocaleString()}. ${G.seats} seats now (about ${tablesFrom(G.seats)} tables).`);
 }
 
@@ -5256,6 +5356,18 @@ function renderAdvisor(){
       b.textContent = `Buy a ${a.buy.name} — $${a.buy.cost.toLocaleString()}`;
       b.onclick = ()=>{ buyEquip(a.buy); render(); };
       row.appendChild(b);
+    }
+    // Refitting the room is its own verb -- it replaces what is there rather than adding to it,
+    // which is the whole point of having it.
+    if(a.refurbish){
+      const q = refurbishQuote(a.refurbish);
+      if(q){
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = `Refit all ${q.seats} seats — $${Math.round(q.cost).toLocaleString()}`;
+        b.onclick = ()=>{ refurbish(a.refurbish); render(); };
+        row.appendChild(b);
+      }
     }
     // THE CHOICE, not the decision. Offering both is what keeps this a suggestion: the good
     // one is recommended, the modest one is there if you would rather keep the cash.
@@ -7134,7 +7246,7 @@ function fitOutOpening(concept){
   for(const id of kit) buyEquipSilent(id);
 
   G.seats = seats; G.seatSpend = spend;
-  G.fittings.push({seats: seats, comfort: comfort});
+  G.fittings.push({seats: seats, comfort: comfort, installedOn: G.day});
 
   if(concept){
     // A CONCEPT BUILT ON DRINK COMES WITH THE LICENCE, AND PAYS FOR IT.
