@@ -263,6 +263,35 @@ button{font:inherit; color:inherit; cursor:pointer}
 .scorecard .ax.worst .trk i{background:var(--bad)}
 .scorecard .ax.worst .num{color:var(--bad)}
 .scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}
+
+/* THE SERVICE, AS IT HAPPENS. Two gauges and a ticker: the room, the pass, and what just went
+   wrong. Deliberately the same visual language as the scorecard -- a label, a bar, a number -- so
+   the live view and the verdict read as the same instrument rather than two different screens. */
+#liveface{display:none; flex-direction:column; gap:6px; margin-bottom:9px}
+#liveface.on{display:flex}
+#liveface .clock{font-size:25px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+#liveface .clock small{font-size:11.5px; color:var(--faint); letter-spacing:.03em; margin-left:7px}
+#liveface .gauge{display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:7px;
+  font-size:11.5px; color:var(--muted)}
+#liveface .gauge .track{height:6px; border-radius:3px; overflow:hidden;
+  background:color-mix(in oklab, var(--line) 70%, transparent)}
+#liveface .gauge .track i{display:block; height:100%; border-radius:3px; background:var(--cool);
+  transition:width .18s linear}
+#liveface .gauge.hot .track i{background:var(--heat)}
+#liveface .gauge .n{font-variant-numeric:tabular-nums; min-width:46px; text-align:right}
+#liveface .tally{display:flex; gap:11px; font-size:11.5px; color:var(--muted);
+  font-variant-numeric:tabular-nums; padding-top:2px}
+#liveface .tally b{color:var(--ink); font-weight:600}
+#liveface .feed{display:flex; flex-direction:column; gap:3px; min-height:62px; font-size:11px;
+  color:var(--faint); line-height:1.4; border-top:1px solid var(--line); padding-top:6px}
+#liveface .feed div{animation:fadein .2s ease-out}
+#liveface .feed .bad{color:var(--bad)}
+@keyframes fadein{from{opacity:0} to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  #liveface .feed div{animation:none}
+  #liveface .gauge .track i{transition:none}
+}
+#livespeeds .btn[aria-pressed="true"]{border-color:var(--heat); color:var(--heat)}
 /* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells
    at all, and the old card gave it the same quiet grey tag as a dish that was working. */
 .tag.nostation{color:var(--bad); border-color:var(--bad); background:color-mix(in oklab, var(--bad) 12%, transparent)}
@@ -534,6 +563,23 @@ body::before{
         <button class="btn" data-adv="90">3m</button>
       </div>
       <button class="btn wide" id="untilBtn">Run until something happens</button>
+    </div>
+
+    <!-- SERVICE. The night as it happens, rather than the night as a summary. Paced like The Sims:
+         a game minute a second at 1x, so a five-hour dinner is about five minutes of watching.
+         The closed hours are skipped outright -- nobody wants to sit through nineteen hours of a
+         locked door to see the five that matter. -->
+    <div class="controls" id="servicebox">
+      <span class="eyebrow">Service</span>
+      <div id="liveface"></div>
+      <button class="btn wide" id="doorsBtn">Open the doors</button>
+      <div class="grid" id="livespeeds" hidden>
+        <button class="btn" data-speed="0">Pause</button>
+        <button class="btn" data-speed="1">1&times;</button>
+        <button class="btn" data-speed="2">2&times;</button>
+        <button class="btn" data-speed="4">4&times;</button>
+      </div>
+      <button class="btn wide" id="closeBtn" hidden>Skip to close</button>
     </div>
   </aside>
 
@@ -2803,7 +2849,30 @@ function bindingConstraint(dp){
   return Object.assign({}, lim, { room:room, pass:lim.allows, cappedByStaff:cappedByStaff, servable:servable });
 }
 
-function runDay(){
+/* ========================================================================
+ * A SERVICE YOU CAN STAND INSIDE.
+ *
+ * The engine always simulated the night MINUTE BY MINUTE -- 1,440 of them, parties arriving,
+ * seats freeing, tickets going on and coming off the pass. What it could not do was stop. The
+ * whole day ran in one call and every single thing it knew -- which seats were busy, which oven
+ * slots were booked, which cook was free -- lived in local variables that evaporated on return.
+ * So the night could be summarised and never watched.
+ *
+ * Aaron wants it paced like The Sims: roughly a game minute per real second, so a five-hour
+ * dinner service is about five minutes of watching, pausable, with the clock speeding up through
+ * the quiet stretches. The minutes were already there. The clock and the window were not.
+ *
+ * REFACTORED BY SLICING, NOT BY INVERTING. The obvious move is to turn the loop body into a
+ * stepMinute() and the `continue`s into returns -- but some of those `continue`s belong to the
+ * INNER guest loop and mean "next guest", not "next minute", and getting one of them wrong would
+ * quietly change what the restaurant does. So the loop stays a loop and simply runs over a range.
+ * The 280-line body is untouched, which is why runDay() still produces byte-identical nights.
+ *
+ * This is also the shape Unity needs. A game loop calls your code every frame; it can never call
+ * "simulate the whole day and tell me what happened". So this is not prototype scaffolding -- it
+ * is the structure the real build requires, done in the cheap place first.
+ * ======================================================================== */
+function beginService(){
   const d = G.today = { covers:0, revenue:0, food:0, labor:0, walkouts:0, balkedWait:0, balkedPrice:0, noTable:0, lostMenu:0 };
   const freeAt = {};   // station -> array of minute-free per unit
   // ONE SLOT PER PLATE THE STATION CAN WORK, not per box you own. A deck oven holds several
@@ -2816,8 +2885,18 @@ function runDay(){
   let openMinutes = 0;
   let peakOccupancy = 0;
   const seatCap = servableSeats();
+  return { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap, m:0, done:false };
+}
 
-  for(let m=0; m<1440; m++){
+/* Run the night from `from` up to `to`, exclusive. The whole day is runMinutes(S, 0, 1440); one
+   tick of the live clock is runMinutes(S, m, m+1). Aliased into locals so the body below reads
+   exactly as it always did -- the three that get REASSIGNED rather than mutated in place are
+   written back at the end, and missing one of those is the only way this refactor can bite. */
+function runMinutes(S, from, to){
+  const d = S.d, freeAt = S.freeAt, cookFree = S.cookFree, seatCap = S.seatCap;
+  let seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
+
+  for(let m=from; m<to; m++){
     const h = Math.floor(m/60);
     if(!isOpenAt(h)) continue;
     openMinutes++;
@@ -3102,6 +3181,15 @@ function runDay(){
     for(let s = 0; s < size; s++) seatsBusy.push(m + dwellFor(dp) + longest);
   }
 
+  S.seatsBusy = seatsBusy; S.openMinutes = openMinutes; S.peakOccupancy = peakOccupancy;
+  S.m = to;
+  return S;
+}
+
+/* Cash up, bill the day, write the metrics row. Everything that used to follow the loop. */
+function finishService(S){
+  const d = S.d, seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
+  S.done = true;
   // Smoothed, so one dead Tuesday does not empty the street on Wednesday. This is the number
   // tomorrow's passers-by judge the place on.
   G.lookedFull = G.lookedFull == null ? peakOccupancy : G.lookedFull*0.7 + peakOccupancy*0.3;
@@ -3202,6 +3290,13 @@ function runDay(){
   }
   G.soldToday = {};
   return d;
+}
+
+/* The whole night at once, which is what fast-forward, the harnesses and every probe want. */
+function runDay(){
+  const S = beginService();
+  runMinutes(S, 0, 1440);
+  return finishService(S);
 }
 
 function say(kind, text){
@@ -4428,8 +4523,15 @@ function advance(days, stopOnInterrupt){
     const headline = top ? `[${top.id}] ${top.head}` : "[quiet] Nothing needs you right now.";
     if(headline !== G.lastAdvice){ say("advice", "Advisor: " + headline); G.lastAdvice = headline; }
 
-    const before = (i === 0 && G.forecast) ? G.forecast : forecastDay();
-        const d = runDay();
+    // A NIGHT THE PLAYER ALREADY WATCHED IS NOT SIMULATED AGAIN. When the live clock has stepped
+    // the active site's service through to closing, it hands the finished state in here rather than
+    // letting advance() run a second, different night. The forecast comes with it, taken when the
+    // doors opened: computing it now would be computing it AFTER the trading it is meant to predict,
+    // which would make the autopsy compare the night against itself.
+    const live = (LIVE_DONE && siteIndex === G.active) ? LIVE_DONE : null;
+    const before = live ? live.before : ((i === 0 && G.forecast) ? G.forecast : forecastDay());
+        const d = live ? finishService(live.S) : runDay();
+        if(live) LIVE_DONE = null;
         G.lastAutopsy = autopsy(before, d);
 
         const who = siteLabel();
@@ -6679,13 +6781,180 @@ function buyEquipSilent(id){
   (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1 });
 }
 
+/* ==========================================================================================
+ * THE CLOCK.
+ *
+ * Paced like The Sims rather than second by second: one game minute per real second at 1x, so a
+ * five-hour dinner service is about five minutes of watching. Pause whenever, speed through the
+ * quiet stretches, and skip the rest if you have seen enough.
+ *
+ * Driven by requestAnimationFrame against WALL TIME, not by counting frames. A frame-counted clock
+ * runs at whatever speed the monitor happens to be, which would make the same restaurant trade
+ * differently on a 120Hz screen -- and the accumulator means a dropped frame or a backgrounded tab
+ * catches up instead of losing minutes.
+ *
+ * The closed hours are skipped outright. There is no reason to watch nineteen hours of a locked
+ * door to see the five that matter.
+ * ========================================================================================== */
+const LIVE_MS_PER_MINUTE = 1000;      // 1x: a game minute a second
+let LIVE = null;                      // the service being watched, or null
+let LIVE_DONE = null;                 // a finished service waiting for advance() to bank it
+
+function openHoursRange(){
+  let from = null, to = null;
+  for(let m = 0; m < 1440; m++){
+    if(!isOpenAt(Math.floor(m/60))) continue;
+    if(from === null) from = m;
+    to = m + 1;
+  }
+  return from === null ? null : { from, to };
+}
+function hhmm(m){
+  const h = Math.floor(m/60) % 24, mm = m % 60;
+  return String(h).padStart(2,"0") + ":" + String(mm).padStart(2,"0");
+}
+
+function openTheDoors(){
+  if(LIVE) return;
+  const span = openHoursRange();
+  if(!span){ say("warn", "The restaurant is not open at any hour — set some hours first."); render(); return; }
+
+  LIVE = {
+    S: beginService(),
+    // The forecast has to be taken NOW, before a single cover is served, because it is the belief
+    // the night gets judged against. See the note in advance().
+    before: G.forecast || forecastDay(),
+    endM: span.to, speed: 1, acc: 0, last: performance.now(),
+    seen: { covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 },
+    feed: []
+  };
+  LIVE.S.m = span.from;                       // straight to opening; nothing happens before it
+  $("#doorsBtn").hidden = true;
+  $("#livespeeds").hidden = false;
+  $("#closeBtn").hidden = false;
+  $("#liveface").classList.add("on");
+  pushFeed("The doors are open.");
+  requestAnimationFrame(liveTick);
+}
+
+function setLiveSpeed(n){
+  if(!LIVE) return;
+  LIVE.speed = n;
+  LIVE.last = performance.now();
+  for(const b of document.querySelectorAll("#livespeeds .btn"))
+    b.setAttribute("aria-pressed", String(+b.dataset.speed === n));
+  if(n > 0) requestAnimationFrame(liveTick);
+}
+
+function liveTick(now){
+  if(!LIVE || LIVE.speed <= 0) return;
+  const dt = Math.min(1000, now - LIVE.last);   // a backgrounded tab must not dump an hour at once
+  LIVE.last = now;
+  LIVE.acc += dt * LIVE.speed / LIVE_MS_PER_MINUTE;
+
+  const steps = Math.floor(LIVE.acc);
+  if(steps > 0){
+    LIVE.acc -= steps;
+    const to = Math.min(LIVE.endM, LIVE.S.m + steps);
+    runMinutes(LIVE.S, LIVE.S.m, to);
+    readFeed();
+    paintLive();
+  }
+  if(LIVE.S.m >= LIVE.endM){ closeTheDoors(); return; }
+  requestAnimationFrame(liveTick);
+}
+
+function skipToClose(){
+  if(!LIVE) return;
+  runMinutes(LIVE.S, LIVE.S.m, LIVE.endM);
+  readFeed();
+  closeTheDoors();
+}
+
+function closeTheDoors(){
+  if(!LIVE) return;
+  // Handed to advance() rather than finished here, so the night is banked through exactly the same
+  // path a fast-forwarded one is: autopsy, other sites, the month, the day roll.
+  LIVE_DONE = { S: LIVE.S, before: LIVE.before };
+  LIVE = null;
+  $("#liveface").classList.remove("on");
+  $("#livespeeds").hidden = true;
+  $("#closeBtn").hidden = true;
+  $("#doorsBtn").hidden = false;
+  G.interrupt = null;
+  advance(1, true);
+}
+
+function pushFeed(text, bad){
+  if(!LIVE) return;
+  LIVE.feed.unshift({ text, bad: !!bad, at: LIVE.S.m });
+  if(LIVE.feed.length > 5) LIVE.feed.pop();
+}
+
+/* WHAT CHANGED SINCE THE LAST TICK. Read as deltas off the day accumulator rather than by making
+   the simulation report events, so the live view costs the engine nothing and cannot drift from it:
+   if the counter moved, it happened. */
+function readFeed(){
+  const d = LIVE.S.d, seen = LIVE.seen;
+  const seated = d.covers - seen.covers;
+  if(seated > 0) pushFeed(`${seated} ${seated === 1 ? "cover" : "covers"} seated.`);
+  if(d.walkouts > seen.walkouts) pushFeed(`A table gave up and left.`, true);
+  if(d.noTable > seen.noTable) pushFeed(`Turned away — no table.`, true);
+  if((d.remakes||0) > seen.remakes) pushFeed(`A plate went back.`, true);
+  if(d.balkedWait > seen.balkedWait) pushFeed(`Took one look at the wait and went elsewhere.`, true);
+  if(d.balkedPrice > seen.balkedPrice) pushFeed(`Read the card and kept walking.`, true);
+  seen.covers = d.covers; seen.walkouts = d.walkouts; seen.noTable = d.noTable;
+  seen.remakes = d.remakes||0; seen.balkedWait = d.balkedWait; seen.balkedPrice = d.balkedPrice;
+}
+
+function paintLive(){
+  if(!LIVE) return;
+  const S = LIVE.S, d = S.d;
+  const seats = Math.max(1, G.seats);
+  const busy = S.seatsBusy.length;
+  // A station slot counts as working if it is booked past this minute — the same board the pass
+  // itself deals onto, read rather than re-derived.
+  let slots = 0, working = 0;
+  for(const st in S.freeAt)
+    for(const t of S.freeAt[st]){ slots++; if(t > S.m) working++; }
+
+  const room = busy/seats, pass = slots ? working/slots : 0;
+  $("#liveface").innerHTML =
+    `<div class="clock">${hhmm(S.m)}<small>${d.covers} covers · ${money(Math.round(d.revenue))}</small></div>` +
+    `<div class="gauge${room > 0.9 ? " hot" : ""}"><span>Room</span>` +
+      `<span class="track"><i style="width:${Math.round(Math.min(1,room)*100)}%"></i></span>` +
+      `<span class="n">${busy}/${G.seats}</span></div>` +
+    `<div class="gauge${pass > 0.85 ? " hot" : ""}"><span>Pass</span>` +
+      `<span class="track"><i style="width:${Math.round(pass*100)}%"></i></span>` +
+      `<span class="n">${working}/${slots}</span></div>` +
+    `<div class="tally"><span>turned away <b>${d.noTable}</b></span>` +
+      `<span>walked <b>${d.walkouts}</b></span>` +
+      `<span>back <b>${d.remakes||0}</b></span></div>` +
+    `<div class="feed">` + LIVE.feed.map(f =>
+      `<div class="${f.bad ? "bad" : ""}">${hhmm(f.at)} &nbsp;${f.text}</div>`).join("") + `</div>`;
+}
+
+$("#doorsBtn").addEventListener("click", openTheDoors);
+$("#closeBtn").addEventListener("click", skipToClose);
+$("#livespeeds").addEventListener("click", ev=>{
+  const b = ev.target.closest("[data-speed]");
+  if(b) setLiveSpeed(parseInt(b.dataset.speed, 10));
+});
+
 document.addEventListener("click", ev=>{
   const adv = ev.target.closest("[data-adv]");
+  // FAST-FORWARDING MID-SERVICE WOULD RUN THE NIGHT TWICE: once as the half-finished service the
+  // clock is holding, and again inside advance(). The watched night wins — it is the one the player
+  // has been sitting through — so finish it first and let the days roll on from there.
+  if(adv && LIVE){ skipToClose(); return; }
   if(adv){ G.interrupt = null; advance(parseInt(adv.dataset.adv,10), true); return; }
   const tab = ev.target.closest(".tab");
   if(tab){ TAB = tab.dataset.tab; render(); }
 });
-$("#untilBtn").addEventListener("click", ()=>{ G.interrupt = null; advance(120, true); });
+$("#untilBtn").addEventListener("click", ()=>{
+  if(LIVE){ skipToClose(); return; }      // same reason as the day buttons above
+  G.interrupt = null; advance(120, true);
+});
 
 buildSetup();
 </script>
