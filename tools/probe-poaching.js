@@ -1,0 +1,112 @@
+/*
+ * SOMEBODY IS TRYING TO TAKE YOUR STAFF.
+ *
+ * Aaron, after a long run: "when I simmed, chefs were getting poached left and right. I also think
+ * you should hear that a chef is getting poached and if the chef is somewhat happy or very happy you
+ * should have the ability to match the rival's offer."
+ *
+ * Two separate faults behind that. The roll was `0.012 + skill*0.03 + underpaid*0.35`, so a 5.0/5
+ * server on $17.28 against an $18.00 market had a 5.6% chance a month -- about even odds across a
+ * year -- and MORALE, which the game already tracks and already feeds into how well people work, had
+ * no say in it at all. A well-paid, well-treated cook was exactly as takeable as a miserable one.
+ * And it resolved instantly: they were simply gone, with no warning and no move. That is not a
+ * mechanic, it is weather.
+ *
+ *     python3 tools/headless.py tools/probe-poaching.js
+ */
+function pad(s,n){ s=String(s); while(s.length<n) s+=" "; return s; }
+var fails = 0;
+function check(label, cond, detail){
+  if(!cond) fails++;
+  console.log("  " + pad(cond ? "PASS" : "FAIL",6) + pad(label,50) + (detail||""));
+}
+var sub = SITES.filter(function(s){return s.id==="suburban-high-street";})[0];
+
+function open(){
+  G = newGame(sub, 0x8a215a04);
+  fitOutOpening(CONCEPTS.filter(function(c){return c.id==="neighborhood-standard";})[0]);
+}
+function hire(skill, mult){
+  var w = (HIRE.serverFloor + skill*HIRE.serverPremium) * mult;
+  G.servers = [{id:"s0",name:"Priya",role:"server",wage:+w.toFixed(2),
+                skill:skill,claim:skill,potential:0.95}];
+}
+/* Run until somebody is approached, up to a limit. Returns the person, or null. */
+function untilApproached(limit){
+  for(var i=0;i<(limit||1080);i++){
+    advance(1,false);
+    var p = G.servers.filter(function(x){return x.offer;})[0];
+    if(p) return p;
+    if(!G.servers.length) return null;      // lost before we saw it, which is the old bug
+  }
+  return null;
+}
+
+// --------------------------------------------------------- 1. an approach is a WARNING, not a loss
+console.log("AN APPROACH IS A WARNING, NOT A RESIGNATION");
+open(); hire(1.0, 0.88);
+var p = untilApproached();
+check("somebody gets approached", !!p, p ? "on day " + G.day : "nobody in three years");
+check("and they are still working for you", !!p && G.servers.indexOf(p) >= 0,
+      p ? G.servers.length + " server(s) on the floor" : "");
+check("with a deadline to answer", !!p && p.offer.by > G.day,
+      p ? (p.offer.by - G.day) + " days" : "");
+check("and an offer above what you pay", !!p && p.offer.wage > p.wage,
+      p ? "$" + p.wage.toFixed(2) + " -> $" + p.offer.wage.toFixed(2) : "");
+
+// ------------------------------------------------------------------- 2. matching keeps them
+console.log("");
+console.log("MATCHING KEEPS THEM, AT A PRICE THAT LASTS");
+if(p){
+  var was = p.wage, offered = p.offer.wage;
+  matchOffer(p);
+  check("they stay", G.servers.indexOf(p) >= 0);
+  check("the raise is permanent", p.wage === offered,
+        "$" + was.toFixed(2) + " -> $" + p.wage.toFixed(2) + "/hr, for ever");
+  check("and the offer is cleared", !p.offer);
+}
+
+// --------------------------------------------------------- 3. ignoring it loses them on the deadline
+console.log("");
+console.log("IGNORING IT LOSES THEM, ON THE DAY IT SAID");
+open(); hire(1.0, 0.88);
+var p2 = untilApproached();
+if(p2){
+  var due = p2.offer.by;
+  while(G.day < due) advance(1,false);
+  check("gone on the deadline", G.servers.length === 0, "deadline was day " + due + ", now day " + G.day);
+} else check("gone on the deadline", false, "nobody was approached");
+
+// ----------------------------------------------------- 4. letting them go is a choice you can make
+console.log("");
+console.log("LETTING THEM GO IS A DECISION, NOT ONLY A FAILURE TO ACT");
+open(); hire(1.0, 0.88);
+var p3 = untilApproached();
+if(p3){
+  check("there is an explicit way to decline", letThemGo(p3) && G.servers.length === 0);
+} else check("there is an explicit way to decline", false, "nobody was approached");
+
+// --------------------------------------------------------------- 5. morale is what keeps people
+console.log("");
+console.log("BEING TREATED WELL IS WHAT KEEPS PEOPLE");
+console.log("  " + pad("pay",20)+pad("morale",10)+pad("approached in 3y",19)+"lost if ignored");
+var rates = {};
+[["15% under market",0.85],["at market",1.00]].forEach(function(c){
+  open(); hire(1.0, c[1]);
+  var offers = 0, lost = 0, mood = 0;
+  for(var i=0;i<1080;i++){
+    advance(1,false);
+    var q = G.servers[0];
+    if(q){ mood = q.morale == null ? moraleTarget(q) : q.morale;
+           if(q.offer && q.offer.by === G.day + 10) offers++; }
+    if(!G.servers.length){ lost++; hire(1.0, c[1]); }
+  }
+  rates[c[0]] = offers;
+  console.log("  " + pad(c[0],20) + pad(mood.toFixed(2),10) + pad(offers,19) + lost);
+});
+check("underpaying gets you approached more often",
+      rates["15% under market"] > rates["at market"],
+      rates["15% under market"] + " against " + rates["at market"]);
+
+console.log("");
+console.log(fails === 0 ? "ALL CHECKS PASSED" : fails + " CHECK(S) FAILED");

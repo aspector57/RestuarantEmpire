@@ -3551,6 +3551,51 @@ function anotherServerPays(){
 
 
 /* ==========================================================================================
+ * KEEPING SOMEBODY.
+ *
+ * An offer is a decision with a real price on both sides: match it and the wage is higher for ever,
+ * or let them walk and lose the skill. Matching is NOT always right -- a 5.0/5 server on a sixteen-
+ * seat room is already more than the floor needs, and paying over the odds to keep them is how a
+ * prime cost gets away from you.
+ * ========================================================================================== */
+function staffWithOffers(){
+  return [...G.cooks, ...G.servers].filter(p => p.offer);
+}
+function matchOffer(person){
+  if(!person || !person.offer) return false;
+  const was = person.wage;
+  person.wage = person.offer.wage;
+  person.offer = null;
+  // Being kept is worth something in itself, beyond the money.
+  person.morale = clamp01((person.morale == null ? moraleTarget(person) : person.morale) + 0.12);
+  didThat(`Matched the offer for ${person.name} — $${was.toFixed(2)} to $${person.wage.toFixed(2)}/hr. They are staying.`);
+  return true;
+}
+function letThemGo(person){
+  const list = person.role === "cook" ? G.cooks : G.servers;
+  const i = list.indexOf(person);
+  if(i < 0) return false;
+  list.splice(i, 1);
+  didThat(`${person.name} has gone — ${person.role} at ${(person.skill*5).toFixed(1)}/5. ` +
+          `${list.length} ${person.role}${list.length===1?"":"s"} left.`);
+  return true;
+}
+/* Once a day: anybody whose deadline has passed without an answer has taken the other job. */
+function resolveOffers(){
+  for(const person of staffWithOffers()){
+    if(G.day < person.offer.by) continue;
+    const list = person.role === "cook" ? G.cooks : G.servers;
+    const i = list.indexOf(person);
+    if(i >= 0){
+      list.splice(i, 1);
+      say("bad", siteLabel() + person.name + " took the other job — nobody answered it. " +
+          person.role + " at " + (person.skill*5).toFixed(1) + "/5 gone, " +
+          list.length + " " + person.role + (list.length===1?"":"s") + " left.");
+    }
+  }
+}
+
+/* ==========================================================================================
  * DEVELOPMENT.
  *
  * A dish you have worked on is permanently better and permanently worth more. It behaves exactly
@@ -4186,6 +4231,26 @@ function advise(){
                 `Vibes follows it up from ${vibes.stars.toFixed(1)}.`
               : `Better furniture than you have would need more cash than the ${money(G.cash)} you hold.`),
       refurbish: affordable ? affordable.tier.id : null });
+  }
+
+  // --- 1d2. SOMEBODY IS BEING TAKEN. Days, not months, so it outranks almost everything. ---
+  for(const person of staffWithOffers()){
+    const days = Math.max(0, person.offer.by - G.day);
+    const extra = (person.offer.wage - person.wage) * openHours() * 30;
+    const mood = person.offer.mood;
+    out.push({ rank:0, id:"offer-" + person.id,
+      head: `${person.name} has been offered $${person.offer.wage.toFixed(2)}/hr elsewhere.`,
+      body: `${person.role === "cook" ? "A cook" : "A server"} at ${(person.skill*5).toFixed(1)}/5, ` +
+            `on $${person.wage.toFixed(2)} with you. Matching costs about ` +
+            `${money(Math.round(extra))} a month more than you pay now, for ever. ` +
+            (mood > 0.7 ? `They are happy here, which is why they told you rather than simply leaving. `
+             : mood > 0.45 ? `They are not unhappy, but they are listening. `
+             : `They have not been happy for a while, and money may not be the whole of it. `) +
+            `${days === 0 ? `Today is the last day.` : `${days} day${days===1?"":"s"} to answer.`} ` +
+            `Matching is not automatically right — ${person.role === "server"
+              ? `one server can only work ${Math.floor(SEATS_PER_SERVER*(0.7+person.skill*0.6))} seats however good they are`
+              : `a brigade is paid for out of the same covers everyone else is`}.`,
+      keep: person });
   }
 
   // --- 1e. A LOAN WITH A CLOCK ON IT. Rank 0: nothing outranks still being open. ---
@@ -5101,16 +5166,39 @@ function maybeSomebodyLeaves(){
       : HIRE.serverFloor + person.skill * HIRE.serverPremium;
     const underpaid = Math.max(0, (market - person.wage) / market);
 
-    // Skill makes you poachable; underpayment makes you willing.
-    if(G.rand() < 0.012 + person.skill * 0.03 + underpaid * 0.35){
+    // Skill makes you poachable; underpayment makes you willing; AND BEING HAPPY MAKES YOU STAY,
+    // which was missing entirely. Aaron, after a long run: "when I simmed, chefs were getting
+    // poached left and right." His 5.0/5 server on $17.28 against a $18.00 market had a 5.6% chance
+    // a month -- about even odds across a year -- and morale, which the game already tracks and
+    // already feeds into how well they work, had no say in it at all. A well-paid, well-treated
+    // cook was exactly as takeable as a miserable one.
+    const mood = person.morale == null ? moraleTarget(person) : person.morale;
+    // INVERTED ON THE FIRST ATTEMPT, which is worth recording because it read as plausible: I wrote
+    // `0.45 + mood*0.55`, which makes a HAPPY cook fully poachable and a miserable one safer. It is
+    // the other way round -- being content is the thing that keeps somebody. At mood 0.9 this halves
+    // the chance; at 0.3 it barely helps.
+    const sticky = 1 - mood * 0.6;            // content people are hard to prise away
+    if(person.offer) continue;                // already deciding; one offer at a time
+    if(G.rand() < (0.012 + person.skill * 0.03 + underpaid * 0.35) * sticky){
       const list = person.role === "cook" ? G.cooks : G.servers;
       const i = list.indexOf(person);
       if(i >= 0){
-        list.splice(i, 1);
-        say("bad", siteLabel() + person.name + " has handed in their notice — " + person.role +
-            " at " + (person.skill*5).toFixed(1) + "/5 on $" + person.wage + "/hr" +
-            (underpaid > 0.1 ? ", which is " + Math.round(underpaid*100) + "% under what they could get elsewhere."
-                             : ", and somebody offered more."));
+        // AN OFFER, NOT A RESIGNATION. Aaron: "you should hear that a chef is getting poached and
+        // if the chef is somewhat happy or very happy you should have the ability to match the
+        // rival's offer." Losing somebody with no warning and no move is not a mechanic, it is
+        // weather -- and the fix is the one he named: tell the player while it is still a decision.
+        person.offer = {
+          wage: +(Math.max(market, person.wage) * (1.08 + G.rand()*0.14)).toFixed(2),
+          by: G.day + 10,
+          mood
+        };
+        say("warn", siteLabel() + person.name + " has an offer from somewhere else — " + person.role +
+            " at " + (person.skill*5).toFixed(1) + "/5, currently on $" + person.wage.toFixed(2) + "/hr, " +
+            "offered $" + person.offer.wage.toFixed(2) + ". " +
+            (mood > 0.7 ? "They are happy here and would rather stay."
+             : mood > 0.45 ? "They are not unhappy, but they are listening."
+             : "They have not been happy for a while.") +
+            " You have until day " + person.offer.by + ".");
       }
       return;   // one at a time; a whole brigade walking out is a different game
     }
@@ -5323,6 +5411,7 @@ function advance(days, stopOnInterrupt){
     // THE BANK, in this order and for a reason. Interest lands with the rest of the month's bills;
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
+    for(let si = 0; si < G.sites.length; si++) withSite(si, resolveOffers);
     if(G.day % 30 === 0){ spendOnDevelopment(); chargeLoanInterest(); }
     if(G.cash < 0 && !G.loan) takeLoan();
     else failIfUnderTwice();
@@ -5620,6 +5709,18 @@ function renderAdvisor(){
     }
     // Refitting the room is its own verb -- it replaces what is there rather than adding to it,
     // which is the whole point of having it.
+    if(a.keep){
+      const m = document.createElement("button");
+      m.className = "btn primary";
+      m.textContent = `Match it — $${a.keep.offer.wage.toFixed(2)}/hr`;
+      m.onclick = ()=>{ matchOffer(a.keep); render(); };
+      row.appendChild(m);
+      const g = document.createElement("button");
+      g.className = "btn";
+      g.textContent = `Let them go`;
+      g.onclick = ()=>{ letThemGo(a.keep); render(); };
+      row.appendChild(g);
+    }
     if(a.reprice){
       const b = document.createElement("button");
       b.className = "btn primary";
