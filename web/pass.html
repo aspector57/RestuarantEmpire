@@ -1953,7 +1953,43 @@ function moraleTarget(p){
   // decision -- until now trading round the clock cost only wages.
   const strain = clamp01((openHours() - MORALE.longShift) / 6) * 0.35;
 
-  return clamp01(Math.max(MORALE.floor, pay - strain));
+  // WORKING SOMEWHERE THAT IS GOING BADLY, which Aaron asked for: morale should come from "pay,
+  // performance of the restaurant, or something else". Pay and hours were already here; the place
+  // itself was not. A kitchen sending out plates people complain about is a demoralising kitchen
+  // whatever it pays, and a room nobody comes to is worse.
+  //
+  // Read off the guests rather than the books, because that is what the staff see. Neutral at the
+  // satisfaction a competent restaurant runs at, so this is a penalty for a bad room rather than a
+  // bonus for a good one -- the same shape as the pay term, where the going rate is fine and nothing
+  // above it buys more.
+  const card = scorecard(14);
+  const house = card ? clamp01((0.70 - card.axes.reduce((a,x) => a + x.score*x.weight, 0)) / 0.30) * 0.30 : 0;
+
+  return clamp01(Math.max(MORALE.floor, pay - strain - house));
+}
+
+/* WHY it is where it is, named. A number sliding with no cause attached is the thing Binding
+   Principle 2 exists to prevent, and "give them a raise" is the wrong move when the problem is that
+   the restaurant is failing or the shifts are too long. */
+function moraleWhy(p){
+  if(G.chefIsYou && p === G.cooks[0]) return { cause:"owner", say:"it is your place" };
+  const market = marketWage(p);
+  const paidWell = market <= 0 ? 1 : p.wage / market;
+  const payGap = clamp01(1 - clamp01((paidWell - 0.55) / 0.45));
+  const strain = clamp01((openHours() - MORALE.longShift) / 6) * 0.35;
+  const card = scorecard(14);
+  const house = card ? clamp01((0.70 - card.axes.reduce((a,x) => a + x.score*x.weight, 0)) / 0.30) * 0.30 : 0;
+
+  const worst = [
+    { cause:"pay",   weight:payGap,
+      say:`on $${p.wage.toFixed(2)} against $${market.toFixed(2)} going rate` },
+    { cause:"hours", weight:strain,
+      say:`${openHours()}-hour shifts` },
+    { cause:"house", weight:house,
+      say:`the restaurant is not going well and they can see it` }
+  ].sort((a,b) => b.weight - a.weight)[0];
+
+  return worst.weight < 0.08 ? { cause:"fine", say:"nothing much wrong" } : worst;
 }
 
 function tickMorale(){
@@ -3561,15 +3597,51 @@ function anotherServerPays(){
 function staffWithOffers(){
   return [...G.cooks, ...G.servers].filter(p => p.offer);
 }
-function matchOffer(person){
+/* WHETHER THEY TAKE IT, which is not a certainty and should not be. Aaron: "they might not always
+   accept but you should have pretty good odds if they are happy and you match and very very good
+   odds if you beat the offer."
+   Two things decide it: how they feel about working here, and how the money compares to what they
+   have been offered. Capped below 1, because somebody who has already decided to go sometimes goes. */
+const KEEP = { base:0.25, fromMood:0.45, fromMoney:0.40, ceiling:0.97, beatBy:0.12 };
+function keepChance(person, wage){
+  if(!person || !person.offer) return 0;
+  const mood = person.morale == null ? moraleTarget(person) : person.morale;
+  const ratio = wage / person.offer.wage;
+  const money = clamp01((ratio - 0.90) / 0.30);        // 0.33 at a match, 1.0 at 20% over
+  return Math.min(KEEP.ceiling, clamp01(KEEP.base + mood*KEEP.fromMood + money*KEEP.fromMoney));
+}
+
+/* Put a number to them. Returns true if they stayed. */
+function answerOffer(person, wage){
   if(!person || !person.offer) return false;
   const was = person.wage;
-  person.wage = person.offer.wage;
-  person.offer = null;
-  // Being kept is worth something in itself, beyond the money.
-  person.morale = clamp01((person.morale == null ? moraleTarget(person) : person.morale) + 0.12);
-  didThat(`Matched the offer for ${person.name} — $${was.toFixed(2)} to $${person.wage.toFixed(2)}/hr. They are staying.`);
-  return true;
+  const chance = keepChance(person, wage);
+  const offered = person.offer.wage;
+  if(G.rand() < chance){
+    person.wage = +wage.toFixed(2);
+    person.offer = null;
+    // Being kept is worth something in itself, beyond the money.
+    person.morale = clamp01((person.morale == null ? moraleTarget(person) : person.morale) + 0.12);
+    didThat(`${person.name} is staying — $${was.toFixed(2)} to $${person.wage.toFixed(2)}/hr` +
+            (wage > offered ? `, which beats what they were offered.` : `, matching what they were offered.`));
+    return true;
+  }
+  const list = person.role === "cook" ? G.cooks : G.servers;
+  const i = list.indexOf(person);
+  if(i >= 0) list.splice(i, 1);
+  didThat(`${person.name} turned it down and went anyway — ` +
+          `${person.role} at ${(person.skill*5).toFixed(1)}/5. ` +
+          (person.offer && person.offer.mood < 0.5
+            ? `They had not been happy for a while; it was never only the money.`
+            : `Sometimes somebody has already decided.`));
+  return false;
+}
+
+function matchOffer(person){
+  return person && person.offer ? answerOffer(person, person.offer.wage) : false;
+}
+function beatOffer(person){
+  return person && person.offer ? answerOffer(person, person.offer.wage * (1 + KEEP.beatBy)) : false;
 }
 function letThemGo(person){
   const list = person.role === "cook" ? G.cooks : G.servers;
@@ -4249,8 +4321,15 @@ function advise(){
             `${days === 0 ? `Today is the last day.` : `${days} day${days===1?"":"s"} to answer.`} ` +
             `Matching is not automatically right — ${person.role === "server"
               ? `one server can only work ${Math.floor(SEATS_PER_SERVER*(0.7+person.skill*0.6))} seats however good they are`
-              : `a brigade is paid for out of the same covers everyone else is`}.`,
-      keep: person });
+              : `a brigade is paid for out of the same covers everyone else is`}. ` +
+            `Nor is it certain: ${Math.round(keepChance(person, person.offer.wage)*100)}% that a match ` +
+            `keeps them, ${Math.round(keepChance(person, person.offer.wage*(1+KEEP.beatBy))*100)}% if you ` +
+            `go over it. ${mood < 0.5 ? `Money may not be the lever here — ${moraleWhy(person).say}.`
+                                      : `They would rather stay, which is most of it.`}`,
+      keep: person,
+      odds: { match: keepChance(person, person.offer.wage),
+              beat:  keepChance(person, person.offer.wage * (1 + KEEP.beatBy)),
+              beatWage: +(person.offer.wage * (1 + KEEP.beatBy)).toFixed(2) } });
   }
 
   // --- 1e. A LOAN WITH A CLOCK ON IT. Rank 0: nothing outranks still being open. ---
@@ -5711,13 +5790,18 @@ function renderAdvisor(){
     // which is the whole point of having it.
     if(a.keep){
       const m = document.createElement("button");
-      m.className = "btn primary";
-      m.textContent = `Match it — $${a.keep.offer.wage.toFixed(2)}/hr`;
+      m.className = "btn";
+      m.textContent = `Match — $${a.keep.offer.wage.toFixed(2)}/hr (${Math.round(a.odds.match*100)}%)`;
       m.onclick = ()=>{ matchOffer(a.keep); render(); };
       row.appendChild(m);
+      const bt = document.createElement("button");
+      bt.className = "btn primary";
+      bt.textContent = `Beat it — $${a.odds.beatWage.toFixed(2)}/hr (${Math.round(a.odds.beat*100)}%)`;
+      bt.onclick = ()=>{ beatOffer(a.keep); render(); };
+      row.appendChild(bt);
       const g = document.createElement("button");
       g.className = "btn";
-      g.textContent = `Let them go`;
+      g.textContent = `Pass`;
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
     }
@@ -7240,7 +7324,11 @@ function panelTeam(){
         <td>${p.name}</td><td>${p.role}</td>
         <td class="num">${G.chefIsYou && p === G.cooks[0] ? "<span class=\"muted\">no wage — it is your place</span>" : "$" + p.wage.toFixed(2) + "/hr"}</td>
         <td class="num">${(p.skill*5).toFixed(1)}/5${p.skill < p.claim-0.08 ? " — worse than the CV" : p.skill > p.claim+0.08 ? " — better than the CV" : ""}</td>
-        <td class="num">${moraleLabel(p)}</td>
+        <td class="num">${moraleLabel(p)}${(function(){
+          const w = moraleWhy(p);
+          return w.cause === "fine" || w.cause === "owner" ? "" :
+            `<br><span class="muted" style="font-size:11px">${w.say}</span>`;
+        })()}</td>
       </tr>`).join("")}</tbody></table>`;
   c.appendChild(t);
 

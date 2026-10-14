@@ -56,14 +56,35 @@ check("and an offer above what you pay", !!p && p.offer.wage > p.wage,
 
 // ------------------------------------------------------------------- 2. matching keeps them
 console.log("");
-console.log("MATCHING KEEPS THEM, AT A PRICE THAT LASTS");
+// NOT A CERTAINTY, which is the point. Aaron: "they might not always accept but you should have
+// pretty good odds if they are happy and you match and very very good odds if you beat the offer."
+console.log("WHAT AN ANSWER IS WORTH — and it is never certain");
 if(p){
+  var mood0 = p.morale == null ? moraleTarget(p) : p.morale;
+  var mAll = keepChance(p, p.offer.wage), bAll = keepChance(p, p.offer.wage*(1+KEEP.beatBy));
+  check("matching is good odds, not a guarantee", mAll > 0.6 && mAll < 0.9,
+        Math.round(mAll*100) + "% at morale " + mood0.toFixed(2));
+  check("beating it is much better", bAll > mAll + 0.1,
+        Math.round(bAll*100) + "% against " + Math.round(mAll*100) + "%");
+  check("and nothing is a sure thing", bAll <= KEEP.ceiling,
+        "capped at " + Math.round(KEEP.ceiling*100) + "%");
+
+  var happy = { name:"H", role:"server", wage:16, skill:1, claim:1, morale:0.95,
+                offer:{ wage:19.8, by:0, mood:0.95 } };
+  var sad   = { name:"S", role:"server", wage:16, skill:1, claim:1, morale:0.20,
+                offer:{ wage:19.8, by:0, mood:0.20 } };
+  check("how they feel changes the odds",
+        keepChance(happy, 19.8) > keepChance(sad, 19.8) + 0.15,
+        "happy " + Math.round(keepChance(happy,19.8)*100) + "% against unhappy " +
+        Math.round(keepChance(sad,19.8)*100) + "%");
+
   var was = p.wage, offered = p.offer.wage;
-  matchOffer(p);
-  check("they stay", G.servers.indexOf(p) >= 0);
-  check("the raise is permanent", p.wage === offered,
-        "$" + was.toFixed(2) + " -> $" + p.wage.toFixed(2) + "/hr, for ever");
-  check("and the offer is cleared", !p.offer);
+  var stayed = beatOffer(p);
+  check("answering resolves it either way", stayed ? !p.offer : G.servers.length === 0,
+        stayed ? "stayed at $" + p.wage.toFixed(2) + "/hr (was $" + was.toFixed(2) + ")"
+               : "went anyway, which is allowed");
+  if(stayed) check("and the raise beats what they were offered", p.wage > offered,
+                   "$" + p.wage.toFixed(2) + " against their $" + offered.toFixed(2));
 }
 
 // --------------------------------------------------------- 3. ignoring it loses them on the deadline
@@ -79,7 +100,7 @@ if(p2){
 
 // ----------------------------------------------------- 4. letting them go is a choice you can make
 console.log("");
-console.log("LETTING THEM GO IS A DECISION, NOT ONLY A FAILURE TO ACT");
+console.log("PASSING IS A DECISION, NOT ONLY A FAILURE TO ACT");
 open(); hire(1.0, 0.88);
 var p3 = untilApproached();
 if(p3){
@@ -104,6 +125,27 @@ var rates = {};
   rates[c[0]] = offers;
   console.log("  " + pad(c[0],20) + pad(mood.toFixed(2),10) + pad(offers,19) + lost);
 });
+console.log("");
+console.log("AND MORALE SAYS WHY, not just how much");
+["pay","hours","house"].forEach(function(want){
+  open();
+  if(want === "pay")   G.servers[0].wage *= 0.70;
+  if(want === "hours") G.windows = [{name:"All day",from:10,to:23}];
+  if(want === "house"){ G.supplier = "budget-wholesale"; G.cooks[0].skill = 0.08; }
+  // Clear any approach as it arrives: a server underpaid enough to prove the PAY cause is also
+  // underpaid enough to be poached before sixty days are up, which is correct behaviour and a bad
+  // test. The cause is what is being read here, not whether they survive it.
+  for(var k=0;k<60 && G.servers.length;k++){
+    advance(1,false);
+    if(G.servers[0] && G.servers[0].offer) G.servers[0].offer = null;
+  }
+  var q = G.servers[0];
+  var w = q ? moraleWhy(q) : null;
+  check("a " + want + " problem is named as " + want, !!w && w.cause === want,
+        w ? w.cause + " — " + w.say : "the server was lost before it could be read");
+});
+
+console.log("");
 check("underpaying gets you approached more often",
       rates["15% under market"] > rates["at market"],
       rates["15% under market"] + " against " + rates["at market"]);
