@@ -264,6 +264,11 @@ button{font:inherit; color:inherit; cursor:pointer}
 .scorecard .ax.worst .num{color:var(--bad)}
 .scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}
 
+/* Development sits on the card because it is a decision about the card. */
+.devrow{display:flex; gap:7px; flex-wrap:wrap; margin:7px 0 4px}
+.devrow select{font:inherit; font-size:12px; padding:5px 7px; border-radius:6px;
+  border:1px solid var(--line); background:var(--paper); color:var(--ink)}
+
 /* THE CLIMB. Five stars, the one you are on, and what it is waiting for. Deliberately the same
    label/bar/number grammar as the scorecard -- the goal and the verdict are one instrument. */
 #ladder{display:flex; flex-direction:column; gap:8px}
@@ -1214,7 +1219,17 @@ function newGame(site, seed){
     // closing." Going under is not instant death -- you get a year, and a year is enough to turn a
     // restaurant around or sell one. Both of which are things the player already knows how to do.
     loan: null,
-    closed: null
+    closed: null,
+
+    // WHAT THE KITCHEN IS WORKING ON. Company-level, because a perfected recipe is knowledge --
+    // open a second restaurant and you already know how to cook it.
+    //
+    // This is the piece that was missing, and Aaron named it: "the way to uplevel dishes is by
+    // investing R&D into the dishes." Until now money bought SEATS and OVENS, which buy covers,
+    // which buy money -- a flat loop where the restaurant only ever got bigger. Nothing made it
+    // better. R&D is the first thing cash can go into that improves the food itself, which is what
+    // the star ladder needs: earn, back a dish, win a competition, climb.
+    rnd: { spend: 0, on: null, progress: {}, level: {} }
   };
 
   return bindActiveSite(G);
@@ -1595,7 +1610,9 @@ function ingredientQuality(){ return supplierOf().tier / 5; }
  * gouging on a plain margherita and as fair on a dressed one. Capped by `extrasLift`, so the
  * ceiling on what a plate can carry is also the ceiling on what you can ask for it.
  */
-function designedPrice(r){ return r.base * (1 + extrasLift(r.id)); }
+// Development lifts what the dish is WORTH as well as what it is, exactly as an extra does -- so a
+// developed dish carries a higher price at the same markup. See the note on RND.
+function designedPrice(r){ return r.base * (1 + extrasLift(r.id) + refinePriceLift(r.id)); }
 function markup(r){ const d = designedPrice(r); return d<=0 ? 1 : G.prices[r.id]/d; }
 
 // How dear this restaurant looks overall. This is what somebody knows about a place BEFORE
@@ -3239,7 +3256,7 @@ function runMinutes(S, from, to){
       // Each component is kept separately rather than summed inline, because a complaint has
       // to name WHICH one let the guest down. A bare score cannot tell you whether to fix the
       // kitchen, the pass, the price or the room, and those are four different bills.
-      const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(G.cooks)*0.8)*recipeFreshness(pick) + extrasLift(pick.id)));
+      const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(G.cooks)*0.8)*recipeFreshness(pick) + extrasLift(pick.id) + refineLift(pick.id)));
       const cSpeed = judgedAgainstClaim("speed", scoreSpeed(wait, patience));
       const cValue = judgedAgainstClaim("value", scoreValue(markup(pick), sens, q, G.rep.standing));
       // HOW FULL THIS ROOM ACTUALLY GETS, not how full it was the second this party sat down.
@@ -3549,6 +3566,103 @@ function anotherServerPays(){
   return { unlocked, covers, margin, wage, pays: margin > wage * 1.15, perCover };
 }
 
+
+/* ==========================================================================================
+ * DEVELOPMENT.
+ *
+ * A dish you have worked on is permanently better and permanently worth more. It behaves exactly
+ * like an EXTRA that costs nothing to serve -- which is what a perfected recipe is -- so it plugs
+ * into the two places extras already plug into: the food score, and the DESIGNED price.
+ *
+ * That second one is the quiet half and it is the reason this is worth having. `markup` is price
+ * over designed price, so lifting the designed price means the same dollar figure reads as better
+ * value. A developed dish can carry a higher charge without the value penalty biting -- which is
+ * precisely what a signature dish is in a real restaurant.
+ *
+ * THE DECISION IS WHICH DISH, NOT WHETHER. One at a time, deliberately. A budget that improved the
+ * whole card would be a vending machine: insert money, receive quality. Backing the margherita has
+ * to mean not backing the sea bass, and the money has to be money the oven wanted.
+ * ========================================================================================== */
+const RND = {
+  // Cumulative spend for each level.
+  tiers: [3000, 10000, 24000],
+
+  // TWO LIFTS, AND THE PRICE ONE IS THE PAYOFF. The first version gave both at 0.08 a level and the
+  // result was a terrible trade: a year of proper development cost $21,650 and moved Food from 3.1
+  // to 3.2. The reason is dilution -- the margherita is 28% of what sells, so +0.08 on it is +0.02
+  // on the average plate and +0.009 of satisfaction. Quality spread that thin can never repay
+  // anything.
+  //
+  // What DOES pay on a restaurant that is turning people away is price: a fixed number of covers,
+  // each worth more. designedPrice is what markup is measured against, so lifting it lets a
+  // developed dish carry a much higher charge at the same perceived value. That is also what a
+  // signature dish actually is -- not subtly nicer, but worth paying for.
+  lift: 0.08,             // on the plate: modest, on the same scale as a good extra
+  priceLift: 0.15,        // on what it is worth: the real return
+  tiers_label: ["worked on", "well developed", "as good as it gets"]
+};
+const RND_SPEND = [
+  { id:"off",     label:"Nothing right now",            perMonth:0 },
+  { id:"evenings",label:"A few evenings a week",        perMonth:600 },
+  { id:"proper",  label:"Proper development time",      perMonth:1800 },
+  { id:"project", label:"The kitchen's main project",   perMonth:4500 }
+];
+
+function rndState(){ return G.rnd || (G.rnd = { spend:0, on:null, progress:{}, level:{} }); }
+function refineLevel(id){ return rndState().level[id] || 0; }
+function refineLift(id){ return refineLevel(id) * RND.lift; }
+function refinePriceLift(id){ return refineLevel(id) * RND.priceLift; }
+function refineLabel(id){
+  const l = refineLevel(id);
+  return l ? RND.tiers_label[l-1] : "";
+}
+/* How far the current project is through its next level, for the panel. */
+function rndProgress(){
+  const r = rndState();
+  if(!r.on) return null;
+  const lvl = refineLevel(r.on);
+  if(lvl >= RND.tiers.length) return { done:true, level:lvl };
+  const had = lvl > 0 ? RND.tiers[lvl-1] : 0;
+  const need = RND.tiers[lvl];
+  const at = r.progress[r.on] || 0;
+  return { done:false, level:lvl, at, need, had,
+           share: (at - had) / Math.max(1, need - had) };
+}
+
+/* Once a month, with the rest of the bills. Charged whether or not it lands anything, because that
+   is what a development budget is. */
+function spendOnDevelopment(){
+  const r = rndState();
+  const tier = RND_SPEND.filter(x => x.perMonth === r.spend)[0];
+  if(!r.on || !r.spend || !tier) return;
+  if(refineLevel(r.on) >= RND.tiers.length) return;      // nothing left to find
+
+  G.cash -= r.spend;
+  G.ledger.capex += r.spend;
+  r.progress[r.on] = (r.progress[r.on] || 0) + r.spend;
+
+  const dish = RECIPES.filter(x => x.id === r.on)[0];
+  let lvl = refineLevel(r.on);
+  while(lvl < RND.tiers.length && r.progress[r.on] >= RND.tiers[lvl]){
+    lvl++;
+    r.level[r.on] = lvl;
+    say("good", `The ${dish ? dish.name : r.on} is ${RND.tiers_label[lvl-1]} — ` +
+                `better on the plate, and worth more for it.`);
+  }
+}
+
+function setDevelopment(dishId, perMonth){
+  const r = rndState();
+  r.on = dishId || null;
+  r.spend = perMonth || 0;
+  const dish = RECIPES.filter(x => x.id === r.on)[0];
+  const tier = RND_SPEND.filter(x => x.perMonth === r.spend)[0];
+  didThat(r.on && r.spend
+    ? `Development: ${dish ? dish.name : r.on}, ${tier ? tier.label.toLowerCase() : ""} ` +
+      `($${r.spend.toLocaleString()} a month).`
+    : `Development stopped.`);
+  return true;
+}
 
 /* ==========================================================================================
  * THE BANK.
@@ -4116,6 +4230,28 @@ function advise(){
                   : `There is nothing to sell, so every dollar of this has to come out of trading. ` +
                     `${months} month${months===1?"":"s"} to find it.`),
       repay: G.cash >= loanOwed() });
+  }
+
+  // --- 1f. A DEVELOPED DISH STILL PRICED LIKE AN ORDINARY ONE. ---
+  //
+  // Measured: a year of proper development lifts the margherita's designed price from $15.00 to
+  // $17.40 and its food score a little, and if the player never touches the price it is worth about
+  // $14 a day -- against $19,000 spent. The same two years WITH repricing ends on $63,955 against
+  // $5,926. The spending is only half the move, which is the same lesson the supplier advice already
+  // teaches: sourcing well is a real strategy, it just has to be priced like one.
+  const underpriced = RECIPES.filter(r => G.onMenu.has(r.id) && refineLevel(r.id) > 0 &&
+                                          markup(r) < 0.95)
+                             .sort((a,b) => refineLevel(b.id) - refineLevel(a.id))[0];
+  if(underpriced){
+    const worth = designedPrice(underpriced);
+    out.push({ rank:3, id:"underpriced",
+      head: `The ${underpriced.name} is ${refineLabel(underpriced.id)} and still priced as though it were not.`,
+      body: `You have spent ${money(rndState().progress[underpriced.id] || 0)} developing it. A dish like ` +
+            `it now sells for about $${worth.toFixed(2)}, and yours is $${G.prices[underpriced.id].toFixed(2)} — ` +
+            `so every plate gives away ${money(Math.round(worth - G.prices[underpriced.id]))} of what you paid ` +
+            `for. Guests judge price against what a dish is WORTH, not against what it used to cost you, ` +
+            `which is why putting it up here does not cost you covers the way an ordinary rise would.`,
+      reprice: { id: underpriced.id, to: +worth.toFixed(2) } });
   }
 
   // --- 2. Runway. Know before you spend. ---
@@ -5204,7 +5340,7 @@ function advance(days, stopOnInterrupt){
     // THE BANK, in this order and for a reason. Interest lands with the rest of the month's bills;
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
-    if(G.day % 30 === 0) chargeLoanInterest();
+    if(G.day % 30 === 0){ spendOnDevelopment(); chargeLoanInterest(); }
     if(G.cash < 0 && !G.loan) takeLoan();
     else failIfUnderTwice();
     settleLoanIfDue();
@@ -5501,6 +5637,15 @@ function renderAdvisor(){
     }
     // Refitting the room is its own verb -- it replaces what is there rather than adding to it,
     // which is the whole point of having it.
+    if(a.reprice){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Price it at $${a.reprice.to.toFixed(2)}`;
+      b.onclick = ()=>{ G.prices[a.reprice.id] = a.reprice.to;
+                        didThat(`${RECIPES.filter(r=>r.id===a.reprice.id)[0].name} — price set to $${a.reprice.to.toFixed(2)}.`);
+                        render(); };
+      row.appendChild(b);
+    }
     if(a.repay){
       const b = document.createElement("button");
       b.className = "btn primary";
@@ -6275,6 +6420,50 @@ function panelMenu(){
   // also more alcohol than anything else."* Interleaving them by price put a Negroni between
   // two mains and made the card read as a bar that serves food. A menu has SHAPE, and this is
   // the first half of the course structure a big catalogue needs.
+  // DEVELOPMENT, at the top of the card, because it is a decision about the card.
+  //
+  // One dish at a time on purpose. A budget that improved everything would be a vending machine:
+  // insert money, receive quality. Backing the margherita has to mean not backing the sea bass.
+  {
+    const r = rndState();
+    const prog = rndProgress();
+    const onCard = RECIPES.filter(x => G.onMenu.has(x.id));
+    const dev = document.createElement("div");
+    dev.className = "card";
+    dev.innerHTML = `<span class="eyebrow">Development</span>` +
+      `<p class="why">A dish you work on is permanently better on the plate and permanently worth ` +
+      `more — so the money comes back through what you can charge for it, not through covers. ` +
+      `One at a time.</p>` +
+      `<div class="devrow"></div>` +
+      (r.on && prog
+        ? (prog.done
+            ? `<p class="why">${RECIPES.filter(x=>x.id===r.on)[0].name} is as good as it gets. Pick another.</p>`
+            : `<p class="why">${RECIPES.filter(x=>x.id===r.on)[0].name} — ` +
+              `${money(prog.at)} spent, ${money(prog.need)} for ` +
+              `${prog.level ? "the next level" : "the first level"}. ` +
+              `<span class="track" style="display:inline-block;width:90px;height:5px;border-radius:3px;` +
+              `background:color-mix(in oklab,var(--line) 70%,transparent);overflow:hidden;vertical-align:middle">` +
+              `<i style="display:block;height:100%;width:${Math.round(prog.share*100)}%;background:var(--heat)"></i>` +
+              `</span></p>`)
+        : `<p class="why">Nothing in development.</p>`);
+    const row = dev.querySelector(".devrow");
+
+    const pick = document.createElement("select");
+    pick.innerHTML = `<option value="">— no dish —</option>` +
+      onCard.map(x => `<option value="${x.id}"${r.on===x.id?" selected":""}>${x.name}` +
+                      `${refineLevel(x.id)?" ("+refineLabel(x.id)+")":""}</option>`).join("");
+    pick.onchange = ()=>{ setDevelopment(pick.value, r.spend || RND_SPEND[1].perMonth); render(); };
+    row.appendChild(pick);
+
+    const budget = document.createElement("select");
+    budget.innerHTML = RND_SPEND.map(t =>
+      `<option value="${t.perMonth}"${r.spend===t.perMonth?" selected":""}>${t.label}` +
+      `${t.perMonth?" — $"+t.perMonth.toLocaleString()+"/mo":""}</option>`).join("");
+    budget.onchange = ()=>{ setDevelopment(r.on, parseInt(budget.value,10)); render(); };
+    row.appendChild(budget);
+    c.appendChild(dev);
+  }
+
   const COURSES = [["small plate","Small plates"],["main","Mains"],["side","Sides"],
                    ["dessert","Desserts"],["drink","Drinks"]];
   const grouped = [];
@@ -6326,6 +6515,8 @@ function panelMenu(){
           ${on && stationUnits(r.station)===0
             ? `<span class="tag nostation" title="This dish needs a ${r.station} and you do not own one. It stays on the card and is never ordered.">no ${r.station}</span>`
             : ""}
+          ${refineLevel(r.id) ? `<span class="tag star" title="Developed in your kitchen — better on the plate and worth more for it.">${refineLabel(r.id)}</span>` : ""}
+          ${rndState().on === r.id && rndState().spend ? `<span class="tag" title="The kitchen is working on this one.">in development</span>` : ""}
           <span class="tag">${r.station}</span>
           <span class="tag">${r.prep} min</span>
         </span>
