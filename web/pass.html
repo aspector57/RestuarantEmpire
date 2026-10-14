@@ -1185,7 +1185,19 @@ function newGame(site, seed){
     // `done` latches the day an objective was met so it cannot un-earn itself; `held` counts
     // consecutive days for the ones that have to be SUSTAINED rather than touched once, because
     // "hold a standing of 55 for two weeks" is a different achievement from brushing 55 one night.
-    goals: { stars: 0, done: {}, held: {}, wonOn: null }
+    goals: { stars: 0, done: {}, held: {}, wonOn: null },
+
+    // THE WAY YOU LOSE. There was no way to lose at all: a six-year test ran the account to
+    // MINUS $242,866 and the game carried on billing rent into a restaurant that had quietly shut.
+    // A win condition without a lose condition is a scoreboard.
+    //
+    // Aaron's shape, and it is the right one: "you get to below zero and you can take a loan and need
+    // to be able to pay it back in a year... you can also sell restaurants if you have multiple, and
+    // then if you can't pay the loan back after a year a pop up comes on the screen and says you're
+    // closing." Going under is not instant death -- you get a year, and a year is enough to turn a
+    // restaurant around or sell one. Both of which are things the player already knows how to do.
+    loan: null,
+    closed: null
   };
 
   return bindActiveSite(G);
@@ -3522,6 +3534,79 @@ function anotherServerPays(){
 
 
 /* ==========================================================================================
+ * THE BANK.
+ *
+ * Automatic rather than offered, deliberately. "Take a loan or close right now" is a choice with one
+ * sensible answer, and asking it every night a restaurant is underwater is the nagging failure this
+ * project has already fixed twice. So the bank simply covers you, says so plainly, and starts a clock
+ * -- and the real decision becomes what you do with the year.
+ * ========================================================================================== */
+// FOUR MONTHS OF FLOAT, NOT ONE. At one the loan bought a single month and the restaurant was
+// underwater again before anything could be turned around -- measured: covered on day 150, back under
+// by day 271, and -$38,569 by the time the year was up. A grace period you cannot survive is not a
+// grace period, so the loan has to be a genuine runway.
+const LOAN = { months:12, monthlyRate:0.015, floatMonths:4 };
+
+function loanOwed(){ return G.loan ? G.loan.owed : 0; }
+function loanDaysLeft(){ return G.loan ? Math.max(0, G.loan.dueOn - G.day) : 0; }
+
+function takeLoan(){
+  if(G.loan) return;
+  // Clear the hole and leave a month of working capital, or the loan buys one night and ends.
+  const need = Math.max(0, -G.cash) + monthlyBurn()*LOAN.floatMonths;
+  const amount = Math.max(10000, Math.ceil(need/1000)*1000);
+  G.loan = { amount, owed: amount, takenOn: G.day, dueOn: G.day + LOAN.months*30 };
+  G.cash += amount;
+  say("bad", `The account went under. The bank has covered it with ${money(amount)}, repayable in ` +
+             `${LOAN.months} months — day ${G.loan.dueOn}. Clear it or the restaurant closes.`);
+}
+
+function repayLoan(){
+  if(!G.loan || G.cash < G.loan.owed) return false;
+  const paid = G.loan.owed;
+  G.cash -= paid;
+  G.loan = null;
+  didThat(`Loan cleared — ${money(paid)} repaid. Nothing owed.`);
+  return true;
+}
+
+/* Called once a month at company level, because the debt is the company's and not a restaurant's. */
+function chargeLoanInterest(){
+  if(!G.loan) return;
+  const interest = G.loan.owed * LOAN.monthlyRate;
+  G.loan.owed += interest;
+  say("money", `Interest on the loan — ${money(Math.round(interest))}. ${money(Math.round(G.loan.owed))} still owed, ` +
+               `${Math.ceil(loanDaysLeft()/30)} month${Math.ceil(loanDaysLeft()/30)===1?"":"s"} left.`);
+}
+
+/* The day it falls due, and the only place the game ends. */
+/* ONE LOAN, ONE YEAR. Going under a second time while the first is still outstanding ends it there
+   and then -- the bank covered you once and you spent it without turning anything around. Without
+   this the account simply sank for a year and the deadline was theatre. */
+function failIfUnderTwice(){
+  if(!G.loan || G.cash >= 0 || isClosed()) return;
+  G.closed = { day: G.day, owed: Math.round(loanOwed()), short: Math.round(loanOwed() - G.cash),
+               twice: true };
+  say("bad", `Under again with ${money(Math.round(loanOwed()))} still owed on the loan. ` +
+             `The bank will not cover it twice — ${G.name || "the group"} is closing.`);
+}
+
+function settleLoanIfDue(){
+  if(!G.loan || G.day < G.loan.dueOn) return;
+  if(G.cash >= G.loan.owed){
+    const paid = G.loan.owed;
+    G.cash -= paid;
+    G.loan = null;
+    say("good", `The loan came due and you paid it — ${money(Math.round(paid))}. The books are clean.`);
+    return;
+  }
+  G.closed = { day: G.day, owed: Math.round(G.loan.owed), short: Math.round(G.loan.owed - G.cash) };
+  say("bad", `The loan fell due and could not be paid. ${G.name || "The group"} is closing.`);
+}
+
+function isClosed(){ return !!G.closed; }
+
+/* ==========================================================================================
  * THE LADDER.
  *
  * Aaron's design: "maybe what we can do is like try to get to 5 stars? you start with 0 and then
@@ -3987,6 +4072,33 @@ function advise(){
                 `Vibes follows it up from ${vibes.stars.toFixed(1)}.`
               : `Better furniture than you have would need more cash than the ${money(G.cash)} you hold.`),
       refurbish: affordable ? affordable.tier.id : null });
+  }
+
+  // --- 1e. A LOAN WITH A CLOCK ON IT. Rank 0: nothing outranks still being open. ---
+  if(G.loan){
+    const days = loanDaysLeft(), months = Math.ceil(days/30);
+    const sellable = G.sites.map((_, i) => i).filter(i => canSellSite(i))
+      .map(i => ({ i, v: restaurantValue(i), name: G.sites[i].name }))
+      .sort((a,b) => b.v.total - a.v.total);
+    const couldCover = sellable.find(x => G.cash + x.v.total >= loanOwed());
+    out.push({ rank:0, id:"loan",
+      head: days <= 60
+        ? `${money(Math.round(loanOwed()))} due in ${days} day${days===1?"":"s"}, or the restaurant closes.`
+        : `You owe the bank ${money(Math.round(loanOwed()))}.`,
+      body: `Day ${G.loan.dueOn} is the deadline and there is ${money(Math.round(G.cash))} in the account, ` +
+            `so you are ${G.cash >= loanOwed() ? `able to clear it today` :
+              `${money(Math.round(loanOwed() - G.cash))} short`}. ` +
+            `Interest adds ${(LOAN.monthlyRate*100).toFixed(1)}% a month to whatever is left. ` +
+            (G.cash >= loanOwed()
+              ? `Pay it now and stop the interest.`
+              : couldCover
+                ? `Selling ${couldCover.name} would raise ${money(couldCover.v.total)} and cover it outright.`
+                : sellable.length
+                  ? `Selling ${sellable[0].name} would raise ${money(sellable[0].v.total)} — not enough on its own, ` +
+                    `so the rest has to come out of trading.`
+                  : `There is nothing to sell, so every dollar of this has to come out of trading. ` +
+                    `${months} month${months===1?"":"s"} to find it.`),
+      repay: G.cash >= loanOwed() });
   }
 
   // --- 2. Runway. Know before you spend. ---
@@ -4952,6 +5064,10 @@ function withSite(i, fn){
  * here, because `runDay` already reads whichever site the pointer is on.
  */
 function advance(days, stopOnInterrupt){
+  // A CLOSED RESTAURANT DOES NOT TRADE. Without this the day buttons kept running services, billing
+  // rent and accruing interest against a business that had already failed.
+  if(isClosed()){ render(); return; }
+
   let stoppedOn = null, stoppedOn_why = null;
   if(G.stoppedFor === undefined){ G.stoppedFor = null; G.stoppedOnDay = -999; }
 
@@ -5067,6 +5183,15 @@ function advance(days, stopOnInterrupt){
     // AFTER every restaurant has traded and the month has been billed, so an objective about the
     // whole company is asked of a company whose day has actually finished.
     trackGoals();
+
+    // THE BANK, in this order and for a reason. Interest lands with the rest of the month's bills;
+    // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
+    // the due date, so the final month's interest is included in what you have to find.
+    if(G.day % 30 === 0) chargeLoanInterest();
+    if(G.cash < 0 && !G.loan) takeLoan();
+    else failIfUnderTwice();
+    settleLoanIfDue();
+    if(isClosed()){ stoppedOn = i + 1; stoppedOn_why = "the loan could not be paid"; break; }
 
     if(interrupted){
       G.active = interrupted.at;
@@ -5271,6 +5396,23 @@ function ratingFor(r){
 function paintLadder(){
   const box = $("#ladder");
   if(!box) return;
+
+  // IT ENDED. Said once, plainly, with the number that ended it -- not a slow grey-out the player has
+  // to work out for themselves.
+  if(isClosed()){
+    box.innerHTML = `<div class="tier" style="color:var(--bad)">Closed on day ${G.closed.day}.</div>` +
+      `<div class="blurb">` +
+      (G.closed.twice
+        ? `The account went under a second time with ${money(G.closed.owed)} still owed. The bank ` +
+          `would not cover it twice. `
+        : `The loan fell due at ${money(G.closed.owed)} and the account was ` +
+          `${money(G.closed.short)} short. `) +
+      `${G.name || "The group"} is wound up — ` +
+      `${starsEarned() ? `${starsEarned()} star${starsEarned()===1?"":"s"} earned along the way.` :
+                         `no stars earned.`}</div>` +
+      `<div class="unlocks">Start again when you like. The seed is on the header if you want the same street.</div>`;
+    return;
+  }
   const g = goalsOf(), earned = g.stars;
   const stars = STARS.map((_, i) => i < earned ? "★" : "<i>★</i>").join("");
   const tier = earned < STARS.length ? STARS[earned] : null;
@@ -5342,6 +5484,13 @@ function renderAdvisor(){
     }
     // Refitting the room is its own verb -- it replaces what is there rather than adding to it,
     // which is the whole point of having it.
+    if(a.repay){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Repay the loan — $${Math.round(loanOwed()).toLocaleString()}`;
+      b.onclick = ()=>{ repayLoan(); render(); };
+      row.appendChild(b);
+    }
     if(a.refurbish){
       const q = refurbishQuote(a.refurbish);
       if(q){
@@ -7364,7 +7513,7 @@ function hhmm(m){
 }
 
 function openTheDoors(){
-  if(LIVE) return;
+  if(LIVE || isClosed()) return;
   const span = openHoursRange();
   if(!span){ say("warn", "The restaurant is not open at any hour — set some hours first."); render(); return; }
 
