@@ -25,21 +25,27 @@ var DAYS = 240;
 var violations = [];
 function check(day, ok, what, detail){ if(!ok) violations.push({day:day, what:what, detail:detail}); }
 
-/* ---- open a restaurant the way the game does ---- */
+/* ---- open a restaurant THE WAY THE GAME DOES, which this did not ----
+ *
+ * It hand-built an opening: twelve seats, one oven, sixty units of everything. Three things were
+ * wrong with that and all three mattered.
+ *
+ * The station units carried no `holds`, so freeAt gave them ONE slot each instead of the three to
+ * six a real deck oven has -- the pass read as 8 covers an hour against a true 17, which made the
+ * restaurant permanently kitchen-bound and sent the advice chasing ovens from day six.
+ *
+ * The fittings carried no `installedOn`, so the room aged from day zero of the epoch.
+ *
+ * And rep.floor was never set, so awareness fell back to the old flat 0.35 -- this harness was
+ * still opening to a third of the street after that stopped being how the game works.
+ *
+ * Fifth instance in this project of a fixture quietly measuring something that is not the game.
+ * fitOutOpening() is what the player's first click runs, so that is what this runs.
+ */
 var sub = SITES.filter(function(s){ return s.id === "suburban-high-street"; })[0];
+chosenChef = "cook"; LAUNCH_SPEND = 0;
 G = newGame(sub, 0x5adbfdbb);
-G.seats = 12;
-G.fittings = [{id:"t", name:"Standard tables and chairs", seats:12, comfort:0.55}];
-G.seatSpend = 12*15;
-G.servers = [{id:"s0",name:"Server",role:"server",wage:12,skill:0.5,claim:0.5,potential:0.55}];
-G.cooks   = [{id:"c0",name:"Cook",  role:"cook",  wage:16,skill:0.5,claim:0.5,potential:0.6}];
-["oven","garde-manger"].forEach(function(st){
-  var m = EQUIPMENT.filter(function(e){ return e.station === st; })[0];
-  G.stations[st] = [{id:m.id, speed:m.speed, foot:m.foot, capacity:0}];
-});
-G.stations["cold-storage"] = [{id:"cold-underbar", speed:1, foot:16, capacity:600}];
-G.stations["dry-storage"]  = [{id:"dry-shelving",  speed:1, foot:10, capacity:900}];
-RECIPES.forEach(function(r){ if(!G.onMenu.has(r.id)) return; for(var k in r.ing) orderStock(k, 60); });
+fitOutOpening(CONCEPTS.filter(function(c){ return c.id === "neighborhood-standard"; })[0]);
 
 console.log("A FULL RUN, PLAYED BY THE ADVISOR — " + DAYS + " days on the " + sub.name);
 console.log("");
@@ -121,6 +127,13 @@ for(var day = 1; day <= DAYS; day++){
     if(top.buy)                   { buyEquip(top.buy);            did = "bought " + top.buy.name; }
     else if(top.upgrade)          { sellEquip(top.upgrade.from); buyEquip(top.upgrade.to);
                                     did = "swapped in a " + top.upgrade.to.name; }
+    // Refitting the room is an action like any other, and without a handler the harness simply
+    // stalls on whatever advice offers it -- which it did, for eight months, at 22 seats.
+    else if(top.refurbish)        { refurbish(top.refurbish); did = "refitted the room"; }
+    else if(top.repay)            { repayLoan(); did = "repaid the loan"; }
+    else if(top.reprice)          { G.prices[top.reprice.id] = top.reprice.to;
+                                    did = "repriced to $" + top.reprice.to.toFixed(2); }
+    else if(top.keep)             { matchOffer(top.keep); did = "matched an offer"; }
     else if(top.seats)            { buySeats(top.seats);          did = "added 10 seats"; }
     else if(top.extend){ extendBuilding();            did = "extended the building"; }
     // Acts on anything that asks for hands, not one hard-coded code — the harness must follow

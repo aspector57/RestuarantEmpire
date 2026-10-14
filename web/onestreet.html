@@ -1123,7 +1123,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, pulledTonight: [], lookedFull: null, chefIsYou: true,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], lookedFull: null, chefIsYou: true,
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -1162,7 +1162,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","pulledTonight","lookedFull","chefIsYou"
+  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","lookedFull","chefIsYou"
 ];
 
 function bindActiveSite(G){
@@ -1416,8 +1416,26 @@ function suggestedOrder(id){
     // how buying the grill a month later could never restart the line. The trial fired on day 30,
     // went in whole, cleared the record, rotted uncooked, and the dish was then permanently dead.
     if(!wantedByACookableDish(id)) return 0;
-    const neverGotStocked = G.shortOfRoom[id] != null && stockOf(id) <= 0;
-    if(neverGotStocked && roomFor(id) > 0) return Math.min(roomFor(id), 20);
+
+    // ONE TRIAL ORDER, EVER, for anything the kitchen can now cook and has never had in stock.
+    //
+    // The first version of this keyed on shortOfRoom, which only recognises "the store was full".
+    // The advised run found the other way in: the sea bass was correctly NOT stocked at opening
+    // because there was no grill, the advice then had the player buy a griddle on day one -- and the
+    // standing order still refused, because usage was zero and no order had ever been truncated. So
+    // [deaddish] sat at rank 1 for two hundred and forty days, blocking every piece of advice
+    // underneath it, over a dish that was one delivery away from selling.
+    //
+    // `triedStocking` is what keeps this bounded, and it is the whole reason the $73,000 spoilage
+    // bug cannot come back: a dish gets ONE delivery on spec. If it then fails to sell, usage stays
+    // at zero, the mark is already set, and nothing orders it again.
+    const dry = stockOf(id) <= 0;
+    if(dry && !G.triedStocking[id] && roomFor(id) > 0){
+      G.triedStocking[id] = G.day;
+      return Math.min(roomFor(id), 20);
+    }
+    // And make good an order that was cut short for want of space once there is space.
+    if(G.shortOfRoom[id] != null && dry && roomFor(id) > 0) return Math.min(roomFor(id), 20);
     return keeps > 0 ? 0 : Math.max(0, 20 - stockOf(id));
   }
 
@@ -4308,13 +4326,36 @@ function advise(){
     }
     if(worst){
       const st = worst.r.station, nowSpeed = stationSpeed(st);
-      const faster = EQUIPMENT.filter(e => e.station === st && e.speed > nowSpeed)
-                              .sort((a,b)=>b.speed-a.speed)[0];
+
+      // ADDING A FAST UNIT TO SLOW ONES BARELY HELPS, because stationSpeed is the AVERAGE of what
+      // is on the station. The advised run proved it the expensive way: with two second-hand ovens
+      // at 0.75, buying a Stone Hearth took the average to 1.03 -- still short of the 1.6 the rule
+      // was comparing against -- so it recommended another, and another. It bought SEVEN of them,
+      // $63,000, and took the restaurant from $53,699 to $544.
+      //
+      // So: offer the better model only while you do not already own one. Once you do, the move is
+      // to REPLACE the slow units rather than keep adding to them, which is the same conclusion the
+      // kitchen rule reaches when it runs out of floor.
+      const owned = G.stations[st] || [];
+      const best = EQUIPMENT.filter(e => e.station === st)
+                            .sort((a,b)=>b.speed-a.speed)[0];
+      const haveBest = best && owned.some(u => u.id === best.id);
+      const slowest = owned.slice().sort((a,b)=>a.speed-b.speed)[0];
+      const faster = haveBest ? null
+        : EQUIPMENT.filter(e => e.station === st && e.speed > nowSpeed)
+                   .sort((a,b)=>b.speed-a.speed)[0];
+      const swap = (haveBest && slowest && best && slowest.speed < best.speed)
+        ? { from: slowest, to: best, station: st } : null;
       const fits = faster && G.cash >= faster.cost && freeArea() >= faster.foot;
       const wouldBe = faster ? Math.max(1, Math.round(worst.r.prep*complexityLoad()/faster.speed)) : null;
       const beyond = G.onMenu.size - FREE_MENU_SIZE;
 
-      out.push({ rank:2, id:"slowpass",
+      // RANK 4, BELOW GROWTH, and the advised run is why. At rank 2 this outranked [room], so on day
+      // six -- with $22,059, a room turning 8 covers an hour against a pass that could do 17, and ten
+      // seats available for $600 -- it bought a $9,000 oven instead. A slow oven is a QUALITY problem
+      // and an undersized room is a MONEY problem; the money comes first, and the kitchen is worth
+      // improving once there is a room to improve it for.
+      out.push({ rank:4, id:"slowpass",
         head: `The food is being called slow, and the kitchen is not busy.`,
         body: `${Math.round(waitRate*100)} plates in every hundred came with a complaint about the wait ` +
           `over the last ${recentDays.length} trading day${recentDays.length===1?"":"s"} — but the pass has room to spare and the ` +
@@ -4333,12 +4374,18 @@ function advise(){
               (fits ? `It is $${faster.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
                     : G.cash < faster.cost ? `It is $${faster.cost.toLocaleString()} against the ${money(G.cash)} you have.`
                                            : `It is $${faster.cost.toLocaleString()} but there is not ${faster.foot} sq ft free to put it in.`)
-            : `There is nothing faster than your ${st} in the catalogue, so the only lever left is the card itself.`) +
+            : swap
+              ? `You already own a ${best.name}, and buying a second changes almost nothing — the ` +
+                `station runs at the AVERAGE of what is on it, so the ${slowest.speed}× unit beside it is ` +
+                `what is holding the ${st} at ${nowSpeed.toFixed(2)}×. Replace that one rather than adding ` +
+                `to it.`
+              : `There is nothing faster than your ${st} in the catalogue, so the only lever left is the card itself.`) +
           (beyond > 0
             ? ` The card is also costing you here: ${G.onMenu.size} dishes is ${beyond} past the ${FREE_MENU_SIZE} that are free, ` +
               `which adds ${Math.round((complexityLoad()-1)*100)}% to every ticket in the kitchen. Dropping a dish speeds up all the rest.`
             : ``),
-        buy: fits ? faster : null });
+        buy: fits ? faster : null,
+        upgrade: swap });
     }
   }
 
@@ -4371,7 +4418,12 @@ function advise(){
                         .filter(q => q && G.cash >= q.cost)
                         .sort((a,b) => b.gain - a.gain)[0];
 
-    out.push({ rank:4, id:"room",
+    // `fittings`, NOT `room` -- which is what I first called it, colliding head-on with the existing
+    // [room] rule about seats against kitchen capacity. Two rules sharing an id breaks the interrupt
+    // staleness check (which keys on it), makes the rail ambiguous, and in the advised run it stalled
+    // the whole thing: the harness saw "[room]" at the top, had no handler for a refurbish action,
+    // and sat at 22 seats for eight months.
+    out.push({ rank:4, id:"fittings",
       head: worn > 0.06
         ? `The dining room is looking tired.`
         : `The room is the cheapest thing you are losing points on.`,
@@ -4551,7 +4603,17 @@ function advise(){
       // server it offered a $600 block of ten that bought exactly two usable covers.
       // Measured: 22 seats and 32 seats gave byte-identical results, both capped at 14.
       const heldByFloor = Math.floor(G.servers.length * SEATS_PER_SERVER * (0.7+avgSkill(G.servers)*0.6));
-      const floorIsTheCap = heldByFloor <= G.seats + 2;
+      // AND THE FLOOR IS ONLY THE CAP IF IT IS ACTUALLY BINDING, which `<= G.seats + 2` is not.
+      //
+      // Found by the advised run stalling for 240 days. At 12 seats with one server, heldByFloor is
+      // 14 -- the floor can work MORE covers than there are chairs -- and 14 <= 12 + 2 came out
+      // true, so the game spent eight months telling a player to hire a server they did not need
+      // while never once offering the tables that were the actual constraint. The run ended on the
+      // seats it opened with, with $57,491 in the bank and nowhere for the advice to point.
+      //
+      // servableSeats() already answers this exactly: it is min(seats, what the floor can hold). If
+      // that equals the seats you own, the floor is keeping up and the room is what is short.
+      const floorIsTheCap = servableSeats() < G.seats;
 
       // NO SERVERS AT ALL IS NOT A NOTE ABOUT FURNITURE — THE RESTAURANT IS SHUT.
       //
@@ -4594,13 +4656,33 @@ function advise(){
               needsWage: true, role: "server" }
           // THE HIRE THAT DOES NOT PAY. Named rather than offered, because the bottleneck is real and
           // the fix is not the one it looks like: a room this small cannot keep a second server busy.
-          : { rank:3, id:"floorstaff",
+          // RANK 6, BECAUSE IT HAS NOTHING TO DO AND IT IS NOT NEWS.
+          //
+          // A hire that would not pay is worth KNOWING and is not an instruction, and at rank 3 it
+          // outranked [grow] -- which stalled the advised run for a hundred and forty days with the
+          // top line correctly refusing to recommend anything.
+          //
+          // Offering seats instead does not work either, and the reason is worth writing down: this
+          // branch fires exactly when servableSeats() < G.seats, and buySeats() REFUSES exactly then
+          // ("not while 1 server can only work 14 of the 16 seats you already own"). So the harness
+          // dutifully "added 10 seats" every day for a week while the seat count never moved.
+          //
+          // On sixteen seats with one server there is genuinely no good single move -- a better
+          // server works eighteen, another server unlocks two -- and the honest answer is [grow]'s:
+          // this wants lifting on both sides at once. So this gets out of its way.
+          : { rank:6, id:"floorstaff",
               head:`Another server would only open ${pay.unlocked} seat${pay.unlocked===1?"":"s"}, and would not pay for ${pay.unlocked===1?"it":"them"}.`,
               body:`${G.servers.length} server${G.servers.length===1?"":"s"} can work about ${heldByFloor} of your ` +
                    `${G.seats} seats, so the floor is indeed the tighter half — but only just.${turned} Hiring now buys ` +
                    `about ${Math.round(pay.covers)} extra covers a night, ${money(Math.round(pay.margin))} after food, ` +
                    `against roughly ${money(Math.round(pay.wage))} of wage. That is a worse night, every night. ` +
-                   `The room is what is small here: put tables in first and the hands will have something to do.` });
+                   `The room is what is small here: put tables in first and the hands will have something to do.`,
+              // NAMING THE MOVE WITHOUT OFFERING IT IS HALF AN ADVISOR, which this project has now
+              // learned three times. Advice that says DON'T, with nothing attached, outranks advice
+              // that says DO -- and the advised run stalled on exactly that for a hundred and forty
+              // days: [floorstaff] correctly refusing to recommend a hire, sitting above the growth
+              // advice, offering nothing. It already names the right move in its own last sentence,
+              });
       } else if(headroom >= blockAdds || roomPerHour < perHour * 0.9){
         // THE GRANULARITY GUARD WAS BUILT ON BEHAVIOUR THAT NO LONGER EXISTS.
         //
@@ -5149,10 +5231,27 @@ const round2 = v => Math.round(v*100)/100;
    it is a way out rather than a formality. */
 const RESALE_RATE = 0.45;
 
+/* TOLERANT OF BEING HANDED A UNIT RATHER THAN A CATALOGUE ENTRY, because for a long time it was.
+ *
+ * Units on a station carry {id, speed, foot, capacity, holds} and NO `station` and NO `cost`. Both
+ * callers of this -- the kitchen rule's "swap one for a better one" and the slow-pass rule -- passed
+ * a unit, so `G.stations[e.station]` looked up `G.stations[undefined]`, found nothing, and returned
+ * in silence. The swap button has therefore NEVER removed anything: it bought the new unit, kept the
+ * old one, and because stationSpeed is the AVERAGE of what is on the station, the average barely
+ * moved and the advice asked again.
+ *
+ * The advised run found it by spending $63,000: seven Stone Hearth Ovens bought over three weeks,
+ * $53,699 down to $544, with both original second-hand ovens still sitting on the station.
+ *
+ * Resolving the id against the catalogue here fixes every caller at once, rather than fixing two
+ * call sites and waiting for the third. */
 function sellEquip(e){
-  const units = G.stations[e.station] || [];
-  const i = units.findIndex(u => u.id === e.id);
+  const model = EQUIPMENT.filter(x => x.id === e.id)[0] || e;
+  const station = e.station || model.station;
+  const units = G.stations[station] || [];
+  const i = units.findIndex(u => u.id === model.id);
   if(i < 0) return;
+  e = model;
 
   // Refuse to sell the last unit of a station the menu still needs — that is not a recovery,
   // it is 86'ing half the card by accident.
