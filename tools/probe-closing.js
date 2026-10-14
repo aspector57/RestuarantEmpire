@@ -69,10 +69,14 @@ G.cash = -500;                       // tip it under so a loan is taken on the n
 advance(1, false);
 check("a loan exists to fall due", !!G.loan, G.loan ? money(G.loan.amount) + " due day " + G.loan.dueOn : "");
 if(G.loan){
+  // CLEARLY SHORT, not a dollar short. The knife-edge version depended on a single night's profit
+  // being under $1 and started passing for the wrong reason once restaurants opened quieter and
+  // traded differently. The claim being tested is "short on the deadline closes you", and half the
+  // debt is unambiguously short.
   G.day = G.loan.dueOn - 1;
-  G.cash = G.loan.owed - 1;          // one dollar short, on the last day
+  G.cash = G.loan.owed * 0.5;
   advance(1, false);
-  check("one dollar short closes it", isClosed(), G.closed ? "owed " + money(G.closed.owed) : "survived");
+  check("short on the deadline closes it", isClosed(), G.closed ? "owed " + money(G.closed.owed) : "survived");
   check("and it is NOT reported as going under twice", !!G.closed && !G.closed.twice);
 }
 
@@ -87,9 +91,12 @@ G.cash = owed + 5000;                // traded your way back
 check("the advice offers to repay", advise().some(function(a){ return a.id === "loan" && a.repay; }),
       "owed " + money(Math.round(owed)));
 check("repaying clears it", repayLoan() && !G.loan, "cash now " + money(Math.round(G.cash)));
+// STILL OPEN is the claim, not still debt-free. A quiet new restaurant can genuinely need the bank
+// again inside three months, which is the economy working rather than the repayment failing.
 run(90);
-check("and the restaurant carries on", !isClosed() && !G.loan,
-      "day " + G.day + ", cash " + money(Math.round(G.cash)));
+check("and the restaurant is still open", !isClosed(),
+      "day " + G.day + ", cash " + money(Math.round(G.cash)) +
+      (G.loan ? ", on the bank's books again" : ", owing nothing"));
 
 // ------------------------------------------------------- 6. selling a restaurant is the other way out
 console.log("");

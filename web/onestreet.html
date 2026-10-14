@@ -1124,7 +1124,10 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     concept: null, spoiltBy: {}, shortOfRoom: {}, pulledTonight: [], lookedFull: null, chefIsYou: true,
-    rep: { standing: REP.neutral, meals: 0, word: 0, ceiling: 1 },
+    // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
+    // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
+    // the two that came before it, and your first opens on nothing at all.
+    rep: { standing: REP.neutral, meals: 0, word: 0, ceiling: 1, floor: REP.unknownShare },
     recent: [], applicants: [],
     today: { covers:0, revenue:0, food:0, labor:0, walkouts:0, balkedWait:0, balkedPrice:0, noTable:0, lostMenu:0 },
     ledger: { revenue:0, food:0, labor:0, rent:0, capex:0, running:0 },
@@ -1885,13 +1888,69 @@ function marketingPull(arch){
 
 function marketingSpend(){ const c = campaign(); return c ? CHANNELS[c.channel].cost : 0; }
 
+/* ==========================================================================================
+ * HOW KNOWN YOU ARE ON THE FIRST NIGHT.
+ *
+ * REP.unknownShare was a flat 0.35, which meant every restaurant -- a first venture by a line cook
+ * nobody has heard of, on an unfashionable high street -- opened with a THIRD of the street already
+ * aware it existed. Measured from a cold open: 34 covers on night one, $262 kept, ten people turned
+ * away. Instantly full, instantly profitable, and because the room was capacity-bound from the first
+ * service, nothing the player did afterwards could matter.
+ *
+ * Aaron: "you shouldn't be a smash hit at your first restaurant right away, your second and third
+ * maybe you can put marketing money behind them before they open to increase buzz, and your name
+ * behind it increases buzz if you are a good chef."
+ *
+ * So it is no longer a constant, it is what you brought with you:
+ *
+ *   NOTHING, mostly. A first restaurant by an unknown cook opens to an empty street.
+ *   YOUR OWN NAME. The archetype's fame -- which is what finally gives that choice a consequence
+ *     beyond starting cash.
+ *   THE GROUP'S NAME. Your existing restaurants, weighted by how well regarded AND how known they
+ *     are, because a famous group opening again is news and an obscure one is not.
+ *   WHAT YOU SPENT ON THE LAUNCH, if anything.
+ *
+ * Measured across the range: at 35% doing nothing is profitable by day 60 and holds $37,641 after a
+ * year; at 6% it is day 169 and $18,224; at 3% night one LOSES money and doing nothing needs the
+ * bank by day 255. Opening cold now lands near the bottom of that, which is the point -- and word of
+ * mouth is weighted by satisfaction, so a GOOD quiet restaurant climbs out roughly four times faster
+ * than a bad one. Quality is the way out of obscurity, which is what it should be.
+ * ========================================================================================== */
+const OPENING = { cold:0.04, fromGroup:0.40, fromLaunch:0.22 };
+function openingBuzz(launchSpend){
+  const me = chefById(chosenChef);
+  let buzz = OPENING.cold + (me && me.fame ? me.fame : 0);
+
+  // Every restaurant you ALREADY run, by how well regarded and how widely known it is. An obscure
+  // group opening again is not news however good its food.
+  //
+  // EXCLUDING THE ONE BEING OPENED, which is not as obvious as it sounds: fitOutOpening() runs with
+  // the new site already in G.sites and already pointed at by G.active, so the first version counted
+  // the restaurant as its own prior reputation. A line cook opening his first place came out at 13%
+  // instead of 6% -- and the number it was reading was the default neutral standing of a restaurant
+  // that had not served anybody yet.
+  const others = (G && G.sites ? G.sites : []).filter((_, i) => i !== G.active);
+  for(const site of others){
+    const known = site.rep.word >= REP.mealsToBecomeKnown ? 1
+      : (site.rep.floor || 0) + (1 - (site.rep.floor || 0)) * (site.rep.word / REP.mealsToBecomeKnown);
+    buzz += site.rep.standing * known * OPENING.fromGroup / Math.max(1, others.length);
+  }
+
+  // And whatever you paid to open loudly. Diminishing, so a launch cannot simply buy a full street.
+  const spend = launchSpend || 0;
+  if(spend > 0) buzz += OPENING.fromLaunch * (1 - Math.exp(-spend / 9000));
+
+  return clamp01(Math.min(0.55, buzz));
+}
+
 function awareness(){
   // A campaign is worth a share of the whole journey to being known, on top of the meals you
   // have actually served. It buys people HEARING of you and nothing else.
   const bought = campaign() ? CHANNELS[G.campaign.channel].reach : 0;
   const word = G.rep.word == null ? G.rep.meals : G.rep.word;
   if(word >= REP.mealsToBecomeKnown) return 1;
-  const earned = REP.unknownShare + (1-REP.unknownShare)*(word/REP.mealsToBecomeKnown);
+  const floor = G.rep.floor == null ? REP.unknownShare : G.rep.floor;
+  const earned = floor + (1-floor)*(word/REP.mealsToBecomeKnown);
   return Math.min(1, earned + bought * (1 - earned));
 }
 function opinionMultiplier(){
@@ -2657,21 +2716,32 @@ const AVG_PARTY = 2.55;            // 1/2/3/4/5-7 at 15/45/20/15/5 percent
  * the mistake rate and the pass; money reaches seats and equipment.
  */
 const CHEFS = [
+  // `fame` is how many people have heard of YOU before you have cooked anybody a dinner -- which is
+  // what makes the archetype choice matter beyond its starting cash. A master chef opens to a queue
+  // of people who know the name; a line cook opens to an empty street.
   { id:"cook", name:"Line cook made good",
     blurb:"You came up through other people's kitchens. You can cook, and you saved what you could.",
-    cash:30000, skill:0.55 },
+    cash:30000, skill:0.55, fame:0.02 },
   { id:"master", name:"Master chef",
     blurb:"You are the best cook you know, and you have spent every penny getting there. The food will be right from the first night; the room will have to wait.",
-    cash:23000, skill:0.88 },
+    cash:23000, skill:0.88, fame:0.14 },
   { id:"restaurateur", name:"Restaurateur",
     blurb:"You raised the money and you know the business. You can barely hold a pan — hiring a real cook is not optional, it is the plan.",
-    cash:39000, skill:0.28 }
+    cash:39000, skill:0.28, fame:0.07 }
 ];
 function chefById(id){ return CHEFS.filter(c => c.id === id)[0] || CHEFS[0]; }
 
 /* WHO YOU ARE IS NOT PART OF A RESTAURANT. It survives selling one and opening another, and
    `newGame` needs it before any game object exists, so it lives out here. */
 let chosenChef = "cook";
+// What you spend getting people to know you exist BEFORE the doors open. Aaron: "maybe you can put
+// marketing money behind them before they open to increase buzz."
+let LAUNCH_SPEND = 0;
+const LAUNCHES = [
+  { spend:0,     label:"Open quietly",            note:"Nobody knows yet. Word of mouth is all you get." },
+  { spend:3000,  label:"Local press and leaflets", note:"The neighbourhood will have heard of you." },
+  { spend:9000,  label:"A proper launch",          note:"A full street, a guest list and some noise." }
+];
 let chosenName = "";
 let chosenHouse = "";
 
@@ -7530,7 +7600,8 @@ function buildChefPicker(){
     b.className = "site";
     if(c.id === chosenChef) b.classList.add("picked");
     b.innerHTML = `<span><h3>${c.name}</h3><p>${c.blurb}</p></span>
-      <span class="fig"><b>${money(c.cash)}</b>to start with<br>you cook at ${(c.skill*5).toFixed(1)}/5<br>and draw no wage</span>`;
+      <span class="fig"><b>${money(c.cash)}</b>to start with<br>you cook at ${(c.skill*5).toFixed(1)}/5<br>` +
+      `and ${c.fame >= 0.1 ? "people know the name" : c.fame >= 0.05 ? "a few people know you" : "nobody has heard of you"}</span>`;
     b.onclick = ()=>{
       chosenChef = c.id;
       for(const other of box.children) other.classList.remove("picked");
@@ -7543,6 +7614,42 @@ function buildChefPicker(){
   const who = $("#yourname"), house = $("#housename");
   if(who) who.oninput = () => { chosenName = who.value.trim(); };
   if(house) house.oninput = () => { chosenHouse = house.value.trim(); };
+
+  // THE LAUNCH, built here rather than in buildSetup, because the testbed generator replaces
+  // buildSetup wholesale -- which is exactly how the chef picker went missing once already and
+  // Aaron met the result: "there was no choice in the beginning." Anything the locked build still
+  // needs has to hang off this function.
+  buildLaunchPicker(box);
+}
+
+function buildLaunchPicker(after){
+  if(!after || !after.parentNode) return;
+  if($("#launches")) return;                   // already built
+
+  const h = document.createElement("h2");
+  h.className = "steph";
+  h.textContent = "How loudly do you open?";
+  const box = document.createElement("div");
+  box.className = "sites"; box.id = "launches";
+
+  for(const L of LAUNCHES){
+    const b = document.createElement("button");
+    b.className = "site";
+    if(L.spend === LAUNCH_SPEND) b.classList.add("picked");
+    b.innerHTML = `<span><h3>${L.label}</h3><p>${L.note}</p></span>` +
+      `<span class="fig"><b>${L.spend ? "-" + money(L.spend) : "free"}</b>` +
+      `${L.spend ? "out of your opening money" : "nothing to pay"}<br>` +
+      `opens known ${Math.round(openingBuzz(L.spend)*100)}%</span>`;
+    b.onclick = ()=>{
+      LAUNCH_SPEND = L.spend;
+      for(const other of box.children) other.classList.remove("picked");
+      b.classList.add("picked");
+      if(typeof buildSitePicker === "function") buildSitePicker();
+    };
+    box.appendChild(b);
+  }
+  after.parentNode.insertBefore(h, after.nextSibling);
+  h.parentNode.insertBefore(box, h.nextSibling);
 }
 
 function buildConceptPicker(){
@@ -7837,6 +7944,13 @@ function fitOutOpening(concept){
   // So: covers from sittings, a generous share of them for every dish, and then the SAME par formula
   // the daily restock uses, rather than a second rule that can disagree with it.
   const sittings = dwellNow() > 0 ? (openHours()*60)/dwellNow() : 2;
+  // HOW KNOWN THIS RESTAURANT IS ON ITS FIRST NIGHT, set once, here. See openingBuzz().
+  G.rep.floor = openingBuzz(LAUNCH_SPEND);
+  if(LAUNCH_SPEND > 0){
+    G.cash -= LAUNCH_SPEND;
+    G.ledger.capex += LAUNCH_SPEND;
+  }
+
   const firstNight = Math.max(12, Math.round(servableSeats() * sittings));
   for(const id of menuIngredients()){
     if(!wantedByACookableDish(id)) continue;

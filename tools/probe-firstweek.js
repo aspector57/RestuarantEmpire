@@ -91,9 +91,18 @@ console.log("  food served " + Math.round(tr2.food/tr2.revenue*100) + "% of reve
             tr2.days + " trading days, prime " +
             Math.round((tr2.food+tr2.labor)/tr2.revenue*100) + "%");
 check("the window has filled up", tr2.days >= 14, tr2.days + " trading days");
-check("and the books agree with the bank", (G.cash > startCash) === (tr2.revenue > tr2.food + tr2.labor),
-      "cash " + (G.cash > startCash ? "up" : "down") + ", trading " +
-      (tr2.revenue > tr2.food+tr2.labor ? "profitable" : "loss-making"));
+// COMPARED LIKE WITH LIKE, which it was not. The old version asked whether cash RISING matched
+// trading being profitable, and once restaurants started opening quiet that stopped being true for
+// a good reason: a new place can clear its food and wages every night and still lose cash, because
+// rent and the running costs arrive once a month in a lump. Both facts are correct and they do not
+// have to agree in sign. So the trailing window gets a prorated share of the monthly bills.
+var monthlyBills = (G.ledger.rent + (G.ledger.running||0)) / Math.max(1, G.day/30);
+var perDayBills = monthlyBills / 30;
+var tradedNet = tr2.revenue - tr2.food - tr2.labor - perDayBills*tr2.days;
+check("and the books agree with the bank", (G.cash > startCash) === (tradedNet > 0),
+      "cash " + (G.cash > startCash ? "up" : "down") + ", trading after a share of the monthly bills " +
+      (tradedNet > 0 ? "profitable" : "loss-making") + " (" + money(Math.round(tradedNet)) + " over " +
+      tr2.days + " days)");
 
 // The CSV had an object in it for the third time running.
 console.log("");
