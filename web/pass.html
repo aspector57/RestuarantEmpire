@@ -1060,14 +1060,20 @@ function complexityLoad(){
 }
 
 /* ---------- deterministic rng ---------- */
+/* THE STATE IS READABLE AND WRITABLE, because a save that cannot restore the generator is not a
+   save. Reloading a run has to produce the same nights it would have produced had the tab stayed
+   open -- otherwise the seed in the header is a lie and every transcript becomes unreproducible. */
 function rng(seed){
   let s = seed >>> 0 || 1;
-  return function(){
+  const f = function(){
     s ^= s << 13; s >>>= 0;
     s ^= s >> 17;
     s ^= s << 5; s >>>= 0;
     return s / 4294967296;
   };
+  f.state = () => s;
+  f.restore = v => { s = (v >>> 0) || 1; };
+  return f;
 }
 
 const clamp01 = v => v<0?0:v>1?1:v;
@@ -3923,6 +3929,102 @@ function setDevelopment(dishId, perMonth){
 }
 
 /* ==========================================================================================
+ * SAVING.
+ *
+ * There was none at all: closing the tab lost the restaurant. For a game paced in real time over
+ * several sittings that is not a missing feature, it is a reason not to play.
+ *
+ * THREE THINGS DO NOT SURVIVE JSON and each one would corrupt a run silently:
+ *
+ *   `onMenu` is a Set, which JSON.stringify turns into {} -- an empty card, every dish gone.
+ *   `rand` is a closure over the generator's state. Re-seeding it on load would replay the same
+ *     numbers from day zero; dropping it would make the seed in the header a lie.
+ *   The site fields are PROXIED off G.sites[G.active], so they enumerate on G and would be written
+ *     twice -- once on the company and once on the restaurant -- and the copy on the company would
+ *     win on load and quietly become shared between every site.
+ *
+ * So this walks the shape deliberately rather than stringifying the object.
+ * ========================================================================================== */
+const SAVE_KEY = "thepass.save.v1";
+const SAVE_VERSION = 1;
+
+function serialiseSite(s){
+  const out = {};
+  for(const k in s) if(Object.prototype.hasOwnProperty.call(s, k)) out[k] = s[k];
+  out.onMenu = [...s.onMenu];                 // a Set becomes {} in JSON
+  return out;
+}
+function deserialiseSite(raw){
+  const s = Object.assign({}, raw);
+  s.onMenu = new Set(raw.onMenu || []);
+  return s;
+}
+
+function saveGame(){
+  if(!G) return false;
+  try {
+    const save = {
+      v: SAVE_VERSION,
+      seed: G.seed,
+      rngState: G.rand.state ? G.rand.state() : null,
+      day: G.day, minute: G.minute, cash: G.cash, name: G.name,
+      active: G.active,
+      sites: G.sites.map(serialiseSite),
+      log: G.log, decisions: G.decisions, history: G.history,
+      goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd,
+      // The setup choices, because the archetype still decides who is cooking and the opening
+      // buzz was computed from it.
+      chef: chosenChef, chefName: chosenName, house: chosenHouse,
+      stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay,
+      lastAdvice: G.lastAdvice
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    return true;
+  } catch(e){
+    // A full or blocked store must not take the game down mid-service.
+    return false;
+  }
+}
+
+function hasSave(){
+  try { return !!localStorage.getItem(SAVE_KEY); } catch(e){ return false; }
+}
+
+function loadGame(){
+  let save;
+  try { save = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch(e){ return false; }
+  if(!save || save.v !== SAVE_VERSION) return false;
+
+  chosenChef = save.chef || "cook";
+  chosenName = save.chefName || "";
+  chosenHouse = save.house || "";
+
+  // Built by newGame so every field this version expects exists, then overwritten -- which is also
+  // what lets an older save load into a newer build without a migration for every added field.
+  const first = (save.sites && save.sites[0] && save.sites[0].site) || SITES[0];
+  G = newGame(first, save.seed);
+  if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
+
+  G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
+  G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
+  G.goals = save.goals || G.goals;
+  G.loan = save.loan || null; G.closed = save.closed || null;
+  G.rnd = save.rnd || G.rnd;
+  G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
+  G.lastAdvice = save.lastAdvice;
+
+  G.sites = (save.sites || []).map(deserialiseSite);
+  if(!G.sites.length) return false;
+  G.active = Math.min(save.active || 0, G.sites.length - 1);
+  bindActiveSite(G);                           // rebind, or every site field reads undefined
+  return true;
+}
+
+function wipeSave(){
+  try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+}
+
+/* ==========================================================================================
  * THE BANK.
  *
  * Automatic rather than offered, deliberately. "Take a loan or close right now" is a choice with one
@@ -5789,6 +5891,10 @@ function advance(days, stopOnInterrupt){
       break;
     }
   }
+
+  // SAVED AT THE END OF EVERY ADVANCE, which is the one moment the state is quiet -- not mid-service,
+  // where the live clock holds half a night in local variables that are not part of G.
+  saveGame();
 
   // Say plainly that the jump was cut short, or a "1m" that ran four days is baffling.
   if(stoppedOn !== null && stoppedOn < days)
@@ -7807,6 +7913,47 @@ function buildChefPicker(){
   // Aaron met the result: "there was no choice in the beginning." Anything the locked build still
   // needs has to hang off this function.
   buildLaunchPicker(box);
+  buildContinue(box);
+}
+
+/* PICK UP WHERE YOU LEFT OFF, offered before any of the choices -- because if there is a run to
+   continue, starting a new one is almost never what somebody came back for. */
+function buildContinue(near){
+  if(!near || !near.parentNode || !hasSave() || $("#continuebox")) return;
+
+  const wrap = document.createElement("div");
+  wrap.id = "continuebox";
+  wrap.style.margin = "0 0 22px";
+
+  let when = "";
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+    when = raw ? `day ${raw.day}, ${money(Math.round(raw.cash))} in the bank` +
+                 (raw.goals && raw.goals.stars ? `, ${"★".repeat(raw.goals.stars)}` : ``) : "";
+  } catch(e){}
+
+  const go = document.createElement("button");
+  go.className = "btn primary";
+  go.textContent = "Carry on" + (when ? " — " + when : "");
+  go.onclick = ()=>{
+    if(!loadGame()){ say("warn", "That save could not be read. Starting fresh."); wipeSave(); return; }
+    $("#setup").hidden = true;
+    $("#game").hidden = false;
+    $("#brand").textContent = "The Pass";
+    $("#brandsub").textContent = G.site.name + (G.concept ? " · " + G.concept : " · dinner service");
+    $("#seedline").textContent = "seed " + (G.seed>>>0).toString(16);
+    render();
+  };
+  wrap.appendChild(go);
+
+  const fresh = document.createElement("button");
+  fresh.className = "btn";
+  fresh.textContent = "Start again instead";
+  fresh.title = "Throws the saved restaurant away.";
+  fresh.onclick = ()=>{ wipeSave(); wrap.remove(); };
+  wrap.appendChild(fresh);
+
+  near.parentNode.insertBefore(wrap, near.parentNode.firstChild);
 }
 
 function buildLaunchPicker(after){
