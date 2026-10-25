@@ -81,8 +81,11 @@ for(var day = 1; day <= DAYS; day++){
             "Advisor offers seats that cannot be bought", a.seats.name);
   });
 
-  // Never recommend equipment when the brigade is what is short.
-  var offersKit = list.some(function(a){ return a.buy; });
+  // Never recommend equipment when the brigade is what is short -- CAPACITY equipment, that is.
+  // [deaddish] offers a station to UNLOCK a dish that cannot otherwise be sold at all, which is
+  // revenue rather than throughput, and flagging it here was the harness being stricter than the
+  // claim. The claim is about buying your way out of a shortage of hands.
+  var offersKit = list.some(function(a){ return a.buy && a.id !== "deaddish"; });
   check(day, !(lim && lim.kind === "brigade" && offersKit),
         "recommends equipment while short of hands",
         "brigade allows " + Math.round(lim.allows) + "/hr, room turns " + Math.round(room) + "/hr");

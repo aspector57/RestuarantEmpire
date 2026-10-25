@@ -2490,6 +2490,17 @@ function refurbish(tier){
   return true;
 }
 function stationUnits(id){ return (G.stations[id]||[]).length; }
+/* PLATE SLOTS ON A STATION, not boxes. A deck oven HOLDS three pizzas; counting it as one unit
+   understates the station by its holds factor.
+   Shared deliberately. This arithmetic existed THREE times -- freeAt (correct), passLimit (wrong)
+   and kitchenThroughput (wrong) -- and the two wrong copies are why the advisor believed the pass
+   allowed 10.8 covers an hour while the kitchen was sending 21.0. Fixing passLimit alone then made
+   the forecast and the Build tab contradict each other on which half was the bottleneck, because
+   they were reading different copies of the same idea. One function now. */
+function plateSlotsOn(id){
+  const units = G.stations[id] || [];
+  return units.reduce((a,u) => a + (u.holds || 1), 0) || units.length;
+}
 function modelUnits(equipId){
   let n = 0;
   for(const s in G.stations) for(const u of G.stations[s]) if(u.id===equipId) n++;
@@ -2796,14 +2807,26 @@ function passLimit(dp){
   const byStation = {};
   on.forEach(r => (byStation[r.station] = byStation[r.station] || []).push(r));
 
+  // PLATE SLOTS, NOT BOXES -- the same distinction freeAt was corrected for and this never was.
+  //
+  // A deck oven HOLDS three pizzas; counting it as one unit understated every station by its holds
+  // factor. Measured: the advisor believed the pass allowed 10.8 covers an hour while the kitchen
+  // was actually sending 21.0, understated 1.9x, and it reported `units: 1` for an oven working
+  // three plates at a time.
+  //
+  // That one number is why the kitchen looked permanently short. [kitchen] fired at one, two, three
+  // AND four cooks on a restaurant whose covers plateaued at three, and the advised run bought seven
+  // ovens -- the advice was answering a shortage that did not exist. Aaron spotted the symptom from
+  // the outside: "we need to make sure that we don't end up with like 10 chefs."
   let tightest = Infinity, worstStation = null, worstUnits = 0, worstDishes = 0;
   for(const st in byStation){
     const units = stationUnits(st);
     if(!units) continue;
+    const slots = plateSlotsOn(st);
     const sp = stationSpeed(st), list = byStation[st];
     const avgMin = list.reduce((a,r)=>a + Math.max(1, Math.round(r.prep*cl/sp)), 0) / list.length;
     const share = list.length / on.length;
-    const allows = (60/avgMin) * units / share;
+    const allows = (60/avgMin) * slots / share;
     if(allows < tightest){ tightest = allows; worstStation = st; worstUnits = units; worstDishes = list.length; }
   }
 
@@ -2838,7 +2861,7 @@ function kitchenThroughput(minutes, dp){
     const list = byStation[st];
     const avgMin = list.reduce((a,r)=>a + Math.max(1, Math.round(r.prep*cl/sp)), 0) / list.length;
     const share = list.length / on.length;
-    const here = (minutes / avgMin) * units;
+    const here = (minutes / avgMin) * plateSlotsOn(st);
     tightest = Math.min(tightest, here / share);
   }
   if(!isFinite(tightest)) return 0;
@@ -3658,6 +3681,53 @@ function recentTrade(days){
   return out;
 }
 
+/* HOW MANY PLATES THE KITCHEN CAN PHYSICALLY HAVE IN THE AIR.
+ *
+ * A cook needs a station slot to work on -- placePlate needs BOTH a free slot and a free cook -- so
+ * once plateCapacity() reaches the number of slots on the stations, another cook literally cannot
+ * plate anything. They stand there drawing a wage.
+ *
+ * Aaron: "we need to make sure that we don't end up with like 10 chefs, I think that is just too
+ * ridiculous." Measured on 48 seats with ten slots across the stations: covers plateau at THREE
+ * cooks (102.7 a day) and never improve, while the money collapses -- $729 a day at three, $305 at
+ * six, and MINUS $127 at ten, with prime cost at 109%. And the advice said [kitchen] at one, two,
+ * three AND four, because nothing in it knew where the ceiling was.
+ */
+function stationSlots(){
+  let slots = 0;
+  for(const st in G.stations){
+    if(STORAGE_STATIONS_JS[st]) continue;
+    slots += plateSlotsOn(st);
+  }
+  return slots;
+}
+/* IS THE KITCHEN ACTUALLY THE THING STOPPING YOU?
+ *
+ * A ceiling is not a constraint until you are under it. At three cooks the advisor reckoned the pass
+ * allowed 30 covers an hour and the room 32, so the pass was "tightest" and it asked for a fourth --
+ * but the restaurant was only sending 21 an hour, comfortably below BOTH. The street was the limit,
+ * and a fourth cook took the money from $729 a day to $546 while covers did not move.
+ *
+ * So capacity advice has to check that capacity is being USED before asking for more of it. */
+function kitchenIsTheLimit(dp){
+  const lim = passLimit(dp || daypartAt(G.windows[0] ? G.windows[0].from : 19));
+  if(!lim || lim.allows <= 0) return false;
+  const recent = G.metrics.slice(-14).filter(x => x.covers > 0);
+  if(recent.length < 7) return true;                 // too new to tell; do not block the advice
+  const perHour = recent.reduce((a,x) => a + x.covers, 0) / recent.length / Math.max(1, openHours());
+  return perHour >= lim.allows * 0.75;
+}
+
+/* Would one more cook put a single extra plate up? */
+function anotherCookWouldWork(){
+  const slots = stationSlots();
+  if(slots <= 0) return false;
+  const skill = G.cooks.length ? avgSkill(G.cooks) : 0.5;
+  const withOne = Math.floor(G.cooks.reduce((a,c)=>a + PLATES_PER_COOK*(0.7+c.skill*0.6), 0)
+                             + PLATES_PER_COOK*(0.7+skill*0.6));
+  return Math.min(plateCapacity(), slots) < Math.min(withOne, slots);
+}
+
 /* DOES ANOTHER PAIR OF HANDS ACTUALLY PAY?
  *
  * Aaron's day-47 run is the reason this exists. The advice said "hire a server" and he did, twice,
@@ -4210,8 +4280,22 @@ function advise(){
   `${(avgSkill(G.cooks)*5).toFixed(1)}/5 ${G.cooks.length===1?"is":"are"} not yet good enough to send it out ` +
   `reliably. Every one costs the ingredients twice and the cover as well. Either ` +
   `take it off the card until the kitchen has grown into it, or hire someone who ` +
-  `can already cook it — a better brigade is the only thing that fixes this.`,
-  needsWage: true, role: "cook" });
+  `can already cook it — a better brigade is the only thing that fixes this.` +
+  (anotherCookWouldWork()
+    ? ``
+    : ` And it has to be a BETTER cook rather than another one: the kitchen's skill is an average, ` +
+      `so a sixth ordinary pair of hands on ${stationSlots()} station slots lowers it. ` +
+      `${(avgSkill(G.cooks)*5).toFixed(1)}/5 is what you have; this dish wants somebody above it.`),
+  // ONLY ASK FOR HANDS IF HANDS WOULD HELP. The advised run hired FIVE cooks on five consecutive
+  // days off this one rule -- d204 to d208 -- taking the brigade to six on twenty-six seats and
+  // prime cost to 57%. The advice is right that the fix is "a better brigade"; the ASK was for a
+  // cook, any cook, and since skill is an AVERAGE each ordinary hire made the dish slightly more
+  // likely to go wrong, not less. Quantity cannot fix quality.
+  // AND ONLY IF THE KITCHEN IS ACTUALLY PRESSED. Gating on "would the hands have a slot" was not
+  // enough: the stations had spare slots, so anotherCookWouldWork() said yes five days running while
+  // the restaurant was sending twelve covers an hour against ceilings far above that. The street was
+  // the limit the whole time. Same guard the brigade advice already carries.
+  needsWage: anotherCookWouldWork() && kitchenIsTheLimit(), role: "cook" });
   }
 
   // --- 1b. A DISH NOBODY CAN ORDER. Rank 1: this is revenue going nowhere, silently. ---
@@ -4543,7 +4627,7 @@ function advise(){
   const roomPerHour = servableSeats() * (60/dwellNow());
 
   if(lim){
-    if(perHour < roomPerHour * 0.8 && lim.kind === "brigade"){
+    if(perHour < roomPerHour * 0.8 && lim.kind === "brigade" && kitchenIsTheLimit()){
       // Costs a wage, so the runway brake will silence the ASK — but never the diagnosis.
       out.push({ rank:3, id:"brigade", head:"The kitchen has more equipment than hands.",
         body:`${lim.cooks} cook${lim.cooks===1?"":"s"} at ${(lim.skill*5).toFixed(1)}/5 can move about ${Math.round(perHour)} covers an hour, against ${Math.round(roomPerHour)} the room could turn. Stations are standing idle. **More equipment will not touch this** — it is people, or better people.`,
@@ -4870,7 +4954,14 @@ function advise(){
           //   room short, tables fit         -> tables
           //   room short, tables outrun pass -> a cook, kitchen first
           //   kitchen-bound                  -> a cook, or equipment
-          needsWage: staffIsTheCap || (brigade && (!roomIsShort || !tablesWouldFit)),
+          // AND ONLY IF THE HANDS WOULD HAVE ANYTHING TO DO. A cook needs a free station slot to
+          // work on, and a ceiling nobody is pressed against is not a constraint -- see
+          // anotherCookWouldWork() and kitchenIsTheLimit(). Without these two the advice asked for a
+          // fourth cook on a kitchen whose covers had already plateaued at three, and the money went
+          // $729 a day to $546.
+          needsWage: staffIsTheCap ||
+                     (brigade && (!roomIsShort || !tablesWouldFit) &&
+                      anotherCookWouldWork() && kitchenIsTheLimit()),
           role: staffIsTheCap ? "server" : "cook",
           seats: fit || null,
           // The floor itself is the move when nothing fits on it. Six square feet short of a
@@ -5069,6 +5160,27 @@ function advise(){
       if(a.upgrade) a.upgrade = null;
       if(a.buy){ a.buy = null; a.body += ` There is not enough money to buy your way out of this — the cheaper move is to take the slowest dishes off the card until the pass can keep up.`; }
       else if(a.needsWage){ a.body += ` There is not the money to hire right now, so the move is to shorten the card or the hours until it can be worked with who you have.`; }
+    }
+  }
+
+  // NEVER OFFER A PURCHASE THAT WOULD TAKE MOST OF WHAT IS IN THE BANK.
+  //
+  // The runway brake above only fires under two months of burn, and the advised run slipped
+  // underneath it: on day 23, with $10,724 and 21 covers a night, [slowpass] offered a $9,000 oven
+  // and the harness bought it, leaving $2,397. That is not advice, it is a gamble -- and a
+  // suggestion the game puts a button on carries more weight than one it only describes.
+  //
+  // The DIAGNOSIS always stays. Only the button goes, with the reason said plainly, which is the
+  // rule this advisor has settled on everywhere else: name the move, and do not pretend it is
+  // affordable when it is not.
+  const BIG_BUY_SHARE = 0.55;
+  for(const a of out){
+    if(a.buy && a.buy.cost > G.cash * BIG_BUY_SHARE){
+      a.body += ` At $${a.buy.cost.toLocaleString()} against the ${money(G.cash)} you hold, that is ` +
+                `most of the bank on one purchase — worth waiting until it is a smaller share of it.`;
+      a.buy = null;
+      if(a.alt && a.alt.cost <= G.cash * BIG_BUY_SHARE) a.buy = a.alt;
+      a.alt = null;
     }
   }
 
