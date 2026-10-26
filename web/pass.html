@@ -1358,6 +1358,18 @@ function orderStock(id, qty){
   return cost;
 }
 
+/* The most any single plate on the card needs of this ingredient -- which is what turns "a few
+   plates' worth" into a quantity. Extras count: an addition you have chosen is part of the plate. */
+function perPlateNeed(id){
+  let per = 0;
+  for(const r of RECIPES){
+    if(!G.onMenu.has(r.id)) continue;
+    if(r.ing[id]) per = Math.max(per, r.ing[id]);
+    for(const x of extrasOn(r.id)) if(x.ing[id]) per = Math.max(per, r.ing[id] || 0 + x.ing[id]);
+  }
+  return per || 1;
+}
+
 /* Is anything on the card that the kitchen can ACTUALLY cook asking for this ingredient? Structural
    blockers only -- no station, no licence -- never "we happen to be out of it", which is the thing
    ordering exists to solve. Extras count: an addition you have chosen is part of the plate. */
@@ -1418,13 +1430,20 @@ function suggestedOrder(id){
     // `triedStocking` is what keeps this bounded, and it is the whole reason the $73,000 spoilage
     // bug cannot come back: a dish gets ONE delivery on spec. If it then fails to sell, usage stays
     // at zero, the mark is already set, and nothing orders it again.
+    // A FEW PLATES' WORTH, NOT TWENTY UNITS. The flat 20 was the same mistake the opening order had
+    // and I fixed one and left the other: sea bass is 0.22 units a plate, so twenty units is NINETY
+    // plates -- of a dish selling one a night, with a five-day shelf life, at $46 a unit on premium
+    // stock. Aaron's day seven: "$768 of stock that had gone off, mostly sea-bass", on a restaurant
+    // holding $11,000. The trial is meant to find out whether a dish sells, and six plates answers
+    // that as well as ninety.
+    const trial = Math.max(1, Math.ceil(perPlateNeed(id) * 6));
     const dry = stockOf(id) <= 0;
     if(dry && !G.triedStocking[id] && roomFor(id) > 0){
       G.triedStocking[id] = G.day;
-      return Math.min(roomFor(id), 20);
+      return Math.min(roomFor(id), trial);
     }
     // And make good an order that was cut short for want of space once there is space.
-    if(G.shortOfRoom[id] != null && dry && roomFor(id) > 0) return Math.min(roomFor(id), 20);
+    if(G.shortOfRoom[id] != null && dry && roomFor(id) > 0) return Math.min(roomFor(id), trial);
     return keeps > 0 ? 0 : Math.max(0, 20 - stockOf(id));
   }
 
@@ -3003,10 +3022,25 @@ function suggestedPosition(){
 
 /* What actually happened against what you thought would, and WHICH ASSUMPTION BROKE.
    Stays quiet when the night went to plan — one that always has an opinion stops being read. */
+/* WHAT KIND OF NIGHT THAT WAS, and the first version got two things wrong about it.
+ *
+ * A FULL NIGHT IS NOT A QUIET ONE. Aaron's day 66: 27 covers served, SEVENTEEN turned away, against a
+ * forecast of 38. Forty-four people wanted a table -- the forecast was right about demand -- and he
+ * could not seat them. Reporting that as "11 covers quieter than expected" describes the busiest kind
+ * of night as a slow one, and it was the thing he queried first.
+ *
+ * AND THE BAND WAS FAR TIGHTER THAN THE NOISE. 12% on a restaurant whose nights swing from 9 covers
+ * to 31 against a forecast of 18-22, so it fired almost every evening and became wallpaper -- the
+ * same failure as the service complaint that showed on 28 of 28 covers. Measured: the forecast is only
+ * 9% high on average, so the bias was never the problem; the variance was. */
+const NIGHT = { band:0.28, mostlyTurnedAway:0.55 };
 function autopsy(f, d){
   const variance = d.covers - f.covers;
   const err = f.covers > 0 ? Math.abs(variance)/f.covers : (d.covers>0 ? 1 : 0);
-  const asExpected = err < 0.12;
+  const asExpected = err < NIGHT.band;
+  // Was the shortfall people not coming, or people you could not seat? Those are opposite nights.
+  const shortfall = Math.max(0, -variance);
+  const couldNotSeat = shortfall > 0 && d.noTable >= shortfall * NIGHT.mostlyTurnedAway;
 
   const causes = [];
   if(d.balkedPrice) causes.push([d.balkedPrice, `${d.balkedPrice} parties decided against us on price before setting off.`]);
@@ -3021,7 +3055,9 @@ function autopsy(f, d){
 
   const headline = asExpected
     ? "The night went roughly to plan."
-    : `${Math.round(Math.abs(variance))} covers ${variance<0?"quieter":"busier"} than expected.`;
+    : couldNotSeat
+      ? `A full night — ${d.noTable} ${d.noTable===1?"party":"parties"} wanted a table and there was none.`
+      : `${Math.round(Math.abs(variance))} covers ${variance<0?"quieter":"busier"} than expected.`;
 
   return { variance, err, asExpected, surprises, headline, forecast:f, actual:d };
 }
@@ -4353,7 +4389,12 @@ function advise(){
   // each, so "leads the table" is nearly meaningless -- Aaron's run had three dishes wasting
   // roughly the same and the margherita edging it at 45%, which fired and told him his best
   // seller was the problem. A dish worth naming is one carrying most of the damage on its own.
-  if(worstDish && worstCount >= 8 && worstWasted > 400 && worstWasted > runnerUp * 2){
+  // FIVE, NOT EIGHT. Aaron's risotto went back SIX times between d0042 and d0068 -- on a cook at
+  // 2.8/5 against the most complex dish on the card -- and this said nothing, because it wanted eight.
+  // The signal was there from day 42 and the threshold held it back for the rest of the run. The
+  // "twice the next worst" test is what stops it accusing an ordinary dish, so the count can afford
+  // to be lower; it was doing two jobs and only needed to do one.
+  if(worstDish && worstCount >= 5 && worstWasted > 250 && worstWasted > runnerUp * 2){
   const r = RECIPES.filter(x => x.id === worstDish)[0];
   if(r) out.push({ rank:2, id:"cannotcook",
   head: `The kitchen keeps getting the ${r.name} wrong.`,
@@ -4448,7 +4489,12 @@ function advise(){
                 ? `Apply for the licence or take it off the card.`
                 : `Either reprice it, change what it is, or drop it and shorten the kitchen's work.`) +
         (others.length ? ` The same is true of ${others.map(x=>x.name).join(", ")}.` : ``),
-      buy: kit || fridge || null });
+      buy: kit || fridge || null,
+      // TAKING IT OFF IS ALWAYS AVAILABLE AND ALWAYS FREE, and this advice has been saying "buy it or
+      // take it off" while only offering the buy. At rank 1 with no affordable purchase it then sat on
+      // top of everything else offering nothing -- which is what left Aaron's day-72 screen with five
+      // diagnoses and no buttons on $7,514.
+      drop: d0.id });
   }
 
   // --- 1c. A SLOW KITCHEN IS NOT THE SAME PROBLEM AS A SMALL ONE, and only one of them had advice.
@@ -4519,6 +4565,20 @@ function advise(){
       const wouldBe = faster ? Math.max(1, Math.round(worst.r.prep*complexityLoad()/faster.speed)) : null;
       const beyond = G.onMenu.size - FREE_MENU_SIZE;
 
+      // Which dish to lose, if you are going to lose one: the one costing the most pass time for the
+      // least trade. Never the dish being named as the problem if it is also your biggest seller --
+      // that is the waste advice's old mistake, accusing the best thing on the card.
+      // EVERYTHING EXCEPT THE BIGGEST SELLER, rather than a share threshold. A 0.22 cut-off sounded
+      // reasonable and offered NOTHING on a four-dish card where every share is around a quarter --
+      // so the free move stayed hidden on exactly the screen that needed it. Protecting the top
+      // seller is the actual intent, and that is one dish, not a percentage.
+      const ranked = cardFor(dpNow)
+        .map(r => ({ r, share: totalSold() > 0 ? (G.sold[r.id]||0)/totalSold() : 0, cook: soloCookTime(r) }))
+        .sort((a,b) => b.share - a.share);
+      const worstDrop = ranked.slice(1)
+        .sort((a,b) => (b.cook * (1 - b.share)) - (a.cook * (1 - a.share)))
+        .map(x => x.r)[0];
+
       // RANK 4, BELOW GROWTH, and the advised run is why. At rank 2 this outranked [room], so on day
       // six -- with $22,059, a room turning 8 covers an hour against a pass that could do 17, and ten
       // seats available for $600 -- it bought a $9,000 oven instead. A slow oven is a QUALITY problem
@@ -4554,7 +4614,13 @@ function advise(){
               `which adds ${Math.round((complexityLoad()-1)*100)}% to every ticket in the kitchen. Dropping a dish speeds up all the rest.`
             : ``),
         buy: fits ? faster : null,
-        upgrade: swap });
+        upgrade: swap,
+        // THE MOVE THAT COSTS NOTHING. Aaron's day-72 screen carried FIVE pieces of advice and not one
+        // button: on $7,514 every purchase was above the big-buy guard, so the whole advisor went
+        // read-only. And the one free move it already names in its own text -- "dropping a dish speeds
+        // up all the rest" -- had nothing attached. Six dishes was costing him 18% on every ticket
+        // while Speed was his worst axis.
+        drop: (G.onMenu.size > FREE_MENU_SIZE && worstDrop) ? worstDrop.id : null });
     }
   }
 
@@ -6192,6 +6258,21 @@ function renderAdvisor(){
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
     }
+    if(a.drop){
+      const d0 = RECIPES.filter(r => r.id === a.drop)[0];
+      if(d0){
+        const b = document.createElement("button");
+        b.className = "btn primary";
+        b.textContent = `Take the ${d0.name} off the card`;
+        b.title = `Costs nothing. ${G.onMenu.size} dishes is ${G.onMenu.size - FREE_MENU_SIZE} past ` +
+                  `the ${FREE_MENU_SIZE} that are free, which adds ` +
+                  `${Math.round((complexityLoad()-1)*100)}% to every ticket.`;
+        b.onclick = ()=>{ G.onMenu.delete(a.drop);
+                          noteDecision(a.drop, "taken off the card to speed the kitchen up");
+                          render(); };
+        row.appendChild(b);
+      }
+    }
     if(a.reprice){
       const b = document.createElement("button");
       b.className = "btn primary";
@@ -6791,8 +6872,10 @@ function noteDecision(dishId, what){
   G.decisions.push({ day: G.day, dish: dishId, what });
   if(G.decisions.length > 200) G.decisions.shift();
 
+  // A decision that is about the WHOLE CARD has no dish to name, and printing the sentinel would
+  // read "__card — whole card repriced to 1.34x." The text already says what it is.
   const dish = RECIPES.filter(r => r.id === dishId)[0];
-  didThat(`${dish ? dish.name : dishId} — ${what}.`);
+  didThat(dish ? `${dish.name} — ${what}.` : `${what.charAt(0).toUpperCase()}${what.slice(1)}.`);
 }
 
 /* What happened to this dish lately, and what you did to it. */
@@ -7228,11 +7311,14 @@ function panelMenu(){
   applyAll.className = "btn";
   applyAll.textContent = "Price everything at " + sug.position.toFixed(2) + "×";
   applyAll.onclick = ()=>{
-    for(const r of RECIPES) if(G.onMenu.has(r.id)){
+    // ONE CLICK IS ONE DECISION. This called noteDecision once PER DISH and then said it again for
+    // the card -- five log lines for one button, and Aaron's day two recorded "26 changes made this
+    // day" of which most were this. Worse, it poisons the only tool that measures what a decision
+    // DID: the fourteen-day comparison saw four separate same-day decisions and gave up with "these
+    // cannot be told apart".
+    for(const r of RECIPES) if(G.onMenu.has(r.id))
       G.prices[r.id] = Math.round(r.base * sug.position * 100)/100;
-      noteDecision(r.id, `whole card repriced to ${sug.position.toFixed(2)}×`);
-    }
-    say("", `Whole card repriced to ${sug.position.toFixed(2)}× designed.`);
+    noteDecision("__card", `whole card repriced to ${sug.position.toFixed(2)}×`);
     G.suggest = null; render();
   };
   prow.appendChild(applyAll);
@@ -8310,7 +8396,15 @@ function start(site, conceptId){
   G = newGame(site, seed);
   if(concept) G.concept = concept.id;
   fitOutOpening(concept);
-  if(chosenHouse) G.house = chosenHouse;
+  // THE NAME YOU TYPED, ON THE RESTAURANT. This set `G.house`, which nothing reads: it is not a
+  // SITE_FIELD and not declared on the company, so it was an ad-hoc property that went nowhere. The
+  // opening line in the rail reads `chosenHouse` directly, which is why it LOOKED like it worked and
+  // then every screen afterwards said "Suburban High Street". Aaron: "when you name your restaurant
+  // at the start it doesn't actually carry over."
+  //
+  // The restaurant's name lives on the site. The GROUP's name is G.name and is a separate thing you
+  // can set later, so this only touches the one the setup field is asking about.
+  if(chosenHouse) G.sites[G.active].name = chosenHouse;
   say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${money(G.cash)} and ${G.seats} covers` +
           `${chosenName ? ", " + chosenName + " cooking" : ""}.`);
 
@@ -8869,16 +8963,22 @@ function paintLive(){
   for(const st in S.freeAt)
     for(const t of S.freeAt[st]){ slots++; if(t > S.m) working++; }
 
-  const room = busy/seats, pass = slots ? working/slots : 0;
+  // MEASURED AGAINST WHAT CAN ACTUALLY BE WORKED TONIGHT, not what you own. Aaron: "it says we're
+  // turning people away but the room is showing we are half full." Two causes and this is the first:
+  // the gauge read busy/G.seats, so with one server working 14 of 16 seats it showed "14/16" and
+  // looked like there was space while the room was already full. S.seatCap is the real ceiling.
+  const cap = Math.max(1, S.seatCap || seats);
+  const room = busy/cap, pass = slots ? working/slots : 0;
   $("#liveface").innerHTML =
     `<div class="clock">${hhmm(S.m)}<small>${d.covers} covers · ${money(Math.round(d.revenue))}</small></div>` +
     `<div class="gauge${room > 0.9 ? " hot" : ""}"><span>Room</span>` +
       `<span class="track"><i style="width:${Math.round(Math.min(1,room)*100)}%"></i></span>` +
-      `<span class="n">${busy}/${G.seats}</span></div>` +
+      `<span class="n">${busy}/${cap}${cap < G.seats ? `<span class="muted"> of ${G.seats}</span>` : ``}</span></div>` +
     `<div class="gauge${pass > 0.85 ? " hot" : ""}"><span>Pass</span>` +
       `<span class="track"><i style="width:${Math.round(pass*100)}%"></i></span>` +
       `<span class="n">${working}/${slots}</span></div>` +
-    `<div class="tally"><span>turned away <b>${d.noTable}</b></span>` +
+    `<div class="tally" title="Totals for tonight so far — not right now."><span>tonight:</span>` +
+    `<span>turned away <b>${d.noTable}</b></span>` +
       `<span>walked <b>${d.walkouts}</b></span>` +
       `<span>back <b>${d.remakes||0}</b></span></div>` +
     `<div class="feed">` + LIVE.feed.map(f =>
