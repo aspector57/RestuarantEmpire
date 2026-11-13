@@ -4995,6 +4995,33 @@ function advise(){
     }
   }
 
+  // --- 1i. A PUZZLE WITH NOTHING POINTING AT IT. ---
+  //
+  // The menu matrix names a dish a Puzzle -- rich, unordered -- and featuring is the exact lever for
+  // it, and the audit found NOTHING connecting them: eight mentions of `featured` in the file, zero
+  // in the advice. Same class of gap as the unlocks that gated nothing: a mechanic the player can
+  // only discover by poking is a mechanic most players never have.
+  if(!G.featured && totalSold() > 30){
+    const onCard2 = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink" &&
+                                        stationUnits(r.station) > 0);
+    const puzzles = onCard2.map(r => {
+      const share = (G.sold[r.id]||0) / totalSold();
+      const cm = G.prices[r.id] - plateCost(r);
+      return { r, share, cm };
+    }).filter(x => x.share < 0.7/countOnMenu() && x.cm >= avgMarginIn(x.r.cat))
+      .sort((a,b) => b.cm - a.cm);
+    if(puzzles.length){
+      const pz = puzzles[0];
+      out.push({ rank:5, id:"puzzle",
+        head: `The ${pz.r.name} earns well and nobody orders it.`,
+        body: `${money(Math.round(pz.cm))} of margin a plate — the best on its course — and only ` +
+              `${Math.round(pz.share*100)}% of what you sell. A dish like this does not need changing, ` +
+              `it needs pointing at: feature it and the card pushes it, at the expense of the dishes ` +
+              `that earn you less. That trade is the point — the share it gains comes from somewhere.`,
+        feature: pz.r.id });
+    }
+  }
+
   // --- 2. Runway. Know before you spend. ---
   // NOT BEFORE IT HAS OPENED. With no trading history the burn falls back to gross outgoings,
   // so every new game began with a death warning before serving a single cover — and the brake
@@ -6416,8 +6443,13 @@ function starBar(v){
 function ratingFor(r){
   const q = ingredientQuality();
   const sp = stationSpeed(r.station);
-  const units = Math.max(1, stationUnits(r.station));
-  const wait = Math.ceil(r.prep/sp) * Math.ceil(4/units);
+  // PLATE SLOTS, NOT BOXES -- the third copy of the same mistake passLimit and kitchenThroughput
+  // had, surviving in the one place that is display-only. A single hearth HOLDS six pizzas, so
+  // dividing a nominal four-plate order by "1 unit" quadrupled the wait and the menu panel showed
+  // Speed 0.0/5 for a dish the service was putting out in nine minutes. The service was always
+  // right; this readout disagreed with it, which is this project's most repeated defect shape.
+  const slots = Math.max(1, plateSlotsOn(r.station));
+  const wait = Math.ceil(r.prep/sp) * Math.ceil(4/slots);
   const food = clamp01(q * stationCraft(r.station));
   const speed = scoreSpeed(wait, 30);
   const value = scoreValue(markup(r), 1, q, G.rep.standing);
@@ -6553,6 +6585,17 @@ function renderAdvisor(){
       g.textContent = `Pass`;
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
+    }
+    if(a.feature){
+      const fr = RECIPES.filter(r => r.id === a.feature)[0];
+      if(fr){
+        const b = document.createElement("button");
+        b.className = "btn primary";
+        b.textContent = `Feature the ${fr.name}`;
+        b.onclick = ()=>{ G.featured = a.feature;
+                          noteDecision(a.feature, "featured on the card"); render(); };
+        row.appendChild(b);
+      }
     }
     if(a.repairAll){
       const b = document.createElement("button");
@@ -8417,16 +8460,23 @@ function buildContinue(near){
   wrap.id = "continuebox";
   wrap.style.margin = "0 0 22px";
 
-  let when = "";
+  // THE CARD HAS TO KNOW THE GAME IS OVER. The audit found it offering "Carry on — day 270, ★1"
+  // into a restaurant the bank had already wound up: not a soft-lock (Start Again sits beside it),
+  // but exactly the seam that makes a game feel unfinished. A closed save is something you can
+  // revisit to read; it is not something you carry on.
+  let when = "", ended = null;
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+    ended = raw && raw.closed ? raw.closed : null;
     when = raw ? `day ${raw.day}, ${money(Math.round(raw.cash))} in the bank` +
                  (raw.goals && raw.goals.stars ? `, ${"★".repeat(raw.goals.stars)}` : ``) : "";
   } catch(e){}
 
   const go = document.createElement("button");
-  go.className = "btn primary";
-  go.textContent = "Carry on" + (when ? " — " + when : "");
+  go.className = ended ? "btn" : "btn primary";
+  go.textContent = ended
+    ? `Look at how it ended — closed on day ${ended.day}`
+    : "Carry on" + (when ? " — " + when : "");
   go.onclick = ()=>{
     if(!loadGame()){ say("warn", "That save could not be read. Starting fresh."); wipeSave(); return; }
     $("#setup").hidden = true;
@@ -8439,8 +8489,8 @@ function buildContinue(near){
   wrap.appendChild(go);
 
   const fresh = document.createElement("button");
-  fresh.className = "btn";
-  fresh.textContent = "Start again instead";
+  fresh.className = ended ? "btn primary" : "btn";
+  fresh.textContent = ended ? "Start a new restaurant" : "Start again instead";
   fresh.title = "Throws the saved restaurant away.";
   fresh.onclick = ()=>{ wipeSave(); wrap.remove(); };
   wrap.appendChild(fresh);

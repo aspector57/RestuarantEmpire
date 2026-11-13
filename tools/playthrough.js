@@ -85,8 +85,16 @@ for(var day = 1; day <= DAYS; day++){
   // [deaddish] offers a station to UNLOCK a dish that cannot otherwise be sold at all, which is
   // revenue rather than throughput, and flagging it here was the harness being stricter than the
   // claim. The claim is about buying your way out of a shortage of hands.
+  //
+  // AND "BRIGADE IS THE TIGHTER HALF OF THE KITCHEN" IS NOT "SHORT OF HANDS". The d65 flag -- the
+  // suite's one standing contradiction -- was brigade 14/hr against a room turning 9/hr: the hands
+  // out-ran the room by half again, and the oven [slowpass] offered was about COOK TIME per plate
+  // (24 wait-complaints per hundred covers), not capacity. Hands are only short when the brigade
+  // allows less than the room can seat; above that, better equipment is a quality purchase and the
+  // advice was right all along. The harness was measuring the wrong comparison, for sixty days,
+  // against an advisor that had it right.
   var offersKit = list.some(function(a){ return a.buy && a.id !== "deaddish"; });
-  check(day, !(lim && lim.kind === "brigade" && offersKit),
+  check(day, !(lim && lim.kind === "brigade" && lim.allows < room * 0.95 && offersKit),
         "recommends equipment while short of hands",
         "brigade allows " + Math.round(lim.allows) + "/hr, room turns " + Math.round(room) + "/hr");
 
