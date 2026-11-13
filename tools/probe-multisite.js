@@ -97,10 +97,10 @@ function openSiteTheWayThePlayerDoes(){
   // This probe tests MULTI-SITE MECHANICS, not progression -- the star gate on dear pitches is
   // probe-unlocks.js's job. Granting ★2 here is the fixture meeting the game's rules, the same way
   // the poaching probes backfill staff.
-  goalsOf().stars = 2;
   G = newGame(siteBy("suburban-high-street"), 20240802);
   fitOutOpening();
   G.cash = 200000;                       // affordability is not what is being tested here
+  goalsOf().stars = 2;                   // after newGame builds G, or there is no G to grant on
 
   var opened = openSite(siteBy("city-center"));
   if(!opened){ console.log("  FAIL  openSite refused with $200,000 in the bank"); return null; }
