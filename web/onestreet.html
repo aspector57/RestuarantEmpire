@@ -4461,8 +4461,30 @@ function trackGoals(){
 
 /* What a star has opened up. Read live rather than stored, so it can never disagree with the ladder. */
 function starsEarned(){ return goalsOf().stars; }
-function supplierUnlocked(tier){ return tier <= 3 || starsEarned() >= 1; }
+/* WHAT A STAR ACTUALLY OPENS. These two were defined when the ladder was built and NOTHING CALLED
+ * THEM -- the audit Aaron asked for found ★1 announcing "the better suppliers start returning your
+ * calls" while every supplier had been available from day one. A progression that only measures is a
+ * trophy cabinet; a progression that lies is worse.
+ *
+ * Enforced in switchSupplier() and canOpenSite() -- the MODEL -- not in the buttons, because a lock
+ * that only lives in the UI is a lock the advisor's own action buttons would walk straight through.
+ * Locked things are SHOWN locked rather than hidden: an unlock only pulls you forward if you can see
+ * what you are climbing toward. */
+function supplierUnlocked(sup){ return sup.tier <= 3 || starsEarned() >= 1; }
 function siteUnlocked(site){ return site.key <= 3000 || starsEarned() >= 2; }
+
+function switchSupplier(id){
+  const sup = SUPPLIERS.filter(x => x.id === id)[0];
+  if(!sup) return false;
+  if(!supplierUnlocked(sup)){
+    say("warn", `${sup.name} does not take new accounts from an unproven kitchen — earn your first star first.`);
+    return false;
+  }
+  const was = SUPPLIERS.filter(x => x.id === G.supplier)[0];
+  G.supplier = sup.id;
+  didThat(`Sourcing switched from ${was ? was.name : "nobody"} to ${sup.name} (tier ${sup.tier}).`);
+  return true;
+}
 
 function advise(){
   const out = [];
@@ -5746,7 +5768,7 @@ function checkInterrupts(d){
       body:`Standing is ${Math.round(G.rep.standing*100)}/100 but what you are sourcing only justifies ${Math.round(G.rep.ceiling*100)}. It will slide to meet the food over the next few months.`,
       why:"This is the window where it is still reversible. Going back up takes about twice as long as coming down.",
       acts:[{ label:"Switch to Valley Produce", fn:()=>{ G.supplier="valley-produce"; say("good","Now sourcing from Valley Produce Co."); } },
-            { label:"Switch to Premium Harvest", fn:()=>{ G.supplier="premium-harvest"; say("good","Now sourcing from Premium Harvest Partners."); } }] };
+            { label:"Switch to Premium Harvest", fn:()=>{ switchSupplier("premium-harvest"); } }] };
   }
 
   return null;
@@ -6358,7 +6380,8 @@ function renameSite(i, name){
 function canOpenSite(site){
   // Key money AND the fit-out, because a restaurant you cannot trade from is not a
   // restaurant. The old gate asked for a flat $4,000 on top and then handed over a shell.
-  return G.cash >= site.key + fitOutCost();
+  // And the dear pitches want a name: nobody leases a City Center corner to a one-room unknown.
+  return siteUnlocked(site) && G.cash >= site.key + fitOutCost();
 }
 
 function openSite(site){
@@ -6718,10 +6741,13 @@ function renderForecast(){
  * Hidden entirely while there is one restaurant and nothing affordable to open, because a
  * switcher with one entry is furniture. It appears the moment there is a choice to make.
  *
- * Opening is CAPITAL-GATED AND NOTHING ELSE — Binding Principle 4: "no quest flags or
- * artificial unlocks; when the player can genuinely afford it, they can do it." So a site you
- * cannot afford is shown, disabled, with its price, rather than hidden: knowing what you are
- * saving toward is the point.
+ * Opening used to be CAPITAL-GATED AND NOTHING ELSE — Binding Principle 4: "no quest flags or
+ * artificial unlocks; when the player can genuinely afford it, they can do it." AMENDED by the
+ * star ladder, at Aaron's direction: the dear pitches now also want a first-rate name, because
+ * nobody leases a City Center corner to a one-room unknown. The gate is diegetic (reputation,
+ * earned in play) rather than a quest flag, which keeps the principle's spirit; and the half of
+ * BP4 that fully survives is the SHOWING — a locked site is visible, disabled, with what it
+ * takes, because knowing what you are climbing toward is the point.
  */
 function renderSiteStrip(){
   const strip = $("#sitestrip");
@@ -6739,12 +6765,15 @@ function renderSiteStrip(){
   });
 
   for(const site of SITES){
+    const starred = siteUnlocked(site);
     const can = canOpenSite(site);
+    // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${site.key.toLocaleString()} key money, ` +
                             `$${site.rent.toLocaleString()}/mo rent, ${site.maxArea} sq ft ceiling.`
-                          : `Needs $${(site.key+4000).toLocaleString()} to open — key money plus enough to fit out.`}">` +
-            `+ ${site.name} · $${site.key.toLocaleString()}</button>`;
+                    : !starred ? `The landlords here want a name they have heard of. ★2 opens these pitches.`
+                               : `Needs $${(site.key+4000).toLocaleString()} to open — key money plus enough to fit out.`}">` +
+            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `★2`}</button>`;
   }
 
   strip.innerHTML = html;
@@ -7667,14 +7696,12 @@ function panelMenu(){
   seg.className = "seg";
   for(const sup of SUPPLIERS){
     const b = document.createElement("button");
+    const locked = !supplierUnlocked(sup);
     b.className = "btn" + (sup.id===G.supplier?" on":"");
-    b.innerHTML = `${sup.name} · tier ${sup.tier}`;
-    b.onclick = ()=>{
-      const was = SUPPLIERS.filter(s=>s.id===G.supplier)[0];
-      G.supplier = sup.id;
-      didThat(`Sourcing switched from ${was ? was.name : "nobody"} to ${sup.name} (tier ${sup.tier}).`);
-      render();
-    };
+    b.disabled = locked;
+    b.innerHTML = locked ? `${sup.name} · ★1 to unlock` : `${sup.name} · tier ${sup.tier}`;
+    b.title = locked ? "The top suppliers do not take accounts from an unproven kitchen." : "";
+    b.onclick = ()=>{ switchSupplier(sup.id); render(); };
     seg.appendChild(b);
   }
   s.appendChild(seg);

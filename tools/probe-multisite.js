@@ -94,6 +94,10 @@ function portfolio(ids){
  * the same shape as the fixture bugs that produced a famine and a 669% food bill.
  */
 function openSiteTheWayThePlayerDoes(){
+  // This probe tests MULTI-SITE MECHANICS, not progression -- the star gate on dear pitches is
+  // probe-unlocks.js's job. Granting ★2 here is the fixture meeting the game's rules, the same way
+  // the poaching probes backfill staff.
+  goalsOf().stars = 2;
   G = newGame(siteBy("suburban-high-street"), 20240802);
   fitOutOpening();
   G.cash = 200000;                       // affordability is not what is being tested here
