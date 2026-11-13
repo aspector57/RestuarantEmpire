@@ -849,23 +849,23 @@ const RECIPES = [
 ];
 
 const EQUIPMENT = [
-  {id:"bar-speedrail",station:"bar",name:"Speed Rail and Fridge",cost:1100,speed:0.8,foot:26,holds:2},
-  {id:"bar-back",station:"bar",name:"Back Bar with Taps",cost:3800,speed:1.0,foot:40,holds:3},
-  {id:"bar-cocktail",station:"bar",name:"Full Cocktail Bar",cost:9500,speed:1.5,foot:52,holds:4},
-  {id:"oven-secondhand",station:"oven",name:"Second-hand Deck Oven",cost:1600,speed:0.75,foot:54,holds:3},
-  {id:"oven-commercial",station:"oven",name:"Commercial Deck Oven",cost:3400,speed:1.0,foot:43,holds:4},
-  {id:"oven-hearth",station:"oven",name:"Stone Hearth Oven",cost:9000,speed:1.6,foot:34,holds:6},
-  {id:"saute-basic",station:"saute",name:"Four-burner Range",cost:1400,speed:0.8,foot:43,holds:4},
-  {id:"saute-commercial",station:"saute",name:"Six-burner Range",cost:3000,speed:1.0,foot:38,holds:6},
-  {id:"saute-induction",station:"saute",name:"Induction Suite",cost:8200,speed:1.55,foot:30,holds:6},
-  {id:"gm-basic",station:"garde-manger",name:"Prep Bench",cost:700,speed:0.85,foot:32,holds:3},
-  {id:"gm-refrigerated",station:"garde-manger",name:"Refrigerated Prep Counter",cost:2100,speed:1.0,foot:28,holds:4},
-  {id:"gm-pass",station:"garde-manger",name:"Cold Pass with Chiller",cost:5400,speed:1.45,foot:24,holds:5},
-  {id:"coffee-filter",station:"coffee",name:"Batch Filter Brewer",cost:900,speed:0.8,foot:15,holds:2},
-  {id:"coffee-espresso",station:"coffee",name:"Two-group Espresso Machine",cost:4200,speed:1.0,foot:19,holds:2},
-  {id:"coffee-marzocco",station:"coffee",name:"Three-group La Marzocco",cost:11000,speed:1.5,foot:24,holds:3},
-  {id:"grill-flat",station:"grill",name:"Flat-top Griddle",cost:1500,speed:0.85,foot:37,holds:4},
-  {id:"grill-chargrill",station:"grill",name:"Chargrill",cost:3600,speed:1.1,foot:32,holds:5},
+  {id:"bar-speedrail",station:"bar",name:"Speed Rail and Fridge",cost:1100,speed:0.8,craft:1.0,foot:26,holds:2},
+  {id:"bar-back",station:"bar",name:"Back Bar with Taps",cost:3800,speed:1.0,craft:1.06,foot:40,holds:3},
+  {id:"bar-cocktail",station:"bar",name:"Full Cocktail Bar",cost:9500,speed:1.5,craft:1.12,foot:52,holds:4},
+  {id:"oven-secondhand",station:"oven",name:"Second-hand Deck Oven",cost:1600,speed:0.75,craft:1.0,foot:54,holds:3},
+  {id:"oven-commercial",station:"oven",name:"Commercial Deck Oven",cost:3400,speed:1.0,craft:1.04,foot:43,holds:4},
+  {id:"oven-hearth",station:"oven",name:"Stone Hearth Oven",cost:9000,speed:1.6,craft:1.1,foot:34,holds:6},
+  {id:"saute-basic",station:"saute",name:"Four-burner Range",cost:1400,speed:0.8,craft:1.0,foot:43,holds:4},
+  {id:"saute-commercial",station:"saute",name:"Six-burner Range",cost:3000,speed:1.0,craft:1.02,foot:38,holds:6},
+  {id:"saute-induction",station:"saute",name:"Induction Suite",cost:8200,speed:1.55,craft:1.05,foot:30,holds:6},
+  {id:"gm-basic",station:"garde-manger",name:"Prep Bench",cost:700,speed:0.85,craft:1.0,foot:32,holds:3},
+  {id:"gm-refrigerated",station:"garde-manger",name:"Refrigerated Prep Counter",cost:2100,speed:1.0,craft:1.02,foot:28,holds:4},
+  {id:"gm-pass",station:"garde-manger",name:"Cold Pass with Chiller",cost:5400,speed:1.45,craft:1.04,foot:24,holds:5},
+  {id:"coffee-filter",station:"coffee",name:"Batch Filter Brewer",cost:900,speed:0.8,craft:1.0,foot:15,holds:2},
+  {id:"coffee-espresso",station:"coffee",name:"Two-group Espresso Machine",cost:4200,speed:1.0,craft:1.1,foot:19,holds:2},
+  {id:"coffee-marzocco",station:"coffee",name:"Three-group La Marzocco",cost:11000,speed:1.5,craft:1.18,foot:24,holds:3},
+  {id:"grill-flat",station:"grill",name:"Flat-top Griddle",cost:1500,speed:0.85,craft:1.0,foot:37,holds:4},
+  {id:"grill-chargrill",station:"grill",name:"Chargrill",cost:3600,speed:1.1,craft:1.08,foot:32,holds:5},
   {id:"cold-domestic",station:"cold-storage",name:"Domestic Fridge",cost:600,speed:1,foot:12,capacity:250},
   {id:"cold-underbar",station:"cold-storage",name:"Under-counter Fridge",cost:1400,speed:1,foot:16,capacity:600},
   {id:"cold-walkin",station:"cold-storage",name:"Walk-in Cold Room",cost:6800,speed:1,foot:90,capacity:3000},
@@ -1069,6 +1069,11 @@ function pickWhoWalksIn(pool){
 
 /* A kitchen pays for breadth in prep, in mise en place, and in what a cook has to hold in
    their head. Four dishes free, then 9% more ticket work and mistakes per extra dish. */
+/* How hard the card pushes the featured dish. Chosen so featuring is worth roughly a doubling of an
+   unpopular dish's share -- enough to turn a Puzzle into a seller, not enough to make the card
+   irrelevant. */
+const FEATURE_PUSH = 2.2;
+
 const FREE_MENU_SIZE = 4;
 function complexityLoad(){
   const beyond = G.onMenu.size - FREE_MENU_SIZE;
@@ -1129,7 +1134,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], lookedFull: null, chefIsYou: true,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true,
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -1168,7 +1173,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","lookedFull","chefIsYou"
+  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou"
 ];
 
 function bindActiveSite(G){
@@ -2429,7 +2434,7 @@ function runningCosts(){
     ["supplies",    covers * RUNNING.suppliesPerCover],
     ["admin and insurance", RUNNING.adminBase + (G.cooks.length + G.servers.length) * RUNNING.adminPerHead],
     ["payroll tax", labour * RUNNING.payrollTaxShare],
-    ["upkeep",      kitchenWorth * RUNNING.upkeepShare]
+    ["upkeep",      kitchenWorth * upkeepTier().share]
   ];
   return { lines: lines, total: lines.reduce((a, l) => a + l[1], 0) };
 }
@@ -2531,10 +2536,99 @@ function modelUnits(equipId){
   for(const s in G.stations) for(const u of G.stations[s]) if(u.id===equipId) n++;
   return n;
 }
+/* ==========================================================================================
+ * EQUIPMENT WEARS OUT, AND YOU DECIDE HOW HARD.
+ *
+ * Aaron: "maybe the fridges and stuff hold less or break more often and you need to get them fixed?"
+ * Hold-less already existed (250/600/3000 across the fridge range); breaking is what was missing, and
+ * the reason to add it is that buying cheap was a PURE one-time saving -- a second-hand oven cost
+ * $1,600 once and nothing ever again, so there was no reason beyond speed to spend $9,000.
+ *
+ * CAUSED, NOT RANDOM, which is this project's rule for every event: condition is derived from how
+ * old the unit is and how well you maintain the kitchen, so a new hearth never breaks and a
+ * five-year-old second-hand deck on a patch-it-when-it-dies budget breaks regularly. The chance is
+ * zero above half condition -- a breakdown is always the consequence of a visible state, never
+ * weather.
+ *
+ * The upkeep line in the running costs was already being charged (0.8% of the kitchen, monthly) --
+ * invisible and uninfluenceable. It is now a BUDGET with three settings, which is the decision at
+ * the other end of the one you make in the shop.
+ *
+ * Repair fixes the breakdown, not the age: condition keeps falling, and the way to reset it is to
+ * REPLACE the unit, which is what sellEquip-and-buy is for. Running old kit on a patch budget is a
+ * legitimate way to run a cheap restaurant; it just stops being free.
+ * ========================================================================================== */
+const UPKEEP_TIERS = {
+  patch:    { share:0.004, wear:1.35, label:"Patch it when it breaks" },
+  standard: { share:0.008, wear:1.00, label:"Regular servicing" },
+  planned:  { share:0.016, wear:0.65, label:"Planned maintenance" }
+};
+const WEAR = { perYear:0.12, breakBelow:0.5, breakRate:0.15, repairShare:0.20, repairMin:150 };
+
+function upkeepTier(){ return UPKEEP_TIERS[G.upkeepTier] || UPKEEP_TIERS.standard; }
+function unitCondition(u){
+  const years = Math.max(0, G.day - (u.fitted || 0)) / 360;
+  return Math.max(0.15, 1 - years * WEAR.perYear * upkeepTier().wear);
+}
+function downUnits(){
+  const out = [];
+  for(const st in G.stations){
+    if(STORAGE_STATIONS_JS[st]) continue;
+    for(const u of G.stations[st]) if(u.down) out.push({ st, u });
+  }
+  return out;
+}
+function repairCostOf(u){
+  const model = EQUIPMENT.filter(e => e.id === u.id)[0];
+  return Math.max(WEAR.repairMin, Math.round((model ? model.cost : 1000) * WEAR.repairShare));
+}
+function repairAll(){
+  let paid = 0;
+  for(const d of downUnits()){ paid += repairCostOf(d.u); d.u.down = false; }
+  if(paid > 0){
+    G.cash -= paid; G.ledger.running = (G.ledger.running || 0) + paid;
+    didThat(`The engineer came out — $${paid.toLocaleString()}, everything working again.`);
+  }
+  return paid;
+}
+
+/* HOW GOOD THE MACHINE IS, as distinct from how fast it is.
+ *
+ * Aaron: "your equipment maybe should have a slight factor into quality, especially things like
+ * coffee? maybe the time is a big enough punishment?" The measurement answered his own question. Food
+ * is 42% of the verdict and speed 22%, and nothing about equipment could touch the heavier half --
+ * so the most expensive thing a player buys could not affect the thing guests care most about.
+ *
+ * Coffee is the sharpest case and the reason to do it at all. A flat white is three minutes of prep
+ * and a wine is one, so speed is nearly meaningless to a drink: an $11,000 La Marzocco and a $900
+ * batch brewer were IDENTICAL in the model. For a nine-minute pizza time is almost punishment
+ * enough; for a one-minute pour it is no punishment at all.
+ *
+ * Only where the machine changes the product. Storage carries no craft figure -- a fridge keeps food
+ * FRESH, and freshness is already modelled separately, so giving it a quality term would be counting
+ * the same thing twice.
+ *
+ * Reads the BEST unit on the station, because you would use the good machine for the dish that needs
+ * it. Modest on purpose: the spread is about 10%, against a supplier tier step of rather more, so
+ * equipment still competes with seats and staff rather than dominating them. */
+function stationCraft(st){
+  const units = G.stations[st] || [];
+  let best = 1;
+  for(const u of units){
+    if(u.down) continue;                       // the good machine being broken is the point of it
+    const model = EQUIPMENT.filter(e => e.id === u.id)[0];
+    const c = model && model.craft ? model.craft : 1;
+    if(c > best) best = c;
+  }
+  return best;
+}
+
 function stationSpeed(id){
   const u = G.stations[id]||[];
   if(!u.length) return 1;
-  return u.reduce((a,b)=>a+b.speed,0)/u.length;
+  // A broken machine LIMPS rather than dies -- it still holds its slots but works at half pace, so
+  // the night degrades loudly instead of a station silently vanishing and 86'ing half the card.
+  return u.reduce((a,b)=>a + (b.down ? b.speed*0.5 : b.speed),0)/u.length;
 }
 function usedArea(){
   let a = G.seatSpend;
@@ -3217,6 +3311,24 @@ function beginService(){
   // GOODWILL is the one thing a mid-service decision can buy: free dessert, an apology, a comped
   // round. One multiplier on the satisfaction of everyone served from here on, so a gesture has to be
   // paid for in cash and is felt by the people still in the room rather than retroactively.
+  // DOES ANYTHING BREAK TONIGHT? Rolled here so a watched night and a fast-forwarded one are the
+  // same night. Zero above half condition; below it, the chance grows with the shortfall.
+  for(const st in G.stations){
+    if(STORAGE_STATIONS_JS[st]) continue;
+    for(const u of G.stations[st]){
+      if(u.down) continue;
+      const cond = unitCondition(u);
+      if(cond >= WEAR.breakBelow) continue;
+      if(G.rand() < (WEAR.breakBelow - cond) * WEAR.breakRate){
+        u.down = true;
+        const model = EQUIPMENT.filter(e => e.id === u.id)[0];
+        say("bad", siteLabel() + `The ${model ? model.name : st} broke down during prep — it is limping at ` +
+            `half pace until an engineer sees it. It is ${((G.day-(u.fitted||0))/360).toFixed(1)} years old` +
+            `${G.upkeepTier === "patch" ? ", and the kitchen is on a patch-it-when-it-breaks budget" : ""}.`);
+      }
+    }
+  }
+
   return { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap,
            goodwill: 1, m:0, done:false };
 }
@@ -3289,7 +3401,13 @@ function runMinutes(S, from, to){
       }
       if(t<1) t = 1;
       const rel = avgPrice>0 ? G.prices[r.id]/avgPrice : 1;
-      return t * priceAppeal(rel, sens) * qualityAppeal(q, rel, sens);
+      // FEATURED: the dish the card pushes. A multiplier on the order weight, which normalises
+      // against the rest -- so featuring one dish takes share FROM the others rather than minting
+      // demand. That is what keeps it a decision (which dish earns the box?) instead of a cheat:
+      // Aaron asked to "promote one type of food no matter what", and the no-matter-what part is
+      // exactly what it must not be. It moves share, not the street.
+      const push = G.featured === r.id ? FEATURE_PUSH : 1;
+      return t * priceAppeal(rel, sens) * qualityAppeal(q, rel, sens) * push;
     });
     const totalWeight = weights.reduce((a,b)=>a+b,0);
 
@@ -3445,7 +3563,7 @@ function runMinutes(S, from, to){
       // Each component is kept separately rather than summed inline, because a complaint has
       // to name WHICH one let the guest down. A bare score cannot tell you whether to fix the
       // kitchen, the pass, the price or the room, and those are four different bills.
-      const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(G.cooks)*0.8)*recipeFreshness(pick) + extrasLift(pick.id) + refineLift(pick.id)));
+      const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(G.cooks)*0.8)*recipeFreshness(pick)*stationCraft(pick.station) + extrasLift(pick.id) + refineLift(pick.id)));
       const cSpeed = judgedAgainstClaim("speed", scoreSpeed(wait, patience));
       const cValue = judgedAgainstClaim("value", scoreValue(markup(pick), sens, q, G.rep.standing));
       // HOW FULL THIS ROOM ACTUALLY GETS, not how full it was the second this party sat down.
@@ -4772,6 +4890,89 @@ function advise(){
       reprice: { id: underpriced.id, to: +worth.toFixed(2) } });
   }
 
+  // --- 1f2. SOMETHING IS BROKEN IN THE KITCHEN. Rank 1: it is costing covers every night it limps. ---
+  {
+    const down = downUnits();
+    if(down.length){
+      const bill = down.reduce((a,d) => a + repairCostOf(d.u), 0);
+      const names = down.map(d => {
+        const m = EQUIPMENT.filter(e => e.id === d.u.id)[0];
+        return m ? m.name : d.st;
+      }).join(", ");
+      out.push({ rank:1, id:"broken",
+        head: down.length === 1 ? `The ${names} is broken.` : `${down.length} machines are broken.`,
+        body: `${names} ${down.length===1?"is":"are"} limping at half pace, which every ticket on ` +
+              `${down.length===1?"that station":"those stations"} pays for. The engineer is ` +
+              `${money(bill)} all in. ` +
+              `Repair fixes the breakdown, not the age — ` +
+              (G.upkeepTier === "patch"
+                ? `and the kitchen is on the cheapest maintenance there is, so this will keep happening. ` +
+                  `Either budget for servicing or start replacing the old units.`
+                : `a unit this old breaks again; replacing it is the move that resets the clock.`),
+        repairAll: bill });
+    }
+  }
+
+  // --- 1g. WHAT YOU HAVE PROMISED AWAY, against what the trading clears. Rank 1: this is the
+  //         sentence that would have changed Aaron's run, and nothing said it. ---
+  // ONLY WHEN THE GAP IS MADE OF CHOICES. A new restaurant is short of its fixed costs for months --
+  // that is the opening, and [runway] and the bank already own it. A rank-1 diagnosis with nothing to
+  // cut would sit on top of the advice pile offering nothing, which is the blocking failure this
+  // advisor has now been caught in twice today.
+  const commit = monthlyCommitments();
+  if(commit.days >= 14 && commit.over > 0 && commit.clears > 0 && commit.chosenTotal > 0){
+    const worst = commit.chosen.slice().sort((a,b) => b[1] - a[1])[0];
+    out.push({ rank:1, id:"committed",
+      head: `You have promised away ${money(Math.round(commit.total))} a month and the trading clears ${money(Math.round(commit.clears))}.`,
+      body: `${money(Math.round(commit.fixedTotal))} of that cannot be walked away from this month — ` +
+            commit.fixed.map(x => `${x[0]} ${money(Math.round(x[1]))}`).join(", ") + `. ` +
+            (commit.chosen.length
+              ? `But ${money(Math.round(commit.chosenTotal))} is choices you made and can unmake today: ` +
+                commit.chosen.map(x => `${x[0]} ${money(Math.round(x[1]))}`).join(" and ") + `. ` +
+                `${worst[0].charAt(0).toUpperCase()}${worst[0].slice(1)} alone is ` +
+                `${Math.round(worst[1]/commit.clears*100)}% of everything the restaurant clears.`
+              : `There is nothing optional left to cut, so this has to come out of trading — ` +
+                `more covers, or more per cover.`) +
+            ` The gap is ${money(Math.round(commit.over))} a month, and it comes out of the bank until it closes.`,
+      why: `A restaurant does not usually fail on rent. It fails on what somebody signed up for while ` +
+           `the takings were still a forecast.`,
+      // The cut is offered, because naming a move without offering it is half an advisor.
+      cut: commit.chosen.length ? worst[0] : null });
+  }
+
+  // --- 1h. PRICED AHEAD OF THE NAME. ---
+  //
+  // Aaron repriced his whole card to 1.34x on DAY TWO, at 6% awareness and a standing of 50 -- the
+  // moment guests are at their most price-sensitive, because nameTolerance() divides sensitivity by
+  // standing and an unknown restaurant gets no benefit of the doubt. "Put off by price" jumped from
+  // 1.3 to 3.8 a night immediately and ran at 3-8 for seventy days. Nothing said "not yet": the
+  // price interrupt waits for a single bad night, and no advice connected the balks to the fact that
+  // the card was priced like somewhere people already rate.
+  {
+    const pos = pricePosition();
+    const recent14 = G.metrics.slice(-14);
+    const balks = recent14.length ? recent14.reduce((a,x) => a + x.balkPrice, 0) / recent14.length : 0;
+    const covers14 = recent14.length ? recent14.reduce((a,x) => a + x.covers, 0) / recent14.length : 0;
+    // A SHARE, NOT A COUNT. An absolute "2 a night" missed the exact restaurant this exists for: a
+    // quiet opening doing 7 covers with 0.86 balking is losing over a TENTH of its trade to the
+    // price, and the smaller the restaurant the more each lost party matters -- the opposite of what
+    // a flat threshold assumes.
+    const balkShare = (covers14 + balks) > 0 ? balks / (covers14 + balks) : 0;
+    if(pos > 1.18 && G.rep.standing < 0.60 && recent14.length >= 7 && balkShare >= 0.07){
+      const sug = suggestedPosition();
+      out.push({ rank:3, id:"aheadofname",
+        head: `The card is priced ahead of the name.`,
+        body: `The whole card sits at ${pos.toFixed(2)}× what its dishes are designed to sell for, and ` +
+              `your standing is ${Math.round(G.rep.standing*100)}/100 — people have no reason yet to pay ` +
+              `a premium to eat here, so ${Math.round(balkShare*100)}% of the trade that sets out reads the menu and keeps ` +
+              `walking. A better-regarded restaurant carries these exact prices without losing anybody; ` +
+              `yours will too, later. Charging them now is paying for the reputation before you have it.`,
+        why: `Earn the standing first, then put the card up — the same prices stop costing covers as the ` +
+             `name grows into them.`,
+        priceAll: sug && sug.position < pos ? +sug.position.toFixed(2) : null });
+    }
+  }
+
   // --- 2. Runway. Know before you spend. ---
   // NOT BEFORE IT HAS OPENED. With no trading history the burn falls back to gross outgoings,
   // so every new game began with a death warning before serving a single cover — and the brake
@@ -5362,6 +5563,61 @@ function advise(){
    runway brake then stripped the buy buttons off advice it needed. Runway is how long the cash
    lasts at the CURRENT rate of loss; a restaurant that is not losing money has no runway
    problem however large its wage bill. */
+/* ==========================================================================================
+ * WHAT YOU HAVE PROMISED AWAY, EVERY MONTH, AGAINST WHAT YOU CLEAR.
+ *
+ * This is the biggest thing Aaron's seventy-two-day run exposed, and it was not on the list of bugs.
+ * His books: revenue $35,373, CAPITAL $24,123 -- he spent 68% of his takings on capital. Four
+ * stations on day two, then a $4,500-a-month development budget, then $1,900 a month on the food
+ * press. That recurring pair alone is $6,400 against a restaurant clearing about $6,000, so his
+ * optional spending WAS his entire margin. He took a loan on day 60.
+ *
+ * And nothing in the game ever added it up. Rent, food and labour are each tracked and advised on;
+ * the two things the player CHOOSES to commit to monthly -- development and marketing -- had no
+ * guard rail at all. [foodcost] told him his ingredients were 42%, which was true and was not the
+ * thing killing him.
+ *
+ * Separated into what you cannot walk away from this month and what you can, because that is the
+ * decision: rent and wages need notice, a development budget needs one click.
+ * ========================================================================================== */
+function monthlyCommitments(){
+  const hours = openHours();
+  const wages = wageBill() * hours * 30;
+  const marketing = campaign() ? CHANNELS[G.campaign.channel].cost : 0;
+  const development = (rndState().on && rndState().spend) ? rndState().spend : 0;
+  const licence = G.licence ? LICENCE_RENEWAL : 0;
+  const interest = G.loan ? G.loan.owed * LOAN.monthlyRate : 0;
+
+  // Running costs are not a choice but they are not fixed either -- read from what they have
+  // actually been rather than re-derived, so this cannot disagree with the books.
+  const months = Math.max(1, G.day / 30);
+  const running = (G.ledger.running || 0) / months;
+
+  const fixed = [
+    ["rent", G.site.rent],
+    ["wages", wages],
+    ["running costs", running],
+    ["licence", licence],
+    ["loan interest", interest]
+  ].filter(x => x[1] > 0);
+
+  const chosen = [
+    ["marketing", marketing],
+    ["development", development]
+  ].filter(x => x[1] > 0);
+
+  const sum = list => list.reduce((a, x) => a + x[1], 0);
+
+  // What the trading itself clears before any of the above: takings less food and the wages already
+  // counted. Read off the metrics so it is the same number the books show.
+  const tr = recentTrade(30);
+  const clears = tr.days > 0 ? (tr.revenue - tr.food) / tr.days * 30 : 0;
+
+  return { fixed, chosen, fixedTotal: sum(fixed), chosenTotal: sum(chosen),
+           total: sum(fixed) + sum(chosen), clears, days: tr.days,
+           over: sum(fixed) + sum(chosen) - clears };
+}
+
 function monthlyBurn(){
   // WAGES ARE PAID FOR THE HOURS YOU ACTUALLY OPEN, not a notional eight-hour shift. Charging
   // eight for a five-hour dinner service overstated the wage bill by 60%, which made the
@@ -5599,7 +5855,7 @@ function buySeats(f){
 function buyEquip(e){
   if(G.cash < e.cost || freeArea() < e.foot) return;
   G.cash -= e.cost; G.ledger.capex += e.cost;
-  (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1 });
+  (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1, fitted:G.day });
   didThat(`Bought a ${e.name} for $${e.cost.toLocaleString()} — ${stationUnits(e.station)} on that station now, ${money(G.cash)} left.`);
 }
 
@@ -6139,7 +6395,7 @@ function ratingFor(r){
   const sp = stationSpeed(r.station);
   const units = Math.max(1, stationUnits(r.station));
   const wait = Math.ceil(r.prep/sp) * Math.ceil(4/units);
-  const food = q;
+  const food = clamp01(q * stationCraft(r.station));
   const speed = scoreSpeed(wait, 30);
   const value = scoreValue(markup(r), 1, q, G.rep.standing);
   const room = comfortOf();
@@ -6274,6 +6530,36 @@ function renderAdvisor(){
       g.textContent = `Pass`;
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
+    }
+    if(a.repairAll){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Call the engineer — $${a.repairAll.toLocaleString()}`;
+      b.onclick = ()=>{ repairAll(); render(); };
+      row.appendChild(b);
+    }
+    if(a.priceAll){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Bring the card back to ${a.priceAll.toFixed(2)}×`;
+      b.onclick = ()=>{
+        for(const r of RECIPES) if(G.onMenu.has(r.id))
+          G.prices[r.id] = Math.round(r.base * a.priceAll * 100)/100;
+        noteDecision("__card", `whole card repriced to ${a.priceAll.toFixed(2)}×`);
+        render();
+      };
+      row.appendChild(b);
+    }
+    if(a.cut){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = a.cut === "marketing" ? "Stop the marketing" : "Stop the development budget";
+      b.onclick = ()=>{
+        if(a.cut === "marketing"){ G.campaign = null; didThat("Marketing stopped."); }
+        else setDevelopment(rndState().on, 0);
+        render();
+      };
+      row.appendChild(b);
     }
     if(a.drop){
       const d0 = RECIPES.filter(r => r.id === a.drop)[0];
@@ -6627,6 +6913,15 @@ function fullTranscript(){
              `weighs ${Math.round(a.weight*100)}% of the verdict`);
     L.push(`worst for you: ${card.worst.label} — ${card.worst.blurb}`);
   }
+
+  const cm = monthlyCommitments();
+  rule("WHAT IS PROMISED AWAY EVERY MONTH");
+  cm.fixed.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${money(Math.round(x[1])).padStart(10)}   (cannot be walked away from)`));
+  cm.chosen.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${money(Math.round(x[1])).padStart(10)}   (your choice — cancellable today)`));
+  L.push(`${"committed".padEnd(16)} ${money(Math.round(cm.total)).padStart(10)}`);
+  L.push(`${"trading clears".padEnd(16)} ${money(Math.round(cm.clears)).padStart(10)}   (takings less food, last ${cm.days} trading days)`);
+  L.push(`${(cm.over > 0 ? "SHORT BY" : "spare").padEnd(16)} ${money(Math.round(Math.abs(cm.over))).padStart(10)}` +
+         (cm.over > 0 ? `   — this comes out of the bank every month until it closes` : ``));
 
   rule("THE BOOKS");
   L.push(`revenue ${money(G.ledger.revenue)}   food ${money(G.ledger.food)}   labor ${money(G.ledger.labor)}`);
@@ -7171,6 +7466,7 @@ function panelMenu(){
             ? `<span class="tag nostation" title="This dish needs a ${r.station} and you do not own one. It stays on the card and is never ordered.">no ${r.station}</span>`
             : ""}
           ${refineLevel(r.id) ? `<span class="tag star" title="Developed in your kitchen — better on the plate and worth more for it.">${refineLabel(r.id)}</span>` : ""}
+          ${G.featured === r.id ? `<span class="tag star" title="The card pushes this dish — share comes from the rest of the menu.">featured</span>` : ""}
           ${rndState().on === r.id && rndState().spend ? `<span class="tag" title="The kitchen is working on this one.">in development</span>` : ""}
           <span class="tag">${r.station}</span>
           <span class="tag">${r.prep} min</span>
@@ -7187,6 +7483,20 @@ function panelMenu(){
         bars.appendChild(b);
       });
       d.appendChild(bars);
+
+      // FEATURE IT: one dish gets the box on the card. The Puzzle-to-Star lever, as development is
+      // the Plowhorse-to-Star one -- each quadrant of the menu matrix now has its move.
+      const ft = document.createElement("button");
+      ft.className = "btn";
+      ft.style.cssText = "margin:6px 0 0; font-size:11.5px; padding:4px 9px";
+      ft.textContent = G.featured === r.id ? "Stop featuring it" : "Feature it on the card";
+      ft.title = "Pushes this dish at the expense of the rest of the card. One at a time.";
+      ft.onclick = ()=>{
+        G.featured = G.featured === r.id ? null : r.id;
+        noteDecision(r.id, G.featured === r.id ? "featured on the card" : "no longer featured");
+        render();
+      };
+      d.appendChild(ft);
 
       const pl = document.createElement("div");
       pl.className = "priceline";
@@ -7611,6 +7921,51 @@ function panelIdentity(){
 
 function panelBuild(){
   panelIdentity();
+
+  // THE MAINTENANCE BUDGET. The upkeep line was always being charged -- invisibly, at a rate the
+  // player could not touch. Now it is the other half of the decision made in the shop: cheap kit on
+  // planned maintenance lasts; good kit on a patch budget still breaks eventually.
+  {
+    const mc = card("Maintenance",
+      "How the kitchen is looked after. Old machines below half condition start breaking down mid-prep, " +
+      "and a broken machine limps at half pace until the engineer comes.");
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    for(const key in UPKEEP_TIERS){
+      const t = UPKEEP_TIERS[key];
+      const b = document.createElement("button");
+      b.className = "btn" + (G.upkeepTier === key ? " primary" : "");
+      let worth = 0;
+      for(const st in G.stations) for(const u of G.stations[st]){
+        const m = EQUIPMENT.filter(e => e.id === u.id)[0]; if(m) worth += m.cost;
+      }
+      b.textContent = `${t.label} — $${Math.round(worth * t.share).toLocaleString()}/mo`;
+      b.title = key === "patch" ? "Cheapest. Machines age a third faster."
+              : key === "planned" ? "Dearest. Machines age a third slower."
+              : "The ordinary arrangement.";
+      b.onclick = ()=>{ G.upkeepTier = key;
+                        didThat(`Maintenance set to ${t.label.toLowerCase()}.`); render(); };
+      seg.appendChild(b);
+    }
+    mc.appendChild(seg);
+    const worn = [];
+    for(const st in G.stations){
+      if(STORAGE_STATIONS_JS[st]) continue;
+      for(const u of G.stations[st]){
+        const cond = unitCondition(u);
+        if(cond < 0.65){
+          const m = EQUIPMENT.filter(e => e.id === u.id)[0];
+          worn.push(`${m ? m.name : st} at ${(cond*100).toFixed(0)}%${u.down ? " — BROKEN" : ""}`);
+        }
+      }
+    }
+    if(worn.length){
+      const w = document.createElement("p");
+      w.className = "hint"; w.style.marginTop = "8px";
+      w.textContent = "Wearing out: " + worn.join("; ") + ". Replacing resets the clock; repairing does not.";
+      mc.appendChild(w);
+    }
+  }
 
   const c = card("The building",
     `${G.floorArea.toFixed(0)} sq ft of building. Kitchen and dining room compete for the same floor — fifteen ovens is legal and leaves you nowhere to seat anyone.`);
@@ -8442,7 +8797,7 @@ function start(site, conceptId){
 function buyEquipSilent(id){
   const e = EQUIPMENT.find(x=>x.id===id);
   G.cash -= e.cost; G.ledger.capex += e.cost;
-  (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1 });
+  (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1, fitted:G.day });
 }
 
 /* ==========================================================================================
