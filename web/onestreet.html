@@ -1243,7 +1243,12 @@ function newGame(site, seed){
     // which buy money -- a flat loop where the restaurant only ever got bigger. Nothing made it
     // better. R&D is the first thing cash can go into that improves the food itself, which is what
     // the star ladder needs: earn, back a dish, win a competition, climb.
-    rnd: { spend: 0, on: null, progress: {}, level: {} }
+    rnd: { spend: 0, on: null, progress: {}, level: {} },
+
+    // THE COMPETITION CIRCUIT. Company-level: a trophy belongs to the group, like a recipe does.
+    // `entry` is the one dish currently entered somewhere; `won` latches the first win at each tier
+    // for the star ladder; `lastResult` feeds the podium popup and the books.
+    comps: { entry: null, won: {}, lastResult: null }
   };
 
   return bindActiveSite(G);
@@ -4142,7 +4147,7 @@ function saveGame(){
       active: G.active,
       sites: G.sites.map(serialiseSite),
       log: G.log, decisions: G.decisions, history: G.history,
-      goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd,
+      goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd, comps: G.comps,
       // The setup choices, because the archetype still decides who is cooking and the opening
       // buzz was computed from it.
       chef: chosenChef, chefName: chosenName, house: chosenHouse,
@@ -4179,6 +4184,7 @@ function loadGame(){
   G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
   G.goals = save.goals || G.goals;
+  G.comps = save.comps || G.comps;
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
@@ -4193,6 +4199,142 @@ function loadGame(){
 
 function wipeSave(){
   try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+}
+
+/* ==========================================================================================
+ * THE COMPETITION CIRCUIT.
+ *
+ * Aaron's design, from the first star conversation: "win a cooking competition, maybe 1 star is like
+ * win a local cooking competition then regional for another star then state, then national then
+ * global" -- and the condition that makes it a system rather than a button: "to win a competition you
+ * need to have a dish to put into the competition and the way to uplevel dishes is by investing R&D."
+ *
+ * So you enter A DISH, days ahead, for a fee you can lose. The judging runs through every system in
+ * the game -- what you source, who cooks, what machine it comes off, what is on the plate, and how
+ * far you have developed it -- so every upgrade the player has ever bought reports to one podium.
+ * The field is NAMED chefs with real scores, you see who beat you and on what, and the verdict names
+ * YOUR weakest component, because a loss you cannot act on is the thing this game does not do.
+ *
+ * Entering is repeatable (the prize money and the noise are real), but the star ladder latches on
+ * the FIRST win at each tier. Tiers unlock with stars, so the circuit climbs with you: the fair is
+ * anyone's; the World's Table wants a name.
+ * ========================================================================================== */
+const COMPETITIONS = [
+  { id:"local",    name:"The Harvest Street Fair", every:40,  fee:400,   prize:1500,
+    field:[0.45,0.62], blurb:"Trestle tables and the whole street. Anyone can enter." },
+  { id:"regional", name:"The County Plate",        every:60,  fee:1000,  prize:4000,
+    field:[0.58,0.74], blurb:"Every serious kitchen within an hour's drive." },
+  { id:"state",    name:"The State Table",         every:80,  fee:2500,  prize:10000,
+    field:[0.74,0.94], blurb:"The rooms that get written about." },
+  { id:"national", name:"The National Palate",     every:100, fee:6000,  prize:25000,
+    field:[0.86,1.08], blurb:"Television cameras and chefs with books." },
+  // THE TOP FIELD CONTAINS GENUINE PEERS. At [0.94,1.20] the measured endgame build -- premium
+  // stock, a 4.6/5 chef, the hearth, a fully developed dish -- won 60 entries out of 60, because the
+  // best rival could not reach its 1.27 plate. The chefs at the World's Table have all of that too.
+  // What breaks the near-tie open is the one lever this build left unused: extras, paid for on
+  // every plate, which is as it should be -- owning the top table costs garnish courage.
+  { id:"global",   name:"The World's Table",       every:140, fee:15000, prize:60000,
+    field:[0.98,1.28], blurb:"The best plates on earth, and yours." }
+];
+const COMP_RIVAL_NAMES = ["Lena Moreau","Dmitri Volkov","Priya Nair","Marco Esposito","Yuki Tanaka",
+  "Claude Berger","Rosa Delgado","Ewan MacLeod","Amara Diallo","Henrik Sorensen"];
+
+function compTierIndex(id){ return COMPETITIONS.findIndex(c => c.id === id); }
+function compUnlocked(c){ return starsEarned() >= compTierIndex(c.id); }
+function compNextOn(c){ return Math.ceil((G.day + 1) / c.every) * c.every; }
+
+/* What the entered plate scores, from everything the restaurant is.
+ *
+ * clamp01 on the BASE only: a competition plate is the best version of the dish, so development and
+ * garnish push past what a service plate can score -- which is the design doing what Aaron asked,
+ * since the top fields sit above 1.0 and are unreachable without developed dishes. Weights halved on
+ * extras because bought garnish is not craft. */
+function compScore(dishId){
+  const r = RECIPES.filter(x => x.id === dishId)[0];
+  if(!r) return null;
+  const parts = {
+    ingredients: ingredientQuality(),
+    kitchen: 0.6 + avgSkill(G.cooks) * 0.8,
+    machine: stationCraft(r.station),
+    extras: extrasLift(r.id) * 0.4,
+    development: refineLift(r.id)
+  };
+  // SOFT COMPRESSION ABOVE 1, NOT A HARD CLAMP. The first version clamped the product at 1 and the
+  // probe caught it saturating: with premium stock aboard, a better brigade and a better machine
+  // added NOTHING (0.85 -> 0.85 -> 0.85), which breaks the whole thesis that the judges taste
+  // everything. Above 1, further excellence counts at under half weight -- the last few points are
+  // the hardest, which is also just true of cooking.
+  const raw = parts.ingredients * parts.kitchen * parts.machine;
+  const base = raw <= 1 ? raw : 1 + (raw - 1) * 0.45;
+  return { r, parts, total: base * 0.85 + parts.extras + parts.development };
+}
+
+function enterCompetition(tierId, dishId){
+  const c = COMPETITIONS.filter(x => x.id === tierId)[0];
+  if(!c || !compUnlocked(c)) return false;
+  if(G.comps.entry) return false;                       // one entry at a time: the kitchen has a focus
+  if(G.cash < c.fee) return false;
+  const r = RECIPES.filter(x => x.id === dishId)[0];
+  if(!r || !G.onMenu.has(dishId) || r.cat === "drink") return false;
+
+  G.cash -= c.fee;
+  G.ledger.running = (G.ledger.running || 0) + c.fee;   // a fee, not an asset: it is spent either way
+  G.comps.entry = { tier: tierId, dishId, on: compNextOn(c), fee: c.fee };
+  didThat(`Entered the ${r.name} in ${c.name} — $${c.fee.toLocaleString()}, judged on day ${G.comps.entry.on}.`);
+  return true;
+}
+
+/* The podium, the day it falls due. Returns the result so the day loop can stop the clock on it. */
+function resolveCompetition(){
+  const e = G.comps.entry;
+  if(!e || G.day < e.on) return null;
+  const c = COMPETITIONS.filter(x => x.id === e.tier)[0];
+  const mine = compScore(e.dishId);
+  G.comps.entry = null;
+  if(!mine){ return null; }
+
+  // The field: four named rivals drawn from the tier's range, each with the same day-of jitter you
+  // get -- judges have moods, but the moods are small and they cut both ways.
+  const jitter = () => 0.94 + G.rand() * 0.12;
+  const field = [];
+  for(let i = 0; i < 4; i++){
+    const q = c.field[0] + G.rand() * (c.field[1] - c.field[0]);
+    field.push({ name: COMP_RIVAL_NAMES[Math.floor(G.rand() * COMP_RIVAL_NAMES.length)],
+                 score: q * jitter() });
+  }
+  const yours = mine.total * jitter();
+  const podium = field.concat([{ name: "you", score: yours, you: true }])
+                      .sort((a,b) => b.score - a.score);
+  const place = podium.findIndex(x => x.you) + 1;
+  const won = place === 1;
+
+  // What was weakest, named -- a loss you cannot act on is not allowed here.
+  const weigh = [["ingredients", mine.parts.ingredients, "what you source"],
+                 ["kitchen", mine.parts.kitchen / 1.4, "who is cooking"],
+                 ["machine", (mine.parts.machine - 1) / 0.18 + 0.5, "the kit it comes off"],
+                 ["development", mine.parts.development / (RND.lift * RND.tiers.length), "how far the dish is developed"]]
+                .sort((a,b) => a[1] - b[1]);
+  const weakest = weigh[0];
+
+  if(won){
+    G.cash += c.prize;
+    if(!G.comps.won[e.tier]) G.comps.won[e.tier] = G.day;
+    // A win is NEWS: it moves how many people have heard of you far more than it moves what they
+    // think -- standing stays earned a plate at a time, with only a nudge for the headline.
+    G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + 900 * (compTierIndex(e.tier) + 1);
+    G.rep.standing = clamp01(G.rep.standing + 0.015);
+    say("good", `FIRST at ${c.name} — the ${mine.r.name} won it. $${c.prize.toLocaleString()} in prize ` +
+                `money, and everybody is talking about it.`);
+  } else {
+    say("bad", `${place}${place===2?"nd":place===3?"rd":"th"} at ${c.name} — ${podium[0].name}'s plate ` +
+               `took it. The judges' note: yours was weakest on ${weakest[2]}.`);
+  }
+
+  const result = { tier: e.tier, name: c.name, dish: mine.r.name, place, won,
+                   podium: podium.map(x => ({ name: x.you ? "You" : x.name, score: x.score })),
+                   weakest: weakest[2], prize: won ? c.prize : 0, yours };
+  G.comps.lastResult = Object.assign({ day: G.day }, result);
+  return result;
 }
 
 /* ==========================================================================================
@@ -4324,6 +4466,32 @@ const OBJECTIVES = {
   "standing-55": { label:"Hold a standing of 55 for two weeks",
                    note:"Not touch it — hold it. A name is made of consecutive good nights.",
                    hold: 14, holds: () => bestStanding() >= 0.55 },
+  "comp-local":  { label:"Win the Harvest Street Fair",
+                   note:"Anyone can enter. Winning takes a dish you have actually worked on.",
+                   done: () => !!G.comps.won["local"],
+                   at: () => G.comps.entry && G.comps.entry.tier === "local"
+                     ? "entered — judged day " + G.comps.entry.on : "not entered" },
+  "comp-regional": { label:"Win the County Plate",
+                   note:"Every serious kitchen within an hour's drive shows up.",
+                   done: () => !!G.comps.won["regional"],
+                   at: () => G.comps.entry && G.comps.entry.tier === "regional"
+                     ? "entered — judged day " + G.comps.entry.on : "not entered" },
+  "comp-state":  { label:"Win the State Table",
+                   note:"The rooms that get written about.",
+                   done: () => !!G.comps.won["state"],
+                   at: () => G.comps.entry && G.comps.entry.tier === "state"
+                     ? "entered — judged day " + G.comps.entry.on : "not entered" },
+  "comp-national": { label:"Win the National Palate",
+                   note:"Television cameras and chefs with books.",
+                   done: () => !!G.comps.won["national"],
+                   at: () => G.comps.entry && G.comps.entry.tier === "national"
+                     ? "entered — judged day " + G.comps.entry.on : "not entered" },
+  "comp-global": { label:"Win the World's Table",
+                   note:"The best plates on earth, and yours.",
+                   done: () => !!G.comps.won["global"],
+                   at: () => G.comps.entry && G.comps.entry.tier === "global"
+                     ? "entered — judged day " + G.comps.entry.on : "not entered" },
+
   "prime-65":    { label:"Keep prime cost under 65% across a month",
                    note:"Food and wages together. Over 65% and a restaurant cannot breathe, however busy it looks.",
                    done: () => { const t = recentTrade(30);
@@ -4394,23 +4562,23 @@ const OBJECTIVES = {
 const STARS = [
   { n:1, name:"Find your feet",
     blurb:"One room, working. Full enough to be worth sitting in, cheap enough to survive.",
-    needs:["covers-30","standing-55","prime-65"],
+    needs:["covers-30","standing-55","prime-65","comp-local"],
     unlocks:"The better suppliers start returning your calls." },
   { n:2, name:"Run it properly",
     blurb:"Still one restaurant. Learn to run this one before you own another.",
-    needs:["food-4","cash-50k","licence"],
+    needs:["food-4","cash-50k","licence","comp-regional"],
     unlocks:"Bigger pitches come onto the market." },
   { n:3, name:"More than one room",
     blurb:"Two restaurants, both earning. The first real test of whether you can do it twice.",
-    needs:["second-site","both-paying","standing-70"],
+    needs:["second-site","both-paying","standing-70","comp-state"],
     unlocks:"Chefs with names of their own will take your call." },
   { n:4, name:"A name",
     blurb:"Known beyond your own street, and solvent enough to act on it.",
-    needs:["standing-85","city-site","cash-250k"],
+    needs:["standing-85","city-site","cash-250k","comp-national"],
     unlocks:"The best kitchen equipment made." },
   { n:5, name:"The best there is",
     blurb:"Three rooms, nothing weak in any of them.",
-    needs:["standing-95","three-sites","all-axes-4"],
+    needs:["standing-95","three-sites","all-axes-4","comp-global"],
     unlocks:"Nothing left to unlock. Keep going as long as you like." }
 ];
 
@@ -5019,6 +5187,32 @@ function advise(){
               `it needs pointing at: feature it and the card pushes it, at the expense of the dishes ` +
               `that earn you less. That trade is the point — the share it gains comes from somewhere.`,
         feature: pz.r.id });
+    }
+  }
+
+  // --- 1j. THE FAIR IS COMING AND YOU ARE NOT IN IT. ---
+  //
+  // The competition at your star tier is a LADDER OBJECTIVE -- not entering is not neutral, it is
+  // standing still. Only nudges for the tier the ladder actually wants, only when the fee is
+  // affordable, and never while something is already entered: one focus at a time.
+  if(!G.comps.entry && goalsOf().stars < COMPETITIONS.length){
+    const want = COMPETITIONS[goalsOf().stars];
+    if(want && compUnlocked(want) && !G.comps.won[want.id] && G.cash >= want.fee * 1.5){
+      const dishes2 = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink");
+      const best2 = dishes2.map(r => ({ r, t: (compScore(r.id)||{total:0}).total }))
+                           .sort((a,b) => b.t - a.t)[0];
+      if(best2){
+        const beats = best2.t >= want.field[1] ? `clears the whole field on a normal day`
+                    : best2.t >= want.field[0] ? `is in the running, not a favourite`
+                    : `would come last — it needs development before the fee is worth paying`;
+        out.push({ rank:5, id:"compsoon",
+          head: `${want.name} is on day ${compNextOn(want)}, and you are not in it.`,
+          body: `Winning it is on your ladder. Entry is $${want.fee.toLocaleString()}, the field runs ` +
+                `${want.field[0].toFixed(2)}–${want.field[1].toFixed(2)}, and your best plate — the ` +
+                `${best2.r.name} at ${best2.t.toFixed(2)} — ${beats}. The judges taste the sourcing, the ` +
+                `brigade, the machine and the development; the fee buys the comparison.`,
+          enter: best2.t >= want.field[0] ? { tier: want.id, dishId: best2.r.id, fee: want.fee } : null });
+      }
     }
   }
 
@@ -6262,6 +6456,24 @@ function advance(days, stopOnInterrupt){
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
     for(let si = 0; si < G.sites.length; si++) withSite(si, resolveOffers);
+    // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
+    // night the whole restaurant was being compared to somebody else's.
+    const podium = resolveCompetition();
+    if(podium && stopOnInterrupt !== false && !interrupted){
+      G.interrupt = {
+        kind: "competition",
+        title: podium.won ? `First place at ${podium.name}.` : `${podium.place}${podium.place===2?"nd":podium.place===3?"rd":"th"} at ${podium.name}.`,
+        body: podium.podium.map((x,i) => `${i+1}. ${x.name} — ${x.score.toFixed(2)}`).join("<br>") +
+              (podium.won ? `<br><br>The ${podium.dish} took it. $${podium.prize.toLocaleString()} in prize money, and the room will be fuller for weeks.`
+                          : `<br><br>The judges' note: the ${podium.dish} was weakest on ${podium.weakest}.`),
+        why: podium.won ? `A win is news — far more people have now heard of you.`
+                        : `The fee is spent either way. Fix the weak leg and enter again.`,
+        acts: []
+      };
+      interrupted = { at: siteIndex, kind: G.interrupt };
+      G.stoppedFor = "competition"; G.stoppedOnDay = G.day;
+    }
+
     if(G.day % 30 === 0){ spendOnDevelopment(); chargeLoanInterest(); }
     if(G.cash < 0 && !G.loan) takeLoan();
     else failIfUnderTwice();
@@ -6585,6 +6797,13 @@ function renderAdvisor(){
       g.textContent = `Pass`;
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
+    }
+    if(a.enter){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Enter — $${a.enter.fee.toLocaleString()}`;
+      b.onclick = ()=>{ enterCompetition(a.enter.tier, a.enter.dishId); render(); };
+      row.appendChild(b);
     }
     if(a.feature){
       const fr = RECIPES.filter(r => r.id === a.feature)[0];
@@ -7484,6 +7703,69 @@ function panelMenu(){
     budget.onchange = ()=>{ setDevelopment(r.on, parseInt(budget.value,10)); render(); };
     row.appendChild(budget);
     c.appendChild(dev);
+  }
+
+  // THE CIRCUIT. Entry lives on the Menu tab because you enter a DISH -- the whole point is that
+  // the competition is won in the pantry, the brigade and the development budget, not at the door.
+  {
+    const cc = card("Competitions",
+      "Enter a dish, days ahead, for a fee you can lose. The judges taste everything you have built: " +
+      "the sourcing, the kitchen, the machine it comes off, the development behind it.");
+    const e = G.comps.entry;
+    if(e){
+      const c0 = COMPETITIONS.filter(x => x.id === e.tier)[0];
+      const rr = RECIPES.filter(x => x.id === e.dishId)[0];
+      const pv = compScore(e.dishId);
+      const pwrap = document.createElement("p");
+      pwrap.className = "why";
+      pwrap.innerHTML = `Entered: <b>${rr ? rr.name : e.dishId}</b> in ${c0.name}, judged on day ${e.on} ` +
+        `(${Math.max(0, e.on - G.day)} day${e.on - G.day === 1 ? "" : "s"}). The field runs ` +
+        `${c0.field[0].toFixed(2)}–${c0.field[1].toFixed(2)}; your plate scores about ${pv ? pv.total.toFixed(2) : "?"} today — ` +
+        `what you change between now and then still counts.`;
+      cc.appendChild(pwrap);
+    } else {
+      for(const c0 of COMPETITIONS){
+        const unlocked = compUnlocked(c0);
+        const row = document.createElement("div");
+        row.className = "devrow";
+        const label = document.createElement("span");
+        label.className = "hint";
+        label.style.alignSelf = "center";
+        label.textContent = unlocked
+          ? `${c0.name} — day ${compNextOn(c0)}, $${c0.fee.toLocaleString()} to enter. ${c0.blurb}`
+          : `${c0.name} — ★${compTierIndex(c0.id)} first.`;
+        row.appendChild(label);
+        if(unlocked){
+          const pick = document.createElement("select");
+          const dishes = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink");
+          pick.innerHTML = dishes.map(r => {
+            const sc = compScore(r.id);
+            return `<option value="${r.id}">${r.name} — ${sc ? sc.total.toFixed(2) : "?"}</option>`;
+          }).join("");
+          // Default to the strongest plate, which is almost always what you meant.
+          const best = dishes.map(r => ({ r, t: (compScore(r.id)||{total:0}).total }))
+                             .sort((a,b) => b.t - a.t)[0];
+          if(best) pick.value = best.r.id;
+          row.appendChild(pick);
+          const b = document.createElement("button");
+          b.className = "btn";
+          b.disabled = G.cash < c0.fee;
+          b.textContent = G.cash < c0.fee ? `Needs $${c0.fee.toLocaleString()}` : `Enter — $${c0.fee.toLocaleString()}`;
+          b.onclick = ()=>{ enterCompetition(c0.id, pick.value); render(); };
+          row.appendChild(b);
+        }
+        cc.appendChild(row);
+      }
+    }
+    if(G.comps.lastResult){
+      const lr = G.comps.lastResult;
+      const pr = document.createElement("p");
+      pr.className = "hint"; pr.style.marginTop = "8px";
+      pr.textContent = `Last time out: ${lr.won ? "WON" : lr.place + (lr.place===2?"nd":lr.place===3?"rd":"th")} ` +
+        `at ${lr.name} with the ${lr.dish} (day ${lr.day})` +
+        (lr.won ? `.` : ` — weakest on ${lr.weakest}.`);
+      cc.appendChild(pr);
+    }
   }
 
   const COURSES = [["small plate","Small plates"],["main","Mains"],["side","Sides"],

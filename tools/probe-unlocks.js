@@ -50,7 +50,9 @@ console.log("");
 console.log("THE LADDER IS STILL CLIMBABLE IN ORDER");
 // ★3 wants a second site; sites unlock at ★2; stars are earned strictly in order -- so the chain
 // has no deadlock: nothing an objective needs is locked behind a LATER star.
-var deps = { "second-site":2, "both-paying":2, "city-site":2, "three-sites":2, "food-4":1 };
+var deps = { "second-site":2, "both-paying":2, "city-site":2, "three-sites":2, "food-4":1,
+             // a competition at tier N is enterable from star N -- ★1's objective is tier 0, etc.
+             "comp-local":0, "comp-regional":1, "comp-state":2, "comp-national":3, "comp-global":4 };
 var ok = true;
 STARS.forEach(function(st){
   st.needs.forEach(function(id){
