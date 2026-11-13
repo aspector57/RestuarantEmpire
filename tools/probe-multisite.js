@@ -135,6 +135,7 @@ console.log("SELLING A RESTAURANT");
   G = newGame(siteBy("suburban-high-street"), 20240802);
   fitOutOpening();
   G.cash = 200000;
+  goalsOf().stars = 2;                   // mechanics under test, not progression
   openSite(siteBy("city-center"));
 
   // Let the city site trade properly, and starve the suburban one of a kitchen so it loses.
