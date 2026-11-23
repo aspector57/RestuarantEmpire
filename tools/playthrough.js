@@ -135,7 +135,9 @@ for(var day = 1; day <= DAYS; day++){
   var did = "—";
   var top = list[0];
   if(top){
-    if(top.buy)                   { buyEquip(top.buy);            did = "bought " + top.buy.name; }
+    if(top.enter)                 { enterCompetition(top.enter.tier, top.enter.dishId);
+                                    did = "entered " + top.enter.tier; }
+    else if(top.buy)              { buyEquip(top.buy);            did = "bought " + top.buy.name; }
     else if(top.upgrade)          { sellEquip(top.upgrade.from); buyEquip(top.upgrade.to);
                                     did = "swapped in a " + top.upgrade.to.name; }
     // Refitting the room is an action like any other, and without a handler the harness simply
@@ -165,7 +167,25 @@ for(var day = 1; day <= DAYS; day++){
                                     did = "repriced the card to " + s.position.toFixed(2) + "x"; }
   }
 
-  var d = runDay();
+  // ONE DAY, THE GAME'S OWN WAY. This loop used to call runDay() and its own monthly tick and
+  // NEVER ADVANCED G.day -- so every advised run before this one validated a frozen calendar:
+  // fittings never aged, loans never fell due, equipment never wore out, and no competition's
+  // entries ever opened. The clean bills of health were real for the economy and blind to
+  // everything date-stamped. advance(1,false) is the day the player actually gets.
+  advance(1, false);
+  var d = G.metrics.length ? G.metrics[G.metrics.length - 1] : { covers:0, walkouts:0 };
+
+  // The advised player reads the basket the way an attentive cook would -- the reveal happened
+  // inside advance(), the interrupt is suppressed headlessly, and the pick window is tonight.
+  if(G.comps.entry && G.comps.entry.basket && G.comps.entry.pick == null){
+    var bb = G.comps.entry.basket, bestB = 0;
+    for(var qb = 0; qb < bb.length; qb++)
+      if(basketFit(bb[qb], G.comps.entry.dishId, G.comps.entry.theme)){ bestB = qb; break; }
+    chooseBasket(bestB);
+  }
+  var lr = G.comps.lastResult;
+  if(lr && lr.day === G.day - 1 || (lr && lr.day === G.day))
+    did = (lr.won ? "WON " : "placed " + lr.place + " at ") + lr.name;
 
   if(day <= 3 || day % 20 === 0 || did !== "—")
     console.log(pad("d"+day,6)+pad("$"+Math.round(G.cash),10)+pad(d.covers,8)+pad(d.walkouts,9)+

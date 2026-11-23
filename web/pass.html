@@ -1995,7 +1995,13 @@ function opinionMultiplier(){
     ? REP.worstTraffic + (s/REP.neutral)*(1-REP.worstTraffic)
     : 1 + ((s-REP.neutral)/(1-REP.neutral))*(REP.bestTraffic-1);
 }
-function trafficMultiplier(){ return awareness() * opinionMultiplier(); }
+function trafficMultiplier(){
+  // JUDGING DAY COSTS THE NIGHT AT HOME. The kitchen is at the competition, half the regulars are in
+  // the crowd watching, and the room runs quiet -- a twice-a-year event should be felt in the till,
+  // not just in the fee. Said out loud at entry, so it is a price agreed to rather than discovered.
+  const away = G.comps && G.comps.entry && G.comps.entry.on === G.day ? 0.3 : 1;
+  return awareness() * opinionMultiplier() * away;
+}
 function recordMeal(sat){
   const ceiling = repCeiling();
   G.rep.ceiling = ceiling;
@@ -4202,29 +4208,92 @@ function wipeSave(){
  * the FIRST win at each tier. Tiers unlock with stars, so the circuit climbs with you: the fair is
  * anyone's; the World's Table wants a name.
  * ========================================================================================== */
+// A CALENDAR, NOT A TREADMILL. The first cut ran the fair every forty days and Aaron caught what
+// that does: "the stakes should be pretty high... not every 40 days." An event you can re-enter next
+// month is a chore; one that comes twice a year is something you PREPARE for, and losing it means
+// losing a season. The fair runs twice a year; everything above it is annual, staggered through the
+// calendar so some podium is always a few months out. Fees and prizes scale to match the rarity.
+const ENTRY_WINDOW = 60;                 // entries open this many days before the judging
 const COMPETITIONS = [
-  { id:"local",    name:"The Harvest Street Fair", every:40,  fee:400,   prize:1500,
-    field:[0.45,0.62], blurb:"Trestle tables and the whole street. Anyone can enter." },
-  { id:"regional", name:"The County Plate",        every:60,  fee:1000,  prize:4000,
-    field:[0.58,0.74], blurb:"Every serious kitchen within an hour's drive." },
-  { id:"state",    name:"The State Table",         every:80,  fee:2500,  prize:10000,
+  { id:"local",    name:"The Harvest Street Fair", every:180, offset:90,  fee:500,   prize:2500,
+    field:[0.45,0.62], blurb:"Trestle tables and the whole street. Twice a year, anyone can enter." },
+  { id:"regional", name:"The County Plate",        every:360, offset:180, fee:2000,  prize:8000,
+    field:[0.58,0.74], blurb:"Every serious kitchen within an hour's drive. Once a year." },
+  { id:"state",    name:"The State Table",         every:360, offset:240, fee:5000,  prize:20000,
     field:[0.74,0.94], blurb:"The rooms that get written about." },
-  { id:"national", name:"The National Palate",     every:100, fee:6000,  prize:25000,
+  { id:"national", name:"The National Palate",     every:360, offset:300, fee:12000, prize:45000,
     field:[0.86,1.08], blurb:"Television cameras and chefs with books." },
   // THE TOP FIELD CONTAINS GENUINE PEERS. At [0.94,1.20] the measured endgame build -- premium
   // stock, a 4.6/5 chef, the hearth, a fully developed dish -- won 60 entries out of 60, because the
   // best rival could not reach its 1.27 plate. The chefs at the World's Table have all of that too.
-  // What breaks the near-tie open is the one lever this build left unused: extras, paid for on
-  // every plate, which is as it should be -- owning the top table costs garnish courage.
-  { id:"global",   name:"The World's Table",       every:140, fee:15000, prize:60000,
-    field:[0.98,1.28], blurb:"The best plates on earth, and yours." }
+  // What breaks the near-tie open is extras, paid for on every plate: owning the top table costs
+  // garnish courage.
+  { id:"global",   name:"The World's Table",       every:360, offset:350, fee:30000, prize:100000,
+    field:[0.98,1.28], blurb:"The best plates on earth, and yours. Once a year." }
 ];
+
+/* THE THEME AND THE BASKET -- Aaron's surprise element, built under the house rule that nothing is
+ * a dice roll wearing a story. The theme is ANNOUNCED, so you can enter the dish that suits it or
+ * develop one that will. The basket arrives on the eve of judging and stops the clock: three market
+ * ingredients, each described by what it IS, and the right pick is INFERABLE -- match the theme or
+ * your own dish's character and it lifts the plate; clash with both and it drags it; leave the
+ * basket untouched and the judges note the timidity. A player who knows their dish reads it right,
+ * which is the difference between a skill test and a coin flip. */
+const COMP_THEMES = [
+  { tag:"seafood", label:"From the sea" },
+  { tag:"luxury",  label:"No expense spared" },
+  { tag:"classic", label:"The old ways" },
+  { tag:"light",   label:"Clean and bright" },
+  { tag:"rich",    label:"Depth and comfort" }
+];
+const COMP_BASKET = [
+  { name:"wild roe",            tags:["seafood","luxury"] },
+  { name:"black truffle",       tags:["luxury","rich"] },
+  { name:"preserved lemon",     tags:["light","seafood"] },
+  { name:"aged parmesan",       tags:["classic","rich"] },
+  { name:"heritage tomatoes",   tags:["classic","light"] },
+  { name:"brown butter",        tags:["rich","classic"] },
+  { name:"yuzu",                tags:["light"] },
+  { name:"bone marrow",         tags:["rich"] },
+  { name:"saffron",             tags:["luxury","seafood"] }
+];
+// READING IT RIGHT MOSTLY AVOIDS THE TRAP. The first values (+0.08 for a fit) handed the player a
+// free development level on the day, and the measured fair went from a 3% contest to a 72% stroll
+// for a day-one kitchen -- because the RIVALS, whose scores are already those of competent entrants,
+// were not getting the same gift. Everyone at the table can read a basket; what separates the field
+// is who fumbles it. So: a small flourish for the right pick, a real cost for the wrong one, and the
+// judges' contempt for walking past.
+const BASKET = { fit:0.02, miss:-0.09, ignored:-0.05 };
+
+function compThemeFor(c, on){
+  // Deterministic per occurrence, so the theme is a fact of the calendar rather than a reroll.
+  return COMP_THEMES[(Math.floor(on / c.every) + compTierIndex(c.id)) % COMP_THEMES.length];
+}
+/* Does this pick suit the night? Fit = shares a tag with the theme or with the dish itself. */
+function basketFit(option, dishId, theme){
+  const r = RECIPES.filter(x => x.id === dishId)[0];
+  const likes = new Set((r ? r.tags : []).concat([theme.tag]));
+  return option.tags.some(t => likes.has(t));
+}
+function chooseBasket(idx){
+  const e = G.comps.entry;
+  if(!e || !e.basket || e.pick != null) return false;
+  e.pick = idx;
+  const opt = e.basket[idx];
+  const fit = basketFit(opt, e.dishId, e.theme);
+  didThat(`Took the ${opt.name} from the basket${fit ? " — it suits the plate." : "."}`);
+  return true;
+}
 const COMP_RIVAL_NAMES = ["Lena Moreau","Dmitri Volkov","Priya Nair","Marco Esposito","Yuki Tanaka",
   "Claude Berger","Rosa Delgado","Ewan MacLeod","Amara Diallo","Henrik Sorensen"];
 
 function compTierIndex(id){ return COMPETITIONS.findIndex(c => c.id === id); }
 function compUnlocked(c){ return starsEarned() >= compTierIndex(c.id); }
-function compNextOn(c){ return Math.ceil((G.day + 1) / c.every) * c.every; }
+function compNextOn(c){
+  const off = c.offset || 0;
+  return Math.ceil((G.day + 1 - off) / c.every) * c.every + off;
+}
+function compEntriesOpen(c){ return compNextOn(c) - G.day <= ENTRY_WINDOW; }
 
 /* What the entered plate scores, from everything the restaurant is.
  *
@@ -4260,11 +4329,32 @@ function enterCompetition(tierId, dishId){
   const r = RECIPES.filter(x => x.id === dishId)[0];
   if(!r || !G.onMenu.has(dishId) || r.cat === "drink") return false;
 
+  if(!compEntriesOpen(c)) return false;                 // the window is part of the calendar's weight
+
   G.cash -= c.fee;
   G.ledger.running = (G.ledger.running || 0) + c.fee;   // a fee, not an asset: it is spent either way
-  G.comps.entry = { tier: tierId, dishId, on: compNextOn(c), fee: c.fee };
-  didThat(`Entered the ${r.name} in ${c.name} — $${c.fee.toLocaleString()}, judged on day ${G.comps.entry.on}.`);
+  const on = compNextOn(c);
+  G.comps.entry = { tier: tierId, dishId, on, fee: c.fee, theme: compThemeFor(c, on),
+                    basket: null, pick: null };
+  didThat(`Entered the ${r.name} in ${c.name} — $${c.fee.toLocaleString()}, judged on day ${on}. ` +
+          `This year's theme: ${G.comps.entry.theme.label.toLowerCase()}. The kitchen will be at the ` +
+          `competition that night.`);
   return true;
+}
+
+/* The basket, revealed on the eve. Three options, at least one of which genuinely suits -- the test
+   is reading, not luck, so a basket with no right answer is not allowed to be dealt. */
+function revealBasket(){
+  const e = G.comps.entry;
+  if(!e || e.basket || G.day < e.on - 1) return null;
+  for(let tries = 0; tries < 20; tries++){
+    const deck = COMP_BASKET.slice();
+    const opts = [];
+    for(let i = 0; i < 3; i++) opts.push(deck.splice(Math.floor(G.rand() * deck.length), 1)[0]);
+    if(opts.some(o => basketFit(o, e.dishId, e.theme))){ e.basket = opts; return opts; }
+  }
+  e.basket = COMP_BASKET.slice(0, 3);
+  return e.basket;
 }
 
 /* The podium, the day it falls due. Returns the result so the day loop can stop the clock on it. */
@@ -4285,7 +4375,20 @@ function resolveCompetition(){
     field.push({ name: COMP_RIVAL_NAMES[Math.floor(G.rand() * COMP_RIVAL_NAMES.length)],
                  score: q * jitter() });
   }
-  const yours = mine.total * jitter();
+  // The theme was announced at entry; a dish that suits it carries the room.
+  const themed = mine.r.tags && mine.r.tags.includes(e.theme.tag);
+  // The basket: read right it lifts, read wrong it drags, left untouched the judges call it timid.
+  let basketNote = "", basketLift = 0;
+  if(e.pick != null && e.basket){
+    const opt = e.basket[e.pick];
+    const fit = basketFit(opt, e.dishId, e.theme);
+    basketLift = fit ? BASKET.fit : BASKET.miss;
+    basketNote = fit ? `The ${opt.name} suited the plate.` : `The ${opt.name} fought the plate.`;
+  } else if(e.basket){
+    basketLift = BASKET.ignored;
+    basketNote = `You left the basket untouched, and the judges noted the timidity.`;
+  }
+  const yours = (mine.total + (themed ? 0.04 : 0) + basketLift) * jitter();
   const podium = field.concat([{ name: "you", score: yours, you: true }])
                       .sort((a,b) => b.score - a.score);
   const place = podium.findIndex(x => x.you) + 1;
@@ -4302,6 +4405,10 @@ function resolveCompetition(){
   if(won){
     G.cash += c.prize;
     if(!G.comps.won[e.tier]) G.comps.won[e.tier] = G.day;
+    // THE KITCHEN WAS THERE. Pride is morale, and a brigade that just won something walks taller for
+    // months -- which also makes them harder to poach, through the machinery that already exists.
+    for(const pp of [...G.cooks, ...G.servers])
+      pp.morale = clamp01((pp.morale == null ? moraleTarget(pp) : pp.morale) + 0.15);
     // A win is NEWS: it moves how many people have heard of you far more than it moves what they
     // think -- standing stays earned a plate at a time, with only a nudge for the headline.
     G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + 900 * (compTierIndex(e.tier) + 1);
@@ -4309,13 +4416,23 @@ function resolveCompetition(){
     say("good", `FIRST at ${c.name} — the ${mine.r.name} won it. $${c.prize.toLocaleString()} in prize ` +
                 `money, and everybody is talking about it.`);
   } else {
-    say("bad", `${place}${place===2?"nd":place===3?"rd":"th"} at ${c.name} — ${podium[0].name}'s plate ` +
-               `took it. The judges' note: yours was weakest on ${weakest[2]}.`);
+    // A RIVALRY IS A NAME THAT KEEPS BEATING YOU. The circuit remembers who took it, so the second
+    // loss to the same chef reads as a grudge rather than a reroll -- the cheapest possible seed of
+    // rivals who are somebody, which this game has wanted for a long time.
+    const winner = podium[0].name;
+    G.comps.beatenBy = G.comps.beatenBy || {};
+    G.comps.beatenBy[winner] = (G.comps.beatenBy[winner] || 0) + 1;
+    const grudge = G.comps.beatenBy[winner] >= 2
+      ? ` That is ${G.comps.beatenBy[winner]} times ${winner.split(" ")[0]} has finished above you.` : ``;
+    say("bad", `${place}${place===2?"nd":place===3?"rd":"th"} at ${c.name} — ${winner}'s plate ` +
+               `took it. The judges' note: yours was weakest on ${weakest[2]}.` + grudge +
+               (basketNote ? ` ${basketNote}` : ``));
   }
 
   const result = { tier: e.tier, name: c.name, dish: mine.r.name, place, won,
                    podium: podium.map(x => ({ name: x.you ? "You" : x.name, score: x.score })),
-                   weakest: weakest[2], prize: won ? c.prize : 0, yours };
+                   weakest: weakest[2], prize: won ? c.prize : 0, yours,
+                   basketNote, themed, theme: e.theme.label };
   G.comps.lastResult = Object.assign({ day: G.day }, result);
   return result;
 }
@@ -5180,7 +5297,8 @@ function advise(){
   // affordable, and never while something is already entered: one focus at a time.
   if(!G.comps.entry && goalsOf().stars < COMPETITIONS.length){
     const want = COMPETITIONS[goalsOf().stars];
-    if(want && compUnlocked(want) && !G.comps.won[want.id] && G.cash >= want.fee * 1.5){
+    if(want && compUnlocked(want) && !G.comps.won[want.id] && G.cash >= want.fee * 1.5 &&
+       compEntriesOpen(want)){
       const dishes2 = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink");
       const best2 = dishes2.map(r => ({ r, t: (compScore(r.id)||{total:0}).total }))
                            .sort((a,b) => b.t - a.t)[0];
@@ -5188,9 +5306,18 @@ function advise(){
         const beats = best2.t >= want.field[1] ? `clears the whole field on a normal day`
                     : best2.t >= want.field[0] ? `is in the running, not a favourite`
                     : `would come last — it needs development before the fee is worth paying`;
-        out.push({ rank:5, id:"compsoon",
-          head: `${want.name} is on day ${compNextOn(want)}, and you are not in it.`,
-          body: `Winning it is on your ladder. Entry is $${want.fee.toLocaleString()}, the field runs ` +
+        // LAST CALL ESCALATES. At a flat rank 5 the nudge never reached the top of the pile, and the
+        // advised run went 240 days without entering anything -- a player triaging by the top line
+        // would do the same and lose the season. An event that will not come round for six months
+        // earns urgency in its final fortnight.
+        const lastCall = compNextOn(want) - G.day <= 14;
+        out.push({ rank: lastCall ? 2 : 5, id:"compsoon",
+          head: (compNextOn(want) - G.day <= 14 ? `Last call: ` : ``) +
+                `${want.name} is on day ${compNextOn(want)}, and you are not in it.`,
+          body: `Winning it is on your ladder, and it will not come round again for ` +
+                `${want.every === 180 ? "six months" : "a year"}. This year's theme: ` +
+                `${compThemeFor(want, compNextOn(want)).label.toLowerCase()}. ` +
+                `Entry is $${want.fee.toLocaleString()}, the field runs ` +
                 `${want.field[0].toFixed(2)}–${want.field[1].toFixed(2)}, and your best plate — the ` +
                 `${best2.r.name} at ${best2.t.toFixed(2)} — ${beats}. The judges taste the sourcing, the ` +
                 `brigade, the machine and the development; the fee buys the comparison.`,
@@ -6439,6 +6566,28 @@ function advance(days, stopOnInterrupt){
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
     for(let si = 0; si < G.sites.length; si++) withSite(si, resolveOffers);
+    // THE EVE OF JUDGING: the basket is revealed as a fact of the calendar (so a fast-forwarded
+    // game still gets one), and the clock stops for the choice when somebody is watching.
+    const basket = revealBasket();
+    if(basket && stopOnInterrupt !== false && !interrupted){
+      const e2 = G.comps.entry;
+      G.interrupt = {
+        kind: "basket",
+        title: `The market basket, on the eve of ${COMPETITIONS.filter(x=>x.id===e2.tier)[0].name}.`,
+        body: `This year's theme is <b>${e2.theme.label.toLowerCase()}</b>, and your ` +
+              `${RECIPES.filter(x=>x.id===e2.dishId)[0].name} goes up tomorrow. One ingredient from ` +
+              `the basket goes on the plate — choose the one that suits the theme, or the dish, or ` +
+              `walk past and let the judges call it timid.`,
+        why: `Read the plate you actually entered. The right pick is on the table.`,
+        acts: basket.map((opt, i) => ({
+          label: `${opt.name} — ${opt.tags.join(", ")}`,
+          fn: () => chooseBasket(i)
+        }))
+      };
+      interrupted = { at: siteIndex, kind: G.interrupt };
+      G.stoppedFor = "basket"; G.stoppedOnDay = G.day;
+    }
+
     // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
     // night the whole restaurant was being compared to somebody else's.
     const podium = resolveCompetition();
@@ -6448,7 +6597,8 @@ function advance(days, stopOnInterrupt){
         title: podium.won ? `First place at ${podium.name}.` : `${podium.place}${podium.place===2?"nd":podium.place===3?"rd":"th"} at ${podium.name}.`,
         body: podium.podium.map((x,i) => `${i+1}. ${x.name} — ${x.score.toFixed(2)}`).join("<br>") +
               (podium.won ? `<br><br>The ${podium.dish} took it. $${podium.prize.toLocaleString()} in prize money, and the room will be fuller for weeks.`
-                          : `<br><br>The judges' note: the ${podium.dish} was weakest on ${podium.weakest}.`),
+                          : `<br><br>The judges' note: the ${podium.dish} was weakest on ${podium.weakest}.`) +
+              (podium.basketNote ? `<br>${podium.basketNote}` : ``),
         why: podium.won ? `A win is news — far more people have now heard of you.`
                         : `The fee is spent either way. Fix the weak leg and enter again.`,
         acts: []
@@ -7702,10 +7852,30 @@ function panelMenu(){
       const pwrap = document.createElement("p");
       pwrap.className = "why";
       pwrap.innerHTML = `Entered: <b>${rr ? rr.name : e.dishId}</b> in ${c0.name}, judged on day ${e.on} ` +
-        `(${Math.max(0, e.on - G.day)} day${e.on - G.day === 1 ? "" : "s"}). The field runs ` +
+        `(${Math.max(0, e.on - G.day)} day${e.on - G.day === 1 ? "" : "s"}). Theme: ` +
+        `<b>${e.theme.label.toLowerCase()}</b>. The field runs ` +
         `${c0.field[0].toFixed(2)}–${c0.field[1].toFixed(2)}; your plate scores about ${pv ? pv.total.toFixed(2) : "?"} today — ` +
-        `what you change between now and then still counts.`;
+        `what you change between now and then still counts. The kitchen will be at the competition ` +
+        `that night, and the room at home will run quiet.`;
       cc.appendChild(pwrap);
+      if(e.basket && e.pick == null){
+        const brow = document.createElement("div");
+        brow.className = "devrow";
+        for(let bi = 0; bi < e.basket.length; bi++){
+          const opt = e.basket[bi];
+          const bb = document.createElement("button");
+          bb.className = "btn";
+          bb.textContent = `${opt.name} — ${opt.tags.join(", ")}`;
+          bb.onclick = ()=>{ chooseBasket(bi); render(); };
+          brow.appendChild(bb);
+        }
+        cc.appendChild(brow);
+      } else if(e.basket){
+        const picked = document.createElement("p");
+        picked.className = "hint";
+        picked.textContent = `From the basket: the ${e.basket[e.pick].name}.`;
+        cc.appendChild(picked);
+      }
     } else {
       for(const c0 of COMPETITIONS){
         const unlocked = compUnlocked(c0);
@@ -7714,11 +7884,14 @@ function panelMenu(){
         const label = document.createElement("span");
         label.className = "hint";
         label.style.alignSelf = "center";
+        const on3 = compNextOn(c0);
         label.textContent = unlocked
-          ? `${c0.name} — day ${compNextOn(c0)}, $${c0.fee.toLocaleString()} to enter. ${c0.blurb}`
+          ? `${c0.name} — day ${on3}, theme “${compThemeFor(c0, on3).label.toLowerCase()}”, ` +
+            `$${c0.fee.toLocaleString()} to enter. ` +
+            (compEntriesOpen(c0) ? c0.blurb : `Entries open day ${on3 - ENTRY_WINDOW}.`)
           : `${c0.name} — ★${compTierIndex(c0.id)} first.`;
         row.appendChild(label);
-        if(unlocked){
+        if(unlocked && compEntriesOpen(c0)){
           const pick = document.createElement("select");
           const dishes = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink");
           pick.innerHTML = dishes.map(r => {
