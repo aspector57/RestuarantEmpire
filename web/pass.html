@@ -1979,13 +1979,19 @@ function openingBuzz(launchSpend){
   return clamp01(Math.min(0.55, buzz));
 }
 
-function awareness(){
+/* `rep` is optional and defaults to the active restaurant's, so every existing caller is
+   unchanged. It exists so the company-level gates below can ask about a site that is not the one
+   on screen WITHOUT a second copy of this formula -- the recurring defect in this project is one
+   question answered from two places and drifting apart. A campaign is company-level (it is not in
+   SITE_FIELDS), so it is read from G either way. */
+function awareness(rep){
   // A campaign is worth a share of the whole journey to being known, on top of the meals you
   // have actually served. It buys people HEARING of you and nothing else.
   const bought = campaign() ? CHANNELS[G.campaign.channel].reach : 0;
-  const word = G.rep.word == null ? G.rep.meals : G.rep.word;
+  const r = rep || G.rep;
+  const word = r.word == null ? r.meals : r.word;
   if(word >= REP.mealsToBecomeKnown) return 1;
-  const floor = G.rep.floor == null ? REP.unknownShare : G.rep.floor;
+  const floor = r.floor == null ? REP.unknownShare : r.floor;
   const earned = floor + (1-floor)*(word/REP.mealsToBecomeKnown);
   return Math.min(1, earned + bought * (1 - earned));
 }
@@ -4657,29 +4663,43 @@ const OBJECTIVES = {
                    }).filter(Boolean).length + "/" + G.sites.length + " restaurants there" }
 };
 
-/* The spine. `unlocks` is the half Aaron's sketch did not have: a star that only MEASURES you is a
-   trophy cabinet, and a star that opens something pulls you forward. */
+/* The spine. `means` REPLACED a field called `unlocks`, and the rename is the honest half of the
+   gating change (Aaron, 2026-11-27).
+
+   `unlocks` promised four things and delivered two. ★1 "the better suppliers start returning your
+   calls" and ★2 "bigger pitches come onto the market" were wired to real locks; ★3 "chefs with
+   names of their own will take your call" and ★4 "the best kitchen equipment made" were wired to
+   NOTHING AT ALL and had never been implemented. The comment this one replaces said "a progression
+   that only measures is a trophy cabinet; a progression that lies is worse" -- and it was lying
+   about half its own rungs while saying so.
+
+   Now that suppliers and pitches are gated on standing and awareness instead, a star opens nothing,
+   so advertising an unlock would be a lie on all five rungs rather than two. `means` says what
+   clearing the rung tells you about the business instead. It still pulls the player forward -- it
+   names the thing that is usually true by the time you get there -- without claiming to be the
+   cause of it. Anything that genuinely opens up does so because of a number on a readout the player
+   can already see, which is Binding Principle 2. */
 const STARS = [
   { n:1, name:"Find your feet",
     blurb:"One room, working. Full enough to be worth sitting in, cheap enough to survive.",
     needs:["covers-30","standing-55","prime-65","comp-local"],
-    unlocks:"The better suppliers start returning your calls." },
+    means:"The room works. Around here the better suppliers usually start taking the call." },
   { n:2, name:"Run it properly",
     blurb:"Still one restaurant. Learn to run this one before you own another.",
     needs:["food-4","cash-50k","licence","comp-regional"],
-    unlocks:"Bigger pitches come onto the market." },
+    means:"One restaurant, genuinely well run — and enough of a name to be offered a dearer pitch." },
   { n:3, name:"More than one room",
     blurb:"Two restaurants, both earning. The first real test of whether you can do it twice.",
     needs:["second-site","both-paying","standing-70","comp-state"],
-    unlocks:"Chefs with names of their own will take your call." },
+    means:"You can do it twice. That is the part most operators never manage." },
   { n:4, name:"A name",
     blurb:"Known beyond your own street, and solvent enough to act on it.",
     needs:["standing-85","city-site","cash-250k","comp-national"],
-    unlocks:"The best kitchen equipment made." },
+    means:"Known beyond your own street, with the money to act on it." },
   { n:5, name:"The best there is",
     blurb:"Three rooms, nothing weak in any of them.",
     needs:["standing-95","three-sites","all-axes-4","comp-global"],
-    unlocks:"Nothing left to unlock. Keep going as long as you like." }
+    means:"Nothing weak in any room. Keep going as long as you like." }
 ];
 
 function goalsOf(){ return G.goals || (G.goals = { stars:0, done:{}, held:{}, wonOn:null }); }
@@ -4718,7 +4738,7 @@ function trackGoals(){
     const next = STARS[g.stars];
     if(!next.needs.every(objectiveDone)) break;
     g.stars++;
-    say("good", `★${g.stars} — ${next.name}. ${next.unlocks}`);
+    say("good", `★${g.stars} — ${next.name}. ${next.means}`);
     if(g.stars === STARS.length){
       g.wonOn = G.day;
       say("good", `Five stars. ${G.name || "The group"} is as good as anybody can remember — ` +
@@ -4737,15 +4757,76 @@ function starsEarned(){ return goalsOf().stars; }
  * Enforced in switchSupplier() and canOpenSite() -- the MODEL -- not in the buttons, because a lock
  * that only lives in the UI is a lock the advisor's own action buttons would walk straight through.
  * Locked things are SHOWN locked rather than hidden: an unlock only pulls you forward if you can see
- * what you are climbing toward. */
-function supplierUnlocked(sup){ return sup.tier <= 3 || starsEarned() >= 1; }
-function siteUnlocked(site){ return site.key <= 3000 || starsEarned() >= 2; }
+ * what you are climbing toward.
+ *
+ * THEY NO LONGER KEY ON STARS (Aaron, 2026-11-27), AND THAT WAS A PRINCIPLE VIOLATION RATHER THAN A
+ * TUNING CHOICE. Binding Principle 4 reads "expansion is capital-gated, not milestone-gated. No
+ * quest flags or artificial unlocks -- when the player can genuinely afford it, they can do it."
+ * `siteUnlocked` keyed on ★2 was milestone-gated expansion in the plainest possible terms, and
+ * `probe-unlocks.js` was asserting it with a row reading "$500,000 in the bank and no deal".
+ *
+ * The ladder stays exactly as it was -- it is the campaign spine and the win condition. What changed
+ * is that it opens nothing. Both gates are now EARNED IN-WORLD: continuous, visible on a readout the
+ * player already reads, and reachable by any concept. That is the difference between a landlord who
+ * wants a track record and a quest flag.
+ *
+ * WHICH FIGURE EACH ONE USES IS THE WHOLE DESIGN, and picking the wrong one would break Aaron's own
+ * balance bar -- "you should be able to win with any concept anywhere if you run the restaurant
+ * properly."
+ *
+ *   SUPPLIERS key on STANDING, because a premium supplier is protecting who it sells to and that is
+ *   a judgement about quality. There is no deadlock: mid-tier stock is ungated and settles around
+ *   0.73, comfortably past the 0.70 asked for here, so the account is earned on stock you can
+ *   already buy.
+ *
+ *   SITES key on AWARENESS, deliberately NOT standing. Awareness is how many people have heard of
+ *   you, earned by serving anybody at all; standing is what they think. A cheap-and-cheerful
+ *   operator trades at a settled standing near 0.45 forever -- gating pitches on standing would lock
+ *   a LEGITIMATE concept out of expansion permanently, which is exactly the bar above. It is also
+ *   what the existing tooltip already claimed ("the landlords here want a name they have heard of"),
+ *   so the readout was honest and the code behind it was not.
+ *
+ * Both read the GROUP's best, not the restaurant on screen: the ladder is company-owned, and the
+ * name a landlord has heard of is your best-known room, not whichever tab is open. */
+/* 0.55 AND 0.60 ARE MEASURED, AND THE FIRST GUESS AT THE SUPPLIER ONE WAS A DEADLOCK.
+ *
+ * It was set to 0.70 on the strength of a line in CLAUDE.md recording that mid-tier stock "settles
+ * at 0.730 (at ceiling)". `probe-gates.js` was then written to check reachability -- because this
+ * project has shipped an unreachable gate before -- and measured a competently run mid-tier
+ * restaurant settling at 60 over 900 days. It never reaches 70. So the gate asked you to have
+ * premium standing before you could buy the ingredients that produce premium standing.
+ *
+ * THE STALE NUMBER WAS THE EXACT RISK FLAGGED AT THE START OF THIS SESSION AND I WALKED INTO IT.
+ * CLAUDE.md's 0.730 predates the pressure systems in the last thirty commits. Deriving a threshold
+ * from a recorded measurement instead of a fresh one is how this happened; the probe is the fix, and
+ * it now fails loudly if either gate drifts out of reach.
+ *
+ * MEASURED ON SEED 20240802 by `probe-gates.js`, which is deterministic; treat the days as one
+ * sample rather than a constant.
+ *
+ *   0.55 standing: mid-tier reaches it on d79 and budget stock NEVER does (it ends near 44). So the
+ *   account is earned on stock you can already buy, and sourcing cheap genuinely costs you it. It
+ *   also lands almost exactly where the old ★1 gate did -- ★1's own objectives include
+ *   `standing-55` -- so the difficulty is unchanged and only the mechanism moved, from a flag to a
+ *   figure on a readout.
+ *
+ *   0.60 awareness: d226 on mid-tier, d441 on budget, and d110 with a coupon campaign running. Slow,
+ *   but a second restaurant should be -- and advertising genuinely halves it, which is what the
+ *   locked pitch's own tooltip tells the player to do. */
+const GATES = { supplierStanding: 0.55, siteKnown: 0.60 };
+function bestStanding(){ return Math.max.apply(null, G.sites.map(s => s.rep.standing)); }
+function bestKnown(){ return Math.max.apply(null, G.sites.map(s => awareness(s.rep))); }
+function supplierUnlocked(sup){ return sup.tier <= 3 || bestStanding() >= GATES.supplierStanding; }
+function siteUnlocked(site){ return site.key <= 3000 || bestKnown() >= GATES.siteKnown; }
 
 function switchSupplier(id){
   const sup = SUPPLIERS.filter(x => x.id === id)[0];
   if(!sup) return false;
   if(!supplierUnlocked(sup)){
-    say("warn", `${sup.name} does not take new accounts from an unproven kitchen — earn your first star first.`);
+    // Say the number and say where it is, or this is an opaque refusal. Standing is on the header.
+    say("warn", `${sup.name} does not take new accounts from an unproven kitchen. They want a ` +
+                `standing of ${Math.round(GATES.supplierStanding*100)} — your best room is on ` +
+                `${Math.round(bestStanding()*100)}.`);
     return false;
   }
   const was = SUPPLIERS.filter(x => x.id === G.supplier)[0];
@@ -6743,8 +6824,10 @@ function renameSite(i, name){
 }
 
 /*
- * OPENING A SECOND RESTAURANT. Capital-gated and nothing else — Binding Principle 4: "no
- * quest flags or artificial unlocks; when the player can genuinely afford it, they can do it."
+ * OPENING A SECOND RESTAURANT. Capital-gated, plus a name on the dearer pitches — Binding
+ * Principle 4: "no quest flags or artificial unlocks; when the player can genuinely afford it,
+ * they can do it." The suburban pitch is money alone; see `siteUnlocked` for why the other
+ * three ask for awareness, and why awareness rather than standing.
  *
  * Key money is paid before you have sold anything, which is what makes the site choice bite:
  * a city pitch leaves far less to trade with than a suburban one.
@@ -6863,7 +6946,7 @@ function paintLadder(){
              `<span class="tick">${o.done ? "✓" : "○"}</span>` +
              `<span>${o.label}${o.at ? `<span class="at">${o.at}</span>` : ""}</span></li>`;
     }).join("") + `</ul>` +
-    `<div class="unlocks">${tier.unlocks}</div>`;
+    `<div class="unlocks">${tier.means}</div>`;
 }
 
 function paintScorecard(){
@@ -7136,13 +7219,22 @@ function renderForecast(){
  * Hidden entirely while there is one restaurant and nothing affordable to open, because a
  * switcher with one entry is furniture. It appears the moment there is a choice to make.
  *
- * Opening used to be CAPITAL-GATED AND NOTHING ELSE — Binding Principle 4: "no quest flags or
- * artificial unlocks; when the player can genuinely afford it, they can do it." AMENDED by the
- * star ladder, at Aaron's direction: the dear pitches now also want a first-rate name, because
- * nobody leases a City Center corner to a one-room unknown. The gate is diegetic (reputation,
- * earned in play) rather than a quest flag, which keeps the principle's spirit; and the half of
- * BP4 that fully survives is the SHOWING — a locked site is visible, disabled, with what it
- * takes, because knowing what you are climbing toward is the point.
+ * Opening is CAPITAL-GATED PLUS A NAME — Binding Principle 4: "no quest flags or artificial
+ * unlocks; when the player can genuinely afford it, they can do it." The dear pitches also want
+ * a name the landlords have heard of, because nobody leases a City Center corner to a one-room
+ * unknown.
+ *
+ * AN EARLIER VERSION OF THIS COMMENT SAID THE PRINCIPLE WAS "AMENDED BY THE STAR LADDER, AT
+ * AARON'S DIRECTION", and that was not right — the comment on the STARS array itself recorded
+ * the opposite, that the unlocks were "the half Aaron's sketch did not have". Two comments in
+ * one file disagreeing about whose decision something was is worth more than either of them:
+ * when he was shown the ★2 gate on 2026-11-27 he did not recognise it. Settled that day —
+ * the ladder gates nothing, and this pitch wants AWARENESS instead (see `siteUnlocked`).
+ *
+ * The gate is diegetic and continuous — a figure on a readout the player already reads, earned
+ * by trading or by advertising, and reachable by any concept — rather than a flag that flips.
+ * And the half of BP4 that fully survives is the SHOWING: a locked site is visible, disabled,
+ * with exactly what it takes, because knowing what you are climbing toward is the point.
  */
 function renderSiteStrip(){
   const strip = $("#sitestrip");
@@ -7166,9 +7258,12 @@ function renderSiteStrip(){
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${site.key.toLocaleString()} key money, ` +
                             `$${site.rent.toLocaleString()}/mo rent, ${site.maxArea} sq ft ceiling.`
-                    : !starred ? `The landlords here want a name they have heard of. ★2 opens these pitches.`
+                    : !starred ? `The landlords here want a name they have heard of — ` +
+                                 `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
+                                 `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
+                                 `advertise: either one gets you known.`
                                : `Needs $${(site.key+4000).toLocaleString()} to open — key money plus enough to fit out.`}">` +
-            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `★2`}</button>`;
+            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `${Math.round(bestKnown()*100)}/${Math.round(GATES.siteKnown*100)}% known`}</button>`;
   }
 
   strip.innerHTML = html;
@@ -8180,8 +8275,12 @@ function panelMenu(){
     const locked = !supplierUnlocked(sup);
     b.className = "btn" + (sup.id===G.supplier?" on":"");
     b.disabled = locked;
-    b.innerHTML = locked ? `${sup.name} · ★1 to unlock` : `${sup.name} · tier ${sup.tier}`;
-    b.title = locked ? "The top suppliers do not take accounts from an unproven kitchen." : "";
+    b.innerHTML = locked ? `${sup.name} · needs ${Math.round(GATES.supplierStanding*100)} standing`
+                         : `${sup.name} · tier ${sup.tier}`;
+    b.title = locked ? `The top suppliers do not take accounts from an unproven kitchen. They want a ` +
+                       `standing of ${Math.round(GATES.supplierStanding*100)} — your best room is on ` +
+                       `${Math.round(bestStanding()*100)}. Mid-tier stock, run well, gets you there.`
+                     : "";
     b.onclick = ()=>{ switchSupplier(sup.id); render(); };
     seg.appendChild(b);
   }
