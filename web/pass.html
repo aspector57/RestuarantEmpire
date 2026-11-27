@@ -599,6 +599,7 @@ body::before{
   </aside>
 
   <div class="main">
+    <div id="tutorialSlot"></div>
     <div id="interruptSlot"></div>
 
     <div class="card advisor" id="advisorCard">
@@ -4244,6 +4245,10 @@ function saveGame(){
       sites: G.sites.map(serialiseSite),
       log: G.log, decisions: G.decisions, history: G.history,
       goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd, comps: G.comps,
+      // Undefined on a save made before this existed, and stays undefined on load -- an old save
+      // must NOT pop a "first steps" banner on a restaurant that is years old. Only tutorialStart()
+      // ever switches it on, so there is nothing here to default.
+      tutorial: G.tutorial,
       // The setup choices, because the archetype still decides who is cooking and the opening
       // buzz was computed from it.
       chef: chosenChef, chefName: chosenName, house: chosenHouse,
@@ -4285,6 +4290,7 @@ function loadGame(){
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
   G.goals = save.goals || G.goals;
   G.comps = save.comps || G.comps;
+  G.tutorial = save.tutorial || G.tutorial;
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
@@ -7477,6 +7483,95 @@ function renderSiteStrip(){
   });
 }
 
+/* ==========================================================================================
+ * THE FIRST FOUR THINGS. Before anything star-gated, before the ladder exists for the player,
+ * before anything -- a brand-new kitchen walks a beginner through the moves they will make
+ * every day of the game: put a dish on the card, price it, hire somebody, open up.
+ *
+ * Aaron's ask was literal: "teaches you how to make a dish and add something to the menu and
+ * adjust prices... how to hire your first staff." Four moves, one each.
+ *
+ * EACH STEP IS DETECTED FROM REAL STATE, NEVER FROM A SCRIPTED CLICK. A tutorial that advances
+ * because the player clicked the exact pixel it expected breaks the moment that button moves;
+ * one that reads G.onMenu, G.prices and the headcount keeps working no matter how the panel
+ * gets redrawn, and it cannot be faked by clicking blind -- the player has to have actually
+ * done the thing.
+ *
+ * COMPANY-LEVEL, NOT A SITE FIELD -- see the save/load note below. And it is NEVER created for
+ * a save that did not come through start() just now: a lazy default here (the goalsOf()
+ * pattern) would pop a "first steps" banner on a years-old save the moment it loaded, because
+ * nothing would distinguish "never offered" from "just began". tutorialStart() is the only
+ * place G.tutorial is ever switched on.
+ * ========================================================================================== */
+const TUTORIAL_STEPS = [
+  { id:"menu", tab:"menu",
+    title:"Put something else on the card",
+    body:"Three dishes are on the menu to start. Open a dish that isn't showing yet and click " +
+         "“Put on the menu” — any one you like.",
+    done: (snap) => G.onMenu.size > snap.menuSize },
+  { id:"price", tab:"menu",
+    title:"Set a price",
+    body:"Every dish prices on its own. Drag the slider under any dish, or use the suggested-" +
+         "price button where one shows up — it only appears when the price is well off the mark.",
+    done: (snap) => Object.keys(G.prices).some(id => Math.abs(G.prices[id] - (snap.prices[id]||0)) > 0.005) },
+  { id:"hire", tab:"team",
+    title:"Hire somebody",
+    body:"The Team tab shows who's applied, what their CV claims, and what they'd cost. Take " +
+         "somebody on — cook or server. What they turn out to be shows up on the floor, not the CV.",
+    done: (snap) => (G.cooks.length + G.servers.length) > snap.staffCount },
+  { id:"open", tab:"service",
+    title:"Open the doors",
+    body:"That's the shape of it — the card, the price, who's on the floor. Open up and watch a " +
+         "night happen, or jump ahead a day and see what the Advisor makes of it.",
+    done: (snap) => G.day > snap.day }
+];
+function tutorialSnapshot(){
+  return { menuSize: G.onMenu.size, prices: Object.assign({}, G.prices),
+           staffCount: G.cooks.length + G.servers.length, day: G.day };
+}
+function tutorialStart(){
+  G.tutorial = { active: true, step: 0, snap: tutorialSnapshot() };
+  TAB = TUTORIAL_STEPS[0].tab;
+}
+function tutorialSkip(){
+  if(G.tutorial) G.tutorial.active = false;
+}
+/* Checked every render. Advances at most one step per call -- a player cannot do two things in
+   the time it takes to click a button, so there is nothing to skip past in a single pass. */
+function tutorialAdvanceIfDone(){
+  const t = G.tutorial;
+  if(!t || !t.active) return;
+  const step = TUTORIAL_STEPS[t.step];
+  if(!step){ t.active = false; return; }
+  if(step.done(t.snap)){
+    t.step++;
+    if(t.step >= TUTORIAL_STEPS.length){ t.active = false; return; }
+    t.snap = tutorialSnapshot();
+    TAB = TUTORIAL_STEPS[t.step].tab;
+  }
+}
+function renderTutorial(){
+  const slot = $("#tutorialSlot");
+  slot.innerHTML = "";
+  tutorialAdvanceIfDone();
+  const t = G.tutorial;
+  if(!t || !t.active) return;
+  const step = TUTORIAL_STEPS[t.step];
+  if(!step) return;
+  const el = document.createElement("div");
+  el.className = "interrupt";
+  el.innerHTML = `<span class="eyebrow">First steps — ${t.step+1} of ${TUTORIAL_STEPS.length}</span>
+    <h3>${step.title}</h3><p>${step.body}</p>
+    <div class="acts"></div>`;
+  const acts = el.querySelector(".acts");
+  const skip = document.createElement("button");
+  skip.className = "btn";
+  skip.textContent = "Skip the tutorial";
+  skip.onclick = ()=>{ tutorialSkip(); render(); };
+  acts.appendChild(skip);
+  slot.appendChild(el);
+}
+
 function render(){
   if(!G) return;
   document.querySelectorAll("[data-gloss]").forEach(el=>{
@@ -7539,6 +7634,8 @@ function render(){
   G.suggest = null;   // live, like everything else — never cached across a change
   renderAdvisor();
   renderForecast();
+
+  renderTutorial();   // may move TAB on to the next step before the panel below is chosen
 
   // interrupt
   const slot = $("#interruptSlot");
@@ -9593,6 +9690,7 @@ function start(site, conceptId){
   if(chosenHouse) G.sites[G.active].name = chosenHouse;
   say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${money(G.cash)} and ${G.seats} covers` +
           `${chosenName ? ", " + chosenName + " cooking" : ""}.`);
+  tutorialStart();
 
   $("#setup").hidden = true;
   $("#game").hidden = false;
