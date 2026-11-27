@@ -1191,6 +1191,13 @@ function bindActiveSite(G){
 function newGame(site, seed){
   const G = {
     seed, rand: rng(seed),
+    // A SECOND STREAM, AND THE FIRST ONE IN THIS BUILD. Everything here has always drawn from
+    // `rand`, so a draw added anywhere shifts every arrival, party size and dish choice after it --
+    // which would silently rewrite the output of every seeded probe in the project. The guest asks
+    // in SECRETS draw from here instead, so adding them changed no existing measurement. The salt
+    // is arbitrary; what matters is that it is not the seed.
+    randAsks: rng((seed ^ 0x5bf03635) >>> 0),
+    secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
     day: 0,
 
@@ -1593,14 +1600,93 @@ const EXTRAS = {
   ]
 };
 
+/* ==========================================================================================
+ * WHAT A GUEST LEAVES WITH THE KITCHEN — Aaron's surprise, and the one unlock in the game.
+ *
+ * Aaron: "a customer can say, hey I really want you to try to make something with this ingredient,
+ * and maybe if you make something that is over 4 stars, you unlock that ingredient or dish? this
+ * should be rare and only for some premium ingredients."
+ *
+ * Restaurant Empire 1 had customers selling you recipes, preparation knowledge and secret
+ * ingredients. This is that, with a bar attached: the parcel is free, and what you do with it is
+ * the test. It is the only thing in the build that is earned by COOKING rather than by paying.
+ *
+ * FOUR DECISIONS, each of which could have made it bad:
+ *
+ *   1. IT IS SCORED ON THE FOOD AXIS ALONE, never the blended five stars. `ratingFor` returns
+ *      food/speed/service/value/room, and a dish's overall score is dragged down by a dear price or
+ *      a shabby room — so a guest could hand you a truffle, you could cook it beautifully, and you
+ *      would fail the challenge because the pizza is priced high. That is exactly the opaque outcome
+ *      Binding Principle 2 forbids. The ask is about the cooking, so it is judged on the cooking.
+ *
+ *   2. IT HAS A WINDOW, NOT A SINGLE NIGHT. Thirty days. Losing a premium unlock forever because the
+ *      offer landed during a cash crisis is the kind of punishment this project has deliberately
+ *      avoided everywhere else, and an expired offer can come round again.
+ *
+ *   3. IT ONLY ASKS ABOUT A DISH THAT IS ACTUALLY ON THE CARD, and only when the dish has been
+ *      selling. A challenge you cannot attempt is not rare content, it is dead content -- the
+ *      national distributor's unreachable 3,000-unit minimum is the recorded precedent.
+ *
+ *   4. IT DRAWS FROM ITS OWN RNG STREAM. The browser build runs everything off a single `G.rand`,
+ *      so a roll added here would shift every arrival, party size and dish choice after it and
+ *      silently rewrite every seeded probe in the project. The engine learned this twice and has
+ *      `_mishaps` and `_judgement` for it; this is the browser build's first separate stream.
+ *
+ * THE INGREDIENTS ARE ONES THE PANTRY ALREADY STOCKS, deliberately. A genuinely new ingredient needs
+ * a name, a shelf life and a price at all three suppliers in BOTH builds, and the C# TuningDriftTests
+ * guards exactly that content against drifting apart. Those tests cannot run on this machine (no
+ * dotnet SDK), so inventing content here would be shipping an unverifiable change to the half of the
+ * project this harness cannot see. What makes these special is the USE, not the shopping list: a
+ * truffle on a margherita is not on any menu, which is the whole joke of the ask. New ingredients are
+ * a follow-up to land in `data/ingredients.json` and the engine together.
+ * ========================================================================================== */
+const SECRET_WINDOW = 30;                  // days to answer the ask
+const SECRET_FOOD_BAR = 4.0;               // stars on the FOOD axis, out of five
+const SECRET_CHANCE = 0.004;               // per trading day, per eligible dish — rare on purpose
+const SECRET_MIN_COVERS = 8;               // the dish has to be genuinely selling to be judged
+
+const SECRETS = [
+  { id:"truffled-pizza", dish:"margherita", name:"Shaved truffle",
+    ing:{ truffle:0.9 }, lift:0.30,
+    asks:"A regular left a truffle wrapped in a tea towel at the pass and asked, mostly seriously, " +
+         "what you would do with it on a pizza.",
+    wins:"The truffled margherita is yours. Nobody else on the street is doing it." },
+  { id:"parmesan-crust", dish:"house-focaccia", name:"Aged parmesan crust",
+    ing:{ parmesan:0.06 }, lift:0.18,
+    asks:"A guest who clearly knows cheese asked why the focaccia goes out plain, and left a wedge " +
+         "of something aged thirty months to make the point.",
+    wins:"The parmesan-crusted focaccia is yours — the cheapest thing on the card, lifted." },
+  { id:"truffled-eggs", dish:"eggs-benedict", name:"Truffle over the eggs",
+    ing:{ truffle:0.7 }, lift:0.26,
+    asks:"Somebody at table four asked whether you had ever put truffle on the benedict, and did " +
+         "not seem to be joking about breakfast.",
+    wins:"Truffle on the benedict is yours. An absurd thing to serve at nine in the morning, and " +
+         "people will come for it." }
+];
+
+function secretsOf(){
+  return G.secrets || (G.secrets = { owned:{}, pending:null, expired:{} });
+}
+function secretById(id){ return SECRETS.filter(s => s.id === id)[0]; }
+function secretOwned(id){ return secretsOf().owned[id] != null; }
+
 /* A dish can only be lifted so far before the plate stops carrying it. Set by what the dish IS
    — bread has a lower ceiling than a fish course, however much you spend on it. */
 const EXTRA_DIMINISH = 0.62;
 const LIFT_CEILING = { "small plate":0.30, "main":0.55, "drink":0.15, "dessert":0.35, "side":0.25 };
 
+/* THE ONE PLACE THAT ANSWERS "what can go on this dish". The catalogue plus whatever you have won,
+   so the three readers cannot disagree about it -- one question answered in several places and
+   drifting apart is this project's most repeated defect. */
+function extrasFor(recipeId){
+  const base = EXTRAS[recipeId] || [];
+  const won = SECRETS.filter(s => s.dish === recipeId && secretOwned(s.id));
+  return won.length ? base.concat(won) : base;
+}
+
 function extrasOn(recipeId){
   const chosen = (G.extras && G.extras[recipeId]) || [];
-  return (EXTRAS[recipeId] || []).filter(x => chosen.indexOf(x.id) >= 0);
+  return extrasFor(recipeId).filter(x => chosen.indexOf(x.id) >= 0);
 }
 
 /* DIMINISHING, then capped. The second good thing on a plate is worth less than the first, and
@@ -1996,13 +2082,19 @@ function openingBuzz(launchSpend){
   return clamp01(Math.min(0.55, buzz));
 }
 
-function awareness(){
+/* `rep` is optional and defaults to the active restaurant's, so every existing caller is
+   unchanged. It exists so the company-level gates below can ask about a site that is not the one
+   on screen WITHOUT a second copy of this formula -- the recurring defect in this project is one
+   question answered from two places and drifting apart. A campaign is company-level (it is not in
+   SITE_FIELDS), so it is read from G either way. */
+function awareness(rep){
   // A campaign is worth a share of the whole journey to being known, on top of the meals you
   // have actually served. It buys people HEARING of you and nothing else.
   const bought = campaign() ? CHANNELS[G.campaign.channel].reach : 0;
-  const word = G.rep.word == null ? G.rep.meals : G.rep.word;
+  const r = rep || G.rep;
+  const word = r.word == null ? r.meals : r.word;
   if(word >= REP.mealsToBecomeKnown) return 1;
-  const floor = G.rep.floor == null ? REP.unknownShare : G.rep.floor;
+  const floor = r.floor == null ? REP.unknownShare : r.floor;
   const earned = floor + (1-floor)*(word/REP.mealsToBecomeKnown);
   return Math.min(1, earned + bought * (1 - earned));
 }
@@ -4674,29 +4766,43 @@ const OBJECTIVES = {
                    }).filter(Boolean).length + "/" + G.sites.length + " restaurants there" }
 };
 
-/* The spine. `unlocks` is the half Aaron's sketch did not have: a star that only MEASURES you is a
-   trophy cabinet, and a star that opens something pulls you forward. */
+/* The spine. `means` REPLACED a field called `unlocks`, and the rename is the honest half of the
+   gating change (Aaron, 2026-11-27).
+
+   `unlocks` promised four things and delivered two. ★1 "the better suppliers start returning your
+   calls" and ★2 "bigger pitches come onto the market" were wired to real locks; ★3 "chefs with
+   names of their own will take your call" and ★4 "the best kitchen equipment made" were wired to
+   NOTHING AT ALL and had never been implemented. The comment this one replaces said "a progression
+   that only measures is a trophy cabinet; a progression that lies is worse" -- and it was lying
+   about half its own rungs while saying so.
+
+   Now that suppliers and pitches are gated on standing and awareness instead, a star opens nothing,
+   so advertising an unlock would be a lie on all five rungs rather than two. `means` says what
+   clearing the rung tells you about the business instead. It still pulls the player forward -- it
+   names the thing that is usually true by the time you get there -- without claiming to be the
+   cause of it. Anything that genuinely opens up does so because of a number on a readout the player
+   can already see, which is Binding Principle 2. */
 const STARS = [
   { n:1, name:"Find your feet",
     blurb:"One room, working. Full enough to be worth sitting in, cheap enough to survive.",
     needs:["covers-30","standing-55","prime-65","comp-local"],
-    unlocks:"The better suppliers start returning your calls." },
+    means:"The room works. Around here the better suppliers usually start taking the call." },
   { n:2, name:"Run it properly",
     blurb:"Still one restaurant. Learn to run this one before you own another.",
     needs:["food-4","cash-50k","licence","comp-regional"],
-    unlocks:"Bigger pitches come onto the market." },
+    means:"One restaurant, genuinely well run — and enough of a name to be offered a dearer pitch." },
   { n:3, name:"More than one room",
     blurb:"Two restaurants, both earning. The first real test of whether you can do it twice.",
     needs:["second-site","both-paying","standing-70","comp-state"],
-    unlocks:"Chefs with names of their own will take your call." },
+    means:"You can do it twice. That is the part most operators never manage." },
   { n:4, name:"A name",
     blurb:"Known beyond your own street, and solvent enough to act on it.",
     needs:["standing-85","city-site","cash-250k","comp-national"],
-    unlocks:"The best kitchen equipment made." },
+    means:"Known beyond your own street, with the money to act on it." },
   { n:5, name:"The best there is",
     blurb:"Three rooms, nothing weak in any of them.",
     needs:["standing-95","three-sites","all-axes-4","comp-global"],
-    unlocks:"Nothing left to unlock. Keep going as long as you like." }
+    means:"Nothing weak in any room. Keep going as long as you like." }
 ];
 
 function goalsOf(){ return G.goals || (G.goals = { stars:0, done:{}, held:{}, wonOn:null }); }
@@ -4735,7 +4841,7 @@ function trackGoals(){
     const next = STARS[g.stars];
     if(!next.needs.every(objectiveDone)) break;
     g.stars++;
-    say("good", `★${g.stars} — ${next.name}. ${next.unlocks}`);
+    say("good", `★${g.stars} — ${next.name}. ${next.means}`);
     if(g.stars === STARS.length){
       g.wonOn = G.day;
       say("good", `Five stars. ${G.name || "The group"} is as good as anybody can remember — ` +
@@ -4754,15 +4860,76 @@ function starsEarned(){ return goalsOf().stars; }
  * Enforced in switchSupplier() and canOpenSite() -- the MODEL -- not in the buttons, because a lock
  * that only lives in the UI is a lock the advisor's own action buttons would walk straight through.
  * Locked things are SHOWN locked rather than hidden: an unlock only pulls you forward if you can see
- * what you are climbing toward. */
-function supplierUnlocked(sup){ return sup.tier <= 3 || starsEarned() >= 1; }
-function siteUnlocked(site){ return site.key <= 3000 || starsEarned() >= 2; }
+ * what you are climbing toward.
+ *
+ * THEY NO LONGER KEY ON STARS (Aaron, 2026-11-27), AND THAT WAS A PRINCIPLE VIOLATION RATHER THAN A
+ * TUNING CHOICE. Binding Principle 4 reads "expansion is capital-gated, not milestone-gated. No
+ * quest flags or artificial unlocks -- when the player can genuinely afford it, they can do it."
+ * `siteUnlocked` keyed on ★2 was milestone-gated expansion in the plainest possible terms, and
+ * `probe-unlocks.js` was asserting it with a row reading "$500,000 in the bank and no deal".
+ *
+ * The ladder stays exactly as it was -- it is the campaign spine and the win condition. What changed
+ * is that it opens nothing. Both gates are now EARNED IN-WORLD: continuous, visible on a readout the
+ * player already reads, and reachable by any concept. That is the difference between a landlord who
+ * wants a track record and a quest flag.
+ *
+ * WHICH FIGURE EACH ONE USES IS THE WHOLE DESIGN, and picking the wrong one would break Aaron's own
+ * balance bar -- "you should be able to win with any concept anywhere if you run the restaurant
+ * properly."
+ *
+ *   SUPPLIERS key on STANDING, because a premium supplier is protecting who it sells to and that is
+ *   a judgement about quality. There is no deadlock: mid-tier stock is ungated and settles around
+ *   0.73, comfortably past the 0.70 asked for here, so the account is earned on stock you can
+ *   already buy.
+ *
+ *   SITES key on AWARENESS, deliberately NOT standing. Awareness is how many people have heard of
+ *   you, earned by serving anybody at all; standing is what they think. A cheap-and-cheerful
+ *   operator trades at a settled standing near 0.45 forever -- gating pitches on standing would lock
+ *   a LEGITIMATE concept out of expansion permanently, which is exactly the bar above. It is also
+ *   what the existing tooltip already claimed ("the landlords here want a name they have heard of"),
+ *   so the readout was honest and the code behind it was not.
+ *
+ * Both read the GROUP's best, not the restaurant on screen: the ladder is company-owned, and the
+ * name a landlord has heard of is your best-known room, not whichever tab is open. */
+/* 0.55 AND 0.60 ARE MEASURED, AND THE FIRST GUESS AT THE SUPPLIER ONE WAS A DEADLOCK.
+ *
+ * It was set to 0.70 on the strength of a line in CLAUDE.md recording that mid-tier stock "settles
+ * at 0.730 (at ceiling)". `probe-gates.js` was then written to check reachability -- because this
+ * project has shipped an unreachable gate before -- and measured a competently run mid-tier
+ * restaurant settling at 60 over 900 days. It never reaches 70. So the gate asked you to have
+ * premium standing before you could buy the ingredients that produce premium standing.
+ *
+ * THE STALE NUMBER WAS THE EXACT RISK FLAGGED AT THE START OF THIS SESSION AND I WALKED INTO IT.
+ * CLAUDE.md's 0.730 predates the pressure systems in the last thirty commits. Deriving a threshold
+ * from a recorded measurement instead of a fresh one is how this happened; the probe is the fix, and
+ * it now fails loudly if either gate drifts out of reach.
+ *
+ * MEASURED ON SEED 20240802 by `probe-gates.js`, which is deterministic; treat the days as one
+ * sample rather than a constant.
+ *
+ *   0.55 standing: mid-tier reaches it on d79 and budget stock NEVER does (it ends near 44). So the
+ *   account is earned on stock you can already buy, and sourcing cheap genuinely costs you it. It
+ *   also lands almost exactly where the old ★1 gate did -- ★1's own objectives include
+ *   `standing-55` -- so the difficulty is unchanged and only the mechanism moved, from a flag to a
+ *   figure on a readout.
+ *
+ *   0.60 awareness: d226 on mid-tier, d441 on budget, and d110 with a coupon campaign running. Slow,
+ *   but a second restaurant should be -- and advertising genuinely halves it, which is what the
+ *   locked pitch's own tooltip tells the player to do. */
+const GATES = { supplierStanding: 0.55, siteKnown: 0.60 };
+function bestStanding(){ return Math.max.apply(null, G.sites.map(s => s.rep.standing)); }
+function bestKnown(){ return Math.max.apply(null, G.sites.map(s => awareness(s.rep))); }
+function supplierUnlocked(sup){ return sup.tier <= 3 || bestStanding() >= GATES.supplierStanding; }
+function siteUnlocked(site){ return site.key <= 3000 || bestKnown() >= GATES.siteKnown; }
 
 function switchSupplier(id){
   const sup = SUPPLIERS.filter(x => x.id === id)[0];
   if(!sup) return false;
   if(!supplierUnlocked(sup)){
-    say("warn", `${sup.name} does not take new accounts from an unproven kitchen — earn your first star first.`);
+    // Say the number and say where it is, or this is an opaque refusal. Standing is on the header.
+    say("warn", `${sup.name} does not take new accounts from an unproven kitchen. They want a ` +
+                `standing of ${Math.round(GATES.supplierStanding*100)} — your best room is on ` +
+                `${Math.round(bestStanding()*100)}.`);
     return false;
   }
   const was = SUPPLIERS.filter(x => x.id === G.supplier)[0];
@@ -6760,8 +6927,10 @@ function renameSite(i, name){
 }
 
 /*
- * OPENING A SECOND RESTAURANT. Capital-gated and nothing else — Binding Principle 4: "no
- * quest flags or artificial unlocks; when the player can genuinely afford it, they can do it."
+ * OPENING A SECOND RESTAURANT. Capital-gated, plus a name on the dearer pitches — Binding
+ * Principle 4: "no quest flags or artificial unlocks; when the player can genuinely afford it,
+ * they can do it." The suburban pitch is money alone; see `siteUnlocked` for why the other
+ * three ask for awareness, and why awareness rather than standing.
  *
  * Key money is paid before you have sold anything, which is what makes the site choice bite:
  * a city pitch leaves far less to trade with than a suburban one.
@@ -6880,7 +7049,7 @@ function paintLadder(){
              `<span class="tick">${o.done ? "✓" : "○"}</span>` +
              `<span>${o.label}${o.at ? `<span class="at">${o.at}</span>` : ""}</span></li>`;
     }).join("") + `</ul>` +
-    `<div class="unlocks">${tier.unlocks}</div>`;
+    `<div class="unlocks">${tier.means}</div>`;
 }
 
 function paintScorecard(){
@@ -7153,13 +7322,22 @@ function renderForecast(){
  * Hidden entirely while there is one restaurant and nothing affordable to open, because a
  * switcher with one entry is furniture. It appears the moment there is a choice to make.
  *
- * Opening used to be CAPITAL-GATED AND NOTHING ELSE — Binding Principle 4: "no quest flags or
- * artificial unlocks; when the player can genuinely afford it, they can do it." AMENDED by the
- * star ladder, at Aaron's direction: the dear pitches now also want a first-rate name, because
- * nobody leases a City Center corner to a one-room unknown. The gate is diegetic (reputation,
- * earned in play) rather than a quest flag, which keeps the principle's spirit; and the half of
- * BP4 that fully survives is the SHOWING — a locked site is visible, disabled, with what it
- * takes, because knowing what you are climbing toward is the point.
+ * Opening is CAPITAL-GATED PLUS A NAME — Binding Principle 4: "no quest flags or artificial
+ * unlocks; when the player can genuinely afford it, they can do it." The dear pitches also want
+ * a name the landlords have heard of, because nobody leases a City Center corner to a one-room
+ * unknown.
+ *
+ * AN EARLIER VERSION OF THIS COMMENT SAID THE PRINCIPLE WAS "AMENDED BY THE STAR LADDER, AT
+ * AARON'S DIRECTION", and that was not right — the comment on the STARS array itself recorded
+ * the opposite, that the unlocks were "the half Aaron's sketch did not have". Two comments in
+ * one file disagreeing about whose decision something was is worth more than either of them:
+ * when he was shown the ★2 gate on 2026-11-27 he did not recognise it. Settled that day —
+ * the ladder gates nothing, and this pitch wants AWARENESS instead (see `siteUnlocked`).
+ *
+ * The gate is diegetic and continuous — a figure on a readout the player already reads, earned
+ * by trading or by advertising, and reachable by any concept — rather than a flag that flips.
+ * And the half of BP4 that fully survives is the SHOWING: a locked site is visible, disabled,
+ * with exactly what it takes, because knowing what you are climbing toward is the point.
  */
 function renderSiteStrip(){
   const strip = $("#sitestrip");
@@ -7183,9 +7361,12 @@ function renderSiteStrip(){
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${site.key.toLocaleString()} key money, ` +
                             `$${site.rent.toLocaleString()}/mo rent, ${site.maxArea} sq ft ceiling.`
-                    : !starred ? `The landlords here want a name they have heard of. ★2 opens these pitches.`
+                    : !starred ? `The landlords here want a name they have heard of — ` +
+                                 `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
+                                 `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
+                                 `advertise: either one gets you known.`
                                : `Needs $${(site.key+4000).toLocaleString()} to open — key money plus enough to fit out.`}">` +
-            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `★2`}</button>`;
+            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `${Math.round(bestKnown()*100)}/${Math.round(GATES.siteKnown*100)}% known`}</button>`;
   }
 
   strip.innerHTML = html;
@@ -8078,7 +8259,7 @@ function panelMenu(){
     }
 
     // WHAT GOES ON THE PLATE. The base recipe is what the dish IS; these are yours.
-    if(on && (EXTRAS[r.id] || []).length){
+    if(on && extrasFor(r.id).length){
       const head = document.createElement("div");
       head.className = "coursehead";
       head.style.marginTop = "10px";
@@ -8087,13 +8268,15 @@ function panelMenu(){
 
       const seg = document.createElement("div");
       seg.className = "seg";
-      for(const x of EXTRAS[r.id]){
+      for(const x of extrasFor(r.id)){
         const chosen = (G.extras[r.id] || []).indexOf(x.id) >= 0;
         const b = document.createElement("button");
         b.className = "btn tiny" + (chosen ? " on" : "");
         const adds = Object.keys(x.ing).reduce((a,k)=>a + unitPrice(k)*x.ing[k], 0);
-        b.textContent = `${x.name} +$${adds.toFixed(2)}`;
-        b.title = `Adds about $${adds.toFixed(2)} to every plate. Each addition lifts the dish less than the one before, and every dish has a ceiling — past it you are buying ingredients nobody is paying you for.`;
+        const won = secretOwned(x.id);
+        b.textContent = `${won ? "★ " : ""}${x.name} +$${adds.toFixed(2)}`;
+        b.title = (won ? `Won from a guest's ask on day ${secretsOf().owned[x.id]}, and nobody else has it. ` : "") +
+                  `Adds about $${adds.toFixed(2)} to every plate. Each addition lifts the dish less than the one before, and every dish has a ceiling — past it you are buying ingredients nobody is paying you for.`;
         b.onclick = ()=>{
           const list = G.extras[r.id] ? G.extras[r.id].slice() : [];
           const at = list.indexOf(x.id);
@@ -8197,8 +8380,12 @@ function panelMenu(){
     const locked = !supplierUnlocked(sup);
     b.className = "btn" + (sup.id===G.supplier?" on":"");
     b.disabled = locked;
-    b.innerHTML = locked ? `${sup.name} · ★1 to unlock` : `${sup.name} · tier ${sup.tier}`;
-    b.title = locked ? "The top suppliers do not take accounts from an unproven kitchen." : "";
+    b.innerHTML = locked ? `${sup.name} · needs ${Math.round(GATES.supplierStanding*100)} standing`
+                         : `${sup.name} · tier ${sup.tier}`;
+    b.title = locked ? `The top suppliers do not take accounts from an unproven kitchen. They want a ` +
+                       `standing of ${Math.round(GATES.supplierStanding*100)} — your best room is on ` +
+                       `${Math.round(bestStanding()*100)}. Mid-tier stock, run well, gets you there.`
+                     : "";
     b.onclick = ()=>{ switchSupplier(sup.id); render(); };
     seg.appendChild(b);
   }

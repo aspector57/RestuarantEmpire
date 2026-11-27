@@ -1174,6 +1174,13 @@ function bindActiveSite(G){
 function newGame(site, seed){
   const G = {
     seed, rand: rng(seed),
+    // A SECOND STREAM, AND THE FIRST ONE IN THIS BUILD. Everything here has always drawn from
+    // `rand`, so a draw added anywhere shifts every arrival, party size and dish choice after it --
+    // which would silently rewrite the output of every seeded probe in the project. The guest asks
+    // in SECRETS draw from here instead, so adding them changed no existing measurement. The salt
+    // is arbitrary; what matters is that it is not the seed.
+    randAsks: rng((seed ^ 0x5bf03635) >>> 0),
+    secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
     day: 0,
 
@@ -1576,14 +1583,101 @@ const EXTRAS = {
   ]
 };
 
+/* ==========================================================================================
+ * WHAT A GUEST LEAVES WITH THE KITCHEN — Aaron's surprise, and the one unlock in the game.
+ *
+ * Aaron: "a customer can say, hey I really want you to try to make something with this ingredient,
+ * and maybe if you make something that is over 4 stars, you unlock that ingredient or dish? this
+ * should be rare and only for some premium ingredients."
+ *
+ * Restaurant Empire 1 had customers selling you recipes, preparation knowledge and secret
+ * ingredients. This is that, with a bar attached: the parcel is free, and what you do with it is
+ * the test. It is the only thing in the build that is earned by COOKING rather than by paying.
+ *
+ * FOUR DECISIONS, each of which could have made it bad:
+ *
+ *   1. IT IS SCORED ON THE FOOD AXIS ALONE, never the blended five stars. `ratingFor` returns
+ *      food/speed/service/value/room, and a dish's overall score is dragged down by a dear price or
+ *      a shabby room — so a guest could hand you a truffle, you could cook it beautifully, and you
+ *      would fail the challenge because the pizza is priced high. That is exactly the opaque outcome
+ *      Binding Principle 2 forbids. The ask is about the cooking, so it is judged on the cooking.
+ *
+ *   2. IT HAS A WINDOW, NOT A SINGLE NIGHT. Thirty days. Losing a premium unlock forever because the
+ *      offer landed during a cash crisis is the kind of punishment this project has deliberately
+ *      avoided everywhere else, and an expired offer can come round again.
+ *
+ *   3. IT ONLY ASKS ABOUT A DISH THAT IS ACTUALLY ON THE CARD, and only when the dish has been
+ *      selling. A challenge you cannot attempt is not rare content, it is dead content -- the
+ *      national distributor's unreachable 3,000-unit minimum is the recorded precedent.
+ *
+ *   4. IT DRAWS FROM ITS OWN RNG STREAM. The browser build runs everything off a single `G.rand`,
+ *      so a roll added here would shift every arrival, party size and dish choice after it and
+ *      silently rewrite every seeded probe in the project. The engine learned this twice and has
+ *      `_mishaps` and `_judgement` for it; this is the browser build's first separate stream.
+ *
+ * THE INGREDIENTS ARE ONES THE PANTRY ALREADY STOCKS, deliberately. A genuinely new ingredient needs
+ * a name, a shelf life and a price at all three suppliers in BOTH builds, and the C# TuningDriftTests
+ * guards exactly that content against drifting apart. Those tests cannot run on this machine (no
+ * dotnet SDK), so inventing content here would be shipping an unverifiable change to the half of the
+ * project this harness cannot see. What makes these special is the USE, not the shopping list: a
+ * truffle on a margherita is not on any menu, which is the whole joke of the ask. New ingredients are
+ * a follow-up to land in `data/ingredients.json` and the engine together.
+ * ========================================================================================== */
+const SECRET_WINDOW = 30;                  // days to answer the ask
+const SECRET_FOOD_BAR = 4.0;               // stars on the FOOD axis, out of five
+const SECRET_CHANCE = 0.004;               // per trading day, per eligible dish — rare on purpose
+
+/* JUDGED OVER A WEEK, NOT A NIGHT, and the first version of this got it wrong in a way that made
+ * the whole feature unwinnable. It asked for 8 covers of the dish on the single night just traded.
+ * Measured, a strong suburban kitchen sells the margherita 7, 0, 2, 8, 8, 1 across consecutive days
+ * -- one dish on a four-dish card in a modest dinner trade is enormously volatile, so whether you
+ * won a challenge came down to which night the check happened to land on. A dish "genuinely
+ * selling" is a week-shaped fact, not a night-shaped one. */
+const SECRET_SALES_WINDOW = 7;             // days of sales the judgement looks at
+const SECRET_MIN_COVERS = 14;              // over that window — about two a day
+
+const SECRETS = [
+  { id:"truffled-pizza", dish:"margherita", name:"Shaved truffle",
+    ing:{ truffle:0.9 }, lift:0.30,
+    asks:"A regular left a truffle wrapped in a tea towel at the pass and asked, mostly seriously, " +
+         "what you would do with it on a pizza.",
+    wins:"The truffled margherita is yours. Nobody else on the street is doing it." },
+  { id:"parmesan-crust", dish:"house-focaccia", name:"Aged parmesan crust",
+    ing:{ parmesan:0.06 }, lift:0.18,
+    asks:"A guest who clearly knows cheese asked why the focaccia goes out plain, and left a wedge " +
+         "of something aged thirty months to make the point.",
+    wins:"The parmesan-crusted focaccia is yours — the cheapest thing on the card, lifted." },
+  { id:"truffled-eggs", dish:"eggs-benedict", name:"Truffle over the eggs",
+    ing:{ truffle:0.7 }, lift:0.26,
+    asks:"Somebody at table four asked whether you had ever put truffle on the benedict, and did " +
+         "not seem to be joking about breakfast.",
+    wins:"Truffle on the benedict is yours. An absurd thing to serve at nine in the morning, and " +
+         "people will come for it." }
+];
+
+function secretsOf(){
+  return G.secrets || (G.secrets = { owned:{}, pending:null, expired:{} });
+}
+function secretById(id){ return SECRETS.filter(s => s.id === id)[0]; }
+function secretOwned(id){ return secretsOf().owned[id] != null; }
+
 /* A dish can only be lifted so far before the plate stops carrying it. Set by what the dish IS
    — bread has a lower ceiling than a fish course, however much you spend on it. */
 const EXTRA_DIMINISH = 0.62;
 const LIFT_CEILING = { "small plate":0.30, "main":0.55, "drink":0.15, "dessert":0.35, "side":0.25 };
 
+/* THE ONE PLACE THAT ANSWERS "what can go on this dish". The catalogue plus whatever you have won,
+   so the three readers cannot disagree about it -- one question answered in several places and
+   drifting apart is this project's most repeated defect. */
+function extrasFor(recipeId){
+  const base = EXTRAS[recipeId] || [];
+  const won = SECRETS.filter(s => s.dish === recipeId && secretOwned(s.id));
+  return won.length ? base.concat(won) : base;
+}
+
 function extrasOn(recipeId){
   const chosen = (G.extras && G.extras[recipeId]) || [];
-  return (EXTRAS[recipeId] || []).filter(x => chosen.indexOf(x.id) >= 0);
+  return extrasFor(recipeId).filter(x => chosen.indexOf(x.id) >= 0);
 }
 
 /* DIMINISHING, then capped. The second good thing on a plate is worth less than the first, and
@@ -4138,6 +4232,13 @@ function saveGame(){
       v: SAVE_VERSION,
       seed: G.seed,
       rngState: G.rand.state ? G.rand.state() : null,
+      // THE ASKS STREAM HAS TO BE SAVED TOO, or reloading re-rolls every future guest ask from the
+      // salt and the seed in the header stops describing the run. Same argument as rngState.
+      asksState: G.randAsks && G.randAsks.state ? G.randAsks.state() : null,
+      // A WON INGREDIENT CAN NEVER BE RE-DERIVED from anything else in the save -- it is the record
+      // of a night that happened. Same class as the payroll's hidden Potential, which went unsaved
+      // and silently emptied every reloaded restaurant.
+      secrets: G.secrets,
       day: G.day, minute: G.minute, cash: G.cash, name: G.name,
       active: G.active,
       sites: G.sites.map(serialiseSite),
@@ -4175,6 +4276,10 @@ function loadGame(){
   const first = (save.sites && save.sites[0] && save.sites[0].site) || SITES[0];
   G = newGame(first, save.seed);
   if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
+  if(G.randAsks && G.randAsks.restore && save.asksState != null) G.randAsks.restore(save.asksState);
+  // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
+  // won and nothing pending, which is exactly what that save meant.
+  G.secrets = save.secrets || G.secrets;
 
   G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
@@ -4704,6 +4809,95 @@ const STARS = [
 
 function goalsOf(){ return G.goals || (G.goals = { stars:0, done:{}, held:{}, wonOn:null }); }
 function objectiveDone(id){ return goalsOf().done[id] != null; }
+
+/* ------------------------------------------------------------------------------------------
+ * THE GUEST'S ASK, once a day, after every restaurant has traded.
+ *
+ * Company-level, because a thing you learn to cook belongs to the chef and not to a room: win the
+ * truffled margherita in the suburbs and it is on the card in the city too.
+ *
+ * ONE OPEN ASK AT A TIME. Two at once would turn a surprise into a checklist, and the whole point
+ * is that it is rare enough to be a moment.
+ * ------------------------------------------------------------------------------------------ */
+
+/* How many of this dish went out yesterday, and what the kitchen scored on the FOOD axis for it.
+   Measured at the restaurant that actually sold the most of them, because that is the kitchen being
+   asked the question.
+
+   READ FROM `dishHistory`, NOT `soldToday`. The first version used `soldToday` and could never have
+   fired: runDay() folds it into dishHistory and then CLEARS IT before returning, so by the time this
+   runs -- after every site has traded -- it is always empty. The feature would have shipped looking
+   complete and done nothing, which is the shape of half the fixture bugs in this project's notes.
+   dishHistory's last entry is the night just traded, which is exactly the night being judged. */
+function dishFoodStars(recipeId){
+  let bestCovers = -1, stars = null;
+  for(let i = 0; i < G.sites.length; i++){
+    withSite(i, () => {
+      const line = (G.dishHistory && G.dishHistory[recipeId]) || [];
+      const sold = line.slice(-SECRET_SALES_WINDOW).reduce((a,n) => a + n, 0);
+      if(sold <= bestCovers) return;
+      const r = RECIPES.filter(x => x.id === recipeId)[0];
+      if(!r) return;
+      bestCovers = sold;
+      stars = ratingFor(r).food * 5;
+    });
+  }
+  return { covers: Math.max(0, bestCovers), stars };
+}
+
+/* Eligible means: not already won, and the dish is on a card somewhere and genuinely selling. A
+   challenge about a dish you do not serve is dead content. */
+function askableSecrets(){
+  return SECRETS.filter(s => {
+    if(secretOwned(s.id)) return false;
+    return dishFoodStars(s.dish).covers >= SECRET_MIN_COVERS;
+  });
+}
+
+function offerSecret(){
+  const sec = secretsOf();
+  if(sec.pending) return;
+  const pool = askableSecrets();
+  if(!pool.length) return;
+  // Per eligible dish, so a broad card is asked more often than a narrow one -- more guests looking
+  // at more of your cooking. Drawn from randAsks, never G.rand.
+  if(G.randAsks() >= SECRET_CHANCE * pool.length) return;
+  const pick = pool[Math.floor(G.randAsks() * pool.length)];
+  sec.pending = { id: pick.id, dish: pick.dish, askedOn: G.day, until: G.day + SECRET_WINDOW };
+  const r = RECIPES.filter(x => x.id === pick.dish)[0];
+  say("good", `A guest's ask: ${pick.asks} Serve the ${r ? r.name : pick.dish} at ` +
+              `${SECRET_FOOD_BAR} stars on the food within ${SECRET_WINDOW} days and the ` +
+              `${pick.name.toLowerCase()} is yours.`);
+}
+
+function resolveSecret(){
+  const sec = secretsOf();
+  if(!sec.pending) return;
+  const p = sec.pending, s = secretById(p.id);
+  if(!s){ sec.pending = null; return; }
+  const r = RECIPES.filter(x => x.id === p.dish)[0];
+  const got = dishFoodStars(p.dish);
+
+  if(got.covers >= SECRET_MIN_COVERS && got.stars != null && got.stars >= SECRET_FOOD_BAR){
+    sec.owned[p.id] = G.day;
+    sec.pending = null;
+    say("good", `★ ${got.stars.toFixed(1)} stars on the food. ${s.wins} ` +
+                `It is on the "what goes on it" list for the ${r ? r.name : p.dish} now.`);
+    return;
+  }
+
+  if(G.day >= p.until){
+    sec.pending = null;
+    sec.expired[p.id] = G.day;
+    // NOT LOST FOREVER. It can come round again -- the ask is a chance, not a one-shot, and an
+    // unlock destroyed by a bad fortnight is the punishment this project avoids everywhere else.
+    say("warn", `The ask went unanswered — the best the ${r ? r.name : p.dish} managed was ` +
+                `${got.stars == null ? "no covers at all" : got.stars.toFixed(1) + " stars on the food"}, ` +
+                `against ${SECRET_FOOD_BAR}. Somebody may ask again.`);
+  }
+}
+
+function secretsTick(){ resolveSecret(); offerSecret(); }
 
 /* Where an objective stands right now, for the panel: done, or how far along. */
 function objectiveState(id){
@@ -6643,6 +6837,10 @@ function advance(days, stopOnInterrupt){
     // whole company is asked of a company whose day has actually finished.
     trackGoals();
 
+    // Same reason, and in this order: a pending ask is JUDGED on the night just traded before a new
+    // one can be offered, so the two can never land on the same day and read as one event.
+    secretsTick();
+
     // THE BANK, in this order and for a reason. Interest lands with the rest of the month's bills;
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
@@ -8156,7 +8354,7 @@ function panelMenu(){
     }
 
     // WHAT GOES ON THE PLATE. The base recipe is what the dish IS; these are yours.
-    if(on && (EXTRAS[r.id] || []).length){
+    if(on && extrasFor(r.id).length){
       const head = document.createElement("div");
       head.className = "coursehead";
       head.style.marginTop = "10px";
@@ -8165,13 +8363,15 @@ function panelMenu(){
 
       const seg = document.createElement("div");
       seg.className = "seg";
-      for(const x of EXTRAS[r.id]){
+      for(const x of extrasFor(r.id)){
         const chosen = (G.extras[r.id] || []).indexOf(x.id) >= 0;
         const b = document.createElement("button");
         b.className = "btn tiny" + (chosen ? " on" : "");
         const adds = Object.keys(x.ing).reduce((a,k)=>a + unitPrice(k)*x.ing[k], 0);
-        b.textContent = `${x.name} +$${adds.toFixed(2)}`;
-        b.title = `Adds about $${adds.toFixed(2)} to every plate. Each addition lifts the dish less than the one before, and every dish has a ceiling — past it you are buying ingredients nobody is paying you for.`;
+        const won = secretOwned(x.id);
+        b.textContent = `${won ? "★ " : ""}${x.name} +$${adds.toFixed(2)}`;
+        b.title = (won ? `Won from a guest's ask on day ${secretsOf().owned[x.id]}, and nobody else has it. ` : "") +
+                  `Adds about $${adds.toFixed(2)} to every plate. Each addition lifts the dish less than the one before, and every dish has a ceiling — past it you are buying ingredients nobody is paying you for.`;
         b.onclick = ()=>{
           const list = G.extras[r.id] ? G.extras[r.id].slice() : [];
           const at = list.indexOf(x.id);
