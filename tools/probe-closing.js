@@ -87,9 +87,11 @@ open();
 G.cash = -500;
 advance(1, false);
 var owed = loanOwed();
-G.cash = owed + 5000;                // traded your way back
-check("the advice offers to repay", advise().some(function(a){ return a.id === "loan" && a.repay; }),
-      "owed " + money(Math.round(owed)));
+function offersRepay(){ return advise().some(function(a){ return a.id === "loan" && a.repay; }); }
+G.cash = owed + 100;                 // enough to clear it, nothing left for wages or rent
+check("no advice to repay with nothing left over", !offersRepay());
+G.cash = owed + cashReserve(2) + 1;  // traded your way back, with a cushion
+check("the advice offers to repay", offersRepay(), "owed " + money(Math.round(owed)));
 check("repaying clears it", repayLoan() && !G.loan, "cash now " + money(Math.round(G.cash)));
 // STILL OPEN is the claim, not still debt-free. A quiet new restaurant can genuinely need the bank
 // again inside three months, which is the economy working rather than the repayment failing.
