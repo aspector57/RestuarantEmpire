@@ -71,6 +71,14 @@ for(var day = 1; day <= DAYS; day++){
             "told to grow with nothing to press", a.body.slice(0,90));
   });
 
+  // Optional spending must leave something to pay wages and rent with.
+  list.forEach(function(a){
+    if(a.refurbish)
+      check(day, G.cash - refurbishQuote(a.refurbish).cost >= cashReserve(3), "refit leaves no cushion", "");
+    if(a.repay)
+      check(day, G.cash - loanOwed() >= cashReserve(2), "repaying leaves no cushion", "");
+  });
+
   // The forecast and the Build tab must not contradict each other about what is binding.
   var buildSaysRoom = note.indexOf("the room is the bottleneck") >= 0;
   check(day, !(f.constraint === "kitchen" && buildSaysRoom),
@@ -100,7 +108,9 @@ for(var day = 1; day <= DAYS; day++){
   // allows less than the room can seat; above that, better equipment is a quality purchase and the
   // advice was right all along. The harness was measuring the wrong comparison, for sixty days,
   // against an advisor that had it right.
-  var offersKit = list.some(function(a){ return a.buy && a.id !== "deaddish"; });
+  // [slowpass] IS EXEMPT TOO. A faster unit shortens how long each plate ties up a cook, and measured
+  // over eight seeds, taking that advice while short of hands took covers from 47 to 97 a day.
+  var offersKit = list.some(function(a){ return a.buy && a.id !== "deaddish" && a.id !== "slowpass"; });
   check(day, !(lim && lim.kind === "brigade" && lim.allows < room * 0.95 && offersKit),
         "recommends equipment while short of hands",
         "brigade allows " + Math.round(lim.allows) + "/hr, room turns " + Math.round(room) + "/hr");

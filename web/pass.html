@@ -5299,8 +5299,10 @@ function advise(){
       const faster = haveBest ? null
         : EQUIPMENT.filter(e => e.station === st && e.speed > nowSpeed)
                    .sort((a,b)=>b.speed-a.speed)[0];
-      const swap = (haveBest && slowest && best && slowest.speed < best.speed)
-        ? { from: slowest, to: best, station: st } : null;
+      // An owned unit carries no price, so the swap needs its catalogue entry or it is refused.
+      const sold = slowest && EQUIPMENT.filter(e => e.id === slowest.id)[0];
+      const swap = (haveBest && sold && best && slowest.speed < best.speed && canSwap(sold, best))
+        ? { from: sold, to: best, station: st } : null;
       const fits = faster && G.cash >= faster.cost && freeArea() >= faster.foot;
       const wouldBe = faster ? Math.max(1, Math.round(worst.r.prep*complexityLoad()/faster.speed)) : null;
       const beyond = G.onMenu.size - FREE_MENU_SIZE;
@@ -5325,25 +5327,30 @@ function advise(){
       // and an undersized room is a MONEY problem; the money comes first, and the kitchen is worth
       // improving once there is a room to improve it for.
       out.push({ rank:4, id:"slowpass",
-        head: `The food is being called slow, and the kitchen is not busy.`,
+        head: bindNowAdv.kind === "brigade" ? `The food is being called slow, and it cooks slowly.`
+                                            : `The food is being called slow, and the kitchen is not busy.`,
         body: `${Math.round(waitRate*100)} plates in every hundred came with a complaint about the wait ` +
-          `over the last ${recentDays.length} trading day${recentDays.length===1?"":"s"} — but the pass has room to spare and the ` +
-          `${bindNowAdv.kind === "room" ? "room" : "floor"} is what is capping covers, so nothing is queueing. ` +
-          `It is the cooking itself. The ${worst.r.name} takes ${worst.solo} minutes with an empty kitchen ` +
+          `over the last ${recentDays.length} trading day${recentDays.length===1?"":"s"}. ` +
+          (bindNowAdv.kind === "brigade"
+            ? `Your cooks are stretched, and every minute a plate takes is a minute one of them is tied up with it. The`
+            : `The pass has room to spare and the room is what is capping covers, so nothing is queueing. It is the cooking itself. The`) +
+          ` ${worst.r.name} takes ${worst.solo} minutes with an empty kitchen ` +
           `in front of it, and it is ${Math.round(worst.share*100)}% of what you sell` +
           (worst.minds.length
             ? ` — ${worst.minds.map(a => ARCHETYPES[a].label).join(" and ")} start minding before the plate even ` +
               `leaves the kitchen, and the impatient end of every other crowd does too.`
             : `, which the patient half of the room forgives and the impatient half does not.`) +
-          ` Hiring another cook will not touch this and nor will a second unit of the same kit, ` +
-          `because nothing was waiting for a free slot. ` +
+          (bindNowAdv.kind === "brigade"
+            ? ` Faster kit helps twice over here: the plate is out sooner and the cook is free sooner. `
+            : ` Hiring another cook will not touch this and nor will a second unit of the same kit, ` +
+              `because nothing was waiting for a free slot. `) +
           (faster
             ? `Your ${st} runs at ${nowSpeed.toFixed(2)}×; a ${faster.name} runs at ${faster.speed}× and would ` +
               `bring it to about ${wouldBe} minutes. ` +
               (fits ? `It is $${faster.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
                     : G.cash < faster.cost ? `It is $${faster.cost.toLocaleString()} against the ${money(G.cash)} you have.`
                                            : `It is $${faster.cost.toLocaleString()} but there is not ${faster.foot} sq ft free to put it in.`)
-            : swap
+            : (haveBest && slowest && slowest.speed < best.speed)
               ? `You already own a ${best.name}, and buying a second changes almost nothing — the ` +
                 `station runs at the AVERAGE of what is on it, so the ${slowest.speed}× unit beside it is ` +
                 `what is holding the ${st} at ${nowSpeed.toFixed(2)}×. Replace that one rather than adding ` +
@@ -5380,7 +5387,9 @@ function advise(){
     const room = card.axes.filter(a => a.key === "room")[0];
     return room && room.stars < 3.6 ? room : null;
   })();
-  if(vibes && G.fittings.length){
+  // NOT BEFORE A MONTH OF TRADE. The opening chairs score under 3.6 new, and an empty room drags
+  // Vibes down on its own, so without this every restaurant was told to refit on day two.
+  if(vibes && G.fittings.length && G.metrics.length >= 30){
     const years = roomAgeYears();
     const best = FURNITURE.slice().sort((a,b) => b.comfort - a.comfort)[0];
     const now = comfortOf();
@@ -5390,7 +5399,7 @@ function advise(){
     const worn = asNew - now;
     const affordable = FURNITURE.filter(f => f.comfort > asNew + 0.05)
                         .map(f => refurbishQuote(f.id))
-                        .filter(q => q && G.cash >= q.cost)
+                        .filter(q => q && G.cash - q.cost >= cashReserve(3))
                         .sort((a,b) => b.gain - a.gain)[0];
 
     // `fittings`, NOT `room` -- which is what I first called it, colliding head-on with the existing
@@ -5398,7 +5407,7 @@ function advise(){
     // staleness check (which keys on it), makes the rail ambiguous, and in the advised run it stalled
     // the whole thing: the harness saw "[room]" at the top, had no handler for a refurbish action,
     // and sat at 22 seats for eight months.
-    out.push({ rank:4, id:"fittings",
+    if(affordable || worn > 0.06) out.push({ rank:4, id:"fittings",
       head: worn > 0.06
         ? `The dining room is looking tired.`
         : `The room is the cheapest thing you are losing points on.`,
@@ -5415,7 +5424,7 @@ function advise(){
                 `$${Math.round(affordable.cost).toLocaleString()}: the furniture itself goes from ` +
                 `${(affordable.was*5).toFixed(1)} to ${(affordable.willBe*5).toFixed(1)} out of 5, and ` +
                 `Vibes follows it up from ${vibes.stars.toFixed(1)}.`
-              : `Better furniture than you have would need more cash than the ${money(G.cash)} you hold.`),
+              : `Better furniture can wait: it would leave less than three months of wages and rent in the account.`),
       refurbish: affordable ? affordable.tier.id : null });
   }
 
@@ -5453,6 +5462,9 @@ function advise(){
       .map(i => ({ i, v: restaurantValue(i), name: G.sites[i].name }))
       .sort((a,b) => b.v.total - a.v.total);
     const couldCover = sellable.find(x => G.cash + x.v.total >= loanOwed());
+    // Paying early is only good advice if it does not put the account straight back under.
+    const keepBack = cashReserve(2);
+    const safeToRepay = G.cash - loanOwed() >= keepBack;
     out.push({ rank:0, id:"loan",
       head: days <= 60
         ? `${money(Math.round(loanOwed()))} due in ${days} day${days===1?"":"s"}, or the restaurant closes.`
@@ -5461,8 +5473,10 @@ function advise(){
             `so you are ${G.cash >= loanOwed() ? `able to clear it today` :
               `${money(Math.round(loanOwed() - G.cash))} short`}. ` +
             `Interest adds ${(LOAN.monthlyRate*100).toFixed(1)}% a month to whatever is left. ` +
-            (G.cash >= loanOwed()
+            (safeToRepay
               ? `Pay it now and stop the interest.`
+              : G.cash >= loanOwed()
+              ? `You could clear it today, but wait: keep at least ${money(Math.round(keepBack))} back for wages and rent.`
               : couldCover
                 ? `Selling ${couldCover.name} would raise ${money(couldCover.v.total)} and cover it outright.`
                 : sellable.length
@@ -5470,7 +5484,7 @@ function advise(){
                     `so the rest has to come out of trading.`
                   : `There is nothing to sell, so every dollar of this has to come out of trading. ` +
                     `${months} month${months===1?"":"s"} to find it.`),
-      repay: G.cash >= loanOwed() });
+      repay: safeToRepay });
   }
 
   // --- 1f. A DEVELOPED DISH STILL PRICED LIKE AN ORDINARY ONE. ---
@@ -6284,6 +6298,12 @@ function monthlyCommitments(){
   return { fixed, chosen, fixedTotal: sum(fixed), chosenTotal: sum(chosen),
            total: sum(fixed) + sum(chosen), clears, days: tr.days,
            over: sum(fixed) + sum(chosen) - clears };
+}
+
+/* What has to stay in the account after a purchase nobody is forced to make: so many months of
+   wages and rent, the two bills that arrive whether or not anybody comes in. */
+function cashReserve(months){
+  return months * (wageBill() * openHours() * 30 + G.site.rent);
 }
 
 function monthlyBurn(){
