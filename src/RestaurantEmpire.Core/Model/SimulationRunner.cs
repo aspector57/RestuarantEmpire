@@ -322,7 +322,7 @@ namespace RestaurantEmpire.Core.Model
                 if (!table.Settled)
                 {
                     table.Settled = true;
-                    table.SeatsFreeAt = table.WalkedOut ? tick : tick + DwellMinutes;
+                    table.SeatsFreeAt = table.WalkedOut ? tick : tick + table.DwellMinutes;
                 }
 
                 if (table.SeatsFreeAt <= tick)
@@ -620,7 +620,7 @@ namespace RestaurantEmpire.Core.Model
 
             _occupiedSeats += party.Size;
 
-            var table = new Table(party);
+            var table = new Table(party, Tuning.DwellFor(Dayparts.At(now)));
             Interrupt interrupt = null;
 
             for (var cover = 0; cover < party.Size; cover++)
@@ -1111,9 +1111,6 @@ namespace RestaurantEmpire.Core.Model
             return busiest;
         }
 
-        /// <summary>Minutes a party lingers after their last plate lands.</summary>
-        public const int DwellMinutes = Tuning.DwellMinutes;
-
         /// <summary>
         /// How honest the quoted wait is, as a percentage of the real one. Hosts under-quote
         /// slightly, which is why the occasional guest still walks out.
@@ -1130,13 +1127,17 @@ namespace RestaurantEmpire.Core.Model
 
         private sealed class Table
         {
-            public Table(CustomerParty party)
+            public Table(CustomerParty party, int dwellMinutes)
             {
                 Party = party;
+                DwellMinutes = dwellMinutes;
                 Orders = new List<Order>();
             }
 
             public CustomerParty Party { get; }
+
+            /// <summary>Set by when they sat down: a lunch table turns faster than a dinner one.</summary>
+            public int DwellMinutes { get; }
             public List<Order> Orders { get; }
             public bool WalkedOut { get; set; }
             public bool Settled { get; set; }

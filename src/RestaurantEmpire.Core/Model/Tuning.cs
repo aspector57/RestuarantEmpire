@@ -77,8 +77,16 @@ namespace RestaurantEmpire.Core.Model
         public const int DwellDinner = 90;
         public const int DwellLateNight = 70;
 
-        /// <summary>The old single figure, kept for anything that has no daypart to hand.</summary>
-        public const int DwellMinutes = 75;
+        public static int DwellFor(Daypart daypart)
+        {
+            switch (daypart)
+            {
+                case Daypart.Breakfast: return DwellBreakfast;
+                case Daypart.Lunch: return DwellLunch;
+                case Daypart.Dinner: return DwellDinner;
+                default: return DwellLateNight;
+            }
+        }
 
         // ---- Menu breadth ----
         public const int FreeMenuSize = 4;

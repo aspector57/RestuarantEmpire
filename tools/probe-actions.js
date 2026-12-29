@@ -50,7 +50,7 @@ shapes.forEach(function(s){
     if(a.buy)      offers.push(["buy " + a.buy.name, function(){ var n=stationUnits(a.buy.station); buyEquip(a.buy); return stationUnits(a.buy.station)>n; }]);
     if(a.seats)    offers.push(["add 10 seats",      function(){ var n=G.seats; buySeats(a.seats); return G.seats>n; }]);
     if(a.extend)   offers.push(["extend building",   function(){ var n=G.floorArea; extendBuilding(); return G.floorArea>n; }]);
-    if(a.upgrade)  offers.push(["swap equipment",    function(){ sellEquip(a.upgrade.from); buyEquip(a.upgrade.to); return true; }]);
+    if(a.upgrade)  offers.push(["swap equipment",    function(){ return swapEquip(a.upgrade.from, a.upgrade.to); }]);
     if(a.needsWage)offers.push(["go and hire",       function(){ return true; }]);
     offers.forEach(function(o){
       var worked = false;

@@ -180,9 +180,9 @@ namespace RestaurantEmpire.Core.Model
                 //
                 // Counting the dwell alone was over-predicting a small room by a third: a
                 // twelve-seat dinner was forecast at 88 covers against 62 served. The room
-                // does not turn every DwellMinutes, it turns every dwell PLUS whatever the
+                // does not turn once per dwell, it turns every dwell PLUS whatever the
                 // kitchen took, which is why a slow pass shows up as a seat shortage.
-                var turnMinutes = SimulationRunner.DwellMinutes + prepMinutes;
+                var turnMinutes = Tuning.DwellFor(Dayparts.At(hour)) + prepMinutes;
                 var seatsThisHour = restaurant.SeatingCapacity * ((decimal)minutesThisHour / turnMinutes);
 
                 // And the pass can only send so many plates in that time.

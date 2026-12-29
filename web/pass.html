@@ -2233,7 +2233,7 @@ function forecastDay(){
     const wanted = parties * gate * AVG_PARTY;
     demand += wanted;
 
-    const seatsHere = servableSeats() * (60/dwellNow());
+    const seatsHere = servableSeats() * (60/dwellFor(dp));
 
     const kitchenHere = kitchenThroughput(60, dp) * PRACTICAL_CAPACITY;
     seatCeil += seatsHere;
@@ -2883,12 +2883,36 @@ function fitsNow(lim){
   return lim && lim.kind === "station" && cheapestFor(lim.station) !== null;
 }
 function upgradeFor(station){
-  const owned = (G.stations[station] || [])[0];
+  // The SLOWEST unit is the one to replace. `from` is the catalogue entry, because an owned
+  // unit carries no price or station, and both the button label and the sale need them.
+  const slowest = (G.stations[station] || []).slice().sort((a,b)=>a.speed-b.speed)[0];
+  const owned = slowest && EQUIPMENT.filter(e => e.id === slowest.id)[0];
   if(!owned) return null;
   const better = EQUIPMENT.filter(e => e.station === station &&
-                   e.speed > owned.speed && e.foot < owned.foot && G.cash >= e.cost)
+                   e.speed > owned.speed && e.foot < owned.foot && canSwap(owned, e))
                  .sort((a,b)=>b.speed-a.speed)[0];
   return better ? { from: owned, to: better, station } : null;
+}
+
+/* Affordable and fits ONCE the old unit is out. */
+function canSwap(from, to){
+  return G.cash + Math.round(from.cost * RESALE_RATE) >= to.cost && freeArea() + from.foot >= to.foot;
+}
+
+/* One step, not a sale then a purchase. As two calls, the "do not sell your last oven" guard
+   refused the sale on a one-unit station, so the button did nothing or quietly bought a
+   second unit. A swap never leaves the station empty. */
+function swapEquip(from, to){
+  const units = G.stations[from.station] || [];
+  const i = units.findIndex(u => u.id === from.id);
+  if(i < 0 || !canSwap(from, to)) return false;
+  units.splice(i, 1);
+  const back = Math.round(from.cost * RESALE_RATE);
+  G.cash += back;
+  G.ledger.capex -= back;
+  didThat(`Sold a ${from.name} — $${back.toLocaleString()} back, to make way for a better one.`);
+  buyEquip(to);
+  return true;
 }
 
 function advise(){
@@ -3007,10 +3031,8 @@ function advise(){
       // so swapping one for the other buys throughput AND gives floor back. That is the
       // "upgrade instead of expand" move the equipment ladder was designed around, and the
       // player has no way to discover it while the game keeps pointing at a bigger box.
-      const owned = (G.stations[lim.station] || [])[0];
-      const better = EQUIPMENT.filter(e => e.station === lim.station && owned &&
-                       e.speed > owned.speed && e.foot < owned.foot && G.cash >= e.cost)
-                     .sort((a,b)=>b.speed-a.speed)[0];
+      const swap = upgradeFor(lim.station);
+      const owned = swap && swap.from, better = swap && swap.to;
 
       const tail = canFit
         ? ` Another ${model.name} is $${model.cost.toLocaleString()}; you have ${money(G.cash)}.`
@@ -3024,7 +3046,7 @@ function advise(){
         body:`${lim.units} unit${lim.units>1?"s":""} cooking ${lim.dishes} of the card allows about ${Math.round(perHour)} covers an hour, against ${Math.round(roomPerHour)} the room could turn.` + tail,
         buy: canFit ? model : null,
         alt: canFit ? cheapestFor(lim.station) : null,
-        upgrade: !canFit && better ? { from: owned, to: better, station: lim.station } : null,
+        upgrade: !canFit ? swap : null,
         extend: (!canFit && !better && model && blockedByFloorOnly(model.foot)) ? true : null });
     } else if(roomPerHour < perHour * 0.8){
       // A SEAT YOU CANNOT FEED IS WORSE THAN NO SEAT AT ALL, and this advice used to ignore it.
@@ -3233,6 +3255,12 @@ function advise(){
         const tablesWouldFit = roomIsShort && (bind.room + blockAdds) <= bind.pass * 1.5;
         const staffIsTheCap = roomIsShort && bind.cappedByStaff;
 
+        // Whenever the answer is neither tables nor a server, it is the kitchen -- whether the
+        // kitchen is the short side or the room is by a whisker and a block of tables would
+        // outrun it. The second case used to get the words and no button: room 8/hr against
+        // pass 8.1/hr said "starting with the kitchen" for 240 days and offered nothing.
+        const kitchenFirst = !staffIsTheCap && !tablesWouldFit;
+
         // Tables are only the answer when the chairs are what is short. If the floor staff
         // cannot work the seats already bought, more seats are furniture.
         const fit = (tablesWouldFit && !bind.cappedByStaff)
@@ -3267,9 +3295,9 @@ function advise(){
           //
           //   staff are the cap              -> a server
           //   room short, tables fit         -> tables
-          //   room short, tables outrun pass -> a cook, kitchen first
+          //   room short, tables outrun pass -> kitchen first: a cook, or equipment
           //   kitchen-bound                  -> a cook, or equipment
-          needsWage: staffIsTheCap || (brigade && (!roomIsShort || !tablesWouldFit)),
+          needsWage: staffIsTheCap || (kitchenFirst && brigade),
           role: staffIsTheCap ? "server" : "cook",
           seats: fit || null,
           // The floor itself is the move when nothing fits on it. Six square feet short of a
@@ -3277,9 +3305,9 @@ function advise(){
           // Not when STAFF are the cap. Offering to buy floor space to a restaurant whose
           // problem is one server contradicts the sentence directly above it, which says so.
           extend: (!fit && tablesWouldFit && !bind.cappedByStaff && blockedByFloorOnly(FURNITURE[0].foot*10)) ? true : null,
-          buy:      (!roomIsShort && !brigade && lim && fitsNow(lim)) ? bestFor(lim.station) : null,
-          alt: lim ? cheapestFor(lim.station) : null,
-          upgrade:  (!roomIsShort && !brigade && lim && !fitsNow(lim)) ? upgradeFor(lim.station) : null });
+          buy:      (kitchenFirst && !brigade && lim && fitsNow(lim)) ? bestFor(lim.station) : null,
+          alt:      (kitchenFirst && !brigade && lim) ? cheapestFor(lim.station) : null,
+          upgrade:  (kitchenFirst && !brigade && lim && !fitsNow(lim)) ? upgradeFor(lim.station) : null });
       }
     }
   }
@@ -4205,9 +4233,7 @@ function renderAdvisor(){
       b.className = "btn";
       b.textContent = `Swap one for a ${a.upgrade.to.name} — $${a.upgrade.to.cost.toLocaleString()} less $${Math.round(a.upgrade.from.cost*RESALE_RATE).toLocaleString()} back`;
       b.onclick = ()=>{
-        const old_ = EQUIPMENT.filter(e => e.id === a.upgrade.from.id)[0];
-        if(old_) sellEquip(old_);
-        buyEquip(a.upgrade.to);
+        swapEquip(a.upgrade.from, a.upgrade.to);
         render();
       };
       row.appendChild(b);

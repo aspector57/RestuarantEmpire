@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using RestaurantEmpire.Core.Model;
 using Xunit;
@@ -70,6 +71,49 @@ namespace RestaurantEmpire.Core.Tests
             yield return ("WOM_DELIGHT", (double)Tuning.WordOfMouthDelight, "the meal that spreads fully");
             yield return ("LICENCE_FEE", (double)LiquorLicense.ApplicationFee, "what a liquor licence costs to get");
             yield return ("LICENCE_RENEWAL", (double)LiquorLicense.MonthlyRenewal, "and to keep, monthly");
+        }
+
+        /// <summary>
+        /// A CONSTANT THAT MATCHES THE BROWSER AND IS READ BY NOTHING PROVES NOTHING.
+        ///
+        /// The dwell times matched in both files and the drift check passed, while the engine
+        /// seated every meal for a flat 75 minutes. So each constant must also be used.
+        /// </summary>
+        [Fact]
+        public void TheEngineActuallyReadsEveryTuningConstant()
+        {
+            // Browser-only systems, not yet ported. Remove a name when the engine charges it;
+            // do not add to this list to make a new constant pass.
+            var notYetInEngine = new HashSet<string>
+            {
+                "CardFeeShare", "UtilitiesPerKitchenUnit", "SuppliesPerCover", "AdminBase",
+                "AdminPerHead", "PayrollTaxShare", "UpkeepShare", "FloorCostPerSquareFoot",
+                "SeatUpkeepPerMonth", "DoorAppealFloor", "DoorAppealCeiling"
+            };
+
+            var root = new DirectoryInfo(Path.GetDirectoryName(BrowserBuildPath())).Parent.FullName;
+            var tuningPath = Path.Combine(root, "src", "RestaurantEmpire.Core", "Model", "Tuning.cs");
+            var tuning = File.ReadAllText(tuningPath);
+
+            var engine = string.Join("\n", Directory
+                .GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+                .Where(p => p != tuningPath)
+                .Select(File.ReadAllText));
+
+            var unread = new List<string>();
+            foreach (var field in typeof(Tuning).GetFields().Where(f => f.IsLiteral || f.IsInitOnly))
+            {
+                // Read directly by another file, or by a helper inside Tuning that is.
+                var direct = Regex.IsMatch(engine, @"\bTuning\." + field.Name + @"\b");
+                var viaHelper = field.Name.StartsWith("Dwell") &&
+                                Regex.IsMatch(engine, @"\bTuning\.DwellFor\(") &&
+                                Regex.IsMatch(tuning, @"\breturn " + field.Name + ";");
+
+                if (!direct && !viaHelper && !notYetInEngine.Contains(field.Name)) unread.Add(field.Name);
+            }
+
+            Assert.True(unread.Count == 0,
+                "Declared in Tuning and read by nothing in the engine: " + string.Join(", ", unread));
         }
 
         private static string BrowserBuildPath()

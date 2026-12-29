@@ -58,6 +58,13 @@ for(var day = 1; day <= DAYS; day++){
 
   /* ---- INVARIANTS. Each one is a bug this session actually shipped. ---- */
 
+  // Advice to grow must come with a move, when there is money and floor to make one.
+  list.forEach(function(a){
+    if(a.id === "grow" && G.cash > 20000 && freeArea() > 200)
+      check(day, !!(a.buy || a.seats || a.needsWage || a.upgrade || a.extend),
+            "told to grow with nothing to press", a.body.slice(0,90));
+  });
+
   // The forecast and the Build tab must not contradict each other about what is binding.
   var buildSaysRoom = note.indexOf("the room is the bottleneck") >= 0;
   check(day, !(f.constraint === "kitchen" && buildSaysRoom),
@@ -119,7 +126,8 @@ for(var day = 1; day <= DAYS; day++){
   var top = list[0];
   if(top){
     if(top.buy)                   { buyEquip(top.buy);            did = "bought " + top.buy.name; }
-    else if(top.upgrade)          { sellEquip(top.upgrade.from); buyEquip(top.upgrade.to);
+    else if(top.upgrade)          { var went = swapEquip(top.upgrade.from, top.upgrade.to);
+                                    check(day, went, "swap button does nothing", top.upgrade.to.name);
                                     did = "swapped in a " + top.upgrade.to.name; }
     else if(top.seats)            { buySeats(top.seats);          did = "added 10 seats"; }
     else if(top.extend){ extendBuilding();            did = "extended the building"; }
