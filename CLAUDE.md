@@ -15,6 +15,25 @@ fine and always were — they are simply written with US spellings, like everyth
 
 ---
 
+## Where things stand (2026-12-29) — read this before the history below
+
+The sections after this one stop at early August. Work from 2026-10-06 to 11-27 is recorded in
+commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
+
+- **Since August, in the browser build:** a watchable live service with mid-service decisions,
+  save/load, a five-star ladder, competitions, dish development, loans and closure, staff offers
+  you can match, a tutorial. Gates on suppliers and sites are earned (standing, awareness), not
+  star-gated.
+- **Proposed, not built:** one persistent rival (`docs/narrative.md`).
+- **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only
+  the browser uses. There is no engine service loop.
+- **Open:** following the Advisor for 240 days (`tools/playthrough.js`) ends on 26 seats and one
+  cook, taking repeated loans. Not yet diagnosed.
+- **`Sweep.OneHundredRuns` is not trustworthy:** it stocks every ingredient 3,000 deep, so it
+  measures spoilage. It reads 0/100 profitable.
+
+---
+
 ## Earlier milestone: M0 — Headless Simulation
 
 **No graphics. No engine. Plain C# with zero engine dependencies, validated by unit tests and logs.**

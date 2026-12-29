@@ -30,7 +30,23 @@ namespace RestaurantEmpire.Core.Model
     {
         // ---- What a guest weighs when they judge a meal. Sums to 1.0. ----
         public const decimal FoodQualityWeight = 0.42m;
-        public const decimal ServiceSpeedWeight = 0.33m;
+        // SPLIT, because being looked after is not the same as the food arriving quickly.
+        //
+        // Aaron: "the restaurant is maybe kinda ranked on a few things, like Vibes, Service, Food".
+        // Four of the five already drove everything — Vibes is the ambiance weight, and Value was
+        // doing more work than he realised — but SERVICE had nowhere to land. The floor lived in
+        // staff-skill multipliers and one morale grumble, so "slow" could only ever mean "the kitchen
+        // is slow" and never "nobody came near our table". Two different problems, two different
+        // bills: one sends you to buy an oven, the other to hire.
+        //
+        // Taken OUT of the speed weight, 0.33 -> 0.22 + 0.11, rather than added on top. Part of what
+        // guests called slow was always the floor, so this splits an existing number instead of
+        // inflating the total and silently rebalancing everything else against the room.
+        //
+        // Drinks deliberately stays out: grade it and you invent a loophole where selling no drinks
+        // means being marked down on nothing.
+        public const decimal ServiceSpeedWeight = 0.22m;
+        public const decimal FloorServiceWeight = 0.11m;
         public const decimal ValueWeight = 0.17m;
         public const decimal AmbianceWeight = 0.08m;
 
@@ -101,11 +117,44 @@ namespace RestaurantEmpire.Core.Model
         public const decimal ScoutingError = 0.22m;
 
         // ---- Reputation. Rates are PER MEAL, and a night is a hundred-plus meals. ----
-        // The first version was ten times too fast: a busy restaurant moved a third of the way
-        // to a new standing in a single day, which is a status effect wearing a reputation's
-        // clothes. Set these against meals, never against intuition about nights.
-        public const decimal GoodNewsRate = 0.00008m;
-        public const decimal BadNewsRate = 0.0002m;
+        //
+        // The first version was ten times too fast: a busy restaurant moved a third of the way to a
+        // new standing in a single day, which is a status effect wearing a reputation's clothes. Set
+        // these against meals, never against intuition about nights.
+        //
+        // BUT "A HUNDRED-PLUS MEALS" WAS NOT THE GAME ANYBODY PLAYS. A sixteen-seat neighbourhood
+        // restaurant does thirty, so the real rate was a third of what that note assumed, and the
+        // result was the hole Aaron reported from two separate runs: "standing went 50 to 51 in
+        // thirty days." Measured from a cold open, 0.00008 reaches a standing of 55 on DAY 130 and
+        // never reaches 70 inside a year. A number that cannot move is not a reputation, and it left
+        // the whole game with nothing accruing -- no reason to spend the $21,000 in the bank.
+        //
+        // 2.5x, AND THAT IS AS FAR AS IT GOES WITHOUT A BETTER MODEL. Measured on the cold open: a
+        // standing of 55 now arrives on day 50 instead of day 130, so the first star is reachable in
+        // about two months rather than never. Standing still settles near 67 and never reaches 70,
+        // because it converges on how good the meals actually ARE (satisfaction ~0.70 here) rather
+        // than on the ceiling -- so the upper stars demand a better restaurant, not more patience,
+        // which is the entire point of having them.
+        //
+        // THE LIMIT IS SET BY TWO TESTS, not by taste. 0.0005 broke both; 0.0003 still broke one.
+        // CuttingCornersDoesNotCraterYouOvernight asserts a single bad day costs under 0.05 AND that
+        // a month costs more than eight times a day -- which together require the decay to still be
+        // roughly LINEAR across thirty days, and that is only true while the rate is small.
+        //
+        // Both tests are built on BUSY restaurants, and that is the real shape of the problem:
+        // reputation moves per MEAL, so a hundred-and-fifty-cover room builds a name five times
+        // faster in DAYS than a thirty-cover one. No single per-meal rate is right for both.
+        //
+        // The proper fix is to move standing once per NIGHT against the night's average satisfaction,
+        // which makes it volume-independent -- quality decides your standing, volume decides your
+        // AWARENESS, and word of mouth already handles the second. That is a model change across both
+        // implementations and six tests that call RecordMeal in tight loops, so it is a separate piece
+        // of work. This is the honest ceiling until then.
+        //
+        // The 2.5x ratio between bad and good is kept: a reputation comes down faster than it goes
+        // up, and the interrupt that warns about it says so in as many words.
+        public const decimal GoodNewsRate = 0.0002m;
+        public const decimal BadNewsRate = 0.0005m;
         public const int MealsToBecomeKnown = 12000;
         public const decimal UnknownTrafficShare = 0.35m;
 
@@ -170,6 +219,18 @@ namespace RestaurantEmpire.Core.Model
         public const decimal RoomFeelsBuzzing = 0.70m;
         public const decimal RoomBuzzLift = 0.06m;
 
+        // WHAT A CAVERNOUS ROOM SCORES, and this was 0.55m — exactly GrumbleThreshold.
+        //
+        // The complaint fires on `room < GrumbleThreshold` against `comfort * feel`, so with
+        // decent chairs (comfort 1.0) a completely empty room landed ON the bar and never
+        // cleared it. "This place is dead" could only be said when the FURNITURE was also below
+        // par — a different complaint with a different fix — which left the emptiness penalty
+        // depending on something unrelated to emptiness. Found from Aaron's 6,064-day run the
+        // other way round: the complaint fired constantly on a restaurant turning away 140
+        // covers a night, because it was being judged on occupancy at the arrival instant rather
+        // than on how full the room ever gets. Fixing that aim exposed this knife-edge.
+        public const decimal RoomFeelsDeadScore = 0.45m;
+
         // AND AN EMPTY-LOOKING RESTAURANT IS ONE PEOPLE WALK PAST. The room score alone only
         // disappoints the people already inside, and the room is the smallest satisfaction
         // weight on purpose, so overbuilding cost about $5k a month -- narration rather than a
@@ -198,6 +259,49 @@ namespace RestaurantEmpire.Core.Model
         public const decimal AdminPerHead = 38m;
         public const decimal PayrollTaxShare = 0.11m;
         public const decimal UpkeepShare = 0.008m;
+
+        // HOW MANY PLATES IN A HUNDRED HAVE TO BE CALLED SLOW before the advice says the kitchen
+        // is SLOW rather than SMALL. Two different problems that looked identical from the
+        // outside: the existing advice only fires when a station is the binding constraint, which
+        // is a question about how many units you own. Aaron's day-6064 restaurant was binding on
+        // the ROOM at 11 covers an hour against a pass rated 17 — and still had "the food took
+        // too long" as its worst complaint on nearly every one of six hundred days, because his
+        // second-hand oven turned a nine-minute pizza into a twelve-minute one. The advisor said
+        // "nothing here is broken", which was true of its capacity model and false of his night.
+        //
+        // Measured at 0.16 on that save, sustained. One night is noise, so the advice reads a
+        // fortnight.
+        public const decimal SlowPassComplaintShare = 0.10m;
+
+        // A REPUTATION HAS TO BE WORTH SOMETHING WHEN YOU ARE ALREADY FULL.
+        //
+        // Standing used to buy exactly one thing: how many people had heard of you. That is worth
+        // nothing once more people want a table than you own seats, and Aaron's 6,064-day run
+        // proved it the hard way. He moved to the cheapest stock in the game while still
+        // advertising his ingredients, drove his standing from 78 to 14, watched walk-ins fall from
+        // 183 a night to 86 — and MADE $71 A DAY MORE, because he could only seat 44 either way
+        // and the whole punishment landed on people already being turned away at the door.
+        // Wrecking your reputation was profitable. So was lying about your food.
+        //
+        // So a name now buys two things that still bite at a fixed number of covers:
+        //   WHO comes  — CustomerArchetype.Fame is how much a crowd picks a restaurant for its
+        //                name. An influencer is there because of it; a local is there because it
+        //                is nearby. Swing scales that, Floor stops a bad name erasing a crowd.
+        //   WHAT THEY PAY — a party's price sensitivity is DIVIDED by the price tolerance below,
+        //                so a famous restaurant faces a more forgiving version of the same guest.
+        //                This half is the one that carries the money: crowd mix alone moved
+        //                revenue per cover by 2.5% and nothing else, because standing reached the
+        //                decision to COME and never the decision of what to PAY.
+        //
+        // Neutral is the standing at which a name pulls nobody either way, so a middling
+        // restaurant behaves as it did before any of this existed and the balance already measured
+        // still holds. Measured after: reputation is worth 48% of profit at his prices, and the
+        // cheap-and-dishonest route went from +$71/day to -$52/day.
+        public const decimal NamePullNeutral = 0.50m;
+        public const decimal NamePullSwing = 1.20m;
+        public const decimal NamePullFloor = 0.15m;
+        public const decimal NamePriceSwing = 0.30m;
+        public const decimal NamePriceFloor = 0.60m;
 
         // THE ROOM COSTS MONEY TO KEEP. Aaron: "I bought as many seats as I could, didn't
         // hire, and we crushed it with one server." He was right, and the reason was that

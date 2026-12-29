@@ -25,7 +25,9 @@ function run(extras, price, days){
   RECIPES.forEach(function(r){ if(G.onMenu.has(r.id)) G.prices[r.id] = Math.round(r.base*price*100)/100; });
   RECIPES.forEach(function(r){ if(!G.onMenu.has(r.id)) return; for(var k in r.ing) orderStock(k,400); });
   for(var id in G.extras) for(var i=0;i<G.extras[id].length;i++){
-    var x = EXTRAS[id].filter(function(e){return e.id===G.extras[id][i];})[0];
+    // extrasFor, not EXTRAS: a won guest-ask ingredient is a legitimate thing to have chosen, and
+    // reading the raw catalogue would throw on it. One accessor, so this cannot drift.
+    var x = extrasFor(id).filter(function(e){return e.id===G.extras[id][i];})[0];
     for(var k in x.ing) orderStock(k, 400);
   }
   var rev=0, food=0, sat=0, n=0;

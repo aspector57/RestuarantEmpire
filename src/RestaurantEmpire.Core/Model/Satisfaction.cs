@@ -77,6 +77,12 @@ namespace RestaurantEmpire.Core.Model
     {
         public const decimal FoodQualityWeight = Tuning.FoodQualityWeight;
         public const decimal ServiceSpeedWeight = Tuning.ServiceSpeedWeight;
+
+        /// <summary>
+        /// Being looked after, as opposed to the food arriving quickly. Split out of the speed
+        /// weight rather than added on top — see <see cref="Tuning.FloorServiceWeight"/>.
+        /// </summary>
+        public const decimal FloorServiceWeight = Tuning.FloorServiceWeight;
         public const decimal ValueWeight = Tuning.ValueWeight;
 
         /// <summary>
@@ -204,11 +210,12 @@ namespace RestaurantEmpire.Core.Model
             var o = Clamp(occupancy);
             if (o >= Tuning.RoomFeelsBuzzing) return 1m + Tuning.RoomBuzzLift;
             if (o >= Tuning.RoomFeelsThin) return 1m;
-            if (o <= Tuning.RoomFeelsDead) return 0.55m;
+            if (o <= Tuning.RoomFeelsDead) return Tuning.RoomFeelsDeadScore;
 
             // Between dead and thin it slides, so there is no cliff to fall off.
-            return 0.55m + (0.45m * ((o - Tuning.RoomFeelsDead)
-                                     / (Tuning.RoomFeelsThin - Tuning.RoomFeelsDead)));
+            return Tuning.RoomFeelsDeadScore
+                   + ((1m - Tuning.RoomFeelsDeadScore) * ((o - Tuning.RoomFeelsDead)
+                                                          / (Tuning.RoomFeelsThin - Tuning.RoomFeelsDead)));
         }
 
         public static decimal ValueOnOffer(decimal ingredientQuality, decimal kitchenSkill,
@@ -246,7 +253,12 @@ namespace RestaurantEmpire.Core.Model
         public static SatisfactionResult Evaluate(
             CustomerParty party, Ticket ticket, string dishName,
             decimal ingredientQuality, decimal markup, decimal comfort = 0.5m,
-            decimal reputation = Model.Reputation.Neutral)
+            decimal reputation = Model.Reputation.Neutral,
+            // DEFAULTS TO THE SPEED SCORE, which makes the weight split exactly behaviour-neutral
+            // for any caller that does not model the floor yet: before the split, speed carried both
+            // halves, so speed*0.22 + speed*0.11 is the old speed*0.33 to the cent. A caller that
+            // knows how stretched its floor was passes the real figure instead.
+            decimal? floorService = null)
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
             if (ticket == null) throw new ArgumentNullException(nameof(ticket));
@@ -269,8 +281,11 @@ namespace RestaurantEmpire.Core.Model
             var value = ScoreValue(markup, party.PriceSensitivity, ingredientQuality, reputation);
             var ambiance = Clamp(comfort);
 
+            var service = floorService.HasValue ? Clamp(floorService.Value) : speed;
+
             var overall = (quality * FoodQualityWeight)
                         + (speed * ServiceSpeedWeight)
+                        + (service * FloorServiceWeight)
                         + (value * ValueWeight)
                         + (ambiance * AmbianceWeight);
 

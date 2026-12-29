@@ -152,10 +152,16 @@ namespace RestaurantEmpire.Core.Tests
             {
                 Assert.InRange(r.Stars, 0m, 5m);
 
-                // The total is exactly the four components under the guest's own weights —
-                // it is a lens over them, never a fifth number with a life of its own.
+                // The total is exactly the components under the guest's own weights — it is a lens
+                // over them, never a number with a life of its own.
+                //
+                // Speed carries the floor-service weight here, exactly as it did before that weight
+                // was split out of it. A dish rating has no view on how stretched the dining room
+                // was: that belongs to a night, not to a recipe. Without this term the rating would
+                // sum to 0.89 of a verdict and quietly under-report every dish on the card.
                 var expected = (r.Ingredients * SatisfactionModel.FoodQualityWeight)
                              + (r.Speed * SatisfactionModel.ServiceSpeedWeight)
+                             + (r.Speed * SatisfactionModel.FloorServiceWeight)
                              + (r.Value * SatisfactionModel.ValueWeight)
                              + (r.Room * SatisfactionModel.AmbianceWeight);
                 Assert.Equal(expected * 5m, r.Stars);

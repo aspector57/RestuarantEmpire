@@ -94,9 +94,21 @@ function portfolio(ids){
  * the same shape as the fixture bugs that produced a famine and a 669% food bill.
  */
 function openSiteTheWayThePlayerDoes(){
+  // This probe tests MULTI-SITE MECHANICS, not progression -- the gate on dear pitches is
+  // probe-unlocks.js's job. Granting it here is the fixture meeting the game's rules, the same way
+  // the poaching probes backfill staff.
+  //
+  // IT USED TO GRANT ★2, and that stopped being the gate on 2026-11-27 -- the dear pitches now want
+  // AWARENESS. A fixture granting a star would have gone on passing while granting nothing, which is
+  // the quiet kind of stale fixture this project keeps getting caught by. Granting word-of-mouth is
+  // the real thing now, so if the gate moves again this line fails loudly instead of lying.
   G = newGame(siteBy("suburban-high-street"), 20240802);
   fitOutOpening();
   G.cash = 200000;                       // affordability is not what is being tested here
+  G.rep.word = REP.mealsToBecomeKnown;   // a name the landlords have heard of
+  if(!siteUnlocked(siteBy("city-center"))){
+    console.log("  FAIL  fixture granted word-of-mouth and the pitch is still gated"); return null;
+  }
 
   var opened = openSite(siteBy("city-center"));
   if(!opened){ console.log("  FAIL  openSite refused with $200,000 in the bank"); return null; }
@@ -131,7 +143,16 @@ console.log("SELLING A RESTAURANT");
   G = newGame(siteBy("suburban-high-street"), 20240802);
   fitOutOpening();
   G.cash = 200000;
-  openSite(siteBy("city-center"));
+  // Awareness, not ★2 — see openSiteTheWayThePlayerDoes above. THIS WAS THE SECOND OF TWO STAR
+  // GRANTS IN THIS FILE and updating only the first one broke the probe: openSite returned null,
+  // so G.sites[1] never existed and the valuation blew up on `values[1].total`. Caught by running
+  // it against HEAD, which passed. Exactly the half-applied-fix shape this project keeps hitting —
+  // when a gate changes, grep every fixture that was feeding the old one.
+  G.rep.word = REP.mealsToBecomeKnown;   // mechanics under test, not progression
+  if(!openSite(siteBy("city-center"))){
+    console.log("  FAIL  openSite refused — the fixture no longer satisfies the pitch gate");
+    return;
+  }
 
   // Let the city site trade properly, and starve the suburban one of a kitchen so it loses.
   advance(60, false);

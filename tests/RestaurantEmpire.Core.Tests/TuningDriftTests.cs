@@ -64,7 +64,26 @@ namespace RestaurantEmpire.Core.Tests
             yield return ("dead", (double)Tuning.RoomFeelsDead, "occupancy at which a room reads as empty");
             yield return ("thin", (double)Tuning.RoomFeelsThin, "occupancy below which people notice");
             yield return ("buzzing", (double)Tuning.RoomFeelsBuzzing, "occupancy that feels like a full house");
+            // Guarded BECAUSE these two were accidentally equal. deadFeel was 0.55 and so is
+            // GRUMBLE, which meant a dead room landed exactly ON the complaint threshold and
+            // could never clear it -- the emptiness penalty only showed up when the FURNITURE was
+            // also below par. Drift here silently disarms the whole overbuilding mechanic, so the
+            // pair wants watching together rather than one at a time.
+            yield return ("deadFeel", (double)Tuning.RoomFeelsDeadScore, "what a cavernous room scores — must stay below GRUMBLE");
             yield return ("GRUMBLE", (double)Tuning.GrumbleThreshold, "below this, a guest mentions it");
+            // Unguarded until the day they had to change, which is how two numbers this load-bearing
+            // drift. They decide whether a reputation can move at all.
+            yield return ("good", (double)Tuning.GoodNewsRate, "how fast a good meal lifts standing");
+            yield return ("bad", (double)Tuning.BadNewsRate, "and how fast a bad one drops it");
+            yield return ("SLOW_PASS_SHARE", (double)Tuning.SlowPassComplaintShare, "slow-plate share that means the kitchen is slow, not small");
+            // Prefixed keys on purpose: `neutral` and `floor` are both already taken elsewhere in
+            // the browser build (the reputation drift table and MORALE), and an unprefixed guard
+            // would have matched the wrong one and agreed with it.
+            yield return ("nameNeutral", (double)Tuning.NamePullNeutral, "standing at which your name pulls nobody either way");
+            yield return ("nameSwing", (double)Tuning.NamePullSwing, "how hard a name moves WHO walks in");
+            yield return ("nameFloor", (double)Tuning.NamePullFloor, "least a ruined name can leave a crowd at");
+            yield return ("namePriceSwing", (double)Tuning.NamePriceSwing, "how hard a name moves WHAT they will pay");
+            yield return ("namePriceFloor", (double)Tuning.NamePriceFloor, "least forgiving a disgraced room's guests get");
             yield return ("EXTRA_DIMINISH", (double)Tuning.ExtraDiminishing, "what each further thing on a plate is worth");
             yield return ("WOM_FLOOR", (double)Tuning.WordOfMouthFloor, "what a forgettable meal still does for word of mouth");
             yield return ("WOM_FROM", (double)Tuning.WordOfMouthFrom, "where word of mouth starts to grow");
@@ -88,7 +107,9 @@ namespace RestaurantEmpire.Core.Tests
             {
                 "CardFeeShare", "UtilitiesPerKitchenUnit", "SuppliesPerCover", "AdminBase",
                 "AdminPerHead", "PayrollTaxShare", "UpkeepShare", "FloorCostPerSquareFoot",
-                "SeatUpkeepPerMonth", "DoorAppealFloor", "DoorAppealCeiling"
+                "SeatUpkeepPerMonth", "DoorAppealFloor", "DoorAppealCeiling",
+                "SlowPassComplaintShare", "NamePullNeutral", "NamePullSwing", "NamePullFloor",
+                "NamePriceSwing", "NamePriceFloor"
             };
 
             var root = new DirectoryInfo(Path.GetDirectoryName(BrowserBuildPath())).Parent.FullName;
@@ -501,7 +522,10 @@ namespace RestaurantEmpire.Core.Tests
         [Fact]
         public void TheSatisfactionWeightsAreShares()
         {
-            var total = Tuning.FoodQualityWeight + Tuning.ServiceSpeedWeight
+            // FIVE now, not four: being looked after was split out of speed. The sum is the whole
+            // point of this test — the split took 0.11 OUT of the speed weight rather than adding it
+            // on top, precisely so this still comes to one and nothing else got quietly rebalanced.
+            var total = Tuning.FoodQualityWeight + Tuning.ServiceSpeedWeight + Tuning.FloorServiceWeight
                       + Tuning.ValueWeight + Tuning.AmbianceWeight;
             Assert.Equal(1.0m, total);
 
@@ -509,20 +533,53 @@ namespace RestaurantEmpire.Core.Tests
             if (path == null) return;
 
             var match = Regex.Match(File.ReadAllText(path),
-                @"const\s+W\s*=\s*\{\s*food:\s*([0-9.]+),\s*speed:\s*([0-9.]+),\s*value:\s*([0-9.]+),\s*room:\s*([0-9.]+)");
+                @"const\s+W\s*=\s*\{\s*food:\s*([0-9.]+),\s*speed:\s*([0-9.]+),\s*service:\s*([0-9.]+),\s*value:\s*([0-9.]+),\s*room:\s*([0-9.]+)");
             Assert.True(match.Success, "could not find the weight table in the browser build");
 
             var js = new[]
             {
                 (match.Groups[1].Value, Tuning.FoodQualityWeight, "food"),
                 (match.Groups[2].Value, Tuning.ServiceSpeedWeight, "speed"),
-                (match.Groups[3].Value, Tuning.ValueWeight, "value"),
-                (match.Groups[4].Value, Tuning.AmbianceWeight, "room"),
+                (match.Groups[3].Value, Tuning.FloorServiceWeight, "service"),
+                (match.Groups[4].Value, Tuning.ValueWeight, "value"),
+                (match.Groups[5].Value, Tuning.AmbianceWeight, "room"),
             };
 
             foreach (var (text, expected, name) in js)
                 Assert.True(decimal.Parse(text, CultureInfo.InvariantCulture) == expected,
                     $"the browser build weighs {name} at {text}, the engine at {expected}");
+        }
+
+        /// <summary>
+        /// AN EMPTY ROOM HAS TO BE ABLE TO SAY SO ON ITS OWN.
+        ///
+        /// <see cref="Complaints"/> fires the "empty" line on `Room &lt; GrumbleThreshold`, and Room is
+        /// `comfort * RoomFeel(occupancy)`. RoomFeel's floor was 0.55m and GrumbleThreshold is
+        /// 0.55m, so a completely deserted room with decent chairs (comfort 1.0) landed exactly ON
+        /// the bar and never cleared it — the mechanic Aaron asked for ("there is no direct
+        /// downside to being over built... unless we can have customers say this restaurant is so
+        /// empty") could only speak when the FURNITURE was also below par, which is a different
+        /// complaint with a different fix.
+        ///
+        /// Two unrelated constants being accidentally equal is not something a reader would catch,
+        /// so the relationship is asserted rather than left to be noticed.
+        /// </summary>
+        [Fact]
+        public void ADeadRoomIsAComplaintWithoutNeedingBadFurniture()
+        {
+            Assert.True(Tuning.RoomFeelsDeadScore < Tuning.GrumbleThreshold,
+                $"a dead room scores {Tuning.RoomFeelsDeadScore} and a guest only mentions things " +
+                $"below {Tuning.GrumbleThreshold}, so emptiness alone can never be complained about");
+
+            // At the comfort of a well-furnished room, the complaint must still fire.
+            var deserted = 1.0m * SatisfactionModel.RoomFeel(0m);
+            Assert.True(deserted < Tuning.GrumbleThreshold,
+                $"an empty room with good chairs scores {deserted}, which clears the grumble bar");
+
+            // And a room that fills must not be accused of being empty.
+            var full = 1.0m * SatisfactionModel.RoomFeel(1m);
+            Assert.True(full >= Tuning.GrumbleThreshold,
+                $"a full room scores {full} and would be complained about");
         }
 
         /// <summary>
