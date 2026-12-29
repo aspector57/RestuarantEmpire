@@ -3445,59 +3445,40 @@ function beginService(){
            goodwill: 1, m:0, done:false };
 }
 
-/* Run the night from `from` up to `to`, exclusive. The whole day is runMinutes(S, 0, 1440); one
-   tick of the live clock is runMinutes(S, m, m+1). Aliased into locals so the body below reads
-   exactly as it always did -- the three that get REASSIGNED rather than mutated in place are
-   written back at the end, and missing one of those is the only way this refactor can bite. */
-function runMinutes(S, from, to){
-  const d = S.d, freeAt = S.freeAt, cookFree = S.cookFree, seatCap = S.seatCap;
-  let seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
-  // Re-read every tick, not once a night: a pop sets it while the clock is paused and the very next
-  // slice has to see it. Defaults to 1, so a night nobody intervened in is the night it always was.
+/* One party, from the door to the table. `forced` is the size of a party the player chose to take
+   mid-service: they are already in the door, so they skip the decision about whether to come in. */
+function partyArrives(S, m, forced){
+  const d = S.d, freeAt = S.freeAt, cookFree = S.cookFree, seatCap = S.seatCap, seatsBusy = S.seatsBusy;
   const goodwill = S.goodwill == null ? 1 : S.goodwill;
-
-  for(let m=from; m<to; m++){
-    const h = Math.floor(m/60);
-    if(!isOpenAt(h)) continue;
-    openMinutes++;
-
-    seatsBusy = seatsBusy.filter(t => t > m);
-
-    // How full the room looked at its busiest tonight — what a passer-by would have seen.
-    if(G.seats > 0){
-      const now = seatsBusy.length / G.seats;
-      if(now > peakOccupancy) peakOccupancy = now;
-    }
-
-    const dp = daypartAt(h);
-    const base = G.site.traffic[h] + (G.site.traffic[(h+1)%24]-G.site.traffic[h])*((m%60)/60);
-    const footfall = base * shareOfTheStreet() * rivalPressure() * trafficMultiplier()
-                          * menuDrawAt(dp) * doorAppeal();
-    if(G.rand() >= footfall/60) continue;
-
+  const h = Math.floor(m/60);
+  const dp = daypartAt(h);
     // a party arrives
-    const roll = G.rand();
-    const size = roll<0.15?1 : roll<0.60?2 : roll<0.80?3 : roll<0.95?4 : 5+Math.floor(G.rand()*3);
+    let size = forced;
+    if(!forced){
+      const roll = G.rand();
+      size = roll<0.15?1 : roll<0.60?2 : roll<0.80?3 : roll<0.95?4 : 5+Math.floor(G.rand()*3);
+    }
     const pool = likelyAt(dp, G.site.id);
     const arch = pickWhoWalksIn(pool);
     const A = ARCHETYPES[arch];
-    const patience = A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
+    // A party that asked at the door has said they will wait.
+    const patience = forced ? A.ph : A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
     // Divided by the name, so one number carries it into every price judgement that follows:
     // whether they come at all, which dish they pick, and whether it felt worth it afterwards.
     const sens = A.sens * (0.9 + G.rand()*0.2) / nameTolerance();
 
     // Decided before they set off, not at the door.
-    if(G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; continue; }
+    if(!forced && G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; return; }
     const taste = G.rand()<0.45 ? TASTES[Math.floor(G.rand()*TASTES.length)] : null;
 
-    if(seatsBusy.length + size > seatCap){ d.noTable++; continue; }   // no table
+    if(!forced && seatsBusy.length + size > seatCap){ d.noTable++; return; }   // no table
 
     // PEOPLE COME OUT JUST TO DRINK, and at one in the morning that is most of them. A bar
     // that cannot seat someone who only wants a drink is not a bar — without this a late
     // crowd still counted as "found nothing they wanted" and the whole point was missed.
     let options = menuFor(dp);
     if(!options.length) options = drinksFor(dp);
-    if(!options.length){ d.lostMenu++; continue; }
+    if(!options.length){ d.lostMenu++; return; }
 
     // what the kitchen would quote
     const avgPrice = options.reduce((a,r)=>a+G.prices[r.id],0)/options.length;
@@ -3551,8 +3532,8 @@ function runMinutes(S, from, to){
     }
     const quoted = Math.round((totalWeight>0 ? weightedWait/totalWeight : 0) * QUOTE_OPTIMISM);
 
-    if(quoted > patience){ d.balkedWait++; G.lostStreak += size; continue; }
-    if(G.rand() < walkAwayChance(totalValue/options.length) * (MENU_AT_DOOR[G.site.id]||0.5)){ d.balkedPrice++; G.lostStreak += size; continue; }
+    if(!forced && quoted > patience){ d.balkedWait++; G.lostStreak += size; return; }
+    if(!forced && G.rand() < walkAwayChance(totalValue/options.length) * (MENU_AT_DOOR[G.site.id]||0.5)){ d.balkedPrice++; G.lostStreak += size; return; }
 
     // choose dishes by appetite
     let sat = 0, longest = 0;
@@ -3746,6 +3727,35 @@ function runMinutes(S, from, to){
     // actually serve with 16 seats over 5 hours." You cannot serve ninety. One entry per seat
     // taken, so the two halves finally agree.
     for(let s = 0; s < size; s++) seatsBusy.push(m + dwellFor(dp) + longest);
+}
+
+/* Run the night from `from` up to `to`, exclusive. The whole day is runMinutes(S, 0, 1440); one
+   tick of the live clock is runMinutes(S, m, m+1). Aliased into locals so the body below reads
+   exactly as it always did -- the three that get REASSIGNED rather than mutated in place are
+   written back at the end, and missing one of those is the only way this refactor can bite. */
+function runMinutes(S, from, to){
+  let seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
+
+  for(let m=from; m<to; m++){
+    const h = Math.floor(m/60);
+    if(!isOpenAt(h)) continue;
+    openMinutes++;
+
+    seatsBusy = S.seatsBusy = seatsBusy.filter(t => t > m);
+
+    // How full the room looked at its busiest tonight — what a passer-by would have seen.
+    if(G.seats > 0){
+      const now = seatsBusy.length / G.seats;
+      if(now > peakOccupancy) peakOccupancy = now;
+    }
+
+    const dp = daypartAt(h);
+    const base = G.site.traffic[h] + (G.site.traffic[(h+1)%24]-G.site.traffic[h])*((m%60)/60);
+    const footfall = base * shareOfTheStreet() * rivalPressure() * trafficMultiplier()
+                          * menuDrawAt(dp) * doorAppeal();
+    if(G.rand() >= footfall/60) continue;
+
+    partyArrives(S, m);
   }
 
   S.seatsBusy = seatsBusy; S.openMinutes = openMinutes; S.peakOccupancy = peakOccupancy;
@@ -7553,16 +7563,21 @@ const TUTORIAL_STEPS = [
     body:"Every dish prices on its own. Drag the slider under any dish, or use the suggested-" +
          "price button where one shows up — it only appears when the price is well off the mark.",
     done: (snap) => Object.keys(G.prices).some(id => Math.abs(G.prices[id] - (snap.prices[id]||0)) > 0.005) },
-  { id:"hire", tab:"team",
-    title:"Hire somebody",
-    body:"The Team tab shows who's applied, what their CV claims, and what they'd cost. Take " +
-         "somebody on — cook or server. What they turn out to be shows up on the floor, not the CV.",
-    done: (snap) => (G.cooks.length + G.servers.length) > snap.staffCount },
   { id:"open", tab:"service",
     title:"Open the doors",
-    body:"That's the shape of it — the card, the price, who's on the floor. Open up and watch a " +
-         "night happen, or jump ahead a day and see what the Advisor makes of it.",
-    done: (snap) => G.day > snap.day }
+    body:"That's the card and the prices. Open up and watch a night happen, or jump ahead a day, " +
+         "before you spend anything on more staff.",
+    done: (snap) => G.day > snap.day },
+  { id:"staff", tab:"team",
+    title:"Do you need another pair of hands?",
+    body:() => {
+      const d = G.today || { covers:0, balkedWait:0, walkouts:0, noTable:0 };
+      return `Last night: ${d.covers} served, ${d.walkouts} walked out waiting, ${d.balkedWait} ` +
+             `parties left when they heard the wait, ${d.noTable} found no table. A wage is paid every ` +
+             `day, so hire only if people are waiting on your staff. Hire somebody, or open again ` +
+             `without hiring.`;
+    },
+    done: (snap) => (G.cooks.length + G.servers.length) > snap.staffCount || G.day > snap.day }
 ];
 function tutorialSnapshot(){
   return { menuSize: G.onMenu.size, prices: Object.assign({}, G.prices),
@@ -7600,7 +7615,7 @@ function renderTutorial(){
   const el = document.createElement("div");
   el.className = "interrupt";
   el.innerHTML = `<span class="eyebrow">First steps — ${t.step+1} of ${TUTORIAL_STEPS.length}</span>
-    <h3>${step.title}</h3><p>${step.body}</p>
+    <h3>${step.title}</h3><p>${typeof step.body === "function" ? step.body() : step.body}</p>
     <div class="acts"></div>`;
   const acts = el.querySelector(".acts");
   const skip = document.createElement("button");
@@ -9916,6 +9931,7 @@ function popEffect(e){
   if(e.cash) G.cash += e.cash;
   if(e.goodwill != null && LIVE) LIVE.S.goodwill = e.goodwill;
   if(e.pull) G.pulledTonight = (G.pulledTonight||[]).concat([e.pull]);
+  if(e.seat && LIVE) partyArrives(LIVE.S, LIVE.S.m, e.seat);      // after goodwill, so it applies to them
   // Standing is normally EARNED over weeks, so a pop nudges it rather than setting it -- a single
   // evening should not be able to undo or manufacture a reputation.
   if(e.standing) G.rep.standing = clamp01(G.rep.standing + e.standing);
@@ -10105,9 +10121,9 @@ const POPS = [
              `looking after them is a floor not looking after anyone else.`,
         acts: [
           act(`Squeeze them in and run the floor hard`,
-              { goodwill:0.94, say:`Took all ${f.size}. The whole room is being served a little worse for it.` }),
-          act(`Take as many as will fit, turn the rest away`,
-              { say:`Seated ${f.free} of them. The rest went elsewhere, politely.` }),
+              { goodwill:0.94, seat:f.size, say:`Took all ${f.size}. The whole room is being served a little worse for it.` }),
+          ...(f.free > 0 ? [act(`Take as many as will fit, turn the rest away`,
+              { seat:f.free, say:`Seated ${f.free} of them. The rest went elsewhere, politely.` })] : []),
           act(`Turn them away and protect the service`,
               { standing:0.005, say:`Turned them away. The night ran properly; the trade went next door.` })
         ]

@@ -57,23 +57,28 @@ var priceId = [...G.onMenu][0];
 G.prices[priceId] = G.prices[priceId] + 1;
 render();
 check("a price change is noticed", G.tutorial.step === 2, "now step " + (G.tutorial ? G.tutorial.step : "?"));
-check("and the tutorial sends you to the team", TAB === "team");
+check("and the tutorial sends you to open up", TAB === "service");
 
 console.log("");
-console.log("STEP 3: HIRE SOMEBODY");
-var before2 = G.cooks.length + G.servers.length;
-var cand = G.applicants[0];
-(cand.role === "cook" ? G.cooks : G.servers).push(cand);
-G.applicants = G.applicants.filter(function(x){ return x !== cand; });
-render();
-check("a new hire is noticed", (G.cooks.length + G.servers.length) > before2);
-check("and the tutorial moves to opening up", G.tutorial.step === 3 && TAB === "service");
-
-console.log("");
-console.log("STEP 4: OPEN THE DOORS");
+console.log("STEP 3: OPEN THE DOORS, BEFORE SPENDING ON STAFF");
 advance(1, false);
 render();
-check("a day actually passing finishes it", G.tutorial.active === false, "day " + G.day);
+check("a day passing moves on to the staffing question", G.tutorial.step === 3 && TAB === "team");
+
+console.log("");
+console.log("STEP 4: HIRE, OR DO NOT");
+advance(1, false);
+render();
+check("opening again without hiring finishes it", G.tutorial.active === false, "day " + G.day);
+
+fresh();
+G.onMenu.add(RECIPES.filter(function(r){ return !G.onMenu.has(r.id); })[0].id); render();
+G.prices[[...G.onMenu][0]] += 1; render();
+advance(1, false); render();
+var cand = G.applicants[0];
+(cand.role === "cook" ? G.cooks : G.servers).push(cand);
+render();
+check("hiring finishes it too", G.tutorial.active === false);
 
 console.log("");
 console.log("LETTING GO OF SOMEBODY DOES NOT UN-COMPLETE A STEP ALREADY PASSED");
