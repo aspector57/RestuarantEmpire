@@ -53,12 +53,13 @@ function reach(arm,side,hand){
  arm.elbow.quaternion.copy(arm.quaternion).invert().multiply(new T.Quaternion().setFromUnitVectors(down,lower.normalize()));
 }
 function gestures(g,a,time,seated,reading,walking){
- const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.offset%3>1.5?1:-1)>.3;
+ const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.seatSide||1)>.3;
  const bite=a.state==='eat'?Math.max(0,Math.sin(t*.94))**3:0;
  const blink=(t%8.7)<.24;
- g.face.morphTargetInfluences[0]=seated&&!reading&&bite<.1?.41+.24*Math.sin(t*.72):.12;
- g.blink.forEach((o,i)=>o.scale.y=blink?.001:[.009,.011,.002][i%3]);
- g.mouth.scale.y=speaking&&bite<.1?.006+.004*Math.sin(6*t):.002;
+ g.face.morphTargetInfluences[0]=seated&&!reading&&bite<.1?.63+.24*Math.sin(t*.72):.12;
+ g.blink.forEach((o,i)=>o.scale.y=blink?.001:[.014,.014,.004][i%3]);
+ g.teeth.visible=speaking&&bite<.1;
+ g.mouth.scale.y=g.teeth.visible?.011+.004*Math.sin(6*t):.002;
  if(seated){
    g.head.rotation.x=reading?.36:!speaking&&a.state==='eat'?.22-.14*bite:.04+.08*Math.sin(t*1.9);
    g.head.rotation.y=.08*Math.sin(.8*t);
@@ -155,7 +156,20 @@ function paint(motionOnly=false){
    for(const x of [-.155,.155])for(let j=0;j<5;j++)
      box(p.food,wood,x+.045*Math.sin(2*j),.552,.044*Math.cos(j),.013,.006,.014,ball);
  }
- p.guests.forEach((g,j)=>{g.userData.party=p;g.visible=p.state!=='gone';pose(g,p,j?1:-1)});
+ p.guests.forEach((g,j)=>{
+   g.userData.party=p;g.seatSide=j?1:-1;g.visible=p.state!=='gone';pose(g,p,j?1:-1);
+   if(!['order','cook','ready'].includes(p.state))return;
+   // Diners follow a server approaching their own table, then turn back to each other.
+   for(const staff of sim.staff){
+     if(staff.job!==p||!staff.avatar)continue;
+     const delta=staff.avatar.position.clone().sub(g.position);
+     const focus=1-T.MathUtils.smoothstep(delta.length(),.85,1.8);
+     const yaw=Math.atan2(delta.x,delta.z)-g.rotation.y;
+     const target=T.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-1.12,1.12);
+     g.head.rotation.y=T.MathUtils.lerp(g.head.rotation.y,target,focus);
+     g.head.rotation.x=T.MathUtils.lerp(g.head.rotation.x,-.19,focus);
+   }
+ });
  }
  if(motionOnly)return;
  $('hint').textContent=sim.log;

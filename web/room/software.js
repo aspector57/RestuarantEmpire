@@ -5,7 +5,7 @@ function softwareRenderer(canvas,T){
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
- let texture,shade;
+ let texture,shade,skin;
  const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
@@ -28,14 +28,22 @@ function softwareRenderer(canvas,T){
          if(old)pixels[i]=0xff000000|((old&255)*f)|(((old>>8)&255)*f)<<8|(((old>>16)&255)*f)<<16;
          continue;
        }
-       depth[i]=z;let l=a.l+u*(b.l-a.l)+k*(c.l-a.l);
+       depth[i]=z;
+       const light=a.l+u*(b.l-a.l)+k*(c.l-a.l);
+       let l=light*.28+.72*(light<.54?.56:light<.8?.81:light<1.06?1.07:1.29);
        if(texture){
          const q=256/(a.w+u*(b.w-a.w)+k*(c.w-a.w));
          const tx=(q*(a.u+u*(b.u-a.u)+k*(c.u-a.u)))&255;
          const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&255;
          l*=texture[(ty*256+tx)*4]/255;
        }
-       pixels[i]=0xff000000|Math.min(255,(color>>16)*l)|Math.min(255,((color>>8)&255)*l*.96)<<8|Math.min(255,(color&255)*l*.89)<<16}
+       if(skin)l=.55*l+.45*(.38+.68*light);
+       const shadow=Math.max(0,Math.min(1,(.83-light)*2.8));
+       const r=(color>>16)*l*1.09+8*shadow;
+       const g=((color>>8)&255)*l*(.99-.14*shadow);
+       const blue=(color&255)*l*.93+18*shadow;
+       pixels[i]=0xff000000|Math.min(255,r)|Math.min(255,g)<<8|Math.min(255,blue)<<16;
+     }
    }
  }
  return {setPixelRatio(){},setSize(x,y){
@@ -56,6 +64,7 @@ function softwareRenderer(canvas,T){
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
      const mat=m.elements,uv=o.geometry.attributes.uv,tint=o.geometry.attributes.color;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
      // Garments use two influences with translation-only rest poses.
+     skin=!!tint;
      const {skinIndex,skinWeight}=o.geometry.attributes;
      const bones=o.skeleton?.bones;
      const smile=o.morphTargetInfluences?.[0];
@@ -101,6 +110,21 @@ function softwareRenderer(canvas,T){
          last=p;
        }
        for(let j=2;j<poly.length;j++)triangle(poly[0],poly[j-1],poly[j],color);
+     }
+   }
+   // Recover view distance from normalized device depth for the ink edge.
+   const {near,far,isPerspectiveCamera}=cam;
+   for(let i=0;i<depth.length;i++){
+     if(depth[i]===Infinity)continue;
+     const t=(1+depth[i])*.5;
+     depth[i]=isPerspectiveCamera?near*far/(far-t*(far-near)):near+t*(far-near);
+   }
+   for(let y=1;y<h-1;y++)for(let i=y*w+1;i<(y+1)*w-1;i++){
+     const d=depth[i],jump=Math.max(depth[i-1],depth[i+1],depth[i-w],depth[i+w])-d;
+     const threshold=isPerspectiveCamera?Math.max(.024,d*.02):.32;
+     if(jump>threshold){
+       const c=pixels[i],ink=(isPerspectiveCamera?.78:.35)*Math.min(1,jump/threshold-1);
+       pixels[i]=0xff000000|((c&255)*(1-ink)+43*ink)|(((c>>8)&255)*(1-ink)+20*ink)<<8|(((c>>16)&255)*(1-ink)+31*ink)<<16;
      }
    }
    ctx.putImageData(img,0,0);

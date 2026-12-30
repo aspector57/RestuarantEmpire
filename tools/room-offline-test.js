@@ -203,3 +203,25 @@ vm.runInContext(`{
  assert.equal(roster.size,24);
 }`,env);
 console.log('24 character combinations and MakeHuman expression data passed');
+vm.runInContext(`{
+ const shader={fragmentShader:T.ShaderLib.standard.fragmentShader};
+ complexion(0xe99f69).onBeforeCompile(shader);
+ assert(shader.fragmentShader.includes('vec3 pigment'));
+ assert(shader.fragmentShader.includes('#include <opaque_fragment>'));
+ for(const geometry of Object.values(hairstyles).flat().concat(whiskers)){
+   const points=geometry.attributes.position;
+   assert(points.array.every(Number.isFinite));
+   assert(geometry.index.array.every(i=>i<points.count));
+ }
+ const actor=person(green,false,5);
+ gestures(actor,{state:'cook',id:0},2,true,false,false);
+ assert(actor.teeth.visible);
+ actor.seatSide=-1;
+ gestures(actor,{state:'cook',id:0},2,true,false,false);
+ assert(!actor.teeth.visible);
+ actor.seatSide=1;
+ gestures(actor,{state:'read',id:0},2,true,true,false);
+ assert(!actor.teeth.visible);
+ people.remove(actor);
+}`,env);
+console.log('Painted material hook, swept hair and speech poses passed');
