@@ -2,7 +2,7 @@
 // meshes, camera and picking as the WebGL path, including the animated people.
 function softwareRenderer(canvas,T){
  const ctx=canvas.getContext('2d');
- if(!ctx)throw Error('Canvas unavailable. Open OneStreet.html in Chrome or Safari.');
+ if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
  function triangle(a,b,c,color){

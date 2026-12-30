@@ -6,11 +6,11 @@
 <header><div><small>The Pass</small><strong>One Street</strong></div><div><small>Dinner</small><b id="clock">5:00 PM</b></div><div><small>Paid covers</small><b id="covers">0</b></div><div><small>Lost</small><b id="lost">0</b></div><div><small>Sales</small><b id="sales">$0</b></div></header>
 <main><section><canvas></canvas><div id="hint">Select a piece, then tap an empty tile to move it.</div><footer><button onclick="turn(-1)">↶ Rotate</button><button onclick="zoom(.88)">−</button><button onclick="zoom(1.12)">+</button><button onclick="turn(1)">Rotate ↷</button></footer></section>
 <aside><small id="phase">Before service</small><h2 id="title">Set the room</h2><div id="panel"></div><button id="start">Open for dinner →</button></aside></main>
-<noscript>Open OneStreet.html in a browser with JavaScript enabled.</noscript>
+<noscript>Open Dinner3D.html in a browser with JavaScript enabled.</noscript>
 <script>
 window.addEventListener('error',function(e){
  const hint=document.getElementById('hint');
- hint.textContent='Game could not start. '+(e.message||'Open the complete OneStreet.html file in a browser.');
+ hint.textContent='Game could not start. '+(e.message||'Open the complete Dinner3D.html file in a browser.');
 },true);
 </script>
 <script src="three.min.js"></script><script src="menu.js"></script><script src="service.js"></script><script src="software.js"></script><script src="view.js"></script><script src="game.js"></script>

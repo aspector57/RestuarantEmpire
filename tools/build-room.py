@@ -10,4 +10,4 @@ def inline(match):
     return '<script>\n'+code.replace('</script','<\\/script')+'\n</script>'
 html=re.sub(r'<script src="([\w.]+)"></script>',inline,(room/'index.html').read_text())
 assert 'script src=' not in html
-(root/'OneStreet.html').write_text(html)
+(root/'Dinner3D.html').write_text(html)

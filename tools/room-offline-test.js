@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync(__dirname+'/../web/OneStreet.html','utf8');
+const html=fs.readFileSync(__dirname+'/../web/Dinner3D.html','utf8');
 assert(!html.includes('script src='));
 const elements={},ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(img){this.image=img}};
 const canvas={clientWidth:690,clientHeight:520,getContext:t=>t==='2d'?ctx:null};
