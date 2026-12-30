@@ -25,28 +25,13 @@
 function pad(s,n){ s=String(s); while(s.length<n) s+=" "; return s; }
 function rpad(s,n){ s=String(s); while(s.length<n) s=" "+s; return s; }
 
-/* The concepts already live in StrategyDiversity as fixtures. Making them first-class is the
- * "select a concept or build your own" half of Aaron's idea; this is the data behind it. */
-var CONCEPTS = [
-  { id:"neighbourhood", name:"Neighborhood standard",
-    menu:["margherita","house-focaccia","caprese-salad","sea-bass"], price:1.10, hours:[[18,23]] },
-  { id:"pizzeria", name:"Pizza and sharing plates",
-    menu:["margherita","house-focaccia"], price:0.95, hours:[[18,23]] },
-  { id:"fine", name:"Fine dining",
-    menu:["sea-bass","truffle-risotto","caprese-salad"], price:1.90, hours:[[18,23]] },
-  { id:"counter", name:"Coffee and counter",
-    menu:["flat-white","house-focaccia","eggs-benedict"], price:1.00, hours:[[7,11],[12,15]] },
-  { id:"bar", name:"Wine bar and small plates",
-    menu:["house-wine","cellar-wine","negroni","caprese-salad","house-focaccia"], price:1.20, hours:[[18,23],[23,26]] }
-];
-
 /* Sets up a HYPOTHETICAL restaurant on a site the player does not own, purely to read the
  * market off it. Nothing is bought and no money moves — this is a survey, not a build. */
 function survey(site, concept){
   G = newGame(site, 20240802);
-  G.onMenu = new Set(concept.menu);
-  G.windows = concept.hours.map(function(h,i){ return {name:"S"+i, from:h[0], to:h[1]}; });
-  RECIPES.forEach(function(r){ if(G.onMenu.has(r.id)) G.prices[r.id] = Math.round(r.base*concept.price*100)/100; });
+  G.onMenu = new Set(concept.card);
+  G.windows = concept.windows.map(function(w){ return {name:w.name, from:w.from, to:w.to}; });
+  RECIPES.forEach(function(r){ if(G.onMenu.has(r.id)) G.prices[r.id] = Math.round(r.base*concept.pricePosition*100)/100; });
 
   // A site you are scouting has never heard of you, so read the market at a neutral name
   // rather than flattering it with a reputation you have not earned there yet.
@@ -73,7 +58,7 @@ function survey(site, concept){
   var considered = 0, n = 0;
   dps.forEach(function(dp){
     likelyAt(dp, site.id).forEach(function(a){
-      considered += wouldConsider(ARCHETYPES[a].sens, concept.price); n++;
+      considered += wouldConsider(ARCHETYPES[a].sens, concept.pricePosition); n++;
     });
   });
 

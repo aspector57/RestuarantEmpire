@@ -1445,8 +1445,8 @@ function licenceCard(){
   lrow.style.gridTemplateColumns = "1fr auto";
   lrow.innerHTML = `<span style="font-size:13px;line-height:1.5">${
     G.licence
-      ? `<b>Licensed.</b> <span style="color:var(--muted)">$${LICENCE_RENEWAL} a month whether you sell a drop.</span>`
-      : `<b>No licence — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month.</span>`
+      ? `<b>Licensed.</b> <span style="color:var(--muted)">$${LICENCE_RENEWAL} a month whether you sell a drop${bartenderWage() ? `, and a bartender at $${bartenderWage().toFixed(2)} an hour` : ""}.</span>`
+      : `<b>No licence — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month. Pouring also takes a bartender, paid every open hour.</span>`
   }</span>`;
 
   if(!G.licence){

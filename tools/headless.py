@@ -45,7 +45,7 @@ var document = { querySelector:__noop, querySelectorAll:function(){ return []; }
 var window = { addEventListener:__noop,
   matchMedia:function(){ return { matches:false, addEventListener:__noop }; },
   localStorage:{ getItem:function(){ return null; }, setItem:__noop } };
-var localStorage = window.localStorage;
+globalThis.localStorage = window.localStorage;
 var requestAnimationFrame = __noop;
 var console = { log: function(){
   var a = []; for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i]));

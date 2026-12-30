@@ -1758,9 +1758,16 @@ function avgSkill(list){ return clamp01(avgSkillRaw(list) * moraleFactor(list));
  * opening viable without inventing generous numbers, and it turns hiring your first real cook
  * into a genuine milestone -- the moment you stop being the kitchen and start running one.
  */
+// A BAR NEEDS SOMEBODY BEHIND IT. Paid for every open hour once there is alcohol to pour, so a
+// quiet restaurant has to weigh the drinks against the person pouring them.
+function bartenderWage(){
+  const pouring = G.licence && (G.stations.bar || []).length &&
+                  RECIPES.some(r => r.licence && G.onMenu.has(r.id));
+  return pouring ? HIRE.serverFloor + 0.5*HIRE.serverPremium : 0;
+}
 function wageBill(){
   const paid = [...G.cooks.slice(G.chefIsYou ? 1 : 0), ...G.servers];
-  return paid.reduce((a,b)=>a+b.wage,0);
+  return paid.reduce((a,b)=>a+b.wage,0) + bartenderWage();
 }
 function plateCapacity(){
   return Math.floor(G.cooks.reduce((a,c)=>a + PLATES_PER_COOK*(0.7+c.skill*0.6), 0));
@@ -5534,7 +5541,7 @@ function advise(){
   const lateHours = G.windows.some(w => daypartAt(w.from) === "latenight" || w.to < w.from || w.to === 0);
   if(!G.licence && lateHours && G.cash > LICENCE_FEE * 1.8)
     out.push({ rank:7, id:"licence", head:"We are open late with nothing late people actually want.",
-      body:`Nobody orders a main at one in the morning — they order a drink. A licence is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, and drinks carry a better margin than the kitchen.` });
+      body:`Nobody orders a main at one in the morning — they order a drink. A licence is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, plus somebody behind the bar for every open hour. Drinks carry a better margin than the kitchen, if enough people are in to buy them.` });
 
   // THE RUNWAY BRAKE, and it distinguishes ONGOING cost from CAPITAL. A restaurant with three
   // weeks of money should not be told to buy an oven. But suppressing ALL spending is a death
