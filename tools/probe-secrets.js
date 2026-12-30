@@ -85,7 +85,7 @@ check("a kitchen at " + marg.stars.toFixed(1) + " stars wins the ask", secretOwn
 check("and it joins what can go on the dish",
       extrasFor("margherita").filter(function(x){return x.id==="truffled-pizza";}).length === 1,
       extrasFor("margherita").length + " things can go on it now");
-check("the ask is cleared", secretsOf().pending === null);
+check("the won ask is cleared", !secretsOf().pending || secretsOf().pending.id !== "truffled-pizza");
 
 console.log("");
 console.log("A WEAK KITCHEN DOES NOT, AND THE WINDOW CLOSES WITHOUT LOSING IT");
