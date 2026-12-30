@@ -21,12 +21,12 @@ Eight fresh seeds, 240 days, following the Advisor's top suggestion:
 ## Real decisions (best setting is in the middle)
 
 Servers, seats, menu size, supplier (each at its own best price), price. One year at different
-prices: 1.0x $6k, 1.4x $13k, 1.8x bankrupt.
+prices: 1.0x $6k, 1.4x $13k, 1.8x bankrupt (before the change below).
 
 ## Weak spots, most important first
 
-1. **The default opening is under-priced.** The dishes' listed prices earn about half of 1.4x,
-   and nothing early on makes that obvious.
+1. **The business district barely works.** Most concepts there lose about $300 a day in year one
+   at every price; coffee is the exception.
 2. **Ovens are a purchase, not a choice.** More and better always pays until the queue is gone.
 3. **Overstaffing is the main way to lose money.** Extra cooks are pure cost; 6 cooks loses $29k.
 4. **A mature restaurant is hard to hurt.** Doubling prices raises its profit. It goes bust from
@@ -41,11 +41,18 @@ Licensed, with a bar and alcohol listed, now costs a mid-level server's wage eve
 $92–128 in grown city and suburban restaurants, and about nothing or a loss in the business
 district and on a small suburban opening.
 
+## Done since: concepts open at higher prices
+
+The best price was 1.2-1.6x list for most concepts and streets (`tools/probe-price.js`), so each
+concept now opens 0.2x higher (coffee 0.1x), and dishes added later match. List prices themselves
+are unchanged: guests judge a price against them, so raising them would only move the target.
+Advised games on the neighborhood card, 12 seeds: suburban $49k to $62k, city $4k to $9k,
+nightlife $164k to $205k. Cheap ingredients above about 1.2x now stall a restaurant; the Advisor
+says so.
+
 ## Proposed order
 
-1. Make list prices closer to what the street pays, so pricing is a choice from day one.
-2. Running costs per oven that make a second one a judgment.
+1. Running costs per oven that make a second one a judgment.
+2. A look at why the business district fails.
 3. Something to decide monthly in the middle game (the proposed persistent rival,
    `docs/narrative.md`).
-
-1 and 2 change balance across every concept, so they are proposals rather than done.

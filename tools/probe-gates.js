@@ -60,8 +60,9 @@ function wellRun(supplierId, campaignOn){
 }
 
 /* Advances a day at a time and records when each threshold is first crossed. */
-function firstCrossings(supplierId, campaignOn, cap){
+function firstCrossings(supplierId, campaignOn, cap, priceAt){
   wellRun(supplierId, campaignOn);
+  if(priceAt) RECIPES.forEach(function(r){ G.prices[r.id] = +(r.base * priceAt).toFixed(2); });
   var out = { known60:null, stand70:null, known50:null, stand55:null, days:0 };
   for(var d=0; d<cap; d++){
     advance(1, false);
@@ -97,7 +98,12 @@ console.log("  " + pad("", 32) + rpad("50% known", 11) +
 var CAP = 900;
 var mid    = firstCrossings("valley-produce", false, CAP);
 var midAd  = firstCrossings("valley-produce", true,  CAP);
-var budget = firstCrossings("budget-wholesale", false, CAP);
+// A CHEAP OPERATOR CHARGES LIKE ONE. The neighborhood card opens dearer than cheap stock can carry.
+var CHEAP = conceptById("cheap-and-cheerful").pricePosition;
+var budget = firstCrossings("budget-wholesale", false, CAP, CHEAP);
+var budgetKnown = budget.known60, budgetStanding = budget.standing;
+firstCrossings("budget-wholesale", false, 90, conceptById("neighborhood-standard").pricePosition);
+var toldToLower = advise().some(function(a){ return a.id === "aheadofname" && a.priceAll; });
 
 show("mid-tier stock", mid);
 show("mid-tier + the food press", midAd);
@@ -134,6 +140,8 @@ check("budget stock still gets you known", budget.known60 !== null,
                      : "NEVER — a cheap concept could not expand");
 check("but budget stock does NOT get the premium account", budget.stand70 === null,
       "standing ended at " + Math.round(budget.standing*100));
+
+check("and cheap stock priced dear is told to come down", toldToLower);
 
 console.log("");
 console.log(verdict === 0 ? "BOTH GATES ARE REACHABLE AND EARNED"

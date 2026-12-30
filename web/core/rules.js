@@ -4942,8 +4942,10 @@ function advise(){
     // price, and the smaller the restaurant the more each lost party matters -- the opposite of what
     // a flat threshold assumes.
     const balkShare = (covers14 + balks) > 0 ? balks / (covers14 + balks) : 0;
-    if(pos > 1.18 && G.rep.standing < 0.60 && recent14.length >= 7 && balkShare >= 0.07){
-      const sug = suggestedPosition();
+    // Only when the price suggestion agrees the card is too dear: one question, one answer.
+    const sug = pos > 1.18 && G.rep.standing < 0.60 && recent14.length >= 7 && balkShare >= 0.07
+      ? suggestedPosition() : null;
+    if(sug && sug.position < pos - 0.08){
       out.push({ rank:3, id:"aheadofname",
         head: `The card is priced ahead of the name.`,
         body: `The whole card sits at ${pos.toFixed(2)}× what its dishes are designed to sell for, and ` +
@@ -4953,7 +4955,7 @@ function advise(){
               `yours will too, later. Charging them now is paying for the reputation before you have it.`,
         why: `Earn the standing first, then put the card up — the same prices stop costing covers as the ` +
              `name grows into them.`,
-        priceAll: sug && sug.position < pos ? +sug.position.toFixed(2) : null });
+        priceAll: +sug.position.toFixed(2) });
     }
   }
 
@@ -7031,49 +7033,49 @@ const CONCEPTS = [
   { id:"cheap-and-cheerful", name:"Cheap and cheerful",
     blurb:"A short card, priced under the odds. Nothing on it is hard to cook and nothing on it is exciting.",
     card:["margherita", "house-focaccia", "caprese-salad"],
-    pricePosition:0.9,
+    pricePosition:1.1,
     windows:[{name:"Dinner", from:18, to:23}],
     seats:20, comfort:0.4, seatSpend:200,
     kit:["oven-secondhand", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"neighborhood-standard", name:"Neighborhood standard",
     blurb:"A short card of things people already like, priced a shade above the obvious. Hard to love, hard to get wrong.",
     card:["margherita", "house-focaccia", "caprese-salad", "sea-bass"],
-    pricePosition:1.1,
+    pricePosition:1.3,
     windows:[{name:"Dinner", from:18, to:23}],
     seats:16, comfort:0.55, seatSpend:240,
     kit:["oven-secondhand", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"pizzeria", name:"Pizza and sharing plates",
     blurb:"Two things, done fast and cheap. Families and locals; nobody comes for the wine list.",
     card:["margherita", "house-focaccia"],
-    pricePosition:0.95,
+    pricePosition:1.15,
     windows:[{name:"Dinner", from:18, to:23}],
     seats:24, comfort:0.45, seatSpend:220,
     kit:["oven-secondhand", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"fine-dining", name:"Fine dining",
     blurb:"Expensive ingredients, long prep, and a price to match. Loved by more people than can afford it.",
     card:["sea-bass", "truffle-risotto", "caprese-salad"],
-    pricePosition:1.2,
+    pricePosition:1.4,
     windows:[{name:"Dinner", from:18, to:23}],
     seats:10, comfort:0.85, seatSpend:520,
     kit:["grill-flat", "saute-basic", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"coffee-counter", name:"Coffee and counter",
     blurb:"Breakfast and lunch, out fast. Lives or dies on whether anyone walks past before two.",
     card:["flat-white", "house-focaccia", "eggs-benedict"],
-    pricePosition:1.0,
+    pricePosition:1.1,
     windows:[{name:"Breakfast", from:7, to:11}, {name:"Lunch", from:12, to:15}],
     seats:14, comfort:0.5, seatSpend:210,
     kit:["coffee-filter", "grill-flat", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"wine-bar", name:"Wine bar and small plates",
     blurb:"A bar that feeds you rather than a restaurant that pours. Needs a liquor license before it is anything at all.",
     card:["house-wine", "cellar-wine", "negroni", "caprese-salad", "house-focaccia"],
-    pricePosition:1.2,
+    pricePosition:1.4,
     windows:[{name:"Dinner", from:18, to:23}, {name:"Late", from:23, to:2}],
     seats:14, comfort:0.7, seatSpend:380,
     kit:["bar-speedrail", "gm-basic", "cold-underbar", "dry-shelving"] },
   { id:"broad-card", name:"The whole card",
     blurb:"Everything on the menu. Something for everyone, and a kitchen that pays for it in ticket time and mistakes.",
     card:["margherita", "house-focaccia", "caprese-salad", "sea-bass", "truffle-risotto", "eggs-benedict"],
-    pricePosition:1.1,
+    pricePosition:1.3,
     windows:[{name:"Dinner", from:18, to:23}],
     seats:16, comfort:0.55, seatSpend:260,
     kit:["oven-secondhand", "grill-flat", "saute-basic", "gm-basic", "cold-underbar", "dry-shelving"] }
@@ -7121,10 +7123,8 @@ function fitOutOpening(concept){
     // running it properly is still something you do.
     G.onMenu = new Set(concept.card);
     G.windows = concept.windows.map(w => ({name:w.name, from:w.from, to:w.to}));
-    for(const id of concept.card){
-      const r = RECIPES.filter(x => x.id === id)[0];
-      if(r) G.prices[id] = +(designedPrice(r) * concept.pricePosition).toFixed(2);
-    }
+    // Every dish, not only the card: one added later starts where the rest of the card sits.
+    for(const r of RECIPES) G.prices[r.id] = +(designedPrice(r) * concept.pricePosition).toFixed(2);
   }
 
   // The first cook is YOU, at your own ability — the whole opening is cooked by the player.
