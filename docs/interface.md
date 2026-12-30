@@ -141,3 +141,5 @@ Save between nights, not during one.
 - Ids: opening-friends, off-menu, blogger, birthday-table, wrong-plate, recipe-idea, supplier-deal,
   short-delivery, cold-oven, booking, proposal, late-table, festival, raise; follow-ups friends-return,
   asked-again, post, bad-review, trial-result, booked, festival-day, raise-due.
+- From loyal guests (data has `pid`): regular-catering, catering-day, regular-party, regular-friend.
+- `guestBook()` entries also carry `persona, sort, job, diet, generosity, server, moments[{day, what}]`.

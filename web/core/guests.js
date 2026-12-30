@@ -18,6 +18,36 @@ const GUESTS = {
   critic: { first:[45, 90], every:[90, 150], known:0.25, swing:0.25, most:0.05, delay:3, word:400 }
 };
 
+/* WHAT SORT OF PERSON, on top of the kind of party: it sets what they will spend, how hard they are to
+   please, how freely they tip, how often they come, and what they might bring you later. */
+const PERSONAS = {
+  enthusiast:{ label:"food enthusiast", kinds:["RomanticCouple","Influencer","Local"], budget:1.25, picky:1.10, generosity:0.6, every:1.0, brings:"friend",
+               jobs:["wine importer","pastry teacher","food photographer","retired chef"] },
+  family:    { label:"family",          kinds:["Family"],                              budget:1.0,  picky:1.0,  generosity:0.4, every:1.0, brings:"party",
+               jobs:["nurse","electrician","schoolteacher","bus driver"] },
+  executive: { label:"business executive", kinds:["BusinessLuncher"],                  budget:1.35, picky:1.05, generosity:0.7, every:0.8, brings:"catering",
+               jobs:["sales director","solicitor","bank manager","architect"] },
+  bargain:   { label:"bargain hunter",  kinds:["Local","Family"],                      budget:0.95, picky:1.0,  generosity:0.1, every:0.9, brings:"friend",
+               jobs:["student","market trader","pensioner","delivery rider"] },
+  tourist:   { label:"tourist",         kinds:["RomanticCouple","Family","Local"],     budget:1.2,  picky:0.9,  generosity:0.5, every:4.0, brings:null,
+               jobs:["visiting from Lisbon","visiting from Ohio","visiting from Osaka","here for a conference"] },
+  influencer:{ label:"influencer",      kinds:["Influencer"],                          budget:1.1,  picky:1.1,  generosity:0.2, every:1.3, brings:"friend",
+               jobs:["video creator","lifestyle blogger","radio presenter"] },
+  wealthy:   { label:"wealthy regular", kinds:["RomanticCouple","BusinessLuncher","Local"], budget:1.7, picky:1.15, generosity:0.9, every:0.8, brings:"catering",
+               jobs:["property developer","surgeon","gallery owner","retired shipowner"] },
+  neighbor:  { label:"neighbor",        kinds:["Local","BusinessLuncher","RomanticCouple"], budget:1.0, picky:1.0, generosity:0.4, every:0.8, brings:"party",
+               jobs:["florist","barber","librarian","pharmacist"] }
+};
+const personaOf = p => PERSONAS[p.persona] || PERSONAS[p.kind === "Family" ? "family" : p.kind === "Influencer" ? "influencer" : "neighbor"];
+const DIETS = { vegetarian:{ label:"vegetarian", avoids:r => !r.tags.includes("vegetarian") && r.cat !== "drink" },
+                noseafood:{ label:"no seafood", avoids:r => r.tags.includes("seafood") } };
+const canEat = (p, r) => !p.diet || !DIETS[p.diet].avoids(r);
+/* Something worth remembering about them, newest first. */
+function guestMoment(p, what){
+  (p.moments || (p.moments = [])).unshift({ day:G.day, what });
+  if(p.moments.length > 8) p.moments.pop();
+}
+
 /* ---------- people ---------- */
 const moodOf = s => s >= 0.74 ? "delighted" : s >= 0.60 ? "content" : s >= 0.46 ? "disappointed" : "upset";
 const isRegular = p => p.visits >= GUESTS.regularVisits && p.loyalty >= GUESTS.regularLoyalty;
@@ -42,15 +72,29 @@ function newGuest(seen, luck){
   let name = roll(FIRST) + " " + roll(LAST);
   for(let i = 0; taken.has(name) && i < 20; i++) name = roll(FIRST) + " " + roll(LAST);
   if(taken.has(name)) return null;
+  if(G.guests.length >= GUESTS.most){
+    // Room for a newcomer only by forgetting somebody who came once and made no impression.
+    const faded = G.guests.filter(p => p.visits <= 1).sort((a, b) => a.loyalty - b.loyalty)[0];
+    if(!faded) return null;
+    G.guests.splice(G.guests.indexOf(faded), 1);
+  }
   const fav = seen.dish ? dishOf(seen.dish) : null;
-  const every = between(luck, GUESTS.every);
+  // Family parties are families; anybody else is one of the sorts that kind of table holds.
+  const sorts = Object.keys(PERSONAS).filter(k => PERSONAS[k].kinds.includes(seen.kind));
+  const persona = sorts.length ? roll(sorts) : "neighbor", sort = PERSONAS[persona];
+  const every = Math.round(between(luck, GUESTS.every) * sort.every);
+  // A vegetarian's favorite is never a steak: the diet has to fit what they just enjoyed.
+  const diet = luck() < 0.18 ? roll(Object.keys(DIETS).filter(k => !fav || !DIETS[k].avoids(fav))) || null : null;
+  const server = G.servers.length ? roll(G.servers).id : null;
   const p = {
+    persona, job:roll(sort.jobs), diet, server,
+    moments:[{ day:G.day, what: seen.occasion ? `first came for a ${seen.occasion.replace("_", " ")}` : "first came in" }],
     id: "g" + (G.guestSeq = (G.guestSeq || 0) + 1), name, kind: seen.kind, size: seen.size,
     taste: seen.taste || roll(TASTES), patience: seen.patience,
-    picky: +(0.85 + luck() * 0.3).toFixed(2),
+    picky: +((0.85 + luck() * 0.3) * sort.picky).toFixed(2),
     favorite: fav ? fav.id : null, tally: fav ? { [fav.id]:1 } : {},
     price: fav ? G.prices[fav.id] : null, food: fav ? dishFood(fav) : null,
-    budget: +((fav ? G.prices[fav.id] : ARCHETYPES[seen.kind].ph) * (1.1 + luck() * 0.3)).toFixed(2),
+    budget: +((fav ? G.prices[fav.id] : ARCHETYPES[seen.kind].ph) * (1.1 + luck() * 0.3) * sort.budget).toFixed(2),
     loyalty: seen.mood === "delighted" ? 0.45 : 0.35, visits: 1, since: G.day, every, next: G.day + every,
     birthday: seen.occasion === "birthday" ? yearDay(G.day) : Math.floor(luck() * 365),
     anniversary: seen.occasion === "anniversary" ? yearDay(G.day)
@@ -121,6 +165,8 @@ const CELEBRATIONS = new Set(["birthday", "anniversary"]);
 
 /* What a known guest will order first, and anything about it they will remember. */
 function guestOrder(p, options){
+  if(p.diet && !options.some(r => r.cat !== "drink" && canEat(p, r)))
+    return { dish:null, gripe:`"There is nothing here I can eat."` };
   if(!p.favorite) return { dish:null, gripe:null };
   const r = dishOf(p.favorite);
   if(!options.includes(r)) return { dish:null, gripe: guestComplaint(p) };
@@ -163,6 +209,15 @@ function rememberVisit(seen, luck){
   let shift = GUESTS.shift[mood === "turned_away" ? "turned_away" : mood];
   if(seen.gripe) shift -= 0.08;
   if(CELEBRATIONS.has(seen.occasion)) shift *= 1.5;      // an evening that mattered counts for more
+  // The server they ask for: missed when gone, and pleased to be remembered when they are not.
+  const theirs = p.server && G.servers.find(x => x.id === p.server);
+  if(p.server && !theirs){
+    if(isRegular(p)){ shift -= 0.06; guestMoment(p, "missed the server who used to look after them"); }
+    p.server = G.servers.length ? G.servers[p.visits % G.servers.length].id : null;
+  } else if(theirs && mood === "delighted"){
+    theirs.morale = clamp01((theirs.morale == null ? 0.8 : theirs.morale) + 0.01 + 0.03 * personaOf(p).generosity);
+  }
+  if(CELEBRATIONS.has(seen.occasion) && mood !== "turned_away") guestMoment(p, `had their ${seen.occasion} here and was ${mood}`);
   p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
@@ -190,6 +245,8 @@ function rememberVisit(seen, luck){
     return;
   }
   if(seen.gripe && was) say("warn", `${siteLabel()}${p.name}, a regular: ${seen.gripe}`);
+  if(!was && isRegular(p)) guestMoment(p, "became a regular");
+  if(seen.gripe && was) guestMoment(p, `complained: ${seen.gripe}`);
   if(!was && isRegular(p))
     say("good", `${siteLabel()}${p.name} has become a regular${p.favorite ? `. They come for the ${dishOf(p.favorite).name}` : ""}.`);
   if(was && (mood === "delighted" || mood === "content") && !seen.gripe){
@@ -251,6 +308,9 @@ function guestAtRisk(){
 /* Everything known about the guests here, ready to show. */
 function guestBook(){
   return (G.guests || []).map(p => ({
+    persona:p.persona || null, sort:personaOf(p).label, job:p.job || null, generosity:personaOf(p).generosity,
+    diet:p.diet ? DIETS[p.diet].label : null, server:(G.servers.find(x => x.id === p.server) || {}).name || null,
+    moments:p.moments || [],
     id:p.id, name:p.name, kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
     favorite:p.favorite, budget:p.budget, patience:p.patience, taste:p.taste,
     mood:p.history[0] ? p.history[0].mood : null, why:p.history[0] ? p.history[0].why : null,

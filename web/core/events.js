@@ -398,6 +398,79 @@ const HOUSE_EVENTS = [
   }
 ];
 
+/* What a loyal guest might bring. Named, so the answer is remembered by somebody. */
+const loyalOnes = brings => G.guests.filter(p => isRegular(p) && p.loyalty >= 0.7 && personaOf(p).brings === brings);
+const theOne = f => G.guests.find(p => p.id === f.pid);
+function warm(f, by, what){ const p = theOne(f); if(p){ p.loyalty = +clamp01(p.loyalty + by).toFixed(3); guestMoment(p, what); } }
+HOUSE_EVENTS.push(
+  {
+    id:"regular-catering", minDay:20, cooldown:30, safe:2, waits:true,
+    when(S){ const p = pickFrom(S, loyalOnes("catering"));
+             return p ? { pid:p.id, who:p.name, job:p.job, fee:Math.round(300 + p.budget * 12) } : null; },
+    tell: f => ({ title:`${f.who} asks if you would cater for them.`,
+      body:`A dinner for twelve at home, five days from now. They are a ${f.job} and they trust you with it.`,
+      why:"Good money, and a night when your best hands are somewhere else." }),
+    choices: (S, f) => [
+      { label:"Take the job", hint:`${formatMoney(f.fee)}. Your crew work the extra day.`,
+        run(){ later("catering-day", 5, f); warm(f, 0.1, "you agreed to cater their dinner"); return `Agreed to cater for ${f.who}.`; } },
+      { label:"Offer the room instead", hint:"Less money, nothing risked.",
+        run(){ if(S.eventLuck() < 0.5){ const t = seatExtra(S, 8, 0); warm(f, 0.04, "had their dinner in your room");
+                 return `${f.who} took the room: ${formatMoney(t.bill)}.`; }
+               warm(f, -0.05, "you would not come to them"); return `${f.who} went elsewhere for it.`; } },
+      { label:"Say you cannot", hint:"They will understand, mostly.",
+        run(){ warm(f, -0.04, "you turned down their dinner"); return `Told ${f.who} you cannot.`; } }
+    ]
+  },
+  {
+    id:"catering-day", follow:true, safe:0,
+    when: () => ({}),
+    tell: f => ({ title:`${f.who}'s dinner is today.`, body:"The boxes are packed.", why:"" }),
+    choices: (S, f) => [
+      { label:"Send it out", run(){
+          const good = S.eventLuck() < 0.4 + kitchenSkill() * 0.6;
+          earn(good ? f.fee : Math.round(f.fee / 2)); cheer(hired(), -0.04);
+          if(good){ talk(400); nudge(0.004); warm(f, 0.1, "you catered their dinner and it went beautifully");
+                    return `${f.who}'s dinner went beautifully: ${formatMoney(f.fee)}.`; }
+          warm(f, -0.12, "the dinner you catered went wrong");
+          return `${f.who}'s dinner went badly. They paid half.`;
+        } }
+    ]
+  },
+  {
+    id:"regular-party", minDay:14, cooldown:24, safe:1,
+    when(S){ const p = pickFrom(S, loyalOnes("party")); return p ? { pid:p.id, who:p.name, job:p.job } : null; },
+    tell: f => ({ title:`${f.who} has brought the whole family.`,
+      body:"Nine of them, no warning, and obviously proud to be showing you off.",
+      why:"They will remember how this went in front of their people." }),
+    choices: (S, f) => [
+      { label:"Make room and a fuss", hint:"$30 of extras; the room waits a little.",
+        run(){ const t = seatExtra(S, 9, 0); spend(30); sour(S, 0.97); talk(250); warm(f, 0.12, "you made a fuss of their family");
+               return `${f.who}'s family filled the room: ${formatMoney(t.bill)}.`; } },
+      { label:"Seat who you can", hint:"Less trouble, less warmth.",
+        run(){ const t = seatExtra(S, 5, 0); warm(f, 0, "you fitted in part of their family"); return `Seated five of them: ${formatMoney(t.bill)}.`; } },
+      { label:"Say you are full", hint:"Honest, and awkward.",
+        run(){ warm(f, -0.15, "you turned their family away"); return `${f.who} took the family somewhere else.`; } }
+    ]
+  },
+  {
+    id:"regular-friend", minDay:10, cooldown:20, safe:1,
+    when(S){ const p = pickFrom(S, loyalOnes("friend"));
+             return p ? { pid:p.id, who:p.name, job:p.job } : null; },
+    tell: f => ({ title:`${f.who} has brought somebody to meet you.`,
+      body:"\"I have been telling them about this place for weeks.\"", why:"A new face, if the welcome is right." }),
+    choices: (S, f) => [
+      { label:"Go out and welcome them", hint:"Your time, and a round on the house ($14).",
+        run(){ spend(14); warm(f, 0.08, "you welcomed their friend yourself");
+               const n = faceFrom(S, (theOne(f) || {}).kind || "Local", (theOne(f) || {}).favorite, {});
+               if(n) guestMoment(n, `was brought in by ${f.who}`);
+               return `${f.who}'s friend left already planning to come back.`; } },
+      { label:"Let the floor look after them", hint:"Costs nothing.",
+        run(){ if(S.eventLuck() < 0.3) faceFrom(S, "Local", (theOne(f) || {}).favorite, { mood:"content" });
+               return `${f.who} and their friend had a pleasant evening.`; } }
+    ]
+  }
+);
+
 function eventById(id){ return HOUSE_EVENTS.find(e => e.id === id); }
 
 /* ---------- the director ---------- */

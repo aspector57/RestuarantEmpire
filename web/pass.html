@@ -2371,7 +2371,8 @@ function panelRegulars(){
     const dish = g.favorite ? RECIPES.find(x => x.id === g.favorite) : null;
     const p = document.createElement("p");
     p.className = g.mood === "upset" || g.mood === "disappointed" ? "why" : "hint";
-    p.textContent = `${g.name} — ${g.regular ? "regular" : "seen"} ${g.visits}×, ${ARCHETYPES[g.kind].label}` +
+    p.title = g.moments.map(m => `Day ${m.day}: ${m.what}`).join("\n");
+    p.textContent = `${g.name}, ${g.job ? `${g.job}, ` : ``}${g.sort}${g.diet ? `, ${g.diet}` : ``} — ${g.regular ? "regular" : "seen"} ${g.visits}×` +
       (dish ? `, usually the ${dish.name}` : ``) +
       (g.mood ? `. Last time: ${MOOD[g.mood]}${g.why ? ` — ${g.why}` : ``}` : ``) +
       (g.occasion.days <= 14 ? `. Their ${g.occasion.kind} is in ${g.occasion.days} day${g.occasion.days===1?"":"s"}` : ``) + `.`;

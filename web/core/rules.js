@@ -2976,6 +2976,7 @@ function seatParty(S, m, forced){
       let pick = options[options.length-1], roll2 = G.rand()*totalWeight, run = 0;
       for(let i=0;i<options.length;i++){ run += weights[i]; if(roll2<run){ pick = options[i]; break; } }
       if(g === 0 && want && want.dish) pick = want.dish;       // their usual
+      else if(g === 0 && known && !canEat(known, pick)) pick = options.find(r => r.cat !== "drink" && canEat(known, r)) || pick;
       if(g === 0) seen.dish = pick.id;
 
       // fire it — the same dealing the quote just did, against the real board this time

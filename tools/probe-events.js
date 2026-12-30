@@ -40,8 +40,15 @@ for(const e of HOUSE_EVENTS){
     open(seed, 2, 0);
     for(let d = 0; d < 20; d++){ G.interrupt = null; advance(1, false); }
     G.cash += 5000;
+    const brings = { "regular-catering":"catering", "catering-day":"catering", "regular-party":"party", "regular-friend":"friend" }[e.id];
+    let pid = null;
+    if(brings){
+      const p = newGuest({ kind:"Local", size:2, taste:null, patience:30, dish:RECIPES[0].id, mood:"delighted" }, G.rand);
+      Object.assign(p, { persona:Object.keys(PERSONAS).find(k => PERSONAS[k].brings === brings), loyalty:0.9, visits:6 });
+      pid = p.id;
+    }
     const S = openService(); S.m = openHoursRange().from + 90;
-    const data = { warmth:2, reach:2, sure:false, stall:i === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:G.cooks.at(-1).id,
+    const data = { pid, fee:500, warmth:2, reach:2, sure:false, stall:i === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:G.cooks.at(-1).id,
                    who:"Sam", to:G.cooks.at(-1).wage + 1, secret:SECRETS[0].id, idea:SECRETS[0].name };
     try{
       onNight(S, () => {
