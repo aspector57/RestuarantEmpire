@@ -130,16 +130,16 @@ function floorOutlook(){
   const mean = from => floor.tables.length
     ? floor.tables.reduce((a,t) => a + t[from], 0) / floor.tables.length : 0;
   return { floor, fit, seats: floor.tables.reduce((a,t) => a + t.seats, 0),
-           walk: (mean("entrance") + mean("pass")) / walkSpeed(G.servers) };
+           walk: (mean("entrance") + mean("pass")) / walkSpeed(serversOn()) };
 }
 
 function serverMinutes(S, from, tables){
   if(!S.floor || !tables || !tables.length) return 0;
-  return Math.min(...tables.map(t => t[from])) / walkSpeed(G.servers);
+  return Math.min(...tables.map(t => t[from])) / walkSpeed(serversOn());
 }
 function carryMinutes(S, station){
   if(!S.floor) return 0;
-  return Math.max(0, (S.floor.loop[station] || 0) - KITCHEN_FREE_TILES) / walkSpeed(G.cooks);
+  return Math.max(0, (S.floor.loop[station] || 0) - KITCHEN_FREE_TILES) / walkSpeed(cooksOn());
 }
 
 /* ---------- tables ---------- */
@@ -183,7 +183,8 @@ function emit(S, t, type, data){
 function serverFor(S){
   if(!S.events || !G.servers.length) return null;
   S.serverTurn = (S.serverTurn || 0) + 1;
-  return (S.serverTurn - 1) % G.servers.length;
+  const on = serversOn();
+  return G.servers.indexOf(on[(S.serverTurn - 1) % on.length]);
 }
 function emitCooking(S, party, plate, dish, booked, serveMinute){
   if(!S.events) return;
@@ -193,7 +194,7 @@ function emitCooking(S, party, plate, dish, booked, serveMinute){
     if(booked.si < slots) break;
     box++;
   }
-  const cook = G.cooks.length ? booked.ci % G.cooks.length : null;
+  const cook = G.cooks.length ? G.cooks.indexOf(cooksOn()[booked.ci % cooksOn().length]) : null;
   emit(S, booked.start, "cook_started", { party, plate, dish:dish.id, station:dish.station, unit:box, cook });
   emit(S, booked.done, "plate_ready", { party, plate, dish:dish.id, station:dish.station, cook });
 }

@@ -658,6 +658,7 @@ body::before{
 <script src="core/rules.js"></script>
 <script src="core/rival.js"></script>
 <script src="core/regulars.js"></script>
+<script src="core/shifts.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -2362,7 +2363,38 @@ function panelRegulars(){
   }
 }
 
+/* Who works which service. Only worth showing once there is more than one. */
+function panelRota(){
+  const c = card("Rota", G.windows.length < 2
+    ? "Everyone works your one service. Open a second one and you can give people a service off."
+    : "Untick a service to stand someone down for it. They are not paid for it, and shorter days suit them.");
+  if(G.windows.length < 2) return;
+  const t = document.createElement("div");
+  t.className = "scroll";
+  const table = document.createElement("table");
+  const row = cells => { const tr = document.createElement("tr"); cells.forEach(x => tr.appendChild(x)); table.appendChild(tr); };
+  const cell = (text, tag = "td") => { const el = document.createElement(tag); el.textContent = text; return el; };
+  row([cell("Who", "th"), ...G.windows.map(w => {
+    const seen = serviceRecord(w.name);
+    return cell(`${w.name}${seen ? ` · ${Math.round(seen.covers)} covers` : ""} · ${formatMoney(Math.round(withDuty(w.name, wageBill) * serviceHours(w)))}`, "th");
+  })]);
+  for(const p of [...G.cooks, ...G.servers]){
+    row([cell(`${p.name} (${p.role})`), ...G.windows.map(w => {
+      const el = cell(""), box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !(p.off && p.off.includes(w.name));
+      box.setAttribute("aria-label", `${p.name} works ${w.name}`);
+      box.onchange = () => { const done = setShift(p, w.name, box.checked); if(!done.ok) say("warn", done.why); render(); };
+      el.appendChild(box);
+      return el;
+    })]);
+  }
+  t.appendChild(table);
+  c.appendChild(t);
+}
+
 function panelTeam(){
+  panelRota();
   const c = card("Who works here",
     `A cook works a line, not a pan — each one keeps ${PLATES_PER_COOK} plates moving. A server covers about ${SEATS_PER_SERVER} seats. Staff you cannot fill are the fastest way to go broke.`);
   const t = document.createElement("div");
