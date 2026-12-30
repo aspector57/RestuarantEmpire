@@ -35,9 +35,11 @@ function coach(id){
 function modeStrip(){
  if(!career)return '<div class="strip"><b>Sandbox</b><button onclick="switchMode()">'+(readNight()?'Resume career':'Start career')+' →</button></div>';
  const activeDish=career.featured&&createDish(career.recipe);
- return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Studio','Team','Street','Special','Goals'].map((label,i)=>'<button class="'+((office||'Studio')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>'+(activeDish&&office!=='Special'?'<button class="check" onclick="openOffice(3)"><span>★ '+activeDish.name+'</span>$'+activeDish.ask+'</button>':'');
+ return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Menu','Team','Street','Special','Goals'].map((label,i)=>'<button class="'+((office||'Menu')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>'+(activeDish&&office!=='Special'?'<button class="check" onclick="openOffice(3)"><span>★ '+activeDish.name+'</span>$'+activeDish.ask+'</button>':'');
 }
 function openOffice(i){
+ lockRoom();
+ if(inside)setInside(false);
  draft=null;office=['','Team','Street','Special','Goals'][i];clearSelection();refresh();
 }
 function runOffer(focus){
@@ -71,6 +73,7 @@ function endStreet(s){
  return row('Discounts already applied',cash(s.discounts))+'<hr><small>Across the street</small>'+rivals.map((r,i)=>row(r.name,s.diverted[i]+' guests')).join('')+'<hr><small>Team development</small>'+progress;
 }
 function switchMode(){
+ lockRoom();
  draft=null;
  office='';
  if(sim)return;

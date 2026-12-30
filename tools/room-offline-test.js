@@ -7,7 +7,8 @@ const document={getElementById:id=>elements[id]??={children:[]},querySelector:()
 const env=vm.createContext({document,window:{addEventListener(){}},ResizeObserver:class{observe(){}},requestAnimationFrame(){},devicePixelRatio:1,location:{hash:'#software'}});
 for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script[1],env);
 env.frame(0);
-assert(elements.panel.innerHTML.includes('Velvet booth'));
+assert(!elements.panel.innerHTML.includes('Velvet booth'));
+env.toggleBuild();assert(elements.panel.innerHTML.includes('Velvet booth'));env.toggleBuild();
 vm.runInContext("category='Menu';refresh()",env);
 assert(elements.panel.innerHTML.includes('Margherita'));
 assert(ctx.image.data.filter((v,i)=>i%4===3&&v).length>45000);
@@ -20,7 +21,7 @@ const saved=new Map();
 env.localStorage={setItem:(k,v)=>saved.set(k,v),getItem:k=>saved.get(k)};
 env.assert=assert;
 vm.runInContext(`
-edit();preset(true);
+edit();toggleBuild();preset(true);
 assert.equal(remaining(map),25000);assert($('start').disabled);
 for(const [index,k] of needs.entries()){selectTool(k);place(index+2)}
 selectTool('Booth');turnPiece();place(20);assert.equal(facing[20],1);
@@ -31,8 +32,8 @@ selectTool('Door');place(49);assert(valid(map));
 setFinish(true,1);setFinish(false,1);
 const before=snap();storePlan(false);preset(true);historyStep(true);assert.equal(snap(),before);
 historyStep(false);assert.equal(remaining(map),25000);storePlan(true);assert.equal(snap(),before);
-openDoors();$('start').onclick();assert(sim.done&&sim.served>0);
-edit();preset(true);selectTool('Fountain');
+toggleBuild();openDoors();$('start').onclick();assert(sim.done&&sim.served>0);
+edit();toggleBuild();preset(true);selectTool('Fountain');
 for(let i=0;i<21;i++)place(i);
 assert.equal(remaining(map),0);assert(!map[20]);assert.match($('hint').textContent,/budget/);
 assert(appeal({20:'Booth',21:'Plant'})>appeal({20:'Cafe'}));
@@ -42,7 +43,7 @@ console.log('Budget, stations, rotation, doors, aisle checks, finishes, undo, sa
 vm.runInContext(`
 const original=snap(),basePrice=prices[0];
 switchMode();assert.equal(career.day,1);
-price(0,2);selectTool('Flowers');place(30);const savedPlan=snap();
+price(0,2);toggleBuild();selectTool('Flowers');place(30);const savedPlan=snap();toggleBuild();
 const funds=remaining(map);openDoors();
 for(let i=0;i<35;i++)sim.tick();
 paint();inspect(0);assert($('checks').innerHTML.includes(sim.parties[0].name));
@@ -74,7 +75,7 @@ assert($('panel').innerHTML.includes('Rosa'));
 recruit(4);recruit(5);assert.equal(helperCost(),110);
 const oldFunds=career.funds;coach(4);coach(5);
 assert.equal(career.funds,oldFunds-65);assert.equal(team(career)[2].skill,45);
-openOffice(0);category='Finishes';dressRoom(1);
+openOffice(0);toggleBuild();category='Finishes';dressRoom(1);
 assert.equal(fabric,1);historyStep(true);assert.equal(fabric,0);
 historyStep(false);assert.equal(fabric,1);
 openOffice(2);renderWorld(3000);
@@ -126,3 +127,9 @@ switchMode();sessionSave=null;switchMode();assert(career.featured);
 openOffice(3);publishRecipe(false);openDoors();assert(!sim.feature);$('start').onclick();
 `,env);
 console.log('Dish previews, publishing, reporting, goals and retirement passed');
+vm.runInContext(`
+edit();openDoors();while(sim.minute<65)sim.tick();paint();setInside(true);
+for(let n=0;n<5;n++){renderWorld(5000);assert(!canBuild());turn(1)}
+setInside(false);$('start').onclick();edit();assert(!canBuild());
+`,env);
+console.log('Five dining cameras and post-service layout lock passed');

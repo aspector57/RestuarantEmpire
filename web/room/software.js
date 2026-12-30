@@ -1,23 +1,30 @@
-// Orthographic fallback for browsers with GPU access disabled. Share the same
+// CPU fallback for browsers with GPU access disabled. Share the same
 // meshes, camera and picking as the WebGL path, including the animated people.
 function softwareRenderer(canvas,T){
  const ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
+ let texture;
  function triangle(a,b,c,color){
+   if(a.z< -1||b.z< -1||c.z< -1)return;
    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
    const det=dx*ey-dy*ex;
    if(det>=-1e-7)return;
    const left=Math.max(0,Math.ceil(Math.min(a.x,b.x,c.x))),right=Math.min(w-1,Math.max(a.x,b.x,c.x));
    const top=Math.max(0,Math.ceil(Math.min(a.y,b.y,c.y))),bottom=Math.min(h-1,Math.max(a.y,b.y,c.y));
-   const light=.7+.43*Math.abs(det)/Math.hypot(det,dx*(c.z-a.z)-ex*(b.z-a.z),dy*(c.z-a.z)-ey*(b.z-a.z))+.08*Math.sign(Math.round(100*(dy*(c.z-a.z)-ey*(b.z-a.z))));
-   const rgb=(0xff000000 | Math.min(255,(color>>16)*light) | (Math.min(255,((color>>8)&255)*light)<<8) | (Math.min(255,(color&255)*light)<<16));
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
      const u=((x-a.x)*ey-(y-a.y)*ex)/det,k=((y-a.y)*dx-(x-a.x)*dy)/det;
      if(u<-.00001||k<-.00001||u+k>1.00001)continue;
      const z=a.z+u*(b.z-a.z)+k*(c.z-a.z),i=y*w+x;
-     if(z<depth[i]){depth[i]=z;pixels[i]=rgb}
+     if(z<depth[i]){depth[i]=z;let l=a.l+u*(b.l-a.l)+k*(c.l-a.l);
+       if(texture){
+         const q=256/(a.w+u*(b.w-a.w)+k*(c.w-a.w));
+         const tx=(q*(a.u+u*(b.u-a.u)+k*(c.u-a.u)))&255;
+         const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&255;
+         l*=texture[(ty*256+tx)*4]/255;
+       }
+       pixels[i]=0xff000000|Math.min(255,(color>>16)*l)|Math.min(255,((color>>8)&255)*l*.96)<<8|Math.min(255,(color&255)*l*.89)<<16}
    }
  }
  return {setPixelRatio(){},setSize(x,y){
@@ -33,11 +40,34 @@ function softwareRenderer(canvas,T){
    for(const o of meshes){
      m.multiplyMatrices(vp,o.matrixWorld);
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
+     const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
+     const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;
      for(let i=0;i<pos.count;i++){
-       v.fromBufferAttribute(pos,i).applyMatrix4(m);
-       points.push({x:(1+v.x)*w/2,y:(1-v.y)*h/2,z:v.z*cam.far*h/(4*cam.top)});
+       const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+       v.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
+       const l=color===0xffecad?1.55:.51+.17*v.y+.49*Math.max(0,v.x*.45+v.y*.74+v.z*.48);
+       const q=mat[3]*x+mat[7]*y+mat[11]*z+mat[15];
+       points.push({u:uv.getX(i),v:uv.getY(i),x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
      }
-     for(let i=0;i<idx.length;i+=3)triangle(points[idx[i]],points[idx[i+1]],points[idx[i+2]],color);
+     const screen=p=>p.projected??=( {x:(1+p.x/p.q)*w/2,y:(1-p.y/p.q)*h/2,z:Math.max(-1,p.z/p.q),l:p.l,u:p.u/p.q,v:p.v/p.q,w:1/p.q} );
+     for(let i=0;i<idx.length;i+=3){
+       const a=points[idx[i]],b=points[idx[i+1]],c=points[idx[i+2]];
+       if(a.q>=cam.near&&b.q>=cam.near&&c.q>=cam.near){
+         triangle(screen(a),screen(b),screen(c),color);continue;
+       }
+       if(a.q<cam.near&&b.q<cam.near&&c.q<cam.near)continue;
+       const poly=[];let last=c;
+       for(const p of [a,b,c]){
+         if((last.q<cam.near)!==(p.q<cam.near)){
+           const k=(cam.near-last.q)/(p.q-last.q),edge={q:cam.near};
+           for(const axis of ['x','y','z','l','u','v'])edge[axis]=last[axis]+k*(p[axis]-last[axis]);
+           poly.push(screen(edge));
+         }
+         if(p.q>=cam.near)poly.push(screen(p));
+         last=p;
+       }
+       for(let j=2;j<poly.length;j++)triangle(poly[0],poly[j-1],poly[j],color);
+     }
    }
    ctx.putImageData(img,0,0);
  }};

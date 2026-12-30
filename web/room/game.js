@@ -10,7 +10,7 @@ function drawRoom(){
 }
 function edit(){
  doorLeaf.rotation.y=0;
- sim=null;people.clear();clearSelection();refresh();
+ sim=null;people.clear();lockRoom();refresh();
  $('start').textContent='Open for dinner →';$('start').onclick=openDoors;
  stats();
 }
@@ -23,6 +23,7 @@ function stats(){
 }
 function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.toggle('on',+b.value===n)}
 function openDoors(){
+ if(building||sim)return;
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
  office="";draft=null;showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
@@ -55,12 +56,12 @@ function pose(g,a,dx=0){
  const chopping=a.cooking>0&&!walking;
  const working=a.clearing&&!walking;
  const through=a.state==='queue'?Math.max(0,1-(sim.minute-a.arrival))*.86:0;
- g.position.set(x+(seated?sx:dx*.18),seated?-.035:walking?.027*Math.abs(Math.sin(phase)):0,z+through+(seated?sz:0));
+ g.position.set(x+(seated?sx:dx*.18),seated?-.112:walking?.027*Math.abs(Math.sin(phase)):0,z+through+(seated?sz:0));
  if(settling<1){
    g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,0,a.xy[1]),1-settling);
  }else if(leaving){
    const [tx,tz]=point(a.table);
-   g.position.lerp(new T.Vector3(tx+sx,-.035,tz+sz),leaving);
+   g.position.lerp(new T.Vector3(tx+sx,-.112,tz+sz),leaving);
  }
  if(seated)g.rotation.y=rot-dx*Math.PI/2;
  else if(walking||a.target!=null){
@@ -71,13 +72,15 @@ function pose(g,a,dx=0){
  g.rotation.y=yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*blend;
  if(g.book)g.book.visible=reading;
  if(g.tray)g.tray.visible=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
+ g.head.rotation.x=reading?.42:seated?.12+.09*Math.cos(phase*.16):chopping?.36:0;
+ g.head.rotation.y=.12*Math.sin(phase*.16+dx);
  g.legs.forEach((l,j)=>{
    const swing=Math.sin(phase+j*Math.PI);
-   l.rotation.x=seated?-1.35:walking?swing*.55:0;
-   g.arms[j].rotation.x=reading||g.tray?.visible?-1.6:
-     chopping||working?-1.35+.45*swing:
-     a.state==='eat'&&!j?-1.8+.68*Math.sin(phase*.43):
-     seated?-1.1:walking?-swing*.46:0;
+   l.rotation.x=seated?-1.54:walking?swing*.48:0;
+   l.knee.rotation.x=seated?1.52:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
+   const arm=g.arms[j],bite=a.state==='eat'&&!j;
+   arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;
+   arm.elbow.rotation.x=reading?-1.6:g.tray?.visible?-.68:chopping||working?-.64:bite?-1.58-.86*Math.sin(phase*.41):seated?-.89:-.17;
  });
 }
 function paint(motionOnly=false){

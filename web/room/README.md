@@ -41,3 +41,7 @@ Career → Special previews a custom plate. Choose a base, finish and one of the
 Career → Goals tracks three first milestones simultaneously. Operating profit excludes coaching and furniture transactions. Two portions count for each couple rating the special at least four stars. Existing saves start tracking from their next dinner. Multi-location ambitions are deferred.
 
 Run python3 tools/room-menu.py before tools/build-room.py when supplier prices change. The recipe tests in tools/room-test.js exercise all 48 combinations over seven dinners each.
+
+## Viewing and building
+
+The layout starts locked. Choose Build to unlock the catalog, grid and furniture controls. Done building or Escape returns to the menu and locks the layout. Dining view switches from overhead to five eye-level cameras. Use Previous and Next for different viewpoints. These are fixed shots for the furnished room, so custom layouts may obstruct some views.

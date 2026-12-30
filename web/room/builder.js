@@ -11,7 +11,23 @@ const fabrics=[
  [0x134c66,0x71b1b1,0xf6efcc,0x23616b],
  [0x8b612b,0xe2b15e,0xfff1ca,0x486037]
 ];
-let fabric=0;
+let fabric=0,building=false;
+function lockRoom(){
+ building=false;drag=null;clearSelection();
+ canvas.classList?.remove('building');
+}
+function toggleBuild(){
+ if(sim)return;
+ if(building)lockRoom();
+ else{
+   if(inside)setInside(false);
+   office='';draft=null;clearSelection();building=true;category='Dining';
+   canvas.classList?.add('building');
+ }
+ refresh();
+}
+function canBuild(){return building&&!sim&&!inside&&!office}
+
 function dressRoom(id){
  remember();fabric=id;wallId=[0,2,1][id];finishId=[0,1,2][id];refresh();
 }
@@ -60,20 +76,23 @@ function selectTool(k){
 }
 function missing(m){return [...needs.filter(k=>!Object.values(m).includes(k)),...(!Object.values(m).some(isDining)?['Table']:[])]}
 function refresh(){
- drawRoom();styleRoom();grid.visible=!!tool||selected!=null;
+ drawRoom();styleRoom();grid.visible=canBuild();
  const boost=Math.round(100*appeal(map));
  const missingItems=missing(map),seats=2*Object.values(map).filter(isDining).length;
- const build=category!=='Menu';
- $('title').textContent=build?'Design studio':'Dinner menu';
+ const build=building;
+ $('title').textContent=build?'Build mode':'Dinner menu';
  $('phase').textContent=money(remaining(map))+' left  ·  '+seats+' seats';
- $('panel').innerHTML='<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes','Menu'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>'+
- (category==='Finishes'?roomStyles()+['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
+ $('panel').innerHTML=(build?'<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>':'')+
+ (build&&category==='Finishes'?roomStyles()+['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
  build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
  menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<p>Higher prices can turn couples away. '+(career?'Reputation affects how many couples visit.':'The same 17 couples visit each night.')+'</p>')+
  (build?'<div class="tabs"><button onclick="turnPiece()">Rotate ↻</button><button class="'+(tool==='Remove'?'on':'')+'" onclick="selectTool(\'Remove\')">Sell</button><button onclick="clearSelection();refresh()">Cancel</button><button onclick="historyStep(true)" '+(!undoStack.length?'disabled':'')+'>Undo</button><button onclick="historyStep(false)" '+(!redoStack.length?'disabled':'')+'>Redo</button><button onclick="storePlan(false)">Save</button></div><div class="row"><button onclick="preset(true)">Empty</button><button onclick="preset(false)">Furnished</button><button onclick="storePlan(true)">Load</button></div>':'')+
  '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+helperCost()+seats*6)+' nightly overhead')+'</p>'+
  '<p><b>Price tolerance '+(boost>=0?'+':'')+boost+'%</b><br>Booths and nearby decor help. Leave two sides open to avoid crowding. Sell for a full refund.</p>';
- $('panel').innerHTML=modeStrip()+(office?officePanel():$('panel').innerHTML);
+ const toggle='<button class="buildSwitch" onclick="toggleBuild()">'+(build?'✓ Done building':'Build')+'</button>';
+ $('panel').innerHTML=(build?'':modeStrip())+(office?officePanel():toggle+$('panel').innerHTML);
+ $('start').hidden=build;
+ $('viewMode').disabled=build;
  if(office)$('title').textContent=({Team:'Staff room',Street:'Market Street',Special:'Test kitchen',Goals:'Ambitions'})[office];
  if(office==='Special')editRecipe();
  showBlock(office==='Street');
@@ -82,6 +101,7 @@ function refresh(){
  if(office==='Special')return tell('Design a dish · Add it to the menu to serve it.');
  if(office==='Goals')return tell('Progress is saved after each dinner.');
  if(office)return tell(office==='Street'?'Market Street · Tonight’s neighbors':'Select a candidate or coach someone on shift.');
+ if(!build)return tell('Layout locked · Choose Build to move furniture.');
  tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
 }
 function proposed(i,origin=selected){
@@ -96,6 +116,7 @@ function proposed(i,origin=selected){
  return next;
 }
 function place(i,origin=selected){
+ if(!canBuild())return;
  const next=proposed(i,origin);
  if(typeof next==='string')return tell(next);
  remember();facing[i]=origin!=null?facing[origin]||0:rotation;
@@ -110,32 +131,32 @@ function bindBuilder(){
    if(['INPUT','SELECT'].includes(e.target?.tagName))return;
    const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
    if(arrows[e.key]){e.preventDefault();panView(...arrows[e.key]);return}
-   if(sim||office||e.repeat)return;
-   if(e.key==='Escape'){clearSelection();refresh()}
+   if(!canBuild()||e.repeat)return;
+   if(e.key==='Escape'){toggleBuild();return}
    if(e.key.toLowerCase()==='r'&&!e.metaKey&&!e.ctrlKey)turnPiece();
    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyStep(!e.shiftKey)}
  });
  canvas.onpointerdown=e=>{
-   if(sim||office||tool)return;
+   if(!canBuild()||tool)return;
    const i=pick(e);
    if(map[i]){grid.visible=true;drag={i,x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId)}
  };
  canvas.onpointermove=e=>{
    ghost.visible=false;
-   if(sim||tool==='Remove'||(!tool&&selected==null&&!drag))return;
+   if(!canBuild()||tool==='Remove'||(!tool&&selected==null&&!drag))return;
    const i=pick(e);if(i==null)return;
    const [x,z]=point(i);ghost.position.set(x,0,z);ghost.visible=true;
    outline.material.color.setHex(typeof proposed(i,drag?.i??selected)==='string'?0xe66542:0x7fd19b);
  };
  canvas.onpointerup=e=>{
-   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){
+   if(canBuild()&&drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){
      place(pick(e),drag.i);suppress=true;setTimeout(()=>suppress=false,0)
    }
-   drag=null;grid.visible=!!tool||selected!=null;ghost.visible=false;
+   drag=null;grid.visible=canBuild();ghost.visible=false;
  };
- canvas.onpointercancel=canvas.onpointerleave=()=>{ghost.visible=false;grid.visible=!!tool||selected!=null;drag=null};
+ canvas.onpointercancel=canvas.onpointerleave=()=>{ghost.visible=false;grid.visible=canBuild();drag=null};
  canvas.onclick=e=>{
-   if(sim){if(!sim.done)inspectAt(e);return}if(office||suppress)return;
+   if(sim){if(!sim.done)inspectAt(e);return}if(!canBuild()||suppress)return;
    const i=pick(e);if(i==null)return;
    if(tool==='Remove'){
      if(!map[i])return;
