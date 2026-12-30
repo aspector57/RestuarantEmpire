@@ -1,5 +1,20 @@
 // One tile is a two-seat table including both chairs, or one kitchen unit.
-const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',19:'Table',23:'Table',25:'Table',38:'Table',42:'Table',44:'Plant'};
+const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
+const isDining=k=>['Table','Booth','Cafe'].includes(k);
+function appeal(map){
+ const seats=Object.keys(map).map(Number).filter(i=>isDining(map[i]));
+ if(!seats.length)return 0;
+ return seats.reduce((sum,i)=>{
+   const [x,z]=point(i);
+   let decor=0,open=0;
+   for(let j=0;j<63;j++){
+     const [u,v]=point(j),d=Math.abs(u-x)+Math.abs(v-z);
+     if(d===1&&(!map[j]||map[j]==='Door'))open++;
+     if(d<=2&&['Plant','Flowers','Wine','Fountain','Jukebox','Lamp'].includes(map[j]))decor++;
+   }
+   return sum+(map[i]==='Booth'?.14:map[i]==='Cafe'?-.04:0)+Math.min(.12,decor*.06)-(open<2?.16:0);
+ },0)/seats.length;
+}
 function route(map,start,end){
   const queue=[[start]], seen=new Set([start]);
   for(const p of queue){
@@ -8,18 +23,18 @@ function route(map,start,end){
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=63||Math.abs(i%9-j%9)>1||seen.has(j))continue;
       if(j===end&&map[end])return p.slice(1);
-      if(!map[j]){seen.add(j);queue.push([...p,j])}
+      if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }
   }
   return null;
 }
 function valid(map){
-  return !map[entrance]&&Object.keys(map).every(k=>map[k]==='Plant'||route(map,entrance,+k)!==null);
+  return !map[entrance]&&Object.keys(map).every(k=>(!isDining(map[k])&&!['Cold','Prep','Range','Pass'].includes(map[k]))||route(map,entrance,+k)!==null);
 }
 const point=i=>[i%9-4,Math.floor(i/9)-3];
 function dinner(map,prices){
   const keys=Object.keys(map).map(Number), unit=name=>keys.find(k=>map[k]===name);
-  const tables=keys.filter(k=>map[k]==='Table');
+  const tables=keys.filter(k=>isDining(map[k])),appealBonus=appeal(map);
   const staff=['Chef','Server'].map((role,i)=>{
     const pos=route(map,entrance,unit(i?'Pass':'Prep')).pop()??entrance;
     return {role,pos,path:[],xy:point(pos)}
@@ -81,7 +96,7 @@ function dinner(map,prices){
     const t=s.minute+=.25;
     if(t<=165&&(t-1)%10===0){
       const i=((t-1)/10*3+2)%5,dish=menu[i];
-      if(prices[i]>dish.price*(1+((t*7)%13)/20)){s.lost+=2;s.log='Two walked past · price'}
+      if(prices[i]>dish.price*(1+appealBonus+((t*7)%13)/20)){s.lost+=2;s.log='Two walked past · price'}
       else{
         s.parties.push({arrival:t,state:'queue',dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:[]});
         s.log='Two waiting at the door';

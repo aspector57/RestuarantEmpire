@@ -1,10 +1,24 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>One Street • The Pass</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eee4d1;color:#193e36;font:14px system-ui}header,footer,.row{display:flex;align-items:center;gap:12px}header{padding:15px 24px;background:#15382f;color:ivory;justify-content:space-between}strong,h2{font:normal 29px Georgia;margin:0}small{display:block;font:bold 10px system-ui;letter-spacing:1.7px;text-transform:uppercase;color:#ad593d;margin-bottom:5px}header small{color:#ebbe84}header b{font-size:19px}main{display:grid;grid-template-columns:1fr 286px;height:calc(100dvh - 86px)}section{position:relative;min-width:0;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:22px;background:#fffaf0;overflow:auto}button{background:#fffaf0;border:1px solid #dacfb9;padding:10px;border-radius:9px;font:bold 13px system-ui;color:inherit;cursor:pointer}button:hover,.on{background:#d4e3cc}button:disabled{opacity:.4}#start{background:#b84327;color:white;padding:15px;width:100%;margin-top:18px}footer,#hint{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}footer{bottom:18px;gap:4px}#hint{top:18px;background:#fffaf0;padding:11px 17px;border-radius:24px;max-width:96%;white-space:normal;text-align:center}p{line-height:1.55}hr{border:0;border-top:1px solid #dfd6c6;margin:19px 0}.row{justify-content:space-between;gap:6px;margin:10px 0}.row button{padding:5px 8px}.row span{flex:1}#tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}#panel{margin-top:16px}#panel b{font-variant-numeric:tabular-nums} @media(max-width:760px){main{display:block}section{height:56vh}header{padding:9px;gap:6px}header strong{font-size:20px}header small{letter-spacing:0}header b{font-size:14px}aside{padding:16px}footer{bottom:4px}}
+*{box-sizing:border-box}body{margin:0;background:#eee4d1;color:#193e36;font:14px system-ui}header,footer,.row{display:flex;align-items:center;gap:12px}header{padding:15px 24px;background:#15382f;color:ivory;justify-content:space-between}strong,h2{font:normal 29px Georgia;margin:0}small{display:block;font:bold 10px system-ui;letter-spacing:1.7px;text-transform:uppercase;color:#ad593d;margin-bottom:5px}header small{color:#ebbe84}header b{font-size:19px}main{display:grid;grid-template-columns:1fr 286px;height:calc(100dvh - 86px)}section{position:relative;min-width:0;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:22px;background:#fffaf0;overflow:auto}button{background:#fffaf0;border:1px solid #dacfb9;padding:10px;border-radius:9px;font:bold 13px system-ui;color:inherit;cursor:pointer}button:hover,.on{background:#d4e3cc}button:disabled{opacity:.4}#start{background:#b84327;color:white;padding:15px;width:100%;margin-top:18px}footer,#hint{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}footer{bottom:18px;gap:4px}#hint{top:18px;background:#fffaf0;padding:11px 17px;border-radius:24px;max-width:96%;white-space:normal;text-align:center}p{line-height:1.55}hr{border:0;border-top:1px solid #dfd6c6;margin:19px 0}.row{justify-content:space-between;gap:6px;margin:10px 0}.row button{padding:5px 8px}.row span{flex:1}#tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}#panel{margin-top:16px}#panel b{font-variant-numeric:tabular-nums} @media(max-width:760px){main{display:block}section{height:56vh}header{padding:9px;gap:6px}header strong{font-size:20px}header small{letter-spacing:0}header b{font-size:14px}aside{padding:16px}footer{bottom:4px}footer button{font-size:11px;padding:6px}}
+
+body{background:#1c322f}section{background:radial-gradient(ellipse at 48% 46%,#b0ac88,#657763 52%,#354e46 89%)}canvas{filter:drop-shadow(0 22px 18px #101e2090);cursor:grab}canvas:active{cursor:grabbing}
+header{background:#102e2a;border-bottom:1px solid #ba9359;height:78px}main{height:calc(100dvh - 78px);grid-template-columns:minmax(0,1fr) 324px}
+aside{background:#fff9ec;padding:20px;box-shadow:-4px 0 16px #14211630}#start{position:sticky;bottom:0;box-shadow:0 4px 12px #4b311d30;margin-top:6px}
+.tabs,.catalog{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:10px 0}
+.catalog{grid-template-columns:repeat(2,1fr);gap:7px;margin:15px 0}
+.tabs button{padding:8px 3px;font-size:12px}
+.catalog button{text-align:left;min-height:60px;background:#f5ebd8;border-color:#e7d8bd}
+em{display:block;font:12px system-ui;margin-top:4px;color:#a45432}
+button.on,.catalog button.on{background:#21574c;color:white}.on em{color:#ffdb95}
+.catalog button:hover{border-color:#b44929}.note{padding:10px;background:#e4ebd9;border-radius:7px;font-weight:600}
+p{font-size:13px;margin:10px 0}#hint,footer{box-shadow:0 4px 18px #17201c33}#hint{width:max-content;pointer-events:none;font-size:13px}
+footer{background:#122f2b;padding:6px;border-radius:14px}footer button{background:transparent;border:0;color:white}footer button:hover{background:#396056}
+@media(max-width:760px){main{height:auto}header{height:64px}#hint{top:6px;padding:7px 12px;font-size:11px}}
 </style>
 <header><div><small>The Pass</small><strong>One Street</strong></div><div><small>Dinner</small><b id="clock">5:00 PM</b></div><div><small>Paid covers</small><b id="covers">0</b></div><div><small>Lost</small><b id="lost">0</b></div><div><small>Sales</small><b id="sales">$0</b></div></header>
-<main><section><canvas></canvas><div id="hint">Select a piece, then tap an empty tile to move it.</div><footer><button onclick="turn(-1)">↶ Rotate</button><button onclick="zoom(.88)">−</button><button onclick="zoom(1.12)">+</button><button onclick="turn(1)">Rotate ↷</button></footer></section>
+<main><section><canvas></canvas><div id="hint">Select a piece, then tap an empty tile to move it.</div><footer><button onclick="turn(-1)">↶ Rotate</button><button onclick="zoom(.88)">−</button><button onclick="homeView()" title="Reset camera. Use arrow keys to pan.">Center</button><button onclick="zoom(1.12)">+</button><button onclick="turn(1)">Rotate ↷</button></footer></section>
 <aside><small id="phase">Before service</small><h2 id="title">Set the room</h2><div id="panel"></div><button id="start">Open for dinner →</button></aside></main>
 <noscript>Open Dinner3D.html in a browser with JavaScript enabled.</noscript>
 <script>
@@ -85,7 +99,22 @@ const menu = [
 
 </script><script>
 // One tile is a two-seat table including both chairs, or one kitchen unit.
-const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',19:'Table',23:'Table',25:'Table',38:'Table',42:'Table',44:'Plant'};
+const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
+const isDining=k=>['Table','Booth','Cafe'].includes(k);
+function appeal(map){
+ const seats=Object.keys(map).map(Number).filter(i=>isDining(map[i]));
+ if(!seats.length)return 0;
+ return seats.reduce((sum,i)=>{
+   const [x,z]=point(i);
+   let decor=0,open=0;
+   for(let j=0;j<63;j++){
+     const [u,v]=point(j),d=Math.abs(u-x)+Math.abs(v-z);
+     if(d===1&&(!map[j]||map[j]==='Door'))open++;
+     if(d<=2&&['Plant','Flowers','Wine','Fountain','Jukebox','Lamp'].includes(map[j]))decor++;
+   }
+   return sum+(map[i]==='Booth'?.14:map[i]==='Cafe'?-.04:0)+Math.min(.12,decor*.06)-(open<2?.16:0);
+ },0)/seats.length;
+}
 function route(map,start,end){
   const queue=[[start]], seen=new Set([start]);
   for(const p of queue){
@@ -94,18 +123,18 @@ function route(map,start,end){
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=63||Math.abs(i%9-j%9)>1||seen.has(j))continue;
       if(j===end&&map[end])return p.slice(1);
-      if(!map[j]){seen.add(j);queue.push([...p,j])}
+      if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }
   }
   return null;
 }
 function valid(map){
-  return !map[entrance]&&Object.keys(map).every(k=>map[k]==='Plant'||route(map,entrance,+k)!==null);
+  return !map[entrance]&&Object.keys(map).every(k=>(!isDining(map[k])&&!['Cold','Prep','Range','Pass'].includes(map[k]))||route(map,entrance,+k)!==null);
 }
 const point=i=>[i%9-4,Math.floor(i/9)-3];
 function dinner(map,prices){
   const keys=Object.keys(map).map(Number), unit=name=>keys.find(k=>map[k]===name);
-  const tables=keys.filter(k=>map[k]==='Table');
+  const tables=keys.filter(k=>isDining(map[k])),appealBonus=appeal(map);
   const staff=['Chef','Server'].map((role,i)=>{
     const pos=route(map,entrance,unit(i?'Pass':'Prep')).pop()??entrance;
     return {role,pos,path:[],xy:point(pos)}
@@ -167,7 +196,7 @@ function dinner(map,prices){
     const t=s.minute+=.25;
     if(t<=165&&(t-1)%10===0){
       const i=((t-1)/10*3+2)%5,dish=menu[i];
-      if(prices[i]>dish.price*(1+((t*7)%13)/20)){s.lost+=2;s.log='Two walked past · price'}
+      if(prices[i]>dish.price*(1+appealBonus+((t*7)%13)/20)){s.lost+=2;s.log='Two walked past · price'}
       else{
         s.parties.push({arrival:t,state:'queue',dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:[]});
         s.log='Two waiting at the door';
@@ -251,23 +280,36 @@ function createRenderer(){
 const renderer=createRenderer();
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
-let angle=.61,scale=1;
+let angle=.61,scale=1,centerX=0,centerZ=.2;
+function homeView(){angle=.61;scale=1;centerX=0;centerZ=.2;resize()}
+function panView(dx,dz){
+ const clamp=n=>Math.min(3,Math.max(-3,n));
+ centerX=clamp(centerX+(dx*Math.cos(angle)+dz*Math.sin(angle))*.65);
+ centerZ=clamp(centerZ+(-dx*Math.sin(angle)+dz*Math.cos(angle))*.65);
+ resize();
+}
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight,r=w/h;
  renderer.setSize(w,h,false);
- const a=Math.max(5.65,6.65/r)/scale;
+ const a=Math.max(6.35,7.5/r)/scale;
  Object.assign(cam,{left:-a*r,right:a*r,top:a,bottom:-a});
- cam.position.set(Math.sin(angle)*13,13,Math.cos(angle)*13);cam.lookAt(0,.35,0);cam.updateProjectionMatrix();
+ cam.position.set(centerX+Math.sin(angle)*13,11.6,centerZ+Math.cos(angle)*13);cam.lookAt(centerX,.32,centerZ);cam.updateProjectionMatrix();cam.updateMatrixWorld();
  walls[0].visible=cam.position.z>0;walls[1].visible=cam.position.x>0;
 }
 function turn(n){angle+=n*Math.PI/2;resize()}
-function zoom(n){scale=Math.max(.7,Math.min(2,scale*n));resize()}
+function zoom(n){scale=Math.max(.7,Math.min(2.8,scale*n));resize()}
 const sun=new T.DirectionalLight(0xffe3c0,1.95);sun.position.set(4,9,5);scene.add(sun,new T.HemisphereLight(0xfff6ed,0xa88776,1.65));
+if(renderer.shadowMap){
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.1,far:28});
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.012;
+}
 const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,16),ball=new T.SphereGeometry(.5,12,8),materials={};
 function group(parent,x=0,z=0){const g=new T.Group();parent.add(g);g.position.set(x,0,z);return g}
 function box(g,c,x,y,z,w,h,d,shape=cube){
  const obj=new T.Mesh(shape,materials[c]??=new T.MeshStandardMaterial({color:c}));
- obj.position.set(x,y,z);obj.scale.set(w,h,d);g.add(obj);return obj;
+ obj.castShadow=y>.08;obj.receiveShadow=true;obj.position.set(x,y,z);obj.scale.set(w,h,d);g.add(obj);return obj;
 }
 const green=0x195347,wood=0x914626,cream=0xffe1ad,brass=0xf2ac49,dark=0x273234,red=0xb53d25;
 box(scene,0x644132,0,-.21,0,9.25,.32,7.25);
@@ -278,13 +320,14 @@ for(let i=0;i<63;i++){
  o.userData.i=i;tiles.push(o)
 }
 // Narrow walnut boards follow the long axis of the dining room.
+const boards=group(scene);
 for(let row=0;row<20;row++){
  const z=-1.375+row*.25;
  for(let x=-4.5;x<4.5;){
    const width=Math.min(4.5-x,x===-4.5?1+row%3:3);
-   box(scene,[0xb97144,0xc77b4d,0xd38d5a,0xb76c44][(row*3+Math.round(x+4.5))%4],
+   box(boards,[0xb97144,0xc77b4d,0xd38d5a,0xb76c44][(row*3+Math.round(x+4.5))%4],
        x+width/2,0,z,width-.012,.005,.242);
-   x+=width;
+   boards.children.at(-1).userData.wood=boards.children.at(-1).material.color.getHex();x+=width;
  }
 }
 const door=group(scene,0,3.56);
@@ -312,7 +355,7 @@ walls.forEach((g,i)=>{
    }
  }
  box(g,0x553328,0,2.16,0,w,.12,.22);
- box(g,green,0,.4,.08,w,.8,.09);box(g,wood,0,.82,.1,w,.07,.15);
+ box(g,green,0,.4,.08,w,.8,.09).userData.paint=true;box(g,wood,0,.82,.1,w,.07,.15);
  for(let j=0;j<w;j++)box(g,0x337460,j-w/2+.5,.39,.14,.045,.78,.04);
  for(let x=-(w-3)/2;x<=(w-3)/2;x+=2){
  if(!i&&Math.abs(x)<2){
@@ -343,29 +386,172 @@ for(const [x,z] of [[-3.35,-.85],[.2,-.85],[3.35,-.85]]){
  const light=new T.PointLight(0xffb55a,2.8,3.8);light.position.y=1.55;lamp.add(light);
 }
 resize();new ResizeObserver(resize).observe(canvas);
+// Soft contact shadows keep objects grounded even in indirect light.
+function shadowTexture(){
+ const n=64,data=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const q=((x-31.5)**2+(y-31.5)**2)/1024;
+   data.set([50,22,10,Math.round(150*Math.max(0,1-q)**2)],4*(y*n+x));
+ }
+ const tex=new T.DataTexture(data,n,n);tex.needsUpdate=true;tex.magFilter=T.LinearFilter;
+ return new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
+}
+const shadeMaterial=renderer.shadowMap?shadowTexture():null,shadowPlane=new T.PlaneGeometry(1,1);
+function contact(g,size){
+ if(!shadeMaterial)return;
+ const m=new T.Mesh(shadowPlane,shadeMaterial);m.rotation.x=-Math.PI/2;m.position.y=.012;
+ m.scale.set(size,size*.86,1);m.raycast=()=>{};g.add(m);
+}
 const furniture=group(scene),people=group(scene);
+function decor(g,name){
+ if(['Wall','Window','Door'].includes(name)){
+   for(const x of [-.45,.45])box(g,wood,x,.73,0,.1,1.46,.18);
+   box(g,wood,0,1.46,0,1,.09,.22);
+   if(name==='Door'){
+     for(let i=0;i<9;i++){
+       const a=i*Math.PI/8;
+       box(g,brass,.41*Math.cos(a),1.04+.36*Math.sin(a),0,.16,.08,.16).rotation.z=a-Math.PI/2;
+     }
+   }else{
+     box(g,palette[wallId],0,.33,0,.9,.66,.15);
+     box(g,brass,0,.65,0,1,.04,.21);
+     if(name==='Window'){
+       for(const x of [-.23,0,.23])box(g,wood,x,1,0,.033,.78,.08);
+       box(g,wood,0,1,0,.9,.04,.08);
+     }else{
+       box(g,0xe7bf8f,0,1.03,0,.83,.74,.14);
+       for(const j of [-1,1]){
+         box(g,wood,0,1.05,j*.08,.51,.45,.035);
+         box(g,cream,0,1.05,j*.104,.45,.39,.02);
+         box(g,red,0,1.05,j*.126,.26,.25,.02,ball);
+       }
+     }
+   }
+ }else if(name==='Lamp'){
+   box(g,dark,0,.06,0,.44,.12,.44,round);
+   box(g,brass,0,.66,0,.05,1.25,.05,round);
+   box(g,0xffecad,0,1.22,0,.44,.44,.44,ball);
+   box(g,green,0,1.42,0,.54,.08,.54,round);
+ }else if(name==='Fountain'){
+   for(const [y,w] of [[.12,.91],[.56,.6],[.91,.29]]){
+     box(g,0xbbab91,0,y,0,w,.17,w,round);
+     box(g,0x50caca,0,y+.09,0,w*.86,.025,w*.86,round);
+     box(g,0xe0ceaa,0,y+.2,0,.11,.34,.11,round);
+   }
+   box(g,brass,0,1.14,0,.16,.16,.16,ball);
+ }else if(name==='Flowers'||name==='Plant'){
+   box(g,0xc05c38,0,.19,0,.43,.35,.43,round);
+   box(g,0xe19065,0,.36,0,.51,.09,.51,round);
+   const h=name==='Flowers'?.55:1.08;
+   box(g,wood,0,h/2,0,.084,h,.084);
+   for(let i=0;i<13;i++){
+     const x=.22*Math.cos(i*2.4),z=.22*Math.sin(i*2.4),y=h+.12*Math.sin(i*4);
+     box(g,[0x28563c,0x668447,0x8eac57][i%3],x,y,z,.32,.36,.32,ball);
+     if(i%2===0)box(g,name==='Plant'?brass:i%4?red:cream,x*1.32,y+.12,z*1.32,.13,.13,.13,ball);
+   }
+ }else if(name==='Jukebox'){
+   for(const [c,w,z] of [[wood,.71,0],[brass,.63,.035],[red,.55,.065],[dark,.45,.09]]){
+     box(g,c,0,.4,z,w,.8,.4);
+     box(g,c,0,.8,z,w,w,.4,ball);
+   }
+   for(let j=-2;j<=2;j++)box(g,brass,j*.072,.3,.302,.024,.41,.025);
+   box(g,0xffecad,0,.69,.304,.37,.15,.03);
+ }else if(name==='Wine'){
+   box(g,0x572e24,0,.59,0,.9,1.18,.38);
+   for(let j=0;j<3;j++){
+     box(g,wood,0,.11+j*.37,.2,.95,.055,.36);
+     for(let i=-2;i<=2;i++){
+       box(g,i%2?green:0x702436,i*.16,.24+j*.37,.25,.12,.22,.12,round);
+       box(g,brass,i*.16,.38+j*.37,.25,.05,.088,.05,round);
+     }
+   }
+ }else return false;
+ return true;
+}
+// Street edge, cast-iron lights and planted boxes frame the cutaway.
+const palette=[green,0x772f37,0x234071],street=group(scene);
+box(street,0x433b37,0,-.36,.2,10.5,.38,8.8);
+for(let i=0;i<14;i++){
+ const x=(i-6.5)*.74;
+ box(street,i%2?0xad9c86:0xbaa996,x,-.098,4.03,.73,.16,1.05);
+ box(street,0x857767,x,-.094,-3.85,.73,.16,.56);
+}
+for(const sign of [-1,1]){
+ for(let i=0;i<10;i++)box(street,i%2?0xb5a28c:0xaea08b,4.93*sign,-.1,(i-4.5)*.71,.61,.16,.7);
+ for(const x of [1.53,3.78]){
+   const planter=group(street,x*sign,3.82);
+   box(planter,0x733f2b,0,.17,0,1.2,.36,.42);
+   box(planter,wood,0,.33,0,1.25,.08,.49);
+   for(let j=-3;j<=3;j++){
+     box(planter,j%2?0x527239:0x294e38,j*.157,.43,0,.34,.33,.38,ball);
+     box(planter,j%2?0xee8060:cream,j*.157,.58,.08,.12,.12,.12,ball);
+   }
+ }
+ const post=group(street,4.87*sign,3.72);
+ box(post,dark,0,.16,0,.27,.36,.27,round);
+ box(post,dark,0,.92,0,.085,1.72,.085,round);
+ box(post,0xffecad,0,1.84,0,.35,.4,.35,ball);
+ box(post,dark,0,2.03,0,.42,.09,.42,round);
+ box(post,brass,0,2.12,0,.11,.14,.11,ball);
+ const tree=group(street,4.88*sign,-3.6);
+ decor(tree,'Plant');tree.scale.setScalar(1.64);
+}
+const marble=group(scene);
+for(let i=18;i<63;i++){
+ const [x,z]=point(i);
+ box(marble,i%2?0xe4d9bf:0x435450,x,0,z,.99,.006,.99);
+}
+function styleRoom(){
+ boards.visible=finishId!==1;marble.visible=!boards.visible;
+ boards.children.forEach((o,i)=>{
+   const color=finishId===2?[0xdab282,0xe5c79d,0xe8bb89][i%3]:o.userData.wood;
+   o.material=materials[color]??=new T.MeshStandardMaterial({color});
+ });
+ for(const w of walls)w.children.filter(o=>o.userData.paint).forEach(o=>{
+   o.material=materials[palette[wallId]]??=new T.MeshStandardMaterial({color:palette[wallId]});
+ });
+}
+
 function piece(g,name){
- box(g,0x85573e,0,.006,0,.93,.012,.79,round);
- if(name==='Table'){
- box(g,wood,0,.24,0,.11,.48,.11);box(g,cream,0,.49,0,.55,.07,.68);
+ contact(g,1.7);
+ if(decor(g,name))return;
+
+ if(!shadeMaterial)box(g,0x85573e,0,.006,0,.93,.012,.79,round);
+ if(isDining(name)){
+ const booth=name==='Booth',cafe=name==='Cafe';
+ box(g,wood,0,.24,0,.11,.48,.11);box(g,cafe?wood:cream,0,.49,0,.55,.07,.68,cafe?round:cube);
+ if(!booth&&!cafe)
  for(let u=-2;u<=2;u++)for(let v=-3;v<=3;v++)
    box(g,u%2&&v%2?0xb62925:u%2||v%2?0xed8a76:0xfff4d5,u*.11,.526,v*.098,.11,.009,.098);
  for(const j of [-1,1]){
- box(g,green,j*.38,.16,0,.22,.3,.4);box(g,green,j*.48,.35,0,.05,.42,.4);
+ if(booth){
+ box(g,0x6c2630,j*.38,.17,0,.23,.32,.84);
+ for(let n=-2;n<=2;n++)box(g,0xa33d41,j*.46,.47,n*.164,.09,.55,.154);
+ box(g,brass,j*.46,.76,0,.09,.033,.84);
+ }else{
+ for(const side of [-1,1])for(const k of [-1,1])box(g,wood,j*.38+side*.08,.144,k*.15,.038,.28,.038);
+ box(g,cafe?brass:green,j*.38,.29,0,.24,.065,.39);
+ box(g,cafe?wood:green,j*.48,.47,0,.052,.32,.395);
+ }
+ box(g,0xd7d3c9,j*.16,.546,.136,.023,.018,.147);
+
  box(g,0xfff9ea,j*.16,.545,0,.18,.025,.18,round)}
  box(g,cream,0,.62,.22,.065,.18,.065,round);
  box(g,0xffecad,0,.746,.22,.045,.078,.045,ball);
  box(g,green,0,.64,-.2,.085,.21,.085,round);
  box(g,green,0,.76,-.2,.045,.12,.045,round);
- }else if(name==='Plant'){
- box(g,red,0,.23,0,.45,.46,.45,round);
- for(let i=0;i<7;i++)box(g,i%2?green:0x669848,.18*Math.sin(i),.64+i*.044,.18*Math.cos(i),.27,.6,.26,ball).rotation.z=Math.sin(i);
  }else{
  const h=name==='Cold'?1.24:.61;
  box(g,name==='Pass'?green:0x758786,0,h/2,0,.88,h,.79);
  box(g,name==='Prep'||name==='Pass'?wood:0xcbd2c9,0,h,0,.92,.07,.82);
  box(g,dark,0,h*.52,.401,.72,h*.66,.03);
  box(g,brass,0,h*.73,.435,.5,.04,.04);
+ if(name==='Range'){
+ box(g,0xc37842,-.2,.77,.2,.32,.2,.32,round);
+ box(g,0xecc183,-.2,.88,.2,.34,.035,.34,round);
+ box(g,dark,-.2,.93,.2,.08,.07,.08,round);
+ for(const x of [-.26,0,.26])box(g,brass,x,.535,.45,.09,.09,.06,ball);
+ }
  if(name==='Range')for(let x of [-.2,.2])for(let z of [-.2,.2])box(g,dark,x,.66,z,.28,.04,.28,round);
  if(name==='Prep')for(let x of [-.17,0,.17])box(g,red,x,.71,0,.16,.16,.16,ball);
  if(name==='Pass')box(g,cream,0,.75,0,.38,.22,.38,round);
@@ -373,6 +559,7 @@ function piece(g,name){
 }
 function person(c,chef=false,id=0){
  const g=group(people),skin=[0xd49669,0x915634,0xe6aa81,0xb2734e][id%4];
+ contact(g,.76);
  box(g,c,0,.45,0,.32,.38,.23);box(g,skin,0,.77,0,.32,.36,.31,ball);
  const hair=[dark,0x613020,0xbb6534,0x452923,0xd8a35c][id%5];
  box(g,hair,0,.87,-.025,.35,.2,.34,ball);
@@ -403,14 +590,145 @@ function person(c,chef=false,id=0){
  
  return g;
 }
+const grid=group(scene);
+for(let i=0;i<=9;i++)box(grid,0xffdfad,i-4.5,.012,0,.016,.008,7);
+for(let i=0;i<=7;i++)box(grid,0xffdfad,0,.012,i-3.5,9,.008,.016);
+grid.visible=false;
 const ray=new T.Raycaster();
 function pick(e){
  const r=canvas.getBoundingClientRect();
  ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},cam);
+ furniture.updateMatrixWorld();
  const hit=ray.intersectObjects([...furniture.children,...tiles],true)[0];
  if(!hit)return;
  let o=hit.object;while(o&&o.userData.i==null)o=o.parent;
  return o?.userData.i;
+}
+
+</script><script>
+// Each placed object owns its tile. Layout history deliberately excludes menu prices.
+const catalog={
+ Table:['Bistro table',450,'Dining'],Booth:['Velvet booth',1050,'Dining'],Cafe:['Café table',320,'Dining'],
+ Cold:['Fridge',2400,'Kitchen'],Prep:['Prep counter',1100,'Kitchen'],Range:['Chef’s range',3800,'Kitchen'],Pass:['Pickup counter',950,'Kitchen'],
+ Wall:['Panel wall',180,'Structure'],Window:['Glass divider',250,'Structure'],Door:['Archway',350,'Structure'],
+ Plant:['Olive tree',220,'Decor'],Flowers:['Flowers',150,'Decor'],Fountain:['Fountain',1250,'Decor'],Wine:['Wine display',650,'Decor'],Jukebox:['Jukebox',900,'Decor'],Lamp:['Floor lamp',290,'Decor']
+};
+const needs=['Cold','Prep','Range','Pass'],undoStack=[],redoStack=[];
+let facing={},rotation=0,finishId=0,wallId=0,category='Dining',drag=null,suppress=false;
+const money=n=>'$'+n.toLocaleString('en-US');
+const remaining=m=>25000-Object.values(m).reduce((sum,v)=>sum+catalog[v][1],0);
+const snap=()=>JSON.stringify({map,facing,finishId,wallId});
+function restore(str){
+ const state=JSON.parse(str);
+ if(![0,1,2].includes(state.finishId)||![0,1,2].includes(state.wallId)||!Object.values(state.facing).every(n=>[0,1,2,3].includes(n)))throw Error('Invalid finishes');
+ if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<63&&Object.hasOwn(catalog,v))||remaining(state.map)<0||!valid(state.map))throw Error('Invalid layout');
+ ({map,facing,finishId,wallId}=state);clearSelection();refresh();
+}
+function remember(){undoStack.push(snap());if(undoStack.length>80)undoStack.shift();redoStack.length=0}
+function historyStep(back){
+ const [from,to]=back?[undoStack,redoStack]:[redoStack,undoStack];
+ if(from.length){to.push(snap());restore(from.pop())}
+}
+function clearSelection(){tool='';selected=null;rotation=0;ghost.visible=false;grid.visible=false}
+function preset(empty){
+ remember();map=empty?{}:{...initial};facing={};finishId=wallId=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
+}
+function storePlan(load){
+ try{
+   if(load){
+     const data=localStorage.getItem('pass.room.v1');
+     if(!data)return tell('No layout saved in this browser yet.');
+     remember();restore(data);tell('Saved layout loaded.');
+   }else{localStorage.setItem('pass.room.v1',snap());tell('Layout saved in this browser.')}
+ }catch{tell('Storage unavailable. Open the file directly in a browser.')}
+}
+function tell(msg){$('hint').textContent=msg}
+function turnPiece(){
+ if(selected!=null){remember();facing[selected]=((facing[selected]||0)+1)%4}
+ else rotation=(rotation+1)%4;
+ refresh();tell('Rotated '+(selected==null?rotation:facing[selected])*90+'°');
+}
+function setFinish(wall,n){remember();if(wall)wallId=n;else finishId=n;refresh()}
+function selectTool(k){
+ const next=k===tool?'':k;clearSelection();tool=next;refresh();
+}
+function missing(m){return [...needs.filter(k=>!Object.values(m).includes(k)),...(!Object.values(m).some(isDining)?['Table']:[])]}
+function refresh(){
+ drawRoom();styleRoom();grid.visible=!!tool||selected!=null;
+ const boost=Math.round(100*appeal(map));
+ const missingItems=missing(map),seats=2*Object.values(map).filter(isDining).length;
+ const build=category!=='Menu';
+ $('title').textContent=build?'Design studio':'Dinner menu';
+ $('phase').textContent=money(remaining(map))+' left  ·  '+seats+' seats';
+ $('panel').innerHTML='<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes','Menu'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>'+
+ (category==='Finishes'?['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
+ build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
+ menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<p>Higher prices can turn couples away. The same 17 couples visit each night.</p>')+
+ (build?'<div class="tabs"><button onclick="turnPiece()">Rotate ↻</button><button class="'+(tool==='Remove'?'on':'')+'" onclick="selectTool(\'Remove\')">Sell</button><button onclick="clearSelection();refresh()">Cancel</button><button onclick="historyStep(true)" '+(!undoStack.length?'disabled':'')+'>Undo</button><button onclick="historyStep(false)" '+(!redoStack.length?'disabled':'')+'>Redo</button><button onclick="storePlan(false)">Save</button></div><div class="row"><button onclick="preset(true)">Empty</button><button onclick="preset(false)">Furnished</button><button onclick="storePlan(true)">Load</button></div>':'')+
+ '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+seats*6)+' nightly overhead')+'</p>'+
+ '<p><b>Price tolerance '+(boost>=0?'+':'')+boost+'%</b><br>Booths and nearby decor help. Leave two sides open to avoid crowding. Sell for a full refund.</p>';
+ $('start').disabled=!!missingItems.length;
+ tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
+}
+function proposed(i,origin=selected){
+ if(i==null||i===entrance||map[i])return 'Choose an empty tile away from the entrance.';
+ const k=origin!=null?map[origin]:tool;
+ if(!catalog[k])return 'Select a piece first.';
+ if(needs.includes(k)&&origin==null&&Object.values(map).includes(k))return 'One per kitchen. Drag the existing station to move it.';
+ const next={...map,[i]:k};
+ if(origin!=null)delete next[origin];
+ if(remaining(next)<0)return 'Over budget. Sell a piece to free up cash.';
+ if(!valid(next))return 'Blocked route. Leave an aisle from the door.';
+ return next;
+}
+function place(i,origin=selected){
+ const next=proposed(i,origin);
+ if(typeof next==='string')return tell(next);
+ remember();facing[i]=origin!=null?facing[origin]||0:rotation;
+ if(origin!=null)delete facing[origin];
+ map=next;selected=null;if(needs.includes(tool))tool='';
+ ghost.visible=false;refresh();
+}
+const ghost=group(scene);ghost.visible=false;
+const outline=box(ghost,0x7fd19b,0,.035,0,.96,.034,.96);
+function bindBuilder(){
+ if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
+   const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+   if(arrows[e.key]){e.preventDefault();panView(...arrows[e.key]);return}
+   if(sim||e.repeat)return;
+   if(e.key==='Escape'){clearSelection();refresh()}
+   if(e.key.toLowerCase()==='r'&&!e.metaKey&&!e.ctrlKey)turnPiece();
+   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyStep(!e.shiftKey)}
+ });
+ canvas.onpointerdown=e=>{
+   if(sim||tool)return;
+   const i=pick(e);
+   if(map[i]){grid.visible=true;drag={i,x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId)}
+ };
+ canvas.onpointermove=e=>{
+   ghost.visible=false;
+   if(sim||tool==='Remove'||(!tool&&selected==null&&!drag))return;
+   const i=pick(e);if(i==null)return;
+   const [x,z]=point(i);ghost.position.set(x,0,z);ghost.visible=true;
+   outline.material.color.setHex(typeof proposed(i,drag?.i??selected)==='string'?0xe66542:0x7fd19b);
+ };
+ canvas.onpointerup=e=>{
+   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){
+     place(pick(e),drag.i);suppress=true;setTimeout(()=>suppress=false,0)
+   }
+   drag=null;grid.visible=!!tool||selected!=null;ghost.visible=false;
+ };
+ canvas.onpointercancel=canvas.onpointerleave=()=>{ghost.visible=false;grid.visible=!!tool||selected!=null;drag=null};
+ canvas.onclick=e=>{
+   if(sim||suppress)return;
+   const i=pick(e);if(i==null)return;
+   if(tool==='Remove'){
+     if(!map[i])return;
+     remember();delete map[i];delete facing[i];refresh();return;
+   }
+   if(map[i]&&!tool){selected=selected===i?null:i;refresh();return}
+   place(i);
+ };
 }
 
 </script><script>
@@ -420,42 +738,18 @@ const cash=n=>'$'+n.toFixed(2),row=(label,value)=>'<div class="row"><span>'+labe
 function drawRoom(){
  furniture.clear();
  for(const [k,v] of Object.entries(map)){
- const g=group(furniture,...point(+k));g.userData.i=+k;piece(g,v);
+ const g=group(furniture,...point(+k));g.userData.i=+k;g.rotation.y=(facing[k]||0)*Math.PI/2;piece(g,v);
  if(+k===selected)g.position.y=.18;
  }
 }
 function edit(){
  doorLeaf.rotation.y=0;
- sim=null;people.clear();selected=null;tool='';drawRoom();
- $('phase').textContent='Before service';$('title').textContent='Set the room';
- $('hint').textContent='Tap furniture to move it. Keep the green entrance clear.';
- $('panel').innerHTML='<div id="tools">'+['Table','Plant','Remove','Reset'].map(n=>'<button onclick="choose(this)">'+n+'</button>').join('')+'</div><p>Each table seats two and costs $12 per night. Keep a path from the door to every station.</p><hr><small>Tonight’s menu</small>'+menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<hr>17 couples · Same arrivals each night. Higher prices can send guests elsewhere. Staff and rent cost $180.';
+ sim=null;people.clear();clearSelection();refresh();
  $('start').textContent='Open for dinner →';$('start').onclick=openDoors;
  stats();
 }
 function price(i,d){prices[i]=Math.max(1,prices[i]+d);$('p'+i).textContent='$'+prices[i]}
-function choose(b){
- if(b.textContent==='Reset'){map={...initial};prices=menu.map(d=>d.price);edit();return}
- tool=tool===b.textContent?'':b.textContent;selected=null;drawRoom();
- for(const a of $('tools').children)a.classList.toggle('on',a.textContent===tool);
- $('hint').textContent=tool==='Remove'?'Choose a table or plant.':tool?'Tap an empty tile to place a '+tool.toLowerCase()+'.':'Select furniture to move it.';
-}
-canvas.onclick=e=>{
- if(sim)return;
- const i=pick(e);if(i==null)return;
- const next={...map},hint=$('hint');
- if(tool==='Remove'){
- if(!['Plant','Table'].includes(map[i])){hint.textContent='Keep all four kitchen stations.';return}
- delete next[i];
- }else if(map[i]){
- if(tool){hint.textContent='That tile is occupied.';return}
- selected=i===selected?null:i;drawRoom();hint.textContent=selected===null?'Selection cleared':names[map[i]]+' · Pick an empty tile';return;
- }else if(tool)next[i]=tool;
- else if(selected!==null){next[i]=map[selected];delete next[selected]}
- else return;
- if(!valid(next)){hint.textContent='Blocked route. Leave an aisle from the entrance.';return}
- map=next;selected=null;drawRoom();hint.textContent='Layout updated · '+Object.values(map).filter(x=>x==='Table').length*2+' seats';
-};
+bindBuilder();
 function stats(){
  const t=(sim?.minute||0)+1020;
  $('clock').textContent=(Math.floor(t/60)%12||12)+':'+String(Math.floor(t%60)).padStart(2,'0')+(t%1440>=720?' PM':' AM');
@@ -463,15 +757,15 @@ function stats(){
 }
 function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.toggle('on',+b.value===n)}
 function openDoors(){
- if(!Object.values(map).includes('Table')){$('hint').textContent='Place a table first.';return}
- selected=null;drawRoom();sim=dinner(map,prices);
+ if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
+ clearSelection();drawRoom();sim=dinner(map,prices);
  $('phase').textContent='Dinner service';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div>';
  setSpeed(1);$('start').textContent='Skip to close';$('start').onclick=()=>{while(!sim.done)sim.tick();finish()};
 }
 function finish(){
  doorLeaf.rotation.y=0;const s=sim;people.clear();stats();
- const rent=180+12*Object.values(map).filter(x=>x==='Table').length,profit=s.sales-rent-s.cost;
+ const rent=180+12*Object.values(map).filter(isDining).length,profit=s.sales-rent-s.cost;
  $('phase').textContent='After hours';$('title').textContent='Dinner report';
  $('panel').innerHTML=row('Sales',cash(s.sales))+row('Ingredients',cash(s.cost))+row('Staff, rent & tables',cash(rent))+'<hr>'+row('Net profit',cash(profit))+row('Staff tiles walked',s.steps)+row('Avg. wait to eat',s.served?(2*s.wait/s.served).toFixed(1)+' min':'—')+row('Guests lost',s.lost)+(previous?'<hr><small>Previous night</small>'+row('Net profit',cash(previous.profit))+row('Staff tiles walked',previous.steps):'')+'<p>Try moving the pickup counter closer to the tables and replay the same rush.</p>';
  previous={profit,steps:s.steps};$('hint').textContent='Closed · '+s.served+' guests paid';$('start').textContent='Rearrange & replay →';$('start').onclick=edit;
@@ -479,22 +773,24 @@ function finish(){
 function pose(g,a,dx=0){
  const seated=a.table!=null&&['read','order','cook','ready','eat'].includes(a.state);
  const [x,z]=seated?point(a.table):a.xy;
+ const rot=(facing[a.table]||0)*Math.PI/2;
+ const sx=dx*.38*Math.cos(rot),sz=-dx*.38*Math.sin(rot);
  const settling=a.state==='read'?Math.min(1,(sim.minute-a.since)/1.25):1;
  const leaving=a.state==='exit'?Math.max(0,1-(sim.minute-a.since)/.75):0;
  const walking=!!a.path.length,phase=sim.minute*5+dx;
  const reading=a.state==='read'||a.state==='order';
- const serving=a.job&&a.job.state==='ready'&&a.task==='Table';
+ const serving=a.job&&a.job.state==='ready'&&isDining(a.task);
  const chopping=a.cooking>0&&!walking;
  const working=a.clearing&&!walking;
  const through=a.state==='queue'?Math.max(0,1-(sim.minute-a.arrival))*.86:0;
- g.position.set(x+dx*(seated?.38:.18),seated?-.035:walking?.027*Math.abs(Math.sin(phase)):0,z+through);
+ g.position.set(x+(seated?sx:dx*.18),seated?-.035:walking?.027*Math.abs(Math.sin(phase)):0,z+through+(seated?sz:0));
  if(settling<1){
    g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,0,a.xy[1]),1-settling);
  }else if(leaving){
    const [tx,tz]=point(a.table);
-   g.position.lerp(new T.Vector3(tx+dx*.38,-.035,tz),leaving);
+   g.position.lerp(new T.Vector3(tx+sx,-.035,tz+sz),leaving);
  }
- if(seated)g.rotation.y=-dx*Math.PI/2;
+ if(seated)g.rotation.y=rot-dx*Math.PI/2;
  else if(walking||a.target!=null){
    const [u,v]=point(walking?a.path[0]:a.target);g.rotation.y=Math.atan2(u-x,v-z)
  }else if(a.state==='queue')g.rotation.y=Math.PI;
@@ -521,7 +817,7 @@ function paint(){
  }
  p.guests??=[person([red,green,0x4b74a0][i%3],false,1+i*2),person(i%2?brass:0xab6688,false,2+i*2)];
  if(p.state==='eat'&&!p.food){
-   p.food=group(people,...point(p.table));
+   p.food=group(people,...point(p.table));p.food.rotation.y=(facing[p.table]||0)*Math.PI/2;
    for(const x of [-.16,.16])box(p.food,p.dish.station==='garde-manger'?green:red,x,.567,0,.14,.035,.14,round);
  }
  if(p.food){
@@ -534,7 +830,7 @@ function paint(){
  p.guests.forEach((g,j)=>{g.visible=p.state!=='gone';pose(g,p,j?1:-1)});
  }
  $('hint').textContent=sim.log;
- $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&a.task==='Table'?'Serving':a.task?names[a.task]:'Available')).join('')+'<hr><small>Open checks</small>'+sim.parties.filter(p=>!['exit','gone','left'].includes(p.state)).map(p=>row(p.dish.name,({queue:'Waiting',read:'Reading menu',walk:'Arriving',order:'Ordering',cook:'Kitchen',ready:'Pickup',eat:'Dining'})[p.state])).join('');
+ $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>'+sim.parties.filter(p=>!['exit','gone','left'].includes(p.state)).map(p=>row(p.dish.name,({queue:'Waiting',read:'Reading menu',walk:'Arriving',order:'Ordering',cook:'Kitchen',ready:'Pickup',eat:'Dining'})[p.state])).join('');
  stats();
 }
 let elapsed=0;

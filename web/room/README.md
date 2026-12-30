@@ -7,3 +7,13 @@ Run two dinners with identical prices. Try moving the fridge from the kitchen to
 This isolated experiment uses the repository's recipe and supplier data. It has its own simplified demand, labor and service rules. No campaign saves are read or modified. Actors can share aisle tiles. The range handles oven, grill and sauté orders. Three.js r160 is bundled under the accompanying MIT license.
 
 From the repository root run python3 tools/room-menu.py to refresh the menu, node tools/room-test.js for service and node tools/room-scene-test.js for geometry and UI without GPU rendering.
+
+## Design studio
+
+Open ../Dinner3D.html for the self-contained game. Rebuild with
+`python3 tools/build-room.py` after source changes. Run
+`node tools/room-offline-test.js` to test the packaged scripts and software render.
+
+Start furnished or choose Empty for $25,000. Select a catalog item and click a free tile. Drag a piece or click it and then a destination. R rotates the selection, Escape cancels, Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes. Arrow keys pan the camera. Center restores the original view.
+
+An archway is walkable. Panel walls and glass dividers each block one tile. Every kitchen station and table needs access from the green entrance. Booths and nearby decor raise the price guests tolerate. Crowding reduces it. Every table fits one couple. Decor and finishes are visual except for the stated price effect. The build allowance is separate from nightly profit. Save and Load use one local browser slot for furniture, rotations and finishes. Menu prices and results are separate.
