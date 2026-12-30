@@ -88,6 +88,8 @@ function ignoreRival(){
   return true;
 }
 
+function siteById(id){ return G.sites.find(s => s.id === id); }
+
 /* The restaurant on their street with a cook to spare. */
 function lendingSite(){
   return G.sites.findIndex(s => s.site.id === G.rival.site && s.cooks.length >= 2);
@@ -99,7 +101,7 @@ function lendCook(){
     const k = G.cooks.length - 1;                 // the last one hired, never you
     const person = G.cooks.splice(k, 1)[0];
     person.offer = null;
-    r.lent = { person, site: i, back: G.day + RIVAL.favorDays };
+    r.lent = { person, site: G.sites[i].id, back: G.day + RIVAL.favorDays };
   });
   r.standing = Math.min(1, r.standing + RIVAL.lentStanding);      // a friend you help does better
   r.ask = null; r.owes = true;
@@ -126,7 +128,7 @@ function matchCut(){
     for(const id in s.prices){
       const was = s.prices[id], now = +(was * RIVAL.match).toFixed(2);
       s.prices[id] = now;
-      r.cut.prices.push({ site: i, id, was, now });
+      r.cut.prices.push({ site: s.id, id, was, now });
     }
   });
   G.suggest = null;
@@ -202,15 +204,13 @@ function buyOutRival(){
   const r = G.rival;
   if(!rivalOpen() || r.ask !== "trouble" || G.cash < buyoutPrice()) return false;
   const site = rivalSite(), c = rivalConcept(), key = Math.round(site.key * 0.5);
-  const s = newSite(site, "r" + G.sites.length, `${rivalFirst()}'s old place`);
+  const s = newSite(site, nextSiteId(), `${rivalFirst()}'s old place`);
   G.cash -= key; s.ledger.capex += key;
   G.sites.push(s);
   r.closed = G.day; r.ask = null; r.bought = true;
   withSite(G.sites.length - 1, () => {
-    fitOutOpening(c);
-    // Their brigade stays: you are not the one cooking there.
-    G.cooks = [0.55, 0.45].map(skill => makeStaff("cook", skill));
-    G.chefIsYou = false;
+    fitOutBranch(c);
+    G.cooks.push(makeStaff("cook", 0.45));          // their brigade stays
     G.rep.standing = r.standing;                    // and so does the name they had
     G.rep.floor = Math.max(G.rep.floor || 0, 0.6);
   });
@@ -320,19 +320,21 @@ function rivalDay(){
   if(r.hello != null && G.day > r.hello) r.hello = null;
   if(r.ask && G.day > r.askBy){ if(r.ask === "bid") letBidGo(); r.ask = null; }
   if(r.cut && G.day >= r.cut.until){
-    for(const p of r.cut.prices || [])
-      if(G.sites[p.site] && G.sites[p.site].prices[p.id] === p.now) G.sites[p.site].prices[p.id] = p.was;
+    for(const p of r.cut.prices || []){
+      const s = siteById(p.site);
+      if(s && s.prices[p.id] === p.now) s.prices[p.id] = p.was;
+    }
     r.cut = null;
     if(r.ask === "cut") r.ask = null;
   }
   if(r.lent && G.day >= r.lent.back){
-    const home = G.sites[r.lent.site] || G.sites[0];
+    const home = siteById(r.lent.site) || G.sites[0];     // sold meanwhile: they come to you
     home.cooks.push(r.lent.person);
     say("good", `${r.lent.person.name} is back from ${rivalFirst()}'s.`);
     r.lent = null;
   }
   if(r.cover && G.day >= r.cover.until){
-    const s = G.sites[r.cover.site];
+    const s = siteById(r.cover.site);
     if(s) s.cooks = s.cooks.filter(p => p.id !== r.cover.id);
     say("note", `The cook ${rivalFirst()} lent you has gone back.`);
     r.cover = null;
@@ -354,7 +356,7 @@ function rivalDay(){
         const person = makeStaff("cook", 0.5);
         person.name = `${rivalFirst()}'s cook`;
         G.cooks.push(person);
-        r.cover = { site: i, id: person.id, until: G.day + RIVAL.coverDays };
+        r.cover = { site: s.id, id: person.id, until: G.day + RIVAL.coverDays };
       });
       r.owes = false;
       say("good", `${r.name} has lent you a cook for ${RIVAL.coverDays} days.`);

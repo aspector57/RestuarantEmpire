@@ -1777,7 +1777,7 @@ function bartenderWage(){
 function wageBill(){
   const paid = [...G.cooks.slice(G.chefIsYou ? 1 : 0), ...G.servers];
   // A cook you have lent is still yours to pay.
-  const lent = G.rival && G.rival.lent && G.sites[G.rival.lent.site] === G.sites[G.active] ? G.rival.lent.person.wage : 0;
+  const lent = G.rival && G.rival.lent && G.rival.lent.site === G.sites[G.active].id ? G.rival.lent.person.wage : 0;
   return paid.reduce((a,b)=>a+b.wage,0) + lent + bartenderWage();
 }
 function plateCapacity(){
@@ -6573,18 +6573,33 @@ function canOpenSite(site){
   return siteUnlocked(site) && G.cash >= siteKey(site) + fitOutCost();
 }
 
+// Never reused, whatever has been sold: other things remember a restaurant by it.
+function nextSiteId(){ return "r" + (1 + Math.max(-1, ...G.sites.map(s => +String(s.id).slice(1) || 0))); }
+
+/* Fit out a second or later restaurant. You cannot cook in two, so its head cook is hired and paid,
+   and the launch spending from the first opening is not charged again. */
+function fitOutBranch(concept){
+  const launch = LAUNCH_SPEND;
+  LAUNCH_SPEND = 0;
+  fitOutOpening(concept);
+  LAUNCH_SPEND = launch;
+  const head = makeStaff("cook", 0.55);
+  G.cooks = [head];
+  G.chefIsYou = false;
+}
+
 function openSite(site){
   if(!canOpenSite(site)) return null;
 
   const key = siteKey(site);
   G.cash -= key;
-  const s = newSite(site, "r" + G.sites.length);
+  const s = newSite(site, nextSiteId());
   s.ledger.capex += key;
   G.sites.push(s);
   G.active = G.sites.length - 1;
 
   // FIT IT OUT, or you have bought a lease and nothing else.
-  fitOutOpening();
+  fitOutBranch();
 
   if(rivalOpen() && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +

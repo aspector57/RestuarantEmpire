@@ -337,6 +337,11 @@ function loadState(save){
   if(!G.sites.length) return false;
   // Saves from before staff had ids.
   G.staffSeq = save.staffSeq || 0;
+  if(G.rival){
+    const byId = x => { if(x && typeof x.site === "number") x.site = (G.sites[x.site] || G.sites[0]).id; };
+    byId(G.rival.lent); byId(G.rival.cover);
+    for(const p of (G.rival.cut && G.rival.cut.prices) || []) byId(p);
+  }
   for(const s of G.sites) for(const p of [...s.cooks, ...s.servers, ...(s.applicants || [])])
     if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
