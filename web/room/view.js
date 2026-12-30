@@ -58,7 +58,30 @@ function resize(){
 }
 function turn(n){if(inside){shot=(shot+n+viewpoints.length)%viewpoints.length;aimEye();return}angle+=n*Math.PI/2;resize()}
 function zoom(n){if(inside){lens=Math.min(1.75,Math.max(.82,lens*n));aimEye();return}scale=Math.max(.7,Math.min(2.8,scale*n));resize()}
-const sun=new T.DirectionalLight(0xffe3c0,1.95);sun.position.set(4,9,5);scene.add(sun,new T.HemisphereLight(0xfff6ed,0xa88776,1.65));
+// The simulation clock drives the light, so pause, replay and fast-forward agree.
+const pendants=[],skylight=new T.HemisphereLight(0xfff6ed,0xa88776,1.65);
+const duskSky=new T.Color(0x182943),daySky=new T.Color(0x76a5b5);
+const windowTint=new T.Color(),glow=new T.Color(0xffae42);
+function lightDinner(minutes){
+ const t=Math.min(1,Math.max(0,(minutes-12)/135));
+ const night=t*t*(3-2*t);
+ if(scene.userData.night===night)return;
+ scene.userData.night=night;
+ sun.intensity=1.84-1.17*night;
+ sun.color.setRGB(1,.82-.26*night,.64-.25*night);
+ skylight.intensity=1.62-.53*night;
+ skylight.color.setRGB(.95-.35*night,.94-.28*night,1);
+ for(const light of pendants)light.intensity=1.8+night*2.55;
+ windowTint.copy(daySky).lerp(duskSky,night);
+ for(const key of [0x437080,0x244957]){
+   materials[key].color.copy(windowTint);
+   materials[key].emissive.copy(windowTint).multiplyScalar(.32);
+ }
+ materials[0xffecad].emissive.copy(glow).multiplyScalar(.55+night);
+ materials[0xffc772].emissive.copy(glow).multiplyScalar(night);
+}
+
+const sun=new T.DirectionalLight(0xffe3c0,1.95);sun.position.set(4,9,5);scene.add(sun,skylight);
 if(renderer.shadowMap){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -170,7 +193,7 @@ for(const [x,z] of [[-3.35,-.85],[.2,-.85],[3.35,-.85]]){
  box(lamp,brass,0,1.84,0,.26,.17,.26,round);
  box(lamp,green,0,1.75,0,.51,.095,.51,round);
  box(lamp,0xffecad,0,1.66,0,.24,.22,.24,ball).material.emissive.setHex(0xffae42);
- const light=new T.PointLight(0xffb55a,2.8,3.8);light.position.y=1.55;lamp.add(light);
+ const light=new T.PointLight(0xffb55a,2.8,3.8);light.position.y=1.55;lamp.add(light);pendants.push(light);
 }
 resize();new ResizeObserver(resize).observe(canvas);
 // Soft contact shadows keep objects grounded even in indirect light.
@@ -438,7 +461,9 @@ const jacket=new T.CylinderGeometry(.5,.405,1,12),trouser=new T.CylinderGeometry
 function person(c,chef=false,id=0){
  const g=group(people),skin=[0xdca27b,0x92563f,0xf1b790,0xb97952,0x814831,0xe2a176][id%6];
  const hair=[0x261b18,0x582e1e,0x9b4a27,0x372421,0xd39754][id%5];
- const shirt=id?c:chef?0xfdf2db:0xffe8c4,pants=id%3?0x273044:0x322a29;
+ const shirt=id?[c,0x714e78,0x3b637e,0x945331,0x295546,c,0xc68246][id%7]:chef?0xfdf2db:0xffe8c4;
+ const pants=id%3?0x273044:0x322a29;
+ g.blink=[];g.offset=id*1.873;
  contact(g,.68);
  // Torso, tailored waist and collar.
  box(g,pants,0,.49,0,.254,.167,.19,ball);
@@ -448,23 +473,35 @@ function person(c,chef=false,id=0){
  box(g,brass,0,.532,.092,.046,.03,.008);
  for(const j of [-1,1]){
    box(g,id?0xffecd4:0xfff7e6,j*.048,.839,.077,.073,.084,.034).rotation.z=-j*.56;
-   if(!id&&!chef)box(g,green,j*.078,.696,.072,.126,.267,.051).rotation.z=-j*.11;
+   if(!id&&!chef)box(g,c,j*.078,.696,.072,.126,.267,.051).rotation.z=-j*.11;
  }
  if(!id){
    box(g,chef?red:dark,0,.814,.105,.085,.037,.028,ball);
-   box(g,chef?dark:green,0,.456,.084,.245,.193,.025);
+   box(g,chef?dark:c,0,.456,.084,.245,.193,.025);
  }
  for(let k=0;k<4;k++)box(g,id?cream:brass,0,.758-.05*k,.103,.015,.015,.012,ball);
  const head=g.head=group(g);head.position.y=.907;head.scale.set(.93,.96,.93);
  box(head,skin,0,0,0,1,1,1,faceShape);
  box(head,skin,0,.062,.109,.025,.047,.033,ball);
- box(head,0x874739,0,.023,.104,.049,.007,.01,ball);
+ g.mouth=box(head,0x874739,0,.023,.104,.049,.007,.01,ball);
  for(const j of [-1,1]){
    box(head,skin,j*.103,.081,0,.036,.062,.04,ball);
-   box(head,0xfff3db,j*.04,.09,.096,.037,.016,.011,ball);
-   box(head,0x362320,j*.04,.09,.101,.015,.015,.008,ball);
+   g.blink.push(box(head,0xfff3db,j*.04,.09,.096,.037,.016,.011,ball));
+   g.blink.push(box(head,0x362320,j*.04,.09,.101,.015,.015,.008,ball));
    box(head,hair,j*.04,.11,.096,.046,.008,.011,ball).rotation.z=j*.09;
  }
+ if(id&&id%4===0){
+   for(const side of [-1,1]){
+     const lens=group(head,side*.043,.109);lens.position.y=.09;
+     for(let k=0;k<8;k++){
+       const t=Math.PI*k/4;
+       box(lens,0x392c26,.034*Math.sin(t),.025*Math.cos(t),0,.027,.005,.005).rotation.z=-t;
+     }
+     box(head,dark,side*.084,.096,.056,.006,.006,.11).rotation.y=-side*.22;
+   }
+   box(head,dark,0,.095,.11,.022,.005,.005);
+ }
+ if(id&&id%5===1)for(const j of [-1,1])box(head,brass,j*.106,.055,0,.015,.03,.015,ball);
  box(head,hair,0,0,0,1,1,1,coiffure);
  box(head,hair,0,.107,-.059,.211,.198,.116,ball);
  for(const j of [-1,1]){
@@ -497,10 +534,16 @@ function person(c,chef=false,id=0){
    g.legs.push(leg);
  }
  if(id){
+   g.fork=group(g);g.fork.visible=false;
+   box(g.fork,0xe1ded6,0,0,.023,.011,.009,.148);
+   for(let i=-1;i<=1;i++)box(g.fork,0xe1ded6,i*.009,0,.106,.005,.006,.04);
+   g.morsel=box(g.fork,0xc58438,0,.009,.104,.033,.027,.033,ball);
    g.book=group(g,0,.255);g.book.position.y=.759;g.book.rotation.x=-.26;
    for(const j of [-1,1]){
      box(g.book,0x722917,j*.07,0,0,.144,.188,.013).rotation.y=j*.32;
      box(g.book,brass,j*.07,.024,.012,.085,.012,.008).rotation.y=j*.32;
+     box(g.book,cream,j*.07,0,-.012,.135,.18,.004).rotation.y=j*.32;
+     for(let i=0;i<5;i++)box(g.book,0x604231,j*.07,.053-i*.025,-.017,.086,.004,.003).rotation.y=j*.32;
    }
  }else{
    g.tray=group(g,0,.29);g.tray.position.y=.79;
@@ -583,6 +626,7 @@ function showBlock(active){
 function renderWorld(now){
  if(office==='Special')return renderPlate();
  if(!district.visible){
+   lightDinner(sim?.minute||0);
    const hidden=[];
    if(inside)for(const root of [furniture,people])for(const g of root.children){
      if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<.49){

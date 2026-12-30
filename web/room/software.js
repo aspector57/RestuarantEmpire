@@ -43,7 +43,8 @@ function softwareRenderer(canvas,T){
  },render(scene,cam){
    scene.updateMatrixWorld();cam.updateMatrixWorld();
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
-   const meshes=[];let key=vp.elements.join();
+   const night=scene.userData.night||0;
+   const meshes=[];let key=vp.elements.join()+night;
    scene.traverseVisible(o=>{if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
@@ -61,7 +62,9 @@ function softwareRenderer(canvas,T){
          const e=o.matrixWorld.elements;
          const wx=e[0]*x+e[4]*y+e[8]*z+e[12],wy=e[1]*x+e[5]*y+e[9]*z+e[13],wz=e[2]*x+e[6]*y+e[10]*z+e[14];
          const lamp=Math.min((wx+3.35)**2,(wx-.2)**2,(wx-3.35)**2);
-         l=l*.77+.34/(.8+lamp+(wy-1.6)**2+(wz+.85)**2)+.14*Math.max(0,v.y);
+         l=l*(.85-.29*night)+(.25+.34*night)/(.8+lamp+(wy-1.6)**2+(wz+.85)**2)+.14*Math.max(0,v.y);
+         if(color===0xffc772)l=1.28;
+         if(wy>.48&&wy<1.2)l+=night*.19*Math.max(0,1-2*Math.abs(wy-.76));
        }
        const q=mat[3]*x+mat[7]*y+mat[11]*z+mat[15];
        points.push({u:uv.getX(i),v:uv.getY(i),x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});

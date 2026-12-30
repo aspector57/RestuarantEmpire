@@ -39,6 +39,52 @@ function finish(){
  $('panel').innerHTML=row('Sales',cash(s.sales))+row('Ingredients',cash(s.cost))+row('Staff, rent & tables',cash(rent))+'<hr>'+row('Net profit',cash(profit))+row('Staff tiles walked',s.steps)+row('Avg. wait to eat',s.served?(2*s.wait/s.served).toFixed(1)+' min':'—')+row('Guests lost',s.lost)+(previous?'<hr><small>Previous night</small>'+row('Net profit',cash(previous.profit))+row('Staff tiles walked',previous.steps):'');
  previous={profit,steps:s.steps};$('panel').innerHTML+=settle(s,profit);$('hint').textContent='Closed · '+s.served+' guests paid';$('start').textContent=career?'Plan night '+career.day+' →':'Rearrange & replay →';$('start').onclick=edit;
 }
+// Two-link arm with a down-and-out elbow pole, in the actor's local frame.
+function reach(arm,side,hand){
+ const down=new T.Vector3(0,-1,0),axis=hand.clone().sub(arm.position);
+ const d=Math.max(.045,Math.min(.359,axis.length()));
+ axis.normalize();
+ const along=(.171**2-.189**2+d*d)/(2*d);
+ const pole=new T.Vector3(side*.43,-1,-.23);
+ pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+ const upper=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,.171**2-along**2)));
+ const lower=axis.multiplyScalar(d).sub(upper);
+ arm.quaternion.setFromUnitVectors(down,upper.normalize());
+ arm.elbow.quaternion.copy(arm.quaternion).invert().multiply(new T.Quaternion().setFromUnitVectors(down,lower.normalize()));
+}
+function gestures(g,a,time,seated,reading,walking){
+ const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.offset%3>1.5?1:-1)>.3;
+ const bite=a.state==='eat'?Math.max(0,Math.sin(t*.94))**3:0;
+ const blink=(t%8.7)<.24;
+ g.blink.forEach((o,i)=>o.scale.y=blink?.002:i%2?.015:.016);
+ g.mouth.scale.y=speaking&&bite<.1?.011+.009*Math.sin(6*t):.007;
+ if(seated){
+   g.head.rotation.x=reading?.36:!speaking&&a.state==='eat'?.22-.14*bite:.04+.08*Math.sin(t*1.9);
+   g.head.rotation.y=.08*Math.sin(.8*t);
+   g.head.rotation.z=.054*Math.cos(.61*t);
+ }else g.head.rotation.z=0;
+ if(g.fork)g.fork.visible=a.state==='eat';
+ for(let i=0;i<2;i++){
+   const arm=g.arms[i],side=i?1:-1;
+   arm.rotation.y=arm.rotation.z=arm.elbow.rotation.y=arm.elbow.rotation.z=0;
+   if(g.tray?.visible)reach(arm,side,new T.Vector3(side*.135,.765,.256));
+   else if(reading)reach(arm,side,new T.Vector3(side*.132,.72,.259));
+   else if(!i&&a.state==='eat'){
+     const hand=new T.Vector3(-.125+.095*bite,.722+.142*bite,.171+.047*bite);
+     reach(arm,side,hand);
+     g.fork.position.copy(hand);
+     const tip=new T.Vector3(-.01,.68+.252*bite,.218-.105*bite);
+     g.fork.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tip.sub(hand).normalize());
+     g.morsel.visible=bite<.83&&Math.cos(t*.94)>0;
+   }else if(seated){
+     const wave=speaking&&i?.065*(1+Math.sin(t*2)):0;
+     reach(arm,side,new T.Vector3(side*.14,.719+wave,.195));
+   }else if(!walking&&a.cooking>0){
+     reach(arm,side,new T.Vector3(side*.072,.73+(i?.08*Math.sin(t*5):0),.303));
+   }
+ }
+}
+
 function pose(g,a,dx=0){
  // Interpolate visual transforms independently of fixed simulation steps.
  const old=g.position.clone(),yaw=g.rotation.y;
@@ -83,6 +129,7 @@ function pose(g,a,dx=0){
    arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;
    arm.elbow.rotation.x=reading?-1.6:g.tray?.visible?-.68:chopping||working?-.64:bite?-1.58-.86*Math.sin(phase*.41):seated?-.89:-.17;
  });
+ gestures(g,a,sim.minute+elapsed/400,seated,reading,walking);
 }
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);

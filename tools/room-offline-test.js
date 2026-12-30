@@ -133,3 +133,24 @@ for(let n=0;n<5;n++){renderWorld(5000);assert(!canBuild());turn(1)}
 setInside(false);$('start').onclick();edit();assert(!canBuild());
 `,env);
 console.log('Five dining cameras and post-service layout lock passed');
+vm.runInContext(`{
+ lightDinner(0);
+ const daylight=sun.intensity;
+ lightDinner(80);
+ assert(scene.userData.night>0 && scene.userData.night<1);
+ lightDinner(180);
+ assert.equal(scene.userData.night,1);
+ assert(sun.intensity<daylight);
+ lightDinner(0);
+ assert.equal(sun.intensity,daylight);
+ const guest=person(red,false,1);
+ assert(!guest.fork.visible);
+ gestures(guest,{state:'eat'},-guest.offset,true,false,false);
+ const low=guest.fork.position.y;
+ gestures(guest,{state:'eat'},Math.PI/1.88-guest.offset,true,false,false);
+ assert(guest.fork.visible && guest.fork.position.y>low+.1);
+ gestures(guest,{state:'read'},1,true,true,false);
+ assert(!guest.fork.visible);
+ people.remove(guest);
+}`,env);
+console.log('Evening light, daylight reset and fork gestures passed');
