@@ -790,13 +790,14 @@ function renderAdvisor(){
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
     }
-    if(a.hello){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = `Drop in — $${RIVAL.hello}`;
-      b.disabled = G.cash < RIVAL.hello;
-      b.onclick = ()=>{ visitRival(); render(); };
-      row.appendChild(b);
+    if(a.acts){
+      for(const act of a.acts){
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = act.label;
+        b.onclick = ()=>{ act.fn(); render(); };
+        row.appendChild(b);
+      }
     }
     if(a.enter){
       const b = document.createElement("button");
@@ -2300,6 +2301,16 @@ function panelRival(){
   p.className = "why";
   p.textContent = `Towards you: ${regardWord(r.regard)}. Their standing: ${Math.round(r.standing*100)}/100.`;
   c.appendChild(p);
+  const extra = [];
+  if(r.lent) extra.push(`${r.lent.person.name} is working there until day ${r.lent.back}.`);
+  if(r.cut && G.day < r.cut.until) extra.push(`Their price cut runs to day ${r.cut.until}.`);
+  if(r.owes) extra.push(`They owe you a favor.`);
+  if(extra.length){
+    const q = document.createElement("p");
+    q.className = "hint";
+    q.textContent = extra.join(" ");
+    c.appendChild(q);
+  }
 }
 
 function panelTeam(){

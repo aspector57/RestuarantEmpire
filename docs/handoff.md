@@ -38,11 +38,14 @@ prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with 
 - `tools/build-room.py` inlines only script names without `/`, so it cannot yet take `../core/`.
 - Bought seats and equipment are not placed: add them to the plan and call `setFloorPlan`.
 
-## The rival, stage one
+## The rival, stages one and two
 
-`web/core/rival.js` (design: `rival.md`). Check with `tools/probe-rival.js`. Load it after `rules.js`.
+`web/core/rival.js` (design: `rival.md`). Check with `tools/probe-rival.js`, about a minute; it can
+outrun a batch runner's time limit. Load it after `rules.js`.
 
-- It does not yet change how a game plays (under 1% on profit).
-- Their footfall share and competition plate (0.30 + standing x 0.60) are guesses.
-- They arrive by day 180 even with no other competitor, so long games lose a little footfall that they
-  did not before; older balance figures predate this.
+- Moves: hello, borrow a cook, price cut; one open at a time, each in `rivalMove()`, which feeds both
+  the pop-up and the Advisor.
+- A lent cook is taken out of `G.cooks` and held in `G.rival.lent`.
+- Being friendly is the best play so far. All its numbers are guesses, measured on one street.
+- They arrive by day 180 even with no other competitor, so long games lose a little footfall that
+  they did not before; older balance figures predate this.

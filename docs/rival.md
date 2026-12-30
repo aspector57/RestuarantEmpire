@@ -1,8 +1,10 @@
 # The rival — design
 
-**Stage one is built** (`web/core/rival.js`, `tools/probe-rival.js`). On its own it does not pass the test
-below: over two years friend, ignorer and fighter differ by under 1% in profit. Stage two is what has to
-make them differ. Their money is not built.
+**Stages one and two are built** (`web/core/rival.js`, `tools/probe-rival.js`). In a busy suburban
+restaurant over two years (3 seeds): friend $100k profit, ignorer $95k, fighter $84k. That passes
+the 10% gap between friend and fighter, but **the friend wins**, because friendship's costs (not
+hiring their staff or opening beside them without losing it) barely exist yet. Their money, ordering
+together, the pitch bid and buyout are not built.
 
 One person who runs a restaurant near yours and stays for the whole game. It gives the middle game
 something that happens every month, and replaces three anonymous things with one face: "somebody has

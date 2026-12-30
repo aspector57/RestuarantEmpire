@@ -4809,12 +4809,10 @@ function advise(){
       refurbish: affordable ? affordable.tier.id : null });
   }
 
-  if(G.rival && G.rival.hello != null)
-    out.push({ rank:4, id:"rivalhello",
-      head: `${G.rival.name} has opened down the road.`,
-      body: `Going to say hello costs $${RIVAL.hello}. It is ${Math.max(0, G.rival.hello - G.day)} days ` +
-            `before the moment passes.`,
-      hello: true });
+  const theirMove = rivalMove();
+  if(theirMove)
+    out.push({ rank:4, id:"rival" + theirMove.kind, head: theirMove.title,
+               body: theirMove.body + " " + theirMove.why, acts: theirMove.acts });
 
   // --- 1d2. SOMEBODY IS BEING TAKEN. Days, not months, so it outranks almost everything. ---
   for(const person of staffWithOffers()){
@@ -6337,7 +6335,7 @@ function advance(days, stopOnInterrupt){
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
     if(G.day % 30 === 0) rivalMonth();
-    if(G.rival && G.rival.hello != null && G.day > G.rival.hello) G.rival.hello = null;
+    rivalDay();
 
     // AFTER every restaurant has traded and the month has been billed, so an objective about the
     // whole company is asked of a company whose day has actually finished.
@@ -6373,18 +6371,12 @@ function advance(days, stopOnInterrupt){
       G.stoppedFor = "basket"; G.stoppedOnDay = G.day;
     }
 
-    if(G.rival && !G.rival.told && stopOnInterrupt !== false && !interrupted){
-      G.rival.told = true;
-      const theirs = CONCEPTS.find(x => x.id === G.rival.concept).name.toLowerCase();
-      G.interrupt = {
-        kind: "rival",
-        title: `${G.rival.name} has opened down the road.`,
-        body: `A ${theirs} place. They will take some of the guests who would have come to you, more ` +
-              `where your cards overlap, and you will meet them at competitions.`,
-        why: `Going to say hello costs $${RIVAL.hello}. People who know you are slower to poach your staff.`,
-        acts: [{ label: `Drop in — $${RIVAL.hello}`, fn: () => visitRival() },
-               { label: `Leave them to it`, fn: () => ignoreRival() }]
-      };
+    // Each of their moves stops the clock once.
+    const move = rivalMove();
+    if(move && G.rival.told !== move.kind + G.rival.since + "/" + (G.rival.hello || G.rival.askBy) &&
+       stopOnInterrupt !== false && !interrupted){
+      G.rival.told = move.kind + G.rival.since + "/" + (G.rival.hello || G.rival.askBy);
+      G.interrupt = { kind: "rival", title: move.title, body: move.body, why: move.why, acts: move.acts };
       interrupted = { at: G.active, kind: G.interrupt };
       G.stoppedFor = "rival"; G.stoppedOnDay = G.day;
     }
