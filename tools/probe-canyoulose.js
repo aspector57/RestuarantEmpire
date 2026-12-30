@@ -91,7 +91,7 @@ var cases = [
 cases.forEach(function(c){
   established(); c[1]();
   var r = run(365);
-  console.log("  " + pad(c[0],34) + pad(money(Math.round(r.perDay)),13) +
+  console.log("  " + pad(c[0],34) + pad(formatMoney(Math.round(r.perDay)),13) +
               pad(Math.round(r.standing*100)+"/100",15) + pad(r.rivals,8) +
               pad("$"+r.rent.toLocaleString(),10) + (r.cash > 0 ? "yes" : "BUST"));
 });

@@ -708,10 +708,10 @@ function paintLadder(){
     box.innerHTML = `<div class="tier" style="color:var(--bad)">Closed on day ${G.closed.day}.</div>` +
       `<div class="blurb">` +
       (G.closed.twice
-        ? `The account went under a second time with ${money(G.closed.owed)} still owed. The bank ` +
+        ? `The account went under a second time with ${formatMoney(G.closed.owed)} still owed. The bank ` +
           `would not cover it twice. `
-        : `The loan fell due at ${money(G.closed.owed)} and the account was ` +
-          `${money(G.closed.short)} short. `) +
+        : `The loan fell due at ${formatMoney(G.closed.owed)} and the account was ` +
+          `${formatMoney(G.closed.short)} short. `) +
       `${G.name || "The group"} is wound up — ` +
       `${starsEarned() ? `${starsEarned()} star${starsEarned()===1?"":"s"} earned along the way.` :
                          `no stars earned.`}</div>` +
@@ -1136,7 +1136,7 @@ function render(){
 
   renderSiteStrip();
 
-  $("#cash").textContent = money(G.cash);
+  $("#cash").textContent = formatMoney(G.cash);
   $("#cash").className = "v " + (G.cash<0?"bad":G.cash<3000?"warn":"");
   $("#covers").textContent = G.today.covers;
   // NOT WORTH QUOTING IN THE FIRST WEEK. Food is paid on DELIVERY, so the opening stock order
@@ -1513,7 +1513,7 @@ function panelMenu(){
         ? (prog.done
             ? `<p class="why">${RECIPES.filter(x=>x.id===r.on)[0].name} is as good as it gets. Pick another.</p>`
             : `<p class="why">${RECIPES.filter(x=>x.id===r.on)[0].name} — ` +
-              `${money(prog.at)} spent, ${money(prog.need)} for ` +
+              `${formatMoney(prog.at)} spent, ${formatMoney(prog.need)} for ` +
               `${prog.level ? "the next level" : "the first level"}. ` +
               `<span class="track" style="display:inline-block;width:90px;height:5px;border-radius:3px;` +
               `background:color-mix(in oklab,var(--line) 70%,transparent);overflow:hidden;vertical-align:middle">` +
@@ -1937,7 +1937,7 @@ function panelPantry(){
       const want = Math.max(10, Math.ceil(suggestedOrder(id)));
       const spent = orderStock(id, want);
       say("money", spent > 0
-        ? `Ordered ${want} of ${INGREDIENTS[id]||id} — ${money(spent)}.`
+        ? `Ordered ${want} of ${INGREDIENTS[id]||id} — ${formatMoney(spent)}.`
         : `No room left for ${INGREDIENTS[id]||id}.`);
       render();
     };
@@ -1974,7 +1974,7 @@ function panelPantry(){
   toNeed.onclick = ()=>{
     let spent = 0;
     for(const id of ids) spent += orderStock(id, suggestedOrder(id));
-    say("money", `Ordered ${money(spent)} of stock.`);
+    say("money", `Ordered ${formatMoney(spent)} of stock.`);
     render();
   };
   acts.appendChild(toNeed);
@@ -1987,7 +1987,7 @@ function panelPantry(){
   deep.onclick = ()=>{
     let spent = 0;
     for(const id of ids) spent += orderStock(id, 400);
-    say("money", `Ordered ${money(spent)} of stock — a lot of it will not keep.`);
+    say("money", `Ordered ${formatMoney(spent)} of stock — a lot of it will not keep.`);
     render();
   };
   acts.appendChild(deep);
@@ -1996,7 +1996,7 @@ function panelPantry(){
   const note = document.createElement("p");
   note.className = "hint";
   note.style.marginTop = "10px";
-  note.textContent = `Binned so far: ${money(G.spoiled)}. With the standing order on you never have to think about this — it buys a few days' cover each morning. Turn it off if you would rather order yourself.`;
+  note.textContent = `Binned so far: ${formatMoney(G.spoiled)}. With the standing order on you never have to think about this — it buys a few days' cover each morning. Turn it off if you would rather order yourself.`;
   c.appendChild(note);
 }
 
@@ -2020,8 +2020,8 @@ function panelIdentity(){
   wrap.className = "scroll";
 
   const earns = v.earns === null ? "too new to value on its earnings"
-              : v.earns > 0 ? money(Math.round(v.earns)) + " a month"
-              : "losing " + money(Math.round(-v.earns)) + " a month";
+              : v.earns > 0 ? formatMoney(Math.round(v.earns)) + " a month"
+              : "losing " + formatMoney(Math.round(-v.earns)) + " a month";
 
   wrap.innerHTML = `
     <div class="row" style="gap:8px;align-items:center;margin-bottom:8px">
@@ -2040,9 +2040,9 @@ function panelIdentity(){
     <table><tbody>
       <tr><td>On ${G.site.name}</td><td class="num">$${G.site.rent.toLocaleString()}/mo rent</td></tr>
       <tr><td>Currently</td><td class="num">${earns}</td></tr>
-      <tr><td>Fit-out, second hand</td><td class="num">${money(v.fitOut)}</td></tr>
-      <tr><td title="Four months of what it currently earns. Enough that building a good one is worth something when you leave, and not so much that selling and rebuilding beats simply running it.">Goodwill</td><td class="num">${v.goodwill ? money(v.goodwill) : "—"}</td></tr>
-      <tr><td><b>Worth to a buyer</b></td><td class="num"><b>${money(v.total)}</b></td></tr>
+      <tr><td>Fit-out, second hand</td><td class="num">${formatMoney(v.fitOut)}</td></tr>
+      <tr><td title="Four months of what it currently earns. Enough that building a good one is worth something when you leave, and not so much that selling and rebuilding beats simply running it.">Goodwill</td><td class="num">${v.goodwill ? formatMoney(v.goodwill) : "—"}</td></tr>
+      <tr><td><b>Worth to a buyer</b></td><td class="num"><b>${formatMoney(v.total)}</b></td></tr>
     </tbody></table>`;
 
   c.appendChild(wrap);
@@ -2060,7 +2060,7 @@ function panelIdentity(){
   sell.style.marginTop = "10px";
   sell.disabled = !canSellSite(here);
   sell.textContent = canSellSite(here)
-    ? `Sell ${G.sites[here].name} for ${money(v.total)}`
+    ? `Sell ${G.sites[here].name} for ${formatMoney(v.total)}`
     : "You cannot sell your only restaurant";
   sell.onclick = () => {
     if(sellSite(here)) render();
@@ -2404,15 +2404,15 @@ function panelBooks(){
   t.innerHTML = `<table>
     <thead><tr><th>Line</th><th>Total</th><th>Of revenue</th></tr></thead>
     <tbody>
-      <tr><td>Revenue</td><td class="num">${money(L.revenue)}</td><td class="num">—</td></tr>
-      <tr><td>Food</td><td class="num">${money(L.food)}</td><td class="num">${L.revenue?Math.round(L.food/L.revenue*100):0}%</td></tr>
-      <tr><td>Labor</td><td class="num">${money(L.labor)}</td><td class="num">${L.revenue?Math.round(L.labor/L.revenue*100):0}%</td></tr>
-      <tr><td>Rent</td><td class="num">${money(L.rent)}</td><td class="num">${L.revenue?Math.round(L.rent/L.revenue*100):0}%</td></tr>
-      <tr><td>Running costs<br><span class="muted">card fees, utilities, supplies, insurance, payroll tax, upkeep</span></td><td class="num">${money(L.running||0)}</td><td class="num">${L.revenue?Math.round((L.running||0)/L.revenue*100):0}%</td></tr>
-      <tr><td><b>Prime cost</b></td><td class="num"><b>${money(L.food+L.labor)}</b></td><td class="num"><b>${Math.round(prime*100)}% ${band}</b></td></tr>
-      <tr><td><b>Net</b></td><td class="num"><b style="color:${net<0?"var(--bad)":"var(--good)"}">${money(net)}</b></td><td class="num">—</td></tr>
-      <tr><td>Spent on the building</td><td class="num">${money(L.capex)}</td><td class="num">—</td></tr>
-      <tr><td>Thrown away (spoiled)</td><td class="num" style="color:${G.spoiled>0?"var(--bad)":"inherit"}">${money(G.spoiled)}</td><td class="num">${L.revenue?Math.round(G.spoiled/L.revenue*100):0}%</td></tr>
+      <tr><td>Revenue</td><td class="num">${formatMoney(L.revenue)}</td><td class="num">—</td></tr>
+      <tr><td>Food</td><td class="num">${formatMoney(L.food)}</td><td class="num">${L.revenue?Math.round(L.food/L.revenue*100):0}%</td></tr>
+      <tr><td>Labor</td><td class="num">${formatMoney(L.labor)}</td><td class="num">${L.revenue?Math.round(L.labor/L.revenue*100):0}%</td></tr>
+      <tr><td>Rent</td><td class="num">${formatMoney(L.rent)}</td><td class="num">${L.revenue?Math.round(L.rent/L.revenue*100):0}%</td></tr>
+      <tr><td>Running costs<br><span class="muted">card fees, utilities, supplies, insurance, payroll tax, upkeep</span></td><td class="num">${formatMoney(L.running||0)}</td><td class="num">${L.revenue?Math.round((L.running||0)/L.revenue*100):0}%</td></tr>
+      <tr><td><b>Prime cost</b></td><td class="num"><b>${formatMoney(L.food+L.labor)}</b></td><td class="num"><b>${Math.round(prime*100)}% ${band}</b></td></tr>
+      <tr><td><b>Net</b></td><td class="num"><b style="color:${net<0?"var(--bad)":"var(--good)"}">${formatMoney(net)}</b></td><td class="num">—</td></tr>
+      <tr><td>Spent on the building</td><td class="num">${formatMoney(L.capex)}</td><td class="num">—</td></tr>
+      <tr><td>Thrown away (spoiled)</td><td class="num" style="color:${G.spoiled>0?"var(--bad)":"inherit"}">${formatMoney(G.spoiled)}</td><td class="num">${L.revenue?Math.round(G.spoiled/L.revenue*100):0}%</td></tr>
     </tbody></table>`;
   c.appendChild(t);
 
@@ -2480,7 +2480,7 @@ function buildChefPicker(){
     b.className = "site";
     if(c.id === chosenChef) b.classList.add("picked");
     b.innerHTML = `<span><h3>${c.name}</h3><p>${c.blurb}</p></span>
-      <span class="fig"><b>${money(c.cash)}</b>to start with<br>you cook at ${(c.skill*5).toFixed(1)}/5<br>` +
+      <span class="fig"><b>${formatMoney(c.cash)}</b>to start with<br>you cook at ${(c.skill*5).toFixed(1)}/5<br>` +
       `and ${c.fame >= 0.1 ? "people know the name" : c.fame >= 0.05 ? "a few people know you" : "nobody has heard of you"}</span>`;
     b.onclick = ()=>{
       chosenChef = c.id;
@@ -2520,7 +2520,7 @@ function buildContinue(near){
   try {
     const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
     ended = raw && raw.closed ? raw.closed : null;
-    when = raw ? `day ${raw.day}, ${money(Math.round(raw.cash))} in the bank` +
+    when = raw ? `day ${raw.day}, ${formatMoney(Math.round(raw.cash))} in the bank` +
                  (raw.goals && raw.goals.stars ? `, ${"★".repeat(raw.goals.stars)}` : ``) : "";
   } catch(e){}
 
@@ -2565,7 +2565,7 @@ function buildLaunchPicker(after){
     b.className = "site";
     if(L.spend === LAUNCH_SPEND) b.classList.add("picked");
     b.innerHTML = `<span><h3>${L.label}</h3><p>${L.note}</p></span>` +
-      `<span class="fig"><b>${L.spend ? "-" + money(L.spend) : "free"}</b>` +
+      `<span class="fig"><b>${L.spend ? "-" + formatMoney(L.spend) : "free"}</b>` +
       `${L.spend ? "out of your opening money" : "nothing to pay"}<br>` +
       `opens known ${Math.round(openingBuzz(L.spend)*100)}%</span>`;
     b.onclick = ()=>{
@@ -2651,7 +2651,7 @@ function buildSitePicker(){
     }
 
     b.innerHTML = `<span><h3>${s.name}</h3><p>${s.blurb}</p></span>
-      <span class="fig"><b>${money(chefById(chosenChef).cash-s.key)}</b>left to trade<br>$${s.rent.toLocaleString()}/mo rent<br>${s.maxArea.toLocaleString()} sq ft ceiling${fit}</span>`;
+      <span class="fig"><b>${formatMoney(chefById(chosenChef).cash-s.key)}</b>left to trade<br>$${s.rent.toLocaleString()}/mo rent<br>${s.maxArea.toLocaleString()} sq ft ceiling${fit}</span>`;
     b.onclick = ()=>start(s, chosenConcept ? chosenConcept.id : null);
     box.appendChild(b);
   }
@@ -2672,7 +2672,7 @@ function start(site, conceptId){
   // The restaurant's name lives on the site. The GROUP's name is G.name and is a separate thing you
   // can set later, so this only touches the one the setup field is asking about.
   if(chosenHouse) G.sites[G.active].name = chosenHouse;
-  say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${money(G.cash)} and ${G.seats} covers` +
+  say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${formatMoney(G.cash)} and ${G.seats} covers` +
           `${chosenName ? ", " + chosenName + " cooking" : ""}.`);
   tutorialStart();
 
@@ -2772,7 +2772,7 @@ function paintLive(){
   const cap = Math.max(1, S.seatCap || seats);
   const room = busy/cap, pass = slots ? working/slots : 0;
   $("#liveface").innerHTML =
-    `<div class="clock">${hhmm(S.m)}<small>${d.covers} covers · ${money(Math.round(d.revenue))}</small></div>` +
+    `<div class="clock">${hhmm(S.m)}<small>${d.covers} covers · ${formatMoney(Math.round(d.revenue))}</small></div>` +
     `<div class="gauge${room > 0.9 ? " hot" : ""}"><span>Room</span>` +
       `<span class="track"><i style="width:${Math.round(Math.min(1,room)*100)}%"></i></span>` +
       `<span class="n">${busy}/${cap}${cap < G.seats ? `<span class="muted"> of ${G.seats}</span>` : ``}</span></div>` +

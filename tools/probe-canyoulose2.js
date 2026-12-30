@@ -104,11 +104,11 @@ cases.forEach(function(c){
   var m = G.metrics.slice(-30);
   var cov = m.length ? m.reduce(function(a,x){return a+x.covers;},0)/m.length : 0;
   var outcome = isClosed() ? "CLOSED day " + G.closed.day
-              : G.loan ? "owes " + money(Math.round(loanOwed()))
+              : G.loan ? "owes " + formatMoney(Math.round(loanOwed()))
               : "survived";
   if(isClosed() || G.loan) lost++;
-  console.log("  " + pad(c[0],42) + pad(money(Math.round(G.cash)),13) +
-    pad(money(Math.round(low)),14) + pad(G.loan||isClosed() ? "yes" : "—",8) +
+  console.log("  " + pad(c[0],42) + pad(formatMoney(Math.round(G.cash)),13) +
+    pad(formatMoney(Math.round(low)),14) + pad(G.loan||isClosed() ? "yes" : "—",8) +
     pad(cov.toFixed(0),8) + outcome);
 });
 

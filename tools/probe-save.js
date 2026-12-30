@@ -66,7 +66,7 @@ check("it loaded", loadGame());
 check("the card is still a Set with dishes on it",
       G.onMenu instanceof Set && [...G.onMenu].sort().join("+") === menuBefore,
       [...G.onMenu].sort().join(", "));
-check("the money is to the cent", G.cash === cashBefore, money(Math.round(G.cash)));
+check("the money is to the cent", G.cash === cashBefore, formatMoney(Math.round(G.cash)));
 check("the day is right", G.day === dayBefore, "day " + G.day);
 check("standing survived", Math.abs(G.rep.standing - standingBefore) < 1e-12);
 check("the site fields are bound again, not plain copies",
@@ -115,10 +115,10 @@ var dev = rndState().progress["margherita"];
 saveGame(); var snap3 = localStorage.getItem(SAVE_KEY);
 G = null; localStorage.setItem(SAVE_KEY, snap3); loadGame();
 check("a loan survives", !!G.loan && Math.abs(loanOwed() - owed) < 0.01,
-      "owes " + money(Math.round(loanOwed())) + ", due day " + (G.loan ? G.loan.dueOn : "?"));
+      "owes " + formatMoney(Math.round(loanOwed())) + ", due day " + (G.loan ? G.loan.dueOn : "?"));
 check("development survives", refineLevel("margherita") === lvl &&
       rndState().progress["margherita"] === dev,
-      "level " + refineLevel("margherita") + ", " + money(dev) + " spent");
+      "level " + refineLevel("margherita") + ", " + formatMoney(dev) + " spent");
 check("stars survive", goalsOf().stars === stars, goalsOf().stars + " star(s)");
 // Trades on unless it legitimately closed -- and this fixture forces a loan on day one AND funds a
 // development budget on a quiet restaurant, so closing is the honest outcome rather than a failure to

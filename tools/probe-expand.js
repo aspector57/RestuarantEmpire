@@ -38,7 +38,7 @@ console.log(pad("situation",34)+pad("cash",12)+"does it say expand?");
     for(var n=0;n<10;n++){ runDay(); G.day++; }
   }
   var has = advise().some(function(a){ return a.id === "expand"; });
-  console.log("  "+pad(c[0],32)+pad(money(G.cash),12)+(has?"YES":"no"));
+  console.log("  "+pad(c[0],32)+pad(formatMoney(G.cash),12)+(has?"YES":"no"));
 });
 
 console.log("");

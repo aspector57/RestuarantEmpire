@@ -32,7 +32,7 @@ function run(days){ for(var i=0;i<days;i++){ advance(1,false); if(isClosed()) re
 // ------------------------------------------------------- 1. a solvent restaurant is left alone
 console.log("A SOLVENT RESTAURANT IS NEVER LENT TO");
 open(); run(120);
-check("no loan while the money holds", !G.loan, "cash " + money(Math.round(G.cash)));
+check("no loan while the money holds", !G.loan, "cash " + formatMoney(Math.round(G.cash)));
 check("and it is not closed", !isClosed());
 
 // ------------------------------------------------------------ 2. the bank covers you, with terms
@@ -45,7 +45,7 @@ for(var i=0;i<400 && !isClosed();i++){ advance(1,false); if(G.loan && tookOn===n
 check("a loan was taken when the account went under", tookOn !== null, "on day " + tookOn);
 check("it is a real runway, not one month",
       G.loan ? G.loan.amount >= monthlyBurn()*2 : G.closed != null,
-      G.loan ? money(G.loan.amount) + " against a monthly burn of " + money(Math.round(monthlyBurn())) : "already closed");
+      G.loan ? formatMoney(G.loan.amount) + " against a monthly burn of " + formatMoney(Math.round(monthlyBurn())) : "already closed");
 
 // --------------------------------------------------- 3. under a second time ends it there and then
 console.log("");
@@ -67,7 +67,7 @@ console.log("THE DEADLINE, WHEN YOU ALMOST MADE IT");
 open();
 G.cash = -500;                       // tip it under so a loan is taken on the next tick
 advance(1, false);
-check("a loan exists to fall due", !!G.loan, G.loan ? money(G.loan.amount) + " due day " + G.loan.dueOn : "");
+check("a loan exists to fall due", !!G.loan, G.loan ? formatMoney(G.loan.amount) + " due day " + G.loan.dueOn : "");
 if(G.loan){
   // CLEARLY SHORT, not a dollar short. The knife-edge version depended on a single night's profit
   // being under $1 and started passing for the wrong reason once restaurants opened quieter and
@@ -76,7 +76,7 @@ if(G.loan){
   G.day = G.loan.dueOn - 1;
   G.cash = G.loan.owed * 0.5;
   advance(1, false);
-  check("short on the deadline closes it", isClosed(), G.closed ? "owed " + money(G.closed.owed) : "survived");
+  check("short on the deadline closes it", isClosed(), G.closed ? "owed " + formatMoney(G.closed.owed) : "survived");
   check("and it is NOT reported as going under twice", !!G.closed && !G.closed.twice);
 }
 
@@ -91,13 +91,13 @@ function offersRepay(){ return advise().some(function(a){ return a.id === "loan"
 G.cash = owed + 100;                 // enough to clear it, nothing left for wages or rent
 check("no advice to repay with nothing left over", !offersRepay());
 G.cash = owed + cashReserve(2) + 1;  // traded your way back, with a cushion
-check("the advice offers to repay", offersRepay(), "owed " + money(Math.round(owed)));
-check("repaying clears it", repayLoan() && !G.loan, "cash now " + money(Math.round(G.cash)));
+check("the advice offers to repay", offersRepay(), "owed " + formatMoney(Math.round(owed)));
+check("repaying clears it", repayLoan() && !G.loan, "cash now " + formatMoney(Math.round(G.cash)));
 // STILL OPEN is the claim, not still debt-free. A quiet new restaurant can genuinely need the bank
 // again inside three months, which is the economy working rather than the repayment failing.
 run(90);
 check("and the restaurant is still open", !isClosed(),
-      "day " + G.day + ", cash " + money(Math.round(G.cash)) +
+      "day " + G.day + ", cash " + formatMoney(Math.round(G.cash)) +
       (G.loan ? ", on the bank's books again" : ", owing nothing"));
 
 // ------------------------------------------------------- 6. selling a restaurant is the other way out

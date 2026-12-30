@@ -216,7 +216,7 @@ LIVE = null;
 console.log("  " + pad("answer",44)+pad("standing",11)+pad("word of mouth",16)+"cash");
 outcomes.forEach(function(o){
   console.log("  " + pad(o.label,44) + pad((o.standing>=0?"+":"")+o.standing,11) +
-              pad((o.word>=0?"+":"")+o.word,16) + (o.cash ? money(o.cash) : "—"));
+              pad((o.word>=0?"+":"")+o.word,16) + (o.cash ? formatMoney(o.cash) : "—"));
 });
 check("the photo is a trap", outcomes[0].standing < 0);
 check("doing the right thing pays best",

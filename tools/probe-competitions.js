@@ -132,7 +132,7 @@ G.day = compNextOn(cLocal) - 10;
 var feeBefore = G.cash;
 check("inside it, entering charges the fee",
       enterCompetition("local", "margherita") && G.cash === feeBefore - cLocal.fee,
-      money(Math.round(G.cash)));
+      formatMoney(Math.round(G.cash)));
 check("and the theme is announced at entry", !!G.comps.entry.theme && !!G.comps.entry.theme.label,
       "\u201c" + G.comps.entry.theme.label + "\u201d");
 check("one entry at a time", !enterCompetition("local", "margherita"));
@@ -144,7 +144,7 @@ var res = null; for(var t=0;t<40 && !(res && res.won);t++){
   enterCompetition("local", "margherita"); G.day = G.comps.entry.on;
 }
 check("a win eventually lands and pays", !!res && res.won && G.cash > feeBefore - cLocal.fee,
-      res ? (res.won ? "won, " + money(Math.round(G.cash)) : "never won in 40 tries") : "no result");
+      res ? (res.won ? "won, " + formatMoney(Math.round(G.cash)) : "never won in 40 tries") : "no result");
 check("the ladder latches the win", !!G.comps.won["local"], "day " + G.comps.won["local"]);
 check("a win lifts the kitchen", (function(){
   var m = G.cooks[0].morale; return m == null || m > 0.5; })(), "pride is morale");

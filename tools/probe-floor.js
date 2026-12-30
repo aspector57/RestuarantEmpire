@@ -107,6 +107,13 @@ check("a plan cannot seat more than is owned", !setFloorPlan(Object.assign(start
 const walled = starterFloorPlan(); walled.blocked = Array.from({length:walled.width}, (_,x) => [x, 3]);
 check("a walled-off kitchen is refused", !setFloorPlan(walled).ok);
 
+open(41); const bare = forecastDay().covers;
+setFloorPlan(starterFloorPlan()); const touching = forecastDay().covers;
+open(41); const apart = starterFloorPlan(); apart.tables.forEach((t,i) => t.at = [(i%5)*2, apart.depth-2 - 2*Math.floor(i/5)]);
+const laid = setFloorPlan(apart);
+check("the forecast sees tables that cannot take a larger party", laid.ok && forecastDay().covers < touching*0.92,
+      `${bare.toFixed(0)} no plan, ${touching.toFixed(0)} touching, ${laid.ok ? forecastDay().covers.toFixed(0) : laid.problems} apart`);
+
 console.log("\nSAVING");
 open(51); setFloorPlan(starterFloorPlan()); for(let i=0;i<10;i++) skip();
 const file = JSON.stringify(saveState());

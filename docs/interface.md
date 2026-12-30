@@ -77,14 +77,12 @@ Save between nights, not during one.
 
 ## Known limits
 
-- The forecast does not yet account for the floor plan.
+- The forecast counts tables too small for a party and walking, but not walkouts they cause.
 - Servers queueing behind each other is not modeled; floor staff still cap covers.
 - Ordering and table clearing take no time of their own.
 
 ## For the room side
 
-- `web/room/builder.js` declares `money`, which `rules.js` also declares: rename one, or loading
-  both fails.
 - `tools/build-room.py` inlines only script names without a `/`, so it needs to handle
   `../core/…` for `Dinner3D.html`.
 - Check a new plan with `floorProblems(plan)`; build on `G`'s owned seats and equipment rather

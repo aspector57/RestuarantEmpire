@@ -109,6 +109,30 @@ function compileFloor(plan){
 function walkSpeed(staff){ return WALK_TILES_PER_MINUTE * (0.8 + 0.4 * avgSkill(staff)); }
 
 /* from is "entrance" or "pass" */
+/* WHAT THE FORECAST NEEDS TO KNOW ABOUT A PLAN: the share of guests whose party fits at some table or
+ * run of touching tables, and the walking it adds. PARTY_MIX mirrors the sizes partyArrives draws. */
+const PARTY_MIX = [[1,.15],[2,.45],[3,.20],[4,.15],[5,.05/3],[6,.05/3],[7,.05/3]];
+function floorOutlook(){
+  const floor = compileFloor(G.floor);
+  if(!floor) return null;
+  const seen = new Set();
+  let largest = 0;
+  for(const first of floor.tables){
+    if(seen.has(first)) continue;
+    seen.add(first);
+    const run = [first];
+    for(let i=0;i<run.length;i++)
+      for(const t of floor.tables) if(!seen.has(t) && adjoins(run[i], t)){ seen.add(t); run.push(t); }
+    largest = Math.max(largest, Math.min(MAX_TABLE_SEATS, run.reduce((a,t) => a + t.seats, 0)));
+  }
+  const all = PARTY_MIX.reduce((a,[n,p]) => a + n*p, 0);
+  const fit = PARTY_MIX.reduce((a,[n,p]) => a + (n <= largest ? n*p : 0), 0) / all;
+  const mean = from => floor.tables.length
+    ? floor.tables.reduce((a,t) => a + t[from], 0) / floor.tables.length : 0;
+  return { floor, fit, seats: floor.tables.reduce((a,t) => a + t.seats, 0),
+           walk: (mean("entrance") + mean("pass")) / walkSpeed(G.servers) };
+}
+
 function serverMinutes(S, from, tables){
   if(!S.floor || !tables || !tables.length) return 0;
   return Math.min(...tables.map(t => t[from])) / walkSpeed(G.servers);

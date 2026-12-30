@@ -31,9 +31,9 @@ for(var n=0; n<60; n++){
   if(d.balkedWait) lost.push(d.balkedWait + " put off by the wait");
   if(d.noTable) lost.push(d.noTable + " turned away");
   say(d.covers ? "day" : "warn",
-    "Day " + G.day + ": " + d.covers + " covers, " + money(d.revenue) + " in, " +
-    money(d.revenue-d.food-d.labor) + " kept. Standing " + Math.round(G.rep.standing*100) +
-    ", cash " + money(G.cash) + "." + (lost.length ? "  Lost: " + lost.join(", ") + "." : ""));
+    "Day " + G.day + ": " + d.covers + " covers, " + formatMoney(d.revenue) + " in, " +
+    formatMoney(d.revenue-d.food-d.labor) + " kept. Standing " + Math.round(G.rep.standing*100) +
+    ", cash " + formatMoney(G.cash) + "." + (lost.length ? "  Lost: " + lost.join(", ") + "." : ""));
   G.day++;
 }
 

@@ -36,7 +36,7 @@ var concept = CONCEPTS.filter(function(c){return c.id==="neighborhood-standard";
 fitOutOpening(concept);
 
 console.log("DAY ZERO, AS A NEW PLAYER FINDS IT");
-console.log("  cash " + money(G.cash) + "   seats " + G.seats + "   standing " +
+console.log("  cash " + formatMoney(G.cash) + "   seats " + G.seats + "   standing " +
             Math.round(G.rep.standing*100) + "/100   known " + Math.round(awareness()*100) + "%");
 console.log("  menu " + [...G.onMenu].join(", "));
 console.log("  pantry " + (Object.keys(G.pantry).length ? "stocked" : "EMPTY"));
@@ -50,19 +50,19 @@ for(var i=0;i<5;i++){
   advance(1, false);
   var m = G.metrics[G.metrics.length-1];
   var tr = recentTrade(30);
-  console.log("  " + pad(i,5) + pad(m.covers,8) + pad(money(m.revenue),10) + pad(money(m.profit),9) +
-              pad(money(Math.round(G.cash)),11) + pad(money(Math.round(G.ledger.food)),13) +
-              money(Math.round(tr.food)));
+  console.log("  " + pad(i,5) + pad(m.covers,8) + pad(formatMoney(m.revenue),10) + pad(formatMoney(m.profit),9) +
+              pad(formatMoney(Math.round(G.cash)),11) + pad(formatMoney(Math.round(G.ledger.food)),13) +
+              formatMoney(Math.round(tr.food)));
 }
 
 var tr = recentTrade(30);
 console.log("");
 console.log("WHAT THE BOOKS SAY AGAINST WHAT THE BANK SAYS");
-console.log("  cash:            " + money(startCash) + "  ->  " + money(Math.round(G.cash)) +
-            "   (" + (G.cash >= startCash ? "up" : "DOWN") + " " + money(Math.round(Math.abs(G.cash-startCash))) + ")");
-console.log("  food BOUGHT:     " + money(Math.round(G.ledger.food)) + "  (cash out the door on deliveries)");
-console.log("  food SERVED:     " + money(Math.round(tr.food)) + "  (the cost of the plates that went out)");
-console.log("  revenue:         " + money(Math.round(tr.revenue)));
+console.log("  cash:            " + formatMoney(startCash) + "  ->  " + formatMoney(Math.round(G.cash)) +
+            "   (" + (G.cash >= startCash ? "up" : "DOWN") + " " + formatMoney(Math.round(Math.abs(G.cash-startCash))) + ")");
+console.log("  food BOUGHT:     " + formatMoney(Math.round(G.ledger.food)) + "  (cash out the door on deliveries)");
+console.log("  food SERVED:     " + formatMoney(Math.round(tr.food)) + "  (the cost of the plates that went out)");
+console.log("  revenue:         " + formatMoney(Math.round(tr.revenue)));
 console.log("  food cost, the wrong way:  " + Math.round(G.ledger.food/tr.revenue*100) + "%");
 console.log("  food cost, the right way:  " + Math.round(tr.food/tr.revenue*100) + "%");
 
@@ -73,7 +73,7 @@ console.log("WHAT THE ADVISOR SAYS ON DAY FIVE");
 advise().forEach(function(a){ console.log("  [" + a.id + "] " + a.head); });
 console.log("");
 check("the restaurant is in fact making money", G.cash > startCash,
-      money(Math.round(G.cash - startCash)) + " in five nights");
+      formatMoney(Math.round(G.cash - startCash)) + " in five nights");
 check("no false food-cost alarm", ids.indexOf("foodcost") < 0,
       ids.indexOf("foodcost") >= 0 ? "it is still crying wolf" : "quiet, correctly");
 check("no false prime-cost alarm", ids.indexOf("prime") < 0,
@@ -101,7 +101,7 @@ var perDayBills = monthlyBills / 30;
 var tradedNet = tr2.revenue - tr2.food - tr2.labor - perDayBills*tr2.days;
 check("and the books agree with the bank", (G.cash > startCash) === (tradedNet > 0),
       "cash " + (G.cash > startCash ? "up" : "down") + ", trading after a share of the monthly bills " +
-      (tradedNet > 0 ? "profitable" : "loss-making") + " (" + money(Math.round(tradedNet)) + " over " +
+      (tradedNet > 0 ? "profitable" : "loss-making") + " (" + formatMoney(Math.round(tradedNet)) + " over " +
       tr2.days + " days)");
 
 // The CSV had an object in it for the third time running.

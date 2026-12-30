@@ -50,6 +50,6 @@ console.log("  " + pad("what is on it",34)+pad("lift",8)+pad("+cost",8)+pad("sat
   var plain = run([], 1.0, 120);
   var r = run(c[0], 1.0 + i*0.12, 120);   // dress it up, charge more for it
   console.log("  " + pad(c[1],34) + pad(r.lift.toFixed(2),8) + pad("$"+r.cost.toFixed(2),8) +
-              pad(r.sat.toFixed(3),14) + pad(money(Math.round(r.profit)),12) +
+              pad(r.sat.toFixed(3),14) + pad(formatMoney(Math.round(r.profit)),12) +
               (r.over ? "PAST THE CEILING" : (r.profit > plain.profit ? "yes" : "no")));
 });

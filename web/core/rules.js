@@ -448,7 +448,7 @@ function rng(seed){
 }
 
 const clamp01 = v => v<0?0:v>1?1:v;
-const money = v => (v<0?"-$":"$") + Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const formatMoney = v => (v<0?"-$":"$") + Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:0});
 
 /* =========================================================================
    Game state
@@ -2433,7 +2433,7 @@ function passLimit(dp){
         station: worstStation, units: worstUnits, dishes: worstDishes };
 }
 
-function kitchenThroughput(minutes, dp){
+function kitchenThroughput(minutes, dp, plan){
   const on = cardFor(dp);
   if(!on.length) return 0;
   const cl = complexityLoad();
@@ -2454,7 +2454,8 @@ function kitchenThroughput(minutes, dp){
   }
   if(!isFinite(tightest)) return 0;
 
-  const avgPrep = on.reduce((a,r)=>a + r.prep*cl, 0) / on.length;
+  // With a floor plan a cook also carries the plate, and is not free until it is down.
+  const avgPrep = on.reduce((a,r)=>a + r.prep*cl + (plan ? carryMinutes(plan, r.station) : 0), 0) / on.length;
   const byBrigade = avgPrep > 0 ? (minutes / avgPrep) * plateCapacity() : 0;
   return Math.min(tightest, byBrigade);
 }
@@ -2465,6 +2466,8 @@ function forecastDay(){
   let openMinutes = 0, demand = 0, covers = 0, seatCeil = 0, kitchenCeil = 0;
   let lostSeats = 0, lostKitchen = 0;
   const pos = pricePosition();
+  const plan = G.floor ? floorOutlook() : null;
+  let unseatable = 0;
 
   for(let h=0; h<24; h++){
     if(!isOpenAt(h)) continue;
@@ -2494,9 +2497,10 @@ function forecastDay(){
     const wanted = parties * gate * AVG_PARTY;
     demand += wanted;
 
-    const seatsHere = servableSeats() * (60/dwellFor(dp));
+    const seatsHere = plan ? Math.min(servableSeats(), plan.seats) * (60/(dwellFor(dp) + plan.walk))
+                           : servableSeats() * (60/dwellFor(dp));
 
-    const kitchenHere = kitchenThroughput(60, dp) * PRACTICAL_CAPACITY;
+    const kitchenHere = kitchenThroughput(60, dp, plan) * PRACTICAL_CAPACITY;
     seatCeil += seatsHere;
     kitchenCeil += kitchenHere;
 
@@ -2507,8 +2511,10 @@ function forecastDay(){
     // a seat ceiling of 80, while the autopsy underneath it said the pass could not keep up.
     // The trade you lose is wanted minus what you can actually do, and it belongs to the
     // tightest ceiling, not to the one that happened to be checked first.
-    const served = Math.min(wanted, seatsHere, kitchenHere);
-    const missed = wanted - served;
+    const fits = wanted * (plan ? plan.fit : 1);     // a party no table can take is gone at the door
+    unseatable += wanted - fits;
+    const served = Math.min(fits, seatsHere, kitchenHere);
+    const missed = fits - served;
     if(missed > 0){
       if(kitchenHere <= seatsHere) lostKitchen += missed; else lostSeats += missed;
     }
@@ -2526,9 +2532,11 @@ function forecastDay(){
   const gross = revenue - food - labor;
 
   let constraint = "demand";
-  if(lostSeats > 0 || lostKitchen > 0) constraint = lostKitchen > lostSeats ? "kitchen" : "seats";
+  if(lostSeats + unseatable > 0 || lostKitchen > 0) constraint = lostKitchen > lostSeats + unseatable ? "kitchen" : "seats";
 
-  const because = constraint==="seats"
+  const because = constraint==="seats" && unseatable > lostSeats
+      ? "the tables are the limit — no table or touching run of them takes the larger parties"
+    : constraint==="seats"
       ? "the dining room is the limit — we could sell more than we can seat"
     : constraint==="kitchen"
       ? "the pass is the limit — we could seat more than we can cook"
@@ -2537,7 +2545,7 @@ function forecastDay(){
   return {
     covers, revenue, food, labor, gross, constraint, demand,
     seatCeil: Math.floor(seatCeil), kitchenCeil: Math.floor(kitchenCeil),
-    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${money(Math.abs(gross))}. ${because}.`
+    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${formatMoney(Math.abs(gross))}. ${because}.`
   };
 }
 
@@ -3189,7 +3197,7 @@ function finishService(S){
     G.spoiled += off.lost;
     d.spoiled = off.lost;
     const blame = off.worst ? " — mostly " + off.worst : "";
-    say("warn", "Threw out " + money(off.lost) + " of stock that had gone off" + blame + ".");
+    say("warn", "Threw out " + formatMoney(off.lost) + " of stock that had gone off" + blame + ".");
   }
   // THE CLOCK IS THE COMPANY'S, NOT THIS RESTAURANT'S. `G.day++` used to live here, which
   // was fine while there was exactly one site and would have advanced the calendar once per
@@ -3966,7 +3974,7 @@ function takeLoan(){
   const amount = Math.max(10000, Math.ceil(need/1000)*1000);
   G.loan = { amount, owed: amount, takenOn: G.day, dueOn: G.day + LOAN.months*30 };
   G.cash += amount;
-  say("bad", `The account went under. The bank has covered it with ${money(amount)}, repayable in ` +
+  say("bad", `The account went under. The bank has covered it with ${formatMoney(amount)}, repayable in ` +
              `${LOAN.months} months — day ${G.loan.dueOn}. Clear it or the restaurant closes.`);
 }
 
@@ -3975,7 +3983,7 @@ function repayLoan(){
   const paid = G.loan.owed;
   G.cash -= paid;
   G.loan = null;
-  didThat(`Loan cleared — ${money(paid)} repaid. Nothing owed.`);
+  didThat(`Loan cleared — ${formatMoney(paid)} repaid. Nothing owed.`);
   return true;
 }
 
@@ -3984,7 +3992,7 @@ function chargeLoanInterest(){
   if(!G.loan) return;
   const interest = G.loan.owed * LOAN.monthlyRate;
   G.loan.owed += interest;
-  say("money", `Interest on the loan — ${money(Math.round(interest))}. ${money(Math.round(G.loan.owed))} still owed, ` +
+  say("money", `Interest on the loan — ${formatMoney(Math.round(interest))}. ${formatMoney(Math.round(G.loan.owed))} still owed, ` +
                `${Math.ceil(loanDaysLeft()/30)} month${Math.ceil(loanDaysLeft()/30)===1?"":"s"} left.`);
 }
 
@@ -3996,7 +4004,7 @@ function failIfUnderTwice(){
   if(!G.loan || G.cash >= 0 || isClosed()) return;
   G.closed = { day: G.day, owed: Math.round(loanOwed()), short: Math.round(loanOwed() - G.cash),
                twice: true };
-  say("bad", `Under again with ${money(Math.round(loanOwed()))} still owed on the loan. ` +
+  say("bad", `Under again with ${formatMoney(Math.round(loanOwed()))} still owed on the loan. ` +
              `The bank will not cover it twice — ${G.name || "the group"} is closing.`);
 }
 
@@ -4006,7 +4014,7 @@ function settleLoanIfDue(){
     const paid = G.loan.owed;
     G.cash -= paid;
     G.loan = null;
-    say("good", `The loan came due and you paid it — ${money(Math.round(paid))}. The books are clean.`);
+    say("good", `The loan came due and you paid it — ${formatMoney(Math.round(paid))}. The books are clean.`);
     return;
   }
   G.closed = { day: G.day, owed: Math.round(G.loan.owed), short: Math.round(G.loan.owed - G.cash) };
@@ -4112,7 +4120,7 @@ const OBJECTIVES = {
   "cash-50k":    { label:"Bank $50,000",
                    note:"Not revenue — money you still have after everyone else has been paid.",
                    done: () => G.cash >= 50000,
-                   at: () => money(Math.round(G.cash)) + "/$50,000" },
+                   at: () => formatMoney(Math.round(G.cash)) + "/$50,000" },
   "licence":     { label:"Hold a liquor licence",
                    note:"The highest-margin thing a restaurant sells, and it needs permission.",
                    done: () => G.sites.some(s => s.licence) },
@@ -4140,7 +4148,7 @@ const OBJECTIVES = {
   "cash-250k":   { label:"Bank $250,000",
                    note:"Enough to open again without selling anything.",
                    done: () => G.cash >= 250000,
-                   at: () => money(Math.round(G.cash)) + "/$250,000" },
+                   at: () => formatMoney(Math.round(G.cash)) + "/$250,000" },
 
   // --------------------------------------------------------------------------------- five
   "standing-95": { label:"Hold a standing of 95 for a month",
@@ -4492,8 +4500,8 @@ function advise(){
   const r = RECIPES.filter(x => x.id === worstDish)[0];
   if(r) out.push({ rank:2, id:"cannotcook",
   head: `The kitchen keeps getting the ${r.name} wrong.`,
-  body: `${worstCount} have gone back, and at ${money(plateCost(r))} of ingredients each that is ` +
-  `${money(worstWasted)} in the bin — ${Math.round(worstWasted/totalWasted*100)}% of everything ` +
+  body: `${worstCount} have gone back, and at ${formatMoney(plateCost(r))} of ingredients each that is ` +
+  `${formatMoney(worstWasted)} in the bin — ${Math.round(worstWasted/totalWasted*100)}% of everything ` +
   `this kitchen has wasted, off one dish. It is not that it goes wrong more often than the rest ` +
   `of the card; it is that it cannot afford to. It takes ${r.prep} minutes, and ` +
   `${G.cooks.length} cook${G.cooks.length===1?"":"s"} at ` +
@@ -4565,11 +4573,11 @@ function advise(){
             `sells nothing still costs you breadth — every extra dish past ${FREE_MENU_SIZE} adds to ` +
             `how long every OTHER ticket takes. `) +
         (why.kind === "station"
-          ? (kit ? `A ${kit.name} is $${kit.cost.toLocaleString()} and fits; you have ${money(G.cash)}. ` +
+          ? (kit ? `A ${kit.name} is $${kit.cost.toLocaleString()} and fits; you have ${formatMoney(G.cash)}. ` +
                    `Buy it or take the dish off.`
                  : anyKit
                    ? `The cheapest ${why.station} is a ${anyKit.name} at $${anyKit.cost.toLocaleString()}, which ` +
-                     (G.cash < anyKit.cost ? `is more than the ${money(G.cash)} you have — so take the dish off for now.`
+                     (G.cash < anyKit.cost ? `is more than the ${formatMoney(G.cash)} you have — so take the dish off for now.`
                                            : `will not fit in the space left — so take the dish off, or make room.`)
                    : `There is no ${why.station} equipment in the catalogue at all, so the only move is to take it off.`)
           : why.kind === "storage"
@@ -4704,8 +4712,8 @@ function advise(){
           (faster
             ? `Your ${st} runs at ${nowSpeed.toFixed(2)}×; a ${faster.name} runs at ${faster.speed}× and would ` +
               `bring it to about ${wouldBe} minutes. ` +
-              (fits ? `It is $${faster.cost.toLocaleString()} and fits; you have ${money(G.cash)}.`
-                    : G.cash < faster.cost ? `It is $${faster.cost.toLocaleString()} against the ${money(G.cash)} you have.`
+              (fits ? `It is $${faster.cost.toLocaleString()} and fits; you have ${formatMoney(G.cash)}.`
+                    : G.cash < faster.cost ? `It is $${faster.cost.toLocaleString()} against the ${formatMoney(G.cash)} you have.`
                                            : `It is $${faster.cost.toLocaleString()} but there is not ${faster.foot} sq ft free to put it in.`)
             : (haveBest && slowest && slowest.speed < best.speed)
               ? `You already own a ${best.name}, and buying a second changes almost nothing — the ` +
@@ -4794,7 +4802,7 @@ function advise(){
       head: `${person.name} has been offered $${person.offer.wage.toFixed(2)}/hr elsewhere.`,
       body: `${person.role === "cook" ? "A cook" : "A server"} at ${(person.skill*5).toFixed(1)}/5, ` +
             `on $${person.wage.toFixed(2)} with you. Matching costs about ` +
-            `${money(Math.round(extra))} a month more than you pay now, for ever. ` +
+            `${formatMoney(Math.round(extra))} a month more than you pay now, for ever. ` +
             (mood > 0.7 ? `They are happy here, which is why they told you rather than simply leaving. `
              : mood > 0.45 ? `They are not unhappy, but they are listening. `
              : `They have not been happy for a while, and money may not be the whole of it. `) +
@@ -4824,20 +4832,20 @@ function advise(){
     const safeToRepay = G.cash - loanOwed() >= keepBack;
     out.push({ rank:0, id:"loan",
       head: days <= 60
-        ? `${money(Math.round(loanOwed()))} due in ${days} day${days===1?"":"s"}, or the restaurant closes.`
-        : `You owe the bank ${money(Math.round(loanOwed()))}.`,
-      body: `Day ${G.loan.dueOn} is the deadline and there is ${money(Math.round(G.cash))} in the account, ` +
+        ? `${formatMoney(Math.round(loanOwed()))} due in ${days} day${days===1?"":"s"}, or the restaurant closes.`
+        : `You owe the bank ${formatMoney(Math.round(loanOwed()))}.`,
+      body: `Day ${G.loan.dueOn} is the deadline and there is ${formatMoney(Math.round(G.cash))} in the account, ` +
             `so you are ${G.cash >= loanOwed() ? `able to clear it today` :
-              `${money(Math.round(loanOwed() - G.cash))} short`}. ` +
+              `${formatMoney(Math.round(loanOwed() - G.cash))} short`}. ` +
             `Interest adds ${(LOAN.monthlyRate*100).toFixed(1)}% a month to whatever is left. ` +
             (safeToRepay
               ? `Pay it now and stop the interest.`
               : G.cash >= loanOwed()
-              ? `You could clear it today, but wait: keep at least ${money(Math.round(keepBack))} back for wages and rent.`
+              ? `You could clear it today, but wait: keep at least ${formatMoney(Math.round(keepBack))} back for wages and rent.`
               : couldCover
-                ? `Selling ${couldCover.name} would raise ${money(couldCover.v.total)} and cover it outright.`
+                ? `Selling ${couldCover.name} would raise ${formatMoney(couldCover.v.total)} and cover it outright.`
                 : sellable.length
-                  ? `Selling ${sellable[0].name} would raise ${money(sellable[0].v.total)} — not enough on its own, ` +
+                  ? `Selling ${sellable[0].name} would raise ${formatMoney(sellable[0].v.total)} — not enough on its own, ` +
                     `so the rest has to come out of trading.`
                   : `There is nothing to sell, so every dollar of this has to come out of trading. ` +
                     `${months} month${months===1?"":"s"} to find it.`),
@@ -4858,9 +4866,9 @@ function advise(){
     const worth = designedPrice(underpriced);
     out.push({ rank:3, id:"underpriced",
       head: `The ${underpriced.name} is ${refineLabel(underpriced.id)} and still priced as though it were not.`,
-      body: `You have spent ${money(rndState().progress[underpriced.id] || 0)} developing it. A dish like ` +
+      body: `You have spent ${formatMoney(rndState().progress[underpriced.id] || 0)} developing it. A dish like ` +
             `it now sells for about $${worth.toFixed(2)}, and yours is $${G.prices[underpriced.id].toFixed(2)} — ` +
-            `so every plate gives away ${money(Math.round(worth - G.prices[underpriced.id]))} of what you paid ` +
+            `so every plate gives away ${formatMoney(Math.round(worth - G.prices[underpriced.id]))} of what you paid ` +
             `for. Guests judge price against what a dish is WORTH, not against what it used to cost you, ` +
             `which is why putting it up here does not cost you covers the way an ordinary rise would.`,
       reprice: { id: underpriced.id, to: +worth.toFixed(2) } });
@@ -4879,7 +4887,7 @@ function advise(){
         head: down.length === 1 ? `The ${names} is broken.` : `${down.length} machines are broken.`,
         body: `${names} ${down.length===1?"is":"are"} limping at half pace, which every ticket on ` +
               `${down.length===1?"that station":"those stations"} pays for. The engineer is ` +
-              `${money(bill)} all in. ` +
+              `${formatMoney(bill)} all in. ` +
               `Repair fixes the breakdown, not the age — ` +
               (G.upkeepTier === "patch"
                 ? `and the kitchen is on the cheapest maintenance there is, so this will keep happening. ` +
@@ -4899,17 +4907,17 @@ function advise(){
   if(commit.days >= 14 && commit.over > 0 && commit.clears > 0 && commit.chosenTotal > 0){
     const worst = commit.chosen.slice().sort((a,b) => b[1] - a[1])[0];
     out.push({ rank:1, id:"committed",
-      head: `You have promised away ${money(Math.round(commit.total))} a month and the trading clears ${money(Math.round(commit.clears))}.`,
-      body: `${money(Math.round(commit.fixedTotal))} of that cannot be walked away from this month — ` +
-            commit.fixed.map(x => `${x[0]} ${money(Math.round(x[1]))}`).join(", ") + `. ` +
+      head: `You have promised away ${formatMoney(Math.round(commit.total))} a month and the trading clears ${formatMoney(Math.round(commit.clears))}.`,
+      body: `${formatMoney(Math.round(commit.fixedTotal))} of that cannot be walked away from this month — ` +
+            commit.fixed.map(x => `${x[0]} ${formatMoney(Math.round(x[1]))}`).join(", ") + `. ` +
             (commit.chosen.length
-              ? `But ${money(Math.round(commit.chosenTotal))} is choices you made and can unmake today: ` +
-                commit.chosen.map(x => `${x[0]} ${money(Math.round(x[1]))}`).join(" and ") + `. ` +
+              ? `But ${formatMoney(Math.round(commit.chosenTotal))} is choices you made and can unmake today: ` +
+                commit.chosen.map(x => `${x[0]} ${formatMoney(Math.round(x[1]))}`).join(" and ") + `. ` +
                 `${worst[0].charAt(0).toUpperCase()}${worst[0].slice(1)} alone is ` +
                 `${Math.round(worst[1]/commit.clears*100)}% of everything the restaurant clears.`
               : `There is nothing optional left to cut, so this has to come out of trading — ` +
                 `more covers, or more per cover.`) +
-            ` The gap is ${money(Math.round(commit.over))} a month, and it comes out of the bank until it closes.`,
+            ` The gap is ${formatMoney(Math.round(commit.over))} a month, and it comes out of the bank until it closes.`,
       why: `A restaurant does not usually fail on rent. It fails on what somebody signed up for while ` +
            `the takings were still a forecast.`,
       // The cut is offered, because naming a move without offering it is half an advisor.
@@ -4968,7 +4976,7 @@ function advise(){
       const pz = puzzles[0];
       out.push({ rank:5, id:"puzzle",
         head: `The ${pz.r.name} earns well and nobody orders it.`,
-        body: `${money(Math.round(pz.cm))} of margin a plate — the best on its course — and only ` +
+        body: `${formatMoney(Math.round(pz.cm))} of margin a plate — the best on its course — and only ` +
               `${Math.round(pz.share*100)}% of what you sell. A dish like this does not need changing, ` +
               `it needs pointing at: feature it and the card pushes it, at the expense of the dishes ` +
               `that earn you less. That trade is the point — the share it gains comes from somewhere.`,
@@ -5020,7 +5028,7 @@ function advise(){
   const traded = G.recent.length >= 5;
   if(traded && runway < 2 && monthlyBurn() > 0)
   out.push({ rank:2, id:"runway", head:"There is less than two months of money left.",
-      body:`${money(G.cash)} against about ${money(monthlyBurn())} a month going out. Anything that adds a wage is a bad idea until this turns.` });
+      body:`${formatMoney(G.cash)} against about ${formatMoney(monthlyBurn())} a month going out. Anything that adds a wage is a bad idea until this turns.` });
 
   // --- 3. The bottleneck, named. This is the one that pays. ---
   // Does not wait for trading. On day one the forecast can already see the pass is short, and
@@ -5060,7 +5068,7 @@ function advise(){
       const owned = swap && swap.from, better = swap && swap.to;
 
       const tail = canFit
-        ? ` Another ${model.name} is $${model.cost.toLocaleString()}; you have ${money(G.cash)}.`
+        ? ` Another ${model.name} is $${model.cost.toLocaleString()}; you have ${formatMoney(G.cash)}.`
         : better
           ? ` There is no floor left for another — but a ${better.name} runs at ${better.speed}× against the ${owned.speed}× you have now and takes ${owned.foot - better.foot} sq ft LESS. Sell one of the old ones and put that in its place.`
           : canExtend()
@@ -5141,8 +5149,8 @@ function advise(){
                    `and there are already ${G.seats} seats in the room.${turned} Buying tables before there is ` +
                    `someone to work them buys furniture, not covers — the extra chairs simply sit empty. ` +
                    `Another pair of hands opens ${pay.unlocked} seat${pay.unlocked===1?"":"s"} — about ` +
-                   `${Math.round(pay.covers)} covers a night, ${money(Math.round(pay.margin))} after food, ` +
-                   `against roughly ${money(Math.round(pay.wage))} of wage.`,
+                   `${Math.round(pay.covers)} covers a night, ${formatMoney(Math.round(pay.margin))} after food, ` +
+                   `against roughly ${formatMoney(Math.round(pay.wage))} of wage.`,
               needsWage: true, role: "server" }
           // THE HIRE THAT DOES NOT PAY. Named rather than offered, because the bottleneck is real and
           // the fix is not the one it looks like: a room this small cannot keep a second server busy.
@@ -5164,8 +5172,8 @@ function advise(){
               head:`Another server would only open ${pay.unlocked} seat${pay.unlocked===1?"":"s"}, and would not pay for ${pay.unlocked===1?"it":"them"}.`,
               body:`${G.servers.length} server${G.servers.length===1?"":"s"} can work about ${heldByFloor} of your ` +
                    `${G.seats} seats, so the floor is indeed the tighter half — but only just.${turned} Hiring now buys ` +
-                   `about ${Math.round(pay.covers)} extra covers a night, ${money(Math.round(pay.margin))} after food, ` +
-                   `against roughly ${money(Math.round(pay.wage))} of wage. That is a worse night, every night. ` +
+                   `about ${Math.round(pay.covers)} extra covers a night, ${formatMoney(Math.round(pay.margin))} after food, ` +
+                   `against roughly ${formatMoney(Math.round(pay.wage))} of wage. That is a worse night, every night. ` +
                    `The room is what is small here: put tables in first and the hands will have something to do.`,
               // NAMING THE MOVE WITHOUT OFFERING IT IS HALF AN ADVISOR, which this project has now
               // learned three times. Advice that says DON'T, with nothing attached, outranks advice
@@ -5357,7 +5365,7 @@ function advise(){
                      `Seats bought before there is someone to cook for them are seats that lose you money.`
                    : `starting with the kitchen. A seat you cannot feed is worse than no seat at all, ` +
                      `so the pass goes first and the tables follow it.`) +
-               ` You have ${money(G.cash)}.`,
+               ` You have ${formatMoney(G.cash)}.`,
           // FOUR CASES, NOT TWO, and collapsing them left a hole that cost the harness 180
           // covers a day. Separating "is the room short" from "would tables fit" correctly
           // routed the staff-capped case to a server -- and silently dropped the case where
@@ -5435,8 +5443,8 @@ function advise(){
              `**The next restaurant is the growth now, not this one.** ` +
              `${best.site.name} looks the most promising — your card reads ${Math.round(best.fit*100)}% for the ` +
              `crowd on that street. $${best.site.key.toLocaleString()} in key money plus about ` +
-             `$${Math.round(fitOutCost()).toLocaleString()} to fit it out, and you have ${money(G.cash)} ` +
-             `with ${money(spare)} spare after keeping three months here.`,
+             `$${Math.round(fitOutCost()).toLocaleString()} to fit it out, and you have ${formatMoney(G.cash)} ` +
+             `with ${formatMoney(spare)} spare after keeping three months here.`,
         openSite: best.site });
     }
   }
@@ -5587,7 +5595,7 @@ function advise(){
   const BIG_BUY_SHARE = 0.55;
   for(const a of out){
     if(a.buy && a.buy.cost > G.cash * BIG_BUY_SHARE){
-      a.body += ` At $${a.buy.cost.toLocaleString()} against the ${money(G.cash)} you hold, that is ` +
+      a.body += ` At $${a.buy.cost.toLocaleString()} against the ${formatMoney(G.cash)} you hold, that is ` +
                 `most of the bank on one purchase — worth waiting until it is a smaller share of it.`;
       a.buy = null;
       if(a.alt && a.alt.cost <= G.cash * BIG_BUY_SHARE) a.buy = a.alt;
@@ -5714,7 +5722,7 @@ function monthlyBurn(){
 function checkInterrupts(d){
   if(G.cash < 0){
     return { kind:"cash", title:"You have run out of money.",
-      body:`Cash is ${money(G.cash)}. Rent is $${G.site.rent.toLocaleString()} a month and payroll is about $${Math.round(d.labor*30).toLocaleString()}.`,
+      body:`Cash is ${formatMoney(G.cash)}. Rent is $${G.site.rent.toLocaleString()} a month and payroll is about $${Math.round(d.labor*30).toLocaleString()}.`,
       why:"Nothing stops you carrying on, but the hole gets deeper every day you trade at a loss.",
       acts:[] };
   }
@@ -5744,7 +5752,7 @@ function checkInterrupts(d){
         // *"maybe it should say go to build instead."* An interrupt that names a problem and
         // offers no move is the thing this whole tier exists to avoid.
         acts: fit
-          ? [{ label:`Add 10 seats — ${fit.name}, ${money(fit.perSeat*10)}`, fn:()=>{ buySeats(fit); } }]
+          ? [{ label:`Add 10 seats — ${fit.name}, ${formatMoney(fit.perSeat*10)}`, fn:()=>{ buySeats(fit); } }]
           : [{ label:"Go to Build", fn:()=>{ page.goTo("build"); } }] };
     }
 
@@ -5765,7 +5773,7 @@ function checkInterrupts(d){
       why:(function(){
         if(!cheapest) return "";
         if(freeArea() >= cheapest.foot)
-          return `Another ${cheapest.name} costs $${cheapest.cost.toLocaleString()}. You have ${money(G.cash)}, and ${freeArea().toFixed(1)} sq ft of floor free.`;
+          return `Another ${cheapest.name} costs $${cheapest.cost.toLocaleString()}. You have ${formatMoney(G.cash)}, and ${freeArea().toFixed(1)} sq ft of floor free.`;
         const owned = (G.stations[busiest] || [])[0];
         const better = EQUIPMENT.filter(e => e.station === busiest && owned && e.speed > owned.speed && e.foot < owned.foot)
                        .sort((a,b)=>b.speed-a.speed)[0];
@@ -5928,7 +5936,7 @@ function buyEquip(e){
   if(G.cash < e.cost || freeArea() < e.foot) return;
   G.cash -= e.cost; G.ledger.capex += e.cost;
   (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1, fitted:G.day });
-  didThat(`Bought a ${e.name} for $${e.cost.toLocaleString()} — ${stationUnits(e.station)} on that station now, ${money(G.cash)} left.`);
+  didThat(`Bought a ${e.name} for $${e.cost.toLocaleString()} — ${stationUnits(e.station)} on that station now, ${formatMoney(G.cash)} left.`);
 }
 
 /* ---------- advancing ---------- */
@@ -6114,10 +6122,10 @@ function billTheMonth(){
     G.cash -= run.total;
     G.ledger.running = (G.ledger.running || 0) + run.total;
     const worst = run.lines.slice().sort((a,b) => b[1]-a[1])[0];
-    say("money", `${siteLabel()}Running costs — ${money(run.total)} out, mostly ${worst[0]}.`);
+    say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
 
-  say("money", `${siteLabel()}Rent day — $${G.site.rent.toLocaleString()} out. Cash now ${money(G.cash)}.`);
+  say("money", `${siteLabel()}Rent day — $${G.site.rent.toLocaleString()} out. Cash now ${formatMoney(G.cash)}.`);
 
   maybeTheRentGoesUp();
   maybeARivalOpens();
@@ -6217,12 +6225,12 @@ function advance(days, stopOnInterrupt){
 
         const profit = d.revenue - d.food - d.labor;
         say(d.covers ? "day" : "warn",
-          `${who}Day ${G.day}: ${d.covers} covers, ${money(d.revenue)} in, ${money(profit)} kept. ` +
-          `Standing ${Math.round(G.rep.standing*100)}, cash ${money(G.cash)}.` +
+          `${who}Day ${G.day}: ${d.covers} covers, ${formatMoney(d.revenue)} in, ${formatMoney(profit)} kept. ` +
+          `Standing ${Math.round(G.rep.standing*100)}, cash ${formatMoney(G.cash)}.` +
           (lost.length ? `  Lost: ${lost.join(", ")}.` : ""));
 
         if(d.remakes)
-          say("warn", `${who}Day ${G.day}: ${d.remakes} plates remade${d.comped?`, ${d.comped} comped`:""} — ${money(d.wasted||0)} of food in the bin.`);
+          say("warn", `${who}Day ${G.day}: ${d.remakes} plates remade${d.comped?`, ${d.comped} comped`:""} — ${formatMoney(d.wasted||0)} of food in the bin.`);
 
         // JUMPING AHEAD MUST STOP WHEN SOMETHING NEEDS DECIDING. Aaron: *"the only time I
         // got this was when I clicked sim until something happens; if I did 1w, 1m, it would
@@ -6444,9 +6452,9 @@ function sellSite(i){
   G.sites.splice(i, 1);
   if(G.active >= G.sites.length) G.active = G.sites.length - 1;
 
-  didThat(`Sold ${s.name} for ${money(v.total)} — ${money(v.fitOut)} for the fit-out` +
-          (v.goodwill ? ` and ${money(v.goodwill)} of goodwill on what it was earning` : `, and nothing for goodwill: it was not making money`) +
-          `. ${money(G.cash)} in the bank.`);
+  didThat(`Sold ${s.name} for ${formatMoney(v.total)} — ${formatMoney(v.fitOut)} for the fit-out` +
+          (v.goodwill ? ` and ${formatMoney(v.goodwill)} of goodwill on what it was earning` : `, and nothing for goodwill: it was not making money`) +
+          `. ${formatMoney(G.cash)} in the bank.`);
   return true;
 }
 
@@ -6495,7 +6503,7 @@ function openSite(site){
   fitOutOpening();
 
   didThat(`Opened on ${site.name} — $${site.key.toLocaleString()} in key money and a starting ` +
-          `fit-out, twelve covers, ${money(G.cash)} left.`);
+          `fit-out, twelve covers, ${formatMoney(G.cash)} left.`);
   return s;
 }
 
@@ -6614,7 +6622,7 @@ function fullTranscript(){
 
   rule("WHERE IT STANDS NOW");
   const bind = bindingConstraint(daypartAt(G.windows[0] ? G.windows[0].from : 19));
-  L.push(`cash          ${money(G.cash)}`);
+  L.push(`cash          ${formatMoney(G.cash)}`);
   L.push(`standing      ${Math.round(G.rep.standing*100)}/100   (heard of you ${Math.round(awareness()*100)}%)`);
   L.push(`seats         ${G.seats} owned, ${servableSeats()} servable with ${G.servers.length} server(s)`);
   L.push(`brigade       ${G.cooks.length} cook(s) at ${(avgSkill(G.cooks)*5).toFixed(1)}/5`);
@@ -6642,19 +6650,19 @@ function fullTranscript(){
 
   const cm = monthlyCommitments();
   rule("WHAT IS PROMISED AWAY EVERY MONTH");
-  cm.fixed.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${money(Math.round(x[1])).padStart(10)}   (cannot be walked away from)`));
-  cm.chosen.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${money(Math.round(x[1])).padStart(10)}   (your choice — cancellable today)`));
-  L.push(`${"committed".padEnd(16)} ${money(Math.round(cm.total)).padStart(10)}`);
-  L.push(`${"trading clears".padEnd(16)} ${money(Math.round(cm.clears)).padStart(10)}   (takings less food, last ${cm.days} trading days)`);
-  L.push(`${(cm.over > 0 ? "SHORT BY" : "spare").padEnd(16)} ${money(Math.round(Math.abs(cm.over))).padStart(10)}` +
+  cm.fixed.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${formatMoney(Math.round(x[1])).padStart(10)}   (cannot be walked away from)`));
+  cm.chosen.forEach(x => L.push(`${(x[0]+"                ").slice(0,16)} ${formatMoney(Math.round(x[1])).padStart(10)}   (your choice — cancellable today)`));
+  L.push(`${"committed".padEnd(16)} ${formatMoney(Math.round(cm.total)).padStart(10)}`);
+  L.push(`${"trading clears".padEnd(16)} ${formatMoney(Math.round(cm.clears)).padStart(10)}   (takings less food, last ${cm.days} trading days)`);
+  L.push(`${(cm.over > 0 ? "SHORT BY" : "spare").padEnd(16)} ${formatMoney(Math.round(Math.abs(cm.over))).padStart(10)}` +
          (cm.over > 0 ? `   — this comes out of the bank every month until it closes` : ``));
 
   rule("THE BOOKS");
-  L.push(`revenue ${money(G.ledger.revenue)}   food ${money(G.ledger.food)}   labor ${money(G.ledger.labor)}`);
+  L.push(`revenue ${formatMoney(G.ledger.revenue)}   food ${formatMoney(G.ledger.food)}   labor ${formatMoney(G.ledger.labor)}`);
   // Running costs are charged every month and were printed nowhere -- the same omission as
   // the books panel, in the other place the player reads the accounts. A cost that moves the
   // bank balance and appears in no statement is the worst kind of wrong number.
-  L.push(`rent ${money(G.ledger.rent)}   running ${money(G.ledger.running||0)}   capital ${money(G.ledger.capex)}   binned ${money(G.spoiled)}`);
+  L.push(`rent ${formatMoney(G.ledger.rent)}   running ${formatMoney(G.ledger.running||0)}   capital ${formatMoney(G.ledger.capex)}   binned ${formatMoney(G.spoiled)}`);
   // PRIME COST OFF FOOD SERVED, and labelled with the window it covers. The ledger lines above are
   // cash -- what left the account -- which is why food can exceed revenue in an opening week without
   // anything being wrong. Dividing those two gave a new player "prime cost 146%" on a restaurant
@@ -7370,8 +7378,8 @@ const POPS = [
             ? act(`Pull the ${f.pinch.hog.name} to free the ${f.pinch.station}`,
                   { pull:f.pinch.hog.id, say:`${f.pinch.hog.name} is off — the pass needs the room.` })
             : act(`Push through it`, { say:`Pushing through.` }),
-          act(`Send free drinks to everyone waiting (${money(comp)})`,
-              { cash:-comp, goodwill:1.06, say:`Drinks on the house for the room — ${money(comp)}.` }),
+          act(`Send free drinks to everyone waiting (${formatMoney(comp)})`,
+              { cash:-comp, goodwill:1.06, say:`Drinks on the house for the room — ${formatMoney(comp)}.` }),
           act(`Push through it`, { say:`Pushing through. More will leave.`, bad:true })
         ]
       };
@@ -7403,8 +7411,8 @@ const POPS = [
               `tomorrow, so what you do in the next hour decides how far it spreads.`,
         why: `A night this bad costs standing for weeks, not just tonight's takings.`,
         acts: [
-          act(`Dessert on the house for the whole room (${money(dessert)})`,
-              { cash:-dessert, goodwill:1.12, say:`Dessert on the house — ${money(dessert)} to save the night.` }),
+          act(`Dessert on the house for the whole room (${formatMoney(dessert)})`,
+              { cash:-dessert, goodwill:1.12, say:`Dessert on the house — ${formatMoney(dessert)} to save the night.` }),
           act(`Go out and apologise to the worst tables`,
               { goodwill:1.04, say:`Apologised to the room. It helps a little; it does not fix ${f.worst}.` }),
           act(`Say nothing and get through it`,
