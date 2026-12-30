@@ -74,6 +74,7 @@ function pose(g,a,dx=0){
  if(g.tray)g.tray.visible=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
  g.head.rotation.x=reading?.42:seated?.12+.09*Math.cos(phase*.16):chopping?.36:0;
  g.head.rotation.y=.12*Math.sin(phase*.16+dx);
+ if(g.tray?.visible)fillTray(g.tray,a.job.dish);
  g.legs.forEach((l,j)=>{
    const swing=Math.sin(phase+j*Math.PI);
    l.rotation.x=seated?-1.54:walking?swing*.48:0;
@@ -96,14 +97,12 @@ function paint(motionOnly=false){
  p.guests??=[person([red,green,0x4b74a0][i%3],false,1+i*2),person(i%2?brass:0xab6688,false,2+i*2)];
  if(p.state==='eat'&&!p.food){
    p.food=group(people,...point(p.table));p.food.rotation.y=(facing[p.table]||0)*Math.PI/2;
-   for(const x of [-.16,.16])box(p.food,p.dish.color??(p.dish.station==='garde-manger'?green:red),x,.567,0,.14,.035,.14,round);
+   for(const x of [-.155,.155])portion(p.food,p.dish,x,.55);
  }
- if(p.food){
-   p.food.visible=p.state==='eat'||!!p.dirty;
-   if(p.dirty)for(const plate of p.food.children){
-     plate.scale.set(.09,.012,.09);plate.position.y=.566;
-     plate.material=materials[wood];
-   }
+ if(p.food&&p.dirty&&!p.food.cleared){
+   p.food.cleared=true;p.food.clear();
+   for(const x of [-.155,.155])for(let j=0;j<5;j++)
+     box(p.food,wood,x+.045*Math.sin(2*j),.552,.044*Math.cos(j),.013,.006,.014,ball);
  }
  p.guests.forEach((g,j)=>{g.userData.party=p;g.visible=p.state!=='gone';pose(g,p,j?1:-1)});
  }

@@ -5,7 +5,7 @@ function softwareRenderer(canvas,T){
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
- let texture;
+ let texture,shade;
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
@@ -17,7 +17,17 @@ function softwareRenderer(canvas,T){
      const u=((x-a.x)*ey-(y-a.y)*ex)/det,k=((y-a.y)*dx-(x-a.x)*dy)/det;
      if(u<-.00001||k<-.00001||u+k>1.00001)continue;
      const z=a.z+u*(b.z-a.z)+k*(c.z-a.z),i=y*w+x;
-     if(z<depth[i]){depth[i]=z;let l=a.l+u*(b.l-a.l)+k*(c.l-a.l);
+     if(z<depth[i]){
+       if(shade){
+         const q=64/(a.w+u*(b.w-a.w)+k*(c.w-a.w));
+         const tx=(q*(a.u+u*(b.u-a.u)+k*(c.u-a.u)))&63;
+         const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&63;
+         const f=1-texture[(ty*64+tx)*4+3]/255;
+         const old=pixels[i];
+         if(old)pixels[i]=0xff000000|((old&255)*f)|(((old>>8)&255)*f)<<8|(((old>>16)&255)*f)<<16;
+         continue;
+       }
+       depth[i]=z;let l=a.l+u*(b.l-a.l)+k*(c.l-a.l);
        if(texture){
          const q=256/(a.w+u*(b.w-a.w)+k*(c.w-a.w));
          const tx=(q*(a.u+u*(b.u-a.u)+k*(c.u-a.u)))&255;
@@ -36,16 +46,23 @@ function softwareRenderer(canvas,T){
    const meshes=[];let key=vp.elements.join();
    scene.traverseVisible(o=>{if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
    if(previous===key)return;
+   meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
    previous=key;pixels.fill(0);depth.fill(Infinity);
    for(const o of meshes){
      m.multiplyMatrices(vp,o.matrixWorld);
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
-     const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;
+     const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
      for(let i=0;i<pos.count;i++){
        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
        v.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
-       const l=color===0xffecad?1.55:.51+.17*v.y+.49*Math.max(0,v.x*.45+v.y*.74+v.z*.48);
+       let l=color===0xffecad?1.55:.51+.17*v.y+.49*Math.max(0,v.x*.45+v.y*.74+v.z*.48);
+       if(cam.isPerspectiveCamera&&color!==0xffecad){
+         const e=o.matrixWorld.elements;
+         const wx=e[0]*x+e[4]*y+e[8]*z+e[12],wy=e[1]*x+e[5]*y+e[9]*z+e[13],wz=e[2]*x+e[6]*y+e[10]*z+e[14];
+         const lamp=Math.min((wx+3.35)**2,(wx-.2)**2,(wx-3.35)**2);
+         l=l*.77+.34/(.8+lamp+(wy-1.6)**2+(wz+.85)**2)+.14*Math.max(0,v.y);
+       }
        const q=mat[3]*x+mat[7]*y+mat[11]*z+mat[15];
        points.push({u:uv.getX(i),v:uv.getY(i),x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
      }

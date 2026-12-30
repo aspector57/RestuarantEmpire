@@ -183,7 +183,7 @@ function shadowTexture(){
  const tex=new T.DataTexture(data,n,n);tex.needsUpdate=true;tex.magFilter=T.LinearFilter;
  return new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
 }
-const shadeMaterial=renderer.shadowMap?shadowTexture():null,shadowPlane=new T.PlaneGeometry(1,1);
+const shadeMaterial=shadowTexture(),shadowPlane=new T.PlaneGeometry(1,1);
 function contact(g,size){
  if(!shadeMaterial)return;
  const m=new T.Mesh(shadowPlane,shadeMaterial);m.rotation.x=-Math.PI/2;m.position.y=.012;
@@ -345,11 +345,43 @@ function styleRoom(){
  });
 }
 
+// Closed profiles in local coordinates, shared by every character and place setting.
+// Rings are [height, half-width, half-depth, forward offset].
+function sculpt(rings,n=16){
+ const p=[],uv=[],idx=[];
+ rings.forEach(([y,w,d,z=0],i)=>{
+   for(let j=0;j<n;j++){
+     const t=2*Math.PI*j/n;
+     p.push(w*Math.sin(t),y,z+d*Math.cos(t));uv.push(j/n,i/(rings.length-1));
+     if(i){
+       const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n;
+       idx.push(a,b,a+n,b,b+n,a+n);
+     }
+   }
+ });
+ const geo=new T.BufferGeometry();
+ geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+ return geo;
+}
+const faceShape=sculpt([
+ [-.026,0,0,.064],[-.02,.039,.034,.059],[.008,.071,.059,.044],
+ [.05,.089,.083,.023],[.084,.098,.099,.005],[.102,.098,.098,.003],
+ [.127,.102,.104,.002],[.164,.099,.098],[.197,.081,.082],[.218,.05,.052],[.228,0,0]
+],24);
+const coiffure=sculpt([[.113,0,0],[.117,.095,.096],[.146,.111,.115,-.004],[.19,.104,.11,-.012],[.228,.07,.083,-.013],[.245,0,0]],20);
+const shirtShape=sculpt([[.505,0,0],[.512,.133,.091],[.557,.122,.082],[.579,.129,.087],
+ [.601,.126,.083],[.736,.15,.108,.005],[.808,.169,.093],[.84,.147,.081],[.866,.064,.062],[.867,0,0]]);
+const stemGlass=sculpt([[0,0,0],[.005,.038,.038],[.009,.032,.032],[.014,.006,.006],[.065,.005,.005],[.078,.029,.029],[.103,.04,.04],[.137,.032,.032],[.137,.028,.028],[.104,.035,.035],[.07,0,0]]);
+const cruet=sculpt([[0,0,0],[.002,.043,.043],[.145,.043,.043],[.17,.04,.04],[.192,.02,.02],[.254,.016,.016],[.26,.019,.019],[.268,.019,.019],[.27,0,0]]);
+const china=sculpt([[0,0,0],[0,.065,.065],[.004,.078,.078],[.019,.105,.105],[.023,.106,.106],[.024,.099,.099],[.012,.076,.076],[.01,0,0]],28);
+const cushion=sculpt([[0,0,0],[.005,.125,.194],[.044,.129,.2],[.061,.114,.187],[.068,0,0]]);
+
 function piece(g,name){
  contact(g,1.7);
  if(decor(g,name))return;
 
- if(!shadeMaterial)box(g,0x85573e,0,.006,0,.93,.012,.79,round);
+
  if(isDining(name)){
  const booth=name==='Booth',cafe=name==='Cafe';
  box(g,wood,0,.24,0,.11,.48,.11);box(g,wood,0,.49,0,.55,.07,.68,cafe?round:cube);
@@ -365,27 +397,25 @@ function piece(g,name){
  box(g,brass,j*.46,.76,0,.09,.033,.84);
  }else{
  for(const side of [-1,1])for(const k of [-1,1])box(g,wood,j*.38+side*.08,.144,k*.15,.038,.28,.038);
- box(g,cafe?brass:green,j*.38,.29,0,.24,.065,.39);
- box(g,cafe?wood:green,j*.48,.47,0,.052,.32,.395);
+ box(g,cafe?0x864129:green,j*.38,.256,0,1,1,1,cushion);
+ for(const k of [-1,1])box(g,wood,j*.48,.463,k*.164,.038,.366,.04);
+ box(g,wood,j*.48,.619,0,.046,.076,.39);
+ for(let k=-1;k<=1;k++)box(g,wood,j*.48,.45,k*.084,.023,.27,.023);
  }
  for(const k of [-1,1]){
    box(g,0xd7d3c9,j*.18,.544,k*.117,.11,.009,.012);
    box(g,0xd7d3c9,j*.11,.544,k*.117,.05,.012,.022);
  }
- box(g,0xf5e5bd,j*.16,.552,0,.196,.015,.196,round);
- box(g,0xd7d3c9,j*.135,.57,-.22,.058,.009,.058,round);
- box(g,0xd7d3c9,j*.135,.594,-.22,.009,.047,.009,round);
- box(g,0x852a36,j*.135,.637,-.22,.065,.069,.065,ball);
- box(g,0xe2b5aa,j*.135,.672,-.22,.068,.012,.068,round);
-
- box(g,0xfff9ea,j*.16,.559,0,.168,.009,.168,round)}
- box(g,brass,0,.555,.22,.113,.042,.113,round);
- box(g,cream,0,.62,.22,.065,.18,.065,round);
- box(g,0xffecad,0,.746,.22,.045,.078,.045,ball);
- box(g,green,0,.64,-.2,.085,.21,.085,round);
- box(g,green,0,.76,-.2,.045,.12,.045,round);
- box(g,cream,0,.632,-.2,.088,.084,.088,round);
- box(g,red,0,.81,-.2,.048,.04,.048,round);
+ box(g,0xfff9ee,j*.155,.535,0,1,1,1,china);
+ box(g,0xc6c5b0,j*.143,.535,-.221,1,1,1,stemGlass);
+ box(g,0x80213a,j*.143,.641,-.221,.07,.036,.07,round);
+ }
+ box(g,brass,0,.551,.22,.103,.025,.103,round);
+ box(g,cream,0,.60,.22,.052,.102,.052,round);
+ box(g,0xffecad,0,.677,.22,.022,.052,.022,ball);
+ box(g,0x213c28,0,.536,-.21,1,1,1,cruet);
+ box(g,cream,0,.632,-.21,.088,.083,.088,round);
+ box(g,0x71232a,0,.79,-.21,.041,.047,.041,round);
  }else{
  const h=name==='Cold'?1.24:.61;
  box(g,name==='Pass'?green:0x758786,0,h/2,0,.88,h,.79);
@@ -412,8 +442,7 @@ function person(c,chef=false,id=0){
  contact(g,.68);
  // Torso, tailored waist and collar.
  box(g,pants,0,.49,0,.254,.167,.19,ball);
- box(g,shirt,0,.681,0,.307,.342,.203,jacket);
- box(g,shirt,0,.817,0,.341,.116,.192,ball);
+ box(g,shirt,0,0,0,1,1,1,shirtShape);
  box(g,skin,0,.886,0,.107,.126,.116,round);
  box(g,id?0x513327:dark,0,.534,0,.266,.043,.18,round);
  box(g,brass,0,.532,.092,.046,.03,.008);
@@ -427,26 +456,27 @@ function person(c,chef=false,id=0){
  }
  for(let k=0;k<4;k++)box(g,id?cream:brass,0,.758-.05*k,.103,.015,.015,.012,ball);
  const head=g.head=group(g);head.position.y=.907;head.scale.set(.93,.96,.93);
- box(head,skin,0,.101,0,.211,.244,.212,ball);
- box(head,skin,0,.05,.028,.173,.159,.17,ball);
- box(head,skin,0,.062,.111,.035,.055,.039,ball);
- box(head,0x874739,0,.023,.109,.051,.009,.011,ball);
+ box(head,skin,0,0,0,1,1,1,faceShape);
+ box(head,skin,0,.062,.109,.025,.047,.033,ball);
+ box(head,0x874739,0,.023,.104,.049,.007,.01,ball);
  for(const j of [-1,1]){
    box(head,skin,j*.103,.081,0,.036,.062,.04,ball);
-   box(head,0xfff3db,j*.043,.09,.099,.045,.02,.012,ball);
-   box(head,0x362320,j*.042,.09,.105,.017,.019,.009,ball);
-   box(head,hair,j*.043,.113,.096,.054,.01,.015,ball).rotation.z=j*.09;
+   box(head,0xfff3db,j*.04,.09,.096,.037,.016,.011,ball);
+   box(head,0x362320,j*.04,.09,.101,.015,.015,.008,ball);
+   box(head,hair,j*.04,.11,.096,.046,.008,.011,ball).rotation.z=j*.09;
  }
- box(head,hair,0,.165,-.016,.232,.157,.214,ball);
- box(head,hair,0,.103,-.062,.211,.205,.116,ball);
- for(let j=0;j<5;j++){
-   const x=(j-2)*.04;
-   box(head,hair,x,.17-.018*Math.cos(j+id),.062-Math.abs(x)*.34,.081,.083,.092,ball).rotation.z=.5;
+ box(head,hair,0,0,0,1,1,1,coiffure);
+ box(head,hair,0,.107,-.059,.211,.198,.116,ball);
+ for(const j of [-1,1]){
+   box(head,hair,j*.091,.132,.015,.034,.116,.101,ball);
+   if(id%3===1)box(head,hair,j*.092,.04,-.029,.067,.278,.14,ball).rotation.z=j*.13;
  }
- if(id%3===1){
-   box(head,hair,0,.01,-.097,.234,.328,.119,ball);
-   for(const j of [-1,1])box(head,hair,j*.095,.049,-.018,.061,.268,.135,ball);
- }else if(id%3===2)box(head,hair,0,.225,-.068,.15,.144,.151,ball);
+ if(id%3===1)box(head,hair,0,.015,-.093,.219,.313,.095,ball);
+ if(id%3===2)box(head,hair,0,.223,-.065,.14,.139,.14,ball);
+ if(!chef)for(let k=0;k<6;k++){
+   const side=id%2?1:-1;
+   box(head,hair,side*(.061-k*.022),.164+.012*Math.sin(k),.079-Math.abs(.06-k*.022)*.35,.051,.097,.07,ball).rotation.z=side*.64;
+ }
  if(chef){
    box(head,0xfffbef,0,.206,0,.239,.111,.224,round);
    for(let j=-1;j<=1;j++)box(head,0xfffbef,j*.069,.27,0,.164,.138,.255,ball);
@@ -467,17 +497,18 @@ function person(c,chef=false,id=0){
    g.legs.push(leg);
  }
  if(id){
-   g.book=group(g,0,.255);g.book.position.y=.809;
+   g.book=group(g,0,.255);g.book.position.y=.759;g.book.rotation.x=-.26;
    for(const j of [-1,1]){
      box(g.book,0x722917,j*.07,0,0,.144,.188,.013).rotation.y=j*.32;
      box(g.book,brass,j*.07,.024,.012,.085,.012,.008).rotation.y=j*.32;
    }
  }else{
    g.tray=group(g,0,.29);g.tray.position.y=.79;
+   g.tray.food=group(g.tray);
    box(g.tray,wood,0,0,0,.44,.025,.44,round);
    for(const j of [-1,1]){
      box(g.tray,cream,.1*j,.027,0,.19,.022,.19,round);
-     box(g.tray,red,.1*j,.052,0,.129,.04,.129,round);
+
    }
  }
  return g;
@@ -551,7 +582,17 @@ function showBlock(active){
 }
 function renderWorld(now){
  if(office==='Special')return renderPlate();
- if(!district.visible){renderer.render(scene,inside?eye:cam);return}
+ if(!district.visible){
+   const hidden=[];
+   if(inside)for(const root of [furniture,people])for(const g of root.children){
+     if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<.49){
+       g.visible=false;hidden.push(g);
+     }
+   }
+   renderer.render(scene,inside?eye:cam);
+   for(const g of hidden)g.visible=true;
+   return
+ }
  const a=Math.max(5.2,7.6*canvas.clientHeight/canvas.clientWidth)/scale;
  const r=canvas.clientWidth/canvas.clientHeight;
  Object.assign(streetCam,{left:-a*r,right:a*r,top:a,bottom:-a});
@@ -611,4 +652,33 @@ function renderPlate(){
  Object.assign(dishCam,{left:-a*r,right:a*r,top:a,bottom:-a});
  dishCam.position.set(Math.sin(angle)*6,8,Math.cos(angle)*6);dishCam.lookAt(0,.2,0);dishCam.updateProjectionMatrix();
  renderer.render(tasting,dishCam);
+}
+
+// Small plated portions share mesh buffers and materials with the dining room.
+function portion(parent,dish,x,y){
+ const meal=group(parent,x);meal.position.y=y;
+ const part=(c,a,b,z,w,h,d,shape=ball)=>box(meal,c,a,b,z,w,h,d,shape);
+ if(dish.station==='garde-manger'){
+   for(let i=0;i<10;i++)part(i%2?0xffefcd:0xb9351b,.05*Math.cos(i*.628),.01+i%2*.008,.05*Math.sin(i*.628),.062,.021,.062,round);
+ }else if(dish.station==='grill'){
+   part(0x609140,0,.008,0,.154,.015,.103);
+   part(0xf69455,0,.029,0,.128,.04,.073);
+   for(let j=-2;j<=2;j++)part(0x914626,j*.021,.048-j*j*.001,0,.005,.003,.053).rotation.y=.42;
+   part(0xffdf64,-.048,.021,.043,.045,.01,.045,round);
+ }else if(dish.station==='saute'){
+   part(0xe6b954,0,.015,0,.15,.043,.15);
+   for(let j=0;j<10;j++)part(j%2?0xffe2a2:0x593420,.044*Math.cos(j*2.4),.035,.044*Math.sin(j*2.4),.027,.013,.021);
+ }else{
+   const pizza=dish.name==='Pizza Margherita';
+   part(0xd08d3f,0,.009,0,.16,.021,.16,round);
+   if(pizza)part(0xbc371b,0,.021,0,.14,.005,.14,round);
+   for(let j=0;j<7;j++)part(pizza?cream:0x945722,.046*Math.cos(j*.9),.025,.046*Math.sin(j*.9),pizza?.037:.014,.008,pizza?.03:.014);
+ }
+ for(let j=0;j<3;j++)part(dish.color??0x3c7d37,.017*Math.sin(j*2.1),.045,.017*Math.cos(j*2.1),.016,.009,.039).rotation.y=j*2.1;
+ return meal;
+}
+function fillTray(tray,dish){
+ if(tray.dish===dish)return;
+ tray.dish=dish;tray.food.clear();
+ for(const x of [-.1,.1])portion(tray.food,dish,x,.039);
 }
