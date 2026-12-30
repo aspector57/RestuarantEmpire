@@ -165,6 +165,8 @@ for(var day = 1; day <= DAYS; day++){
     else if(top.reprice)          { G.prices[top.reprice.id] = top.reprice.to;
                                     did = "repriced to $" + top.reprice.to.toFixed(2); }
     else if(top.keep)             { matchOffer(top.keep); did = "matched an offer"; }
+    else if(top.campaign)         { G.campaign = top.campaign;    did = "started advertising"; }
+    else if(top.stopCampaign)     { G.campaign = null;            did = "stopped advertising"; }
     else if(top.seats)            { buySeats(top.seats);          did = "added 10 seats"; }
     else if(top.extend){ extendBuilding();            did = "extended the building"; }
     // Acts on anything that asks for hands, not one hard-coded code — the harness must follow

@@ -4648,9 +4648,12 @@ function advise(){
                    .sort((a,b)=>b.speed-a.speed)[0];
       // An owned unit carries no price, so the swap needs its catalogue entry or it is refused.
       const sold = slowest && EQUIPMENT.filter(e => e.id === slowest.id)[0];
-      const swap = (haveBest && sold && best && slowest.speed < best.speed && canSwap(sold, best))
+      // Faster kit is an improvement, not a rescue: offered only if wages and rent stay covered.
+      const spare = G.cash - cashReserve(1);
+      const swap = (haveBest && sold && best && slowest.speed < best.speed && canSwap(sold, best)
+                    && spare + Math.round(sold.cost*RESALE_RATE) >= best.cost)
         ? { from: sold, to: best, station: st } : null;
-      const fits = faster && G.cash >= faster.cost && freeArea() >= faster.foot;
+      const fits = faster && spare >= faster.cost && freeArea() >= faster.foot;
       const wouldBe = faster ? Math.max(1, Math.round(worst.r.prep*complexityLoad()/faster.speed)) : null;
       const beyond = G.onMenu.size - FREE_MENU_SIZE;
 
@@ -5319,6 +5322,9 @@ function advise(){
         // outrun it. The second case used to get the words and no button: room 8/hr against
         // pass 8.1/hr said "starting with the kitchen" for 240 days and offered nothing.
         const kitchenFirst = !staffIsTheCap && !tablesWouldFit;
+        // A ceiling is not a constraint until trade is pressed against it: with the hands the tighter
+        // half but the kitchen nowhere near full, there is nothing here to grow yet.
+        const nothingToDo = kitchenFirst && brigade && !kitchenIsTheLimit();
 
         // Tables are only the answer when the chairs are what is short. If the floor staff
         // cannot work the seats already bought, more seats are furniture.
@@ -5327,7 +5333,7 @@ function advise(){
                      .sort((a,b)=>a.perSeat-b.perSeat)[0]
           : null;
 
-        out.push({ rank:3, id:"grow",
+        if(!nothingToDo) out.push({ rank:3, id:"grow",
           head:"Nothing here is broken — the whole place is just small for the street.",
           body:`The room and the kitchen are in step with each other, which is why nothing above is ` +
                `complaining. But about ${missed} covers a night want a table and do not get one: ` +
@@ -5582,6 +5588,30 @@ function advise(){
     }
   }
 
+  // NOBODY HAS HEARD OF US, and advertising is the one thing that changes that. The claim offered
+  // is whatever the restaurant has lately been best at, so it is one that can be kept.
+  const known = awareness(), lately = G.metrics.slice(-14).filter(x => x.axes);
+  {
+    if(!campaign() && known < 0.6 && lately.length >= 14 && forecastDay().constraint === "demand"
+       && G.cash - 3*CHANNELS.local.cost >= cashReserve(1)){
+      const best = Object.keys(CLAIMS)
+        .map(k => ({ k, at: lately.reduce((a,x) => a + x.axes[CLAIMS[k].judges], 0) / lately.length }))
+        .sort((a,b) => b.at - a.at)[0];
+      if(best.at >= 0.5 + CHANNELS.local.loud)
+        out.push({ rank:4, id:"unheard", head:`Most of the street has never heard of us.`,
+          body:`About ${Math.round(known*100)} in 100 people around here know we exist, and there are empty seats. ` +
+               `Word of mouth gets there slowly. ${CHANNELS.local.name} is $${CHANNELS.local.cost} a month, and ` +
+               `"${CLAIMS[best.k].label.toLowerCase()}" is the thing we can promise and keep.`,
+          campaign:{ channel:"local", claim:best.k } });
+    }
+    // What the ad still adds shrinks as word of mouth takes over. Only the plain local ad: the other
+    // channels are bought for the crowd they bring.
+    const reach = CHANNELS.local.reach, lift = reach * (1 - known) / (1 - reach);
+    if(campaign() && G.campaign.channel === "local" && lift < 0.02)
+      out.push({ rank:4, id:"knownenough", head:`The advertising has done its job.`,
+        body:`${CHANNELS.local.name} costs $${CHANNELS.local.cost} a month and is now making us known to fewer than ` +
+             `two more people in every hundred. Word of mouth carries it from here.`, stopCampaign:true });
+  }
   out.sort((x,y)=>x.rank-y.rank);
   return out;
 }
@@ -5969,7 +5999,7 @@ function maybeSomethingHappens(){
   if(spend > 0 && binned / spend > 0.22 && G.rand() < 0.25){
     const fine = Math.round(1200 + G.rand()*2400);
     G.cash -= fine;
-    G.ledger.rent += fine;
+    G.ledger.running = (G.ledger.running || 0) + fine;     // a fine is not rent
     G.rep.standing = Math.max(0.05, G.rep.standing - 0.04);
     say("bad", siteLabel() + "A health inspection went badly — " + Math.round(binned/spend*100) +
         "% of last month's food went in the bin and it showed. $" + fine.toLocaleString() +

@@ -953,6 +953,16 @@ function renderAdvisor(){
       b.onclick = ()=>{ extendBuilding(); render(); };
       row.appendChild(b);
     }
+    if(a.campaign || a.stopCampaign){
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = a.campaign ? `Start ${CHANNELS[a.campaign.channel].name.toLowerCase()} — $${CHANNELS[a.campaign.channel].cost} a month`
+                                 : "Stop the advertising";
+      b.onclick = ()=>{ G.campaign = a.campaign || null;
+                        didThat(a.campaign ? `Started ${CHANNELS[a.campaign.channel].name.toLowerCase()}.` : "Stopped advertising.");
+                        render(); };
+      row.appendChild(b);
+    }
     if(a.seats){
       const b = document.createElement("button");
       b.className = "btn";
