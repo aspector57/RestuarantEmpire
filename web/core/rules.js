@@ -4827,6 +4827,13 @@ function advise(){
     out.push({ rank:4, id:"rival" + theirMove.kind, head: theirMove.title,
                body: theirMove.body + " " + theirMove.why, acts: theirMove.acts });
 
+  const unhappy = regularAtRisk();
+  if(unhappy)
+    out.push({ rank:4, id:"regular", head:`${unhappy.name}, a regular, is not happy.`,
+               body:`${unhappy.gripe} They are due again in ${unhappy.days} day${unhappy.days===1?"":"s"}; ` +
+                    `another visit like the last and they stop coming. Letting them go is a fair choice.`,
+               acts: unhappy.acts });
+
   // --- 1d2. SOMEBODY IS BEING TAKEN. Days, not months, so it outranks almost everything. ---
   for(const person of staffWithOffers()){
     const days = Math.max(0, person.offer.by - G.day);

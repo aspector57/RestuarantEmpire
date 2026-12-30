@@ -23,7 +23,12 @@ G.prices[p.dish] = p.price * 1.5;
 check("they notice the price", /when I started/.test(regularComplaint(p)));
 G.prices[p.dish] = p.price; G.onMenu.delete(p.dish);
 check("and the dish going", /Where has/.test(regularComplaint(p)));
-const before = G.rep.standing; due(); const stayed = G.regulars.includes(p); due();
+const before = G.rep.standing; due();
+const item = advise().find(a => a.id === "regular");
+check("the Advisor raises it, with the fix", !!item && item.acts.length === 1, item && item.head);
+item.acts[0].fn();
+check("which fixes it", G.onMenu.has(p.dish) && regularAtRisk() === null);
+G.onMenu.delete(p.dish); const stayed = G.regulars.includes(p); due();
 check("once is a warning, twice and they leave", stayed && !G.regulars.includes(p) && G.rep.standing < before);
 
 open(9); firstRegular();

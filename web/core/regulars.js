@@ -43,6 +43,23 @@ function regularComplaint(p){
   return null;
 }
 
+/* For the Advisor: the next regular who is one bad visit from leaving, with the fix if it is one click. */
+function regularAtRisk(){
+  for(const p of G.regulars || []){
+    const gripe = p.strikes ? regularComplaint(p) : null;
+    if(!gripe) continue;
+    const r = RECIPES.find(x => x.id === p.dish), acts = [];
+    if(!G.onMenu.has(p.dish) && cookable(r))
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(p.dish); didThat(`Put the ${r.name} back for ${p.name}.`); return true; } });
+    else if(G.onMenu.has(p.dish) && G.prices[p.dish] > p.price * REGULARS.dearer){
+      const to = Math.floor(p.price * REGULARS.dearer * 100) / 100;       // down, so it clears the line
+      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[p.dish] = to; didThat(`Brought the ${r.name} down to $${to.toFixed(2)} for ${p.name}.`); return true; } });
+    }
+    return { name:p.name, gripe, days:Math.max(0, p.next - G.day), acts };
+  }
+  return null;
+}
+
 function regularsDay(d){
   if(!d || !d.covers) return;                 // nobody visits a closed door
   G.regulars = G.regulars || [];
