@@ -87,3 +87,4 @@ Save between nights, not during one.
   `../core/…` for `Dinner3D.html`.
 - Check a new plan with `floorProblems(plan)`; build on `G`'s owned seats and equipment rather
   than a separate budget.
+- Seats bought are not placed automatically: add them to the plan and call `setFloorPlan` again.

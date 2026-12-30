@@ -114,6 +114,15 @@ const laid = setFloorPlan(apart);
 check("the forecast sees tables that cannot take a larger party", laid.ok && forecastDay().covers < touching*0.92,
       `${bare.toFixed(0)} no plan, ${touching.toFixed(0)} touching, ${laid.ok ? forecastDay().covers.toFixed(0) : laid.problems} apart`);
 
+open(42); G.cash += 100000; G.floorArea = 3000; setFloorPlan(starterFloorPlan());
+G.servers.push({id:"s2",name:"S",role:"server",wage:12,skill:0.6,claim:0.6,potential:0.6}); buySeats(FURNITURE[0]);
+let said = advise();
+check("seats bought but not placed are pointed out, and no more are sold",
+      said.some(a => a.id === "unplaced") && !said.some(a => a.seats));
+const loose = starterFloorPlan(); loose.tables.forEach((t,i) => t.at = [(i%5)*2, loose.depth-2 - 2*Math.floor(i/5)]);
+setFloorPlan(loose);
+check("tables too small for larger parties are pointed out", advise().some(a => a.id === "smalltables"));
+
 console.log("\nSAVING");
 open(51); setFloorPlan(starterFloorPlan()); for(let i=0;i<10;i++) skip();
 const file = JSON.stringify(saveState());

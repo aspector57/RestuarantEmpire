@@ -5627,6 +5627,20 @@ function advise(){
         body:`${CHANNELS.local.name} costs $${CHANNELS.local.cost} a month and is now making us known to fewer than ` +
              `two more people in every hundred. Word of mouth carries it from here.`, stopCampaign:true });
   }
+  // With a floor plan, a chair only counts once it is on the floor and a party only sits if a table takes it.
+  const laid = G.floor ? floorOutlook() : null;
+  if(laid){
+    const waiting = G.seats - laid.seats;
+    if(waiting >= 2){
+      out.forEach(a => { a.seats = null; });          // more chairs would only join the pile
+      out.push({ rank:1, id:"unplaced", head:`${waiting} seats we own are not on the floor.`,
+        body:`Nobody can sit at a table that has not been put out. Place them in the dining room before buying more.` });
+    }
+    if(laid.fit < 0.9)
+      out.push({ rank:1, id:"smalltables", head:`Larger parties have nowhere to sit.`,
+        body:`About ${Math.round((1-laid.fit)*100)} in 100 guests come in a party too big for any table we have. ` +
+             `Tables that touch are used together, so push some side by side.` });
+  }
   out.sort((x,y)=>x.rank-y.rank);
   return out;
 }
