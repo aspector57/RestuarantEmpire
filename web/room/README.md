@@ -25,3 +25,11 @@ Choose Start career in Design studio to carry the current layout and prices into
 Inspect couples from the room or the open-check list. Guest profiles affect price tolerance and patience in career mode. Reviews use actual time to food, booth preference and value. Reputation determines the next night's arrival count. Sandbox keeps fixed arrivals and prices can still affect demand.
 
 Career saves are local to this browser and file location, separate from the manual layout slot. Opening saves the starting state and closing saves the next night. Mid-service reload repeats the night. If browser storage is blocked, the career lasts only in memory. This prototype is separate from the original management simulator.
+
+## Staff room and Market Street
+
+Career → Team offers three cooks and three runners at different wages. Existing extra shifts carry over as Rosa and Nico. Each extra role has one slot. Hiring for an occupied slot replaces that person. Staff earn one skill point per five tasks completed in a dinner, up to their potential. Once per night, coaching costs $65 for up to six skill points. Coaching comes out of capital. Shift wages appear in the dinner report.
+
+Career → Street shows three local restaurants. Each targets a customer segment and takes a turn running a special. Diners compare reputation, prices and atmosphere. One segment can receive a discount of up to $2 per guest for that night. The report separates diners lost to neighbors from queues and price refusals. Rival reputations and guest counts persist. Rivals compete for demand but do not simulate full businesses. Pedestrians are scenery.
+
+Studio → Finishes coordinates awnings, textiles, booths, floor and paneling. Individual flooring and paint choices can override the preset. Styles are cosmetic.

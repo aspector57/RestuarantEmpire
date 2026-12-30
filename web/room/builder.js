@@ -6,14 +6,27 @@ const catalog={
  Plant:['Olive tree',220,'Decor'],Flowers:['Flowers',150,'Decor'],Fountain:['Fountain',1250,'Decor'],Wine:['Wine display',650,'Decor'],Jukebox:['Jukebox',900,'Decor'],Lamp:['Floor lamp',290,'Decor']
 };
 const needs=['Cold','Prep','Range','Pass'],undoStack=[],redoStack=[];
+const fabrics=[
+ [0xb62925,0xed8a76,0xfff4d5,0xa33d41],
+ [0x134c66,0x71b1b1,0xf6efcc,0x23616b],
+ [0x8b612b,0xe2b15e,0xfff1ca,0x486037]
+];
+let fabric=0;
+function dressRoom(id){
+ remember();fabric=id;wallId=[0,2,1][id];finishId=[0,1,2][id];refresh();
+}
+function roomStyles(){
+ return '<h4>House style</h4>'+['Trattoria','Seaside','Supper club'].map((label,i)=>'<button class="check" onclick="dressRoom('+i+')">'+label+'<span style="background:#'+fabrics[i][3].toString(16)+';width:42px;height:14px;border-radius:10px"></span></button>').join('');
+}
 let facing={},rotation=0,finishId=0,wallId=0,category='Dining',drag=null,suppress=false;
 const money=n=>'$'+n.toLocaleString('en-US');
 const remaining=m=>Math.round(((career?.funds??25000)-Object.values(m).reduce((sum,v)=>sum+catalog[v][1],0))*100)/100;
-const snap=()=>JSON.stringify({map,facing,finishId,wallId});
+const snap=()=>JSON.stringify({map,facing,finishId,wallId,fabric});
 function restore(str){
  const state=JSON.parse(str);
  if(![0,1,2].includes(state.finishId)||![0,1,2].includes(state.wallId)||!Object.values(state.facing).every(n=>[0,1,2,3].includes(n)))throw Error('Invalid finishes');
  if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<63&&Object.hasOwn(catalog,v))||remaining(state.map)<0&&remaining(state.map)<remaining(map)||!valid(state.map))throw Error('Invalid layout');
+ fabric=[0,1,2].includes(state.fabric)?state.fabric:0;
  ({map,facing,finishId,wallId}=state);clearSelection();refresh();
 }
 function remember(){undoStack.push(snap());if(undoStack.length>80)undoStack.shift();redoStack.length=0}
@@ -24,7 +37,7 @@ function historyStep(back){
 function clearSelection(){tool='';selected=null;rotation=0;ghost.visible=false;grid.visible=false}
 function preset(empty){
  if(!empty&&remaining(initial)<0)return tell('The furnished layout is over budget.');
- remember();map=empty?{}:{...initial};facing={};finishId=wallId=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
+ remember();map=empty?{}:{...initial};facing={};finishId=wallId=fabric=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
 }
 function storePlan(load){
  try{
@@ -54,15 +67,18 @@ function refresh(){
  $('title').textContent=build?'Design studio':'Dinner menu';
  $('phase').textContent=money(remaining(map))+' left  ·  '+seats+' seats';
  $('panel').innerHTML='<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes','Menu'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>'+
- (category==='Finishes'?['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
+ (category==='Finishes'?roomStyles()+['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
  build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
  menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<p>Higher prices can turn couples away. '+(career?'Reputation affects how many couples visit.':'The same 17 couples visit each night.')+'</p>')+
  (build?'<div class="tabs"><button onclick="turnPiece()">Rotate ↻</button><button class="'+(tool==='Remove'?'on':'')+'" onclick="selectTool(\'Remove\')">Sell</button><button onclick="clearSelection();refresh()">Cancel</button><button onclick="historyStep(true)" '+(!undoStack.length?'disabled':'')+'>Undo</button><button onclick="historyStep(false)" '+(!redoStack.length?'disabled':'')+'>Redo</button><button onclick="storePlan(false)">Save</button></div><div class="row"><button onclick="preset(true)">Empty</button><button onclick="preset(false)">Furnished</button><button onclick="storePlan(true)">Load</button></div>':'')+
  '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+helperCost()+seats*6)+' nightly overhead')+'</p>'+
  '<p><b>Price tolerance '+(boost>=0?'+':'')+boost+'%</b><br>Booths and nearby decor help. Leave two sides open to avoid crowding. Sell for a full refund.</p>';
- $('panel').innerHTML=modeStrip()+$('panel').innerHTML;
+ $('panel').innerHTML=modeStrip()+(office?officePanel():$('panel').innerHTML);
+ if(office)$('title').textContent=office==='Team'?'Staff room':'Market Street';
+ showBlock(office==='Street');
  $('start').disabled=!!missingItems.length||remaining(map)<0;
  if(remaining(map)<0)return tell('Sell furniture to cover the shortfall before opening.');
+ if(office)return tell(office==='Street'?'Market Street · Tonight’s neighbors':'Select a candidate or coach someone on shift.');
  tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
 }
 function proposed(i,origin=selected){
@@ -90,13 +106,13 @@ function bindBuilder(){
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
    const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
    if(arrows[e.key]){e.preventDefault();panView(...arrows[e.key]);return}
-   if(sim||e.repeat)return;
+   if(sim||office||e.repeat)return;
    if(e.key==='Escape'){clearSelection();refresh()}
    if(e.key.toLowerCase()==='r'&&!e.metaKey&&!e.ctrlKey)turnPiece();
    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyStep(!e.shiftKey)}
  });
  canvas.onpointerdown=e=>{
-   if(sim||tool)return;
+   if(sim||office||tool)return;
    const i=pick(e);
    if(map[i]){grid.visible=true;drag={i,x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId)}
  };
@@ -115,7 +131,7 @@ function bindBuilder(){
  };
  canvas.onpointercancel=canvas.onpointerleave=()=>{ghost.visible=false;grid.visible=!!tool||selected!=null;drag=null};
  canvas.onclick=e=>{
-   if(sim){if(!sim.done)inspectAt(e);return}if(suppress)return;
+   if(sim){if(!sim.done)inspectAt(e);return}if(office||suppress)return;
    const i=pick(e);if(i==null)return;
    if(tool==='Remove'){
      if(!map[i])return;

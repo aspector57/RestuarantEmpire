@@ -34,4 +34,20 @@ for(const helper of [false,true])for(const runner of [false,true]){
  }
  console.log(helper?'Two cooks':'One cook',runner?'with runner':'solo server',totals.paid,'paid',Math.round(totals.minutes/totals.paid),'minutes average wait',Math.round(totals.net),'net');
 }
+
+let retained=0,discounts=0;
+for(let day=1;day<=30;day++){
+ const c={day,rep:50},focus=block(c).find(r=>r.special).focus;
+ const results=[null,focus].map(offer=>{
+   const s=dinner(initial,menu.map(d=>d.price),{...c,offer});
+   for(let i=0;i<3000&&!s.done;i++)s.tick();
+   assert(s.done);
+   assert.equal(s.sales+s.discounts,s.parties.filter(p=>p.state==='gone').reduce((v,p)=>v+p.dish.price*2,0));
+   discounts+=s.discounts;
+   return s.diverted.reduce((a,b)=>a+b,0);
+ });
+ assert(results[0]>=results[1]);retained+=results[0]-results[1];
+}
+assert(retained>0&&discounts>0);
+console.log('30 matched promotions:',retained,'fewer guests chose rivals, discounts $'+discounts);
 `)(assert);

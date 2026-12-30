@@ -146,30 +146,67 @@ function review(p,map){
  const score=Math.max(1,Math.min(5,4+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
  return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
 }
+// Roles retain the old shift flags so v1 saves still run with the original wages.
+const roster=[
+ ['Alex','Chef',0,60,91],['Lina','Server',0,60,93],
+ ['Rosa','Sous chef',120,75,90],['Nico','Runner',72,73,90],
+ ['Dani','Sous chef',68,39,98],['Bea','Runner',42,38,97],
+ ['Omar','Sous chef',148,92,95],['Kit','Runner',96,91,94]
+].map(([name,role,wage,base,cap],id)=>({id,name,role,wage,base,cap}));
+const rivals=[
+ {name:'Clover Deli',owner:'June',focus:2,offer:'Two-for-one sandwiches',color:0x1c7669},
+ {name:'Ruby Room',owner:'Emil',focus:1,offer:'Candlelit supper',color:0xb23f48},
+ {name:'The Matinee',owner:'Joan',focus:0,offer:'Express dinner',color:0x39659b}
+];
+function team(c){
+ const ids=[0,1];
+ if(c?.helper)ids.push([2,4,6].includes(c.cookId)?c.cookId:2);
+ if(c?.runner)ids.push([3,5,7].includes(c.floorId)?c.floorId:3);
+ return ids.map(id=>{
+   const r=roster[id],trained=c?.skills?.[id]||0;
+   return {...r,skill:Math.min(r.cap,r.base+trained)};
+ });
+}
+function block(c){
+ return rivals.map((r,i)=>({...r,rep:c.street?.[i]?.rep??50,wins:c.street?.[i]?.wins??0,
+   special:(c.day+i)%3===1}));
+}
+function chooseNeighbor(c,profile,price,dish,room,id){
+ const segment=tastes.indexOf(profile);
+ const rival=block(c).find(r=>r.focus===segment);
+ if(!rival)return -1;
+ // Same diners make the same comparison if the night is replayed.
+ const pull=(rival.rep-c.rep)/180+(rival.special?.28:0)+.16+(price/dish.price-1)-room;
+ const roll=((id*37+c.day*23)%101)/101;
+ return roll<Math.min(.84,Math.max(0,pull))?rivals.findIndex(r=>r.focus===segment):-1;
+}
+
 function dinner(map,prices,career=null){
  const day=career?.day||0;
  const arrivals=career?Math.max(12,Math.min(20,17+Math.trunc((career.rep-50)/8))):17;
  const interval=Math.floor(164/(arrivals-1));
   const keys=Object.keys(map).map(Number), unit=name=>keys.find(k=>map[k]===name);
   const tables=keys.filter(k=>isDining(map[k])),appealBonus=appeal(map);
-  const staff=['Chef','Server',...(career?.helper?['Sous chef']:[]),...(career?.runner?['Runner']:[])].map((role,i)=>{
-    const pos=role==='Runner'?entrance:route(map,entrance,unit(role==='Runner'?'Pass':['Prep','Pass','Cold'][i])).pop()??entrance;
-    return {role,pos,path:[],xy:point(pos)}
+  const staff=team(career).map(r=>{
+    const role=r.role;
+    const pos=role==='Runner'?entrance:route(map,entrance,unit(['Prep','Pass','Cold'][Math.min(r.id,2)])).pop()??entrance;
+    return {...r,completed:0,pos,path:[],xy:point(pos)}
   });
-  const s={arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
+  const s={discounts:0,diverted:[0,0,0],arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
   const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
     if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
     if(p.state==='exit'){
-      p.dirty=true;s.served+=2;s.sales+=p.bill;s.log='Table paid $'+p.bill;
+      p.dirty=true;s.served+=2;s.sales+=p.bill;s.discounts+=2*p.discount;s.log='Table paid $'+p.bill;
       p.path=route(map,p.pos,entrance);
     }
   }
   function move(a){
     if(!a.path.length)return false;
     const target=a.path[0],to=point(target);
-    a.frac=(a.frac||0)+.25;
+    const stride=a.role&&career?(a.skill>=85?3:a.skill<50?5:4):4;
+    a.frac=Math.min(1,(a.frac||0)+1/stride);
     a.xy=point(a.pos).map((n,i)=>n+(to[i]-n)*a.frac);
     if(a.frac>=1){a.pos=a.path.shift();a.frac=0;if(a.role)s.steps++}
     return true;
@@ -185,14 +222,14 @@ function dinner(map,prices,career=null){
       if(a.stops.length){
         const stop=a.stops.shift();
         a.path=route(map,a.pos,stop);a.task=map[stop];a.target=stop;
-        if(chef&&a.stops.length===1)a.cooking=a.job.dish.time*.65;
+        if(chef&&a.stops.length===1)a.cooking=a.job.dish.time*.65*(career?1+(60-a.skill)/80:1);
         return;
       }
       if((a.time-=.25)>0)return;
       if(a.clearing){
         a.job.dirty=false;a.job.busy=false;a.clearing=false;
       }else change(a.job);
-      a.job=null;a.task='';a.target=null;
+      a.completed++;a.job=null;a.task='';a.target=null;
     }
     const find=state=>s.parties.find(p=>!p.busy&&p.state===state);
     const p=chef?find('cook'):find('ready')||find('order')||s.parties.find(p=>p.dirty&&!p.busy);
@@ -205,7 +242,7 @@ function dinner(map,prices,career=null){
     }else{
       a.clearing=!!p.dirty;
       a.stops=p.state==='ready'?[unit('Pass'),p.table]:[p.table];
-      a.time=a.clearing?1.5:1;
+      a.time=(a.clearing?1.5:1)*(career?1+(60-a.skill)/65:1);
     }
   }
   s.tick=()=>{
@@ -214,9 +251,14 @@ function dinner(map,prices,career=null){
     if(t>=1&&t<1+arrivals*interval&&(t-1)%interval===0){
       const n=(t-1)/interval,id=(n+day*3)%guests.length;
       const profile=tastes[id%4],i=(n*3+2+day)%5,dish=menu[i];
-      if(prices[i]>dish.price*(1+appealBonus+(career?profile.markup:((t*7)%13)/20))){s.declined+=2;s.lost+=2;s.log='Two walked past · price'}
-      else{
-        s.parties.push({id,profile,name:guests[id],arrival:t,state:'queue',dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:[]});
+      const discount=career?.offer===id%4?Math.min(2,prices[i]/2):0;
+      const quote=prices[i]-discount;
+      const competitor=career?chooseNeighbor(career,profile,quote,dish,appealBonus,id):-1;
+      if(quote>dish.price*(1+appealBonus+(career?profile.markup:((t*7)%13)/20))){s.declined+=2;s.lost+=2;s.log='Two walked past · price'}
+      else if(competitor>=0){
+        s.diverted[competitor]+=2;s.lost+=2;s.log=guests[id]+' chose '+rivals[competitor].name;
+      }else{
+        s.parties.push({id,profile,name:guests[id],arrival:t,state:'queue',dish,discount,bill:2*quote,pos:entrance,xy:point(entrance),path:[]});
         s.log='Two waiting at the door';
       }
     }
@@ -391,7 +433,7 @@ walls.forEach((g,i)=>{
  
  box(g,wood,x,1.35,.1,1.6,.94,.1);box(g,0x437080,x,1.35,.17,1.46,.8,.05);
  box(g,cream,x,1.35,.21,.06,.82,.05);box(g,cream,x,1.35,.21,1.46,.06,.05);
- for(let k=-3;k<=3;k++)box(g,k%2?red:cream,x+k*.23,1.85,.26,.23,.18,.37)
+ for(let k=-3;k<=3;k++)box(g,k%2?red:cream,x+k*.23,1.85,.26,.23,.18,.37).userData.stripe=!!(k%2)
  }
 });
 for(const [x,z] of [[-3.35,-.85],[.2,-.85],[3.35,-.85]]){
@@ -520,6 +562,8 @@ for(let i=18;i<63;i++){
  box(marble,i%2?0xe4d9bf:0x435450,x,0,z,.99,.006,.99);
 }
 function styleRoom(){
+ const accent=fabrics[fabric][0];
+ for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=new T.MeshStandardMaterial({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
    const color=finishId===2?[0xdab282,0xe5c79d,0xe8bb89][i%3]:o.userData.wood;
@@ -540,11 +584,11 @@ function piece(g,name){
  box(g,wood,0,.24,0,.11,.48,.11);box(g,cafe?wood:cream,0,.49,0,.55,.07,.68,cafe?round:cube);
  if(!booth&&!cafe)
  for(let u=-2;u<=2;u++)for(let v=-3;v<=3;v++)
-   box(g,u%2&&v%2?0xb62925:u%2||v%2?0xed8a76:0xfff4d5,u*.11,.526,v*.098,.11,.009,.098);
+   box(g,fabrics[fabric][u%2&&v%2?0:u%2||v%2?1:2],u*.11,.526,v*.098,.11,.009,.098);
  for(const j of [-1,1]){
  if(booth){
  box(g,0x6c2630,j*.38,.17,0,.23,.32,.84);
- for(let n=-2;n<=2;n++)box(g,0xa33d41,j*.46,.47,n*.164,.09,.55,.154);
+ for(let n=-2;n<=2;n++)box(g,fabrics[fabric][3],j*.46,.47,n*.164,.09,.55,.154);
  box(g,brass,j*.46,.76,0,.09,.033,.84);
  }else{
  for(const side of [-1,1])for(const k of [-1,1])box(g,wood,j*.38+side*.08,.144,k*.15,.038,.28,.038);
@@ -638,12 +682,81 @@ function pick(e){
  return o?.userData.i;
 }
 
+// A second scene keeps the editor and its picking coordinates intact.
+const district=new T.Scene(),streetCam=cam.clone(),promos=[],walkers=[];
+const daylight=new T.DirectionalLight(0xffefcf,2.2);
+daylight.position.set(4,7,6);district.add(daylight,new T.HemisphereLight(0xfffae9,0x9a8882,1.85));
+box(district,0x423e40,0,-.32,0,12,.52,7);
+box(district,0x555c66,0,-.03,2.26,12,.08,2.48);
+for(let i=-5;i<=5;i++)box(district,cream,i,.022,2.33,.5,.02,.055);
+for(let j=0;j<24;j++)box(district,j%2?0xcabcad:0xbfae9d,j*.5-5.75,0,.22,.485,.18,1.62);
+rivals.forEach((r,i)=>{
+ const house=group(district,(i-1)*3.78,-1.95),h=[3.3,4.55,3.65][i];
+ const brick=[0xc46d49,0xe2b472,0x994c3d][i];
+ box(house,brick,0,h/2,0,3.72,h,2.96);
+ box(house,dark,0,h,0,3.8,.16,3.1);
+ box(house,cream,0,h-.14,0,3.78,.14,3.05);
+ box(house,brick,1.2,h+.22,-.7,.46,.54,.47);
+ box(house,dark,1.2,h+.5,-.7,.52,.1,.53);
+ for(let y=2.55;y<h-.28;y+=1.11)for(let j=-1;j<=1;j++){
+   const x=j*1.1;
+   box(house,cream,x,y,1.5,.77,.97,.13);
+   box(house,0x355362,x,y,1.59,.65,.84,.05);
+   box(house,cream,x,y,1.63,.04,.85,.04);
+   box(house,cream,x,y,1.63,.69,.04,.04);
+   box(house,wood,x,y-.46,1.64,.85,.11,.22);
+ }
+ box(house,r.color,0,.99,1.53,3.7,1.97,.14);
+ for(const x of [-1.1,0,1.1]){
+   box(house,brass,x,.84,1.615,.94,1.38,.08);
+   box(house,x?0xffd792:0x263f46,x,.84,1.67,.86,1.29,.035);
+   if(x)for(const n of [-1,1])box(house,r.color,x+n*.17,.84,1.7,.035,1.29,.04);
+ }
+ for(let j=-7;j<=7;j++){
+   box(house,j%2?r.color:cream,j*.24,1.79,1.91,.239,.08,.79).rotation.x=.29;
+   box(house,j%2?r.color:cream,j*.24,1.59,2.28,.239,.21,.06);
+ }
+ const promo=group(house,.76,2.6);
+ box(promo,wood,0,.42,0,.56,.76,.1);
+ box(promo,green,0,.42,.07,.48,.66,.05);
+ for(const y of [.26,.38,.5])box(promo,cream,0,y,.106,.32,.028,.015);
+ box(promo,brass,0,.64,.11,.11,.11,.03,ball);
+ promos.push(promo);
+});
+for(const x of [-5.5,-1.9,1.9,5.5]){
+ const tree=group(district,x,.5);decor(tree,'Plant');tree.scale.setScalar(1.22);
+}
+for(let i=0;i<4;i++){
+ const g=person([red,green,brass,0x5974a1][i],false,i+1);
+ district.add(g);g.book.visible=false;walkers.push(g);
+}
+function showBlock(active){
+ district.visible=active;
+ if(active)block(career).forEach((r,i)=>promos[i].visible=r.special);
+}
+function renderWorld(now){
+ if(!district.visible){renderer.render(scene,cam);return}
+ const a=Math.max(5.2,7.6*canvas.clientHeight/canvas.clientWidth)/scale;
+ const r=canvas.clientWidth/canvas.clientHeight;
+ Object.assign(streetCam,{left:-a*r,right:a*r,top:a,bottom:-a});
+ const yaw=angle-.32;
+ streetCam.position.set(Math.sin(yaw)*13,9,Math.cos(yaw)*13);
+ streetCam.lookAt(0,1.4,0);streetCam.updateProjectionMatrix();
+ walkers.forEach((g,i)=>{
+   const dir=i%2?1:-1;
+   g.position.set(dir*((now*.00073+i*2.85)%11.4-5.7),.1,i%2?.76:.38);
+   g.rotation.y=dir*Math.PI/2;
+   g.legs.forEach((leg,j)=>leg.rotation.x=.47*Math.sin(now*.006+i+j*Math.PI));
+ });
+ renderer.render(district,streetCam);
+}
+
 </script><script>
 // The repeatable sandbox and the ongoing restaurant have separate balances.
 let career=null,sandboxState=null,inspected=null,sessionSave=null;
 const saveKey='pass.career.v1';
 function snapshotNight(){
- return {layout:snap(),prices:[...prices],previous,career:career&&{...career}};
+ return {layout:snap(),prices:[...prices],previous,career:career&&JSON.parse(JSON.stringify(career))};
 }
 function readNight(){
  if(sessionSave)return sessionSave;
@@ -654,22 +767,62 @@ function saveNight(){
  try{localStorage.setItem(saveKey,JSON.stringify(sessionSave));return 'Saved in this browser'}
  catch{return 'Storage unavailable · saved for this tab only'}
 }
-function helperCost(){return (career?.helper?120:0)+(career?.runner?72:0)}
-function toggleRunner(){
- if(sim||!career)return;
- career.runner=!career.runner;refresh();
- tell(career.runner?'A second server will take orders, deliver meals and clear tables.':'Back to one server.');
+let office='';
+function helperCost(){return team(career).reduce((sum,r)=>sum+r.wage,0)}
+function recruit(id){
+ const r=roster[id];
+ if(sim||!career||!r||id<2)return;
+ const cook=r.role==='Sous chef',flag=cook?'helper':'runner',key=cook?'cookId':'floorId';
+ career[flag]=!team(career).some(x=>x.id===id);
+ career[key]=id;
+ refresh();tell((career[flag]?r.name+' joins for $'+r.wage+' per night.':r.name+' is off the schedule.')+' '+saveNight());
 }
-function toggleHelper(){
+function coach(id){
  if(sim||!career)return;
- career.helper=!career.helper;refresh();
- tell(career.helper?'A second cook will take orders for $120 per dinner.':'Back to one chef. No extra wage.');
+ const member=team(career).find(r=>r.id===id);
+ if(!member||member.skill>=member.cap||remaining(map)<65||career.lesson===career.day)return;
+ const gain=Math.min(6,member.cap-member.skill);
+ career.funds-=65;career.lesson=career.day;
+ career.skills??={};career.skills[id]=(career.skills[id]||0)+gain;
+ refresh();tell(member.name+' gained '+gain+' skill. '+saveNight());
 }
 function modeStrip(){
  if(!career)return '<div class="strip"><b>Sandbox</b><button onclick="switchMode()">'+(readNight()?'Resume career':'Start career')+' →</button></div>';
- return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><button class="check '+(career.helper?'on':'')+'" onclick="toggleHelper()">'+(career.helper?'Release sous chef':'Hire sous chef')+'<span>$120 / night</span></button><button class="check '+(career.runner?'on':'')+'" onclick="toggleRunner()">'+(career.runner?'Release runner':'Hire runner')+'<span>$72 / night</span></button>';
+ return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Studio','Team','Street'].map((label,i)=>'<button class="'+((office||'Studio')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>';
+}
+function openOffice(i){
+ office=['','Team','Street'][i];clearSelection();refresh();
+}
+function runOffer(focus){
+ if(!career||sim)return;
+ career.offer=career.offer===focus?null:focus;
+ refresh();tell((career.offer===null?'Offer canceled.':'Tonight only · '+tastes[focus].label+' get $2 off per guest.')+' '+saveNight());
+}
+function officePanel(){
+ if(office==='Street')return '<p>Couples compare your prices, room and reputation with these neighbors. Counter one rival tonight with $2 off per guest in their segment, capped at half price. Discounts reduce your sales.</p>'+block(career).map(r=>
+   '<div class="quote" style="border-color:#'+r.color.toString(16).padStart(6,'0')+'"><b>'+r.name+'</b>'+row(r.owner,'Rep '+r.rep)+'<p>'+tastes[r.focus].label+' · '+r.wins+' guests won so far</p>'+(r.special?'<b>Tonight · '+r.offer+'</b>':'')+'<button class="check '+(career.offer===r.focus?'on':'')+'" onclick="runOffer('+r.focus+')">'+(career.offer===r.focus?'Cancel tonight’s offer':'Offer $2 off')+'</button></div>').join('');
+ const active=team(career),busy=career.lesson===career.day;
+ return row('Extra payroll','$'+helperCost()+' / night')+'<p>Cooks prepare food faster as skill rises. Floor staff take orders and clear tables faster. At 85 skill, staff walk faster too.</p><small>On shift</small>'+
+ active.map(r=>'<div class="quote"><b>'+r.name+' · '+r.role+'</b>'+row('Skill / potential',r.skill+' / '+r.cap)+
+ '<meter min="0" max="100" value="'+r.skill+'"></meter><div class="row"><button onclick="coach('+r.id+')" '+(busy||remaining(map)<65||r.skill>=r.cap?'disabled':'')+'>Coach · $65</button>'+
+ (r.id>1?'<button onclick="recruit('+r.id+')">Release</button>':'')+'</div></div>').join('')+
+ '<p>Coach once per night for up to 6 skill. Staff also learn by completing tasks.</p><small>Applicants</small><p>One extra cook and one runner. Hiring replaces the current extra in that role.</p>'+
+ roster.filter(r=>r.id>1&&!active.some(a=>a.id===r.id)).map(r=>'<button class="check" onclick="recruit('+r.id+')"><span>'+r.name+' · '+r.role+'<em>Skill '+Math.min(r.cap,r.base+(career.skills?.[r.id]||0))+' / '+r.cap+'</em></span>Hire $'+r.wage+'</button>').join('');
+}
+function endStreet(s){
+ career.skills??={};
+ const progress=s.staff.map(r=>{
+   const gain=Math.min(r.cap-r.skill,Math.floor(r.completed/5));
+   career.skills[r.id]=(career.skills[r.id]||0)+gain;
+   return row(r.name+' · '+r.completed+' tasks',gain?'+'+gain+' skill':'—');
+ }).join('');
+ career.street=block(career).map((r,i)=>({
+   wins:r.wins+s.diverted[i],rep:Math.max(30,Math.min(80,r.rep+(s.diverted[i]>=4?2:s.diverted[i]?1:-1)))
+ }));
+ return row('Discounts already applied',cash(s.discounts))+'<hr><small>Across the street</small>'+rivals.map((r,i)=>row(r.name,s.diverted[i]+' guests')).join('')+'<hr><small>Team development</small>'+progress;
 }
 function switchMode(){
+ office='';
  if(sim)return;
  let target;
  if(career){saveNight();target=sandboxState}
@@ -681,7 +834,7 @@ function switchMode(){
  try{
    if(!target||!Array.isArray(target.prices)||target.prices.length!==menu.length||!target.prices.every(v=>Number.isFinite(v)&&v>=1))throw Error();
    if(target.career&&(!Number.isInteger(target.career.day)||!Number.isFinite(target.career.rep)||!Number.isFinite(target.career.funds)))throw Error();
-   career=target.career&&{...target.career};prices=target.prices.slice();previous=target.previous;
+   career=target.career&&JSON.parse(JSON.stringify(target.career));prices=target.prices.slice();previous=target.previous;
    restore(target.layout);
  }catch{
    career=backup.career;prices=backup.prices;previous=backup.previous;restore(backup.layout);tell('Could not read the saved restaurant.');return;
@@ -698,12 +851,13 @@ function settle(s,profit){
  let summary='';
  if(career){
    const before=career.rep;
-   career.rep=Math.max(0,Math.min(100,before+Math.round(3*(mean-3.2)-s.lost/6)));
+   const streetReport=endStreet(s);
+   career.rep=Math.max(0,Math.min(100,before+Math.round(3*(mean-3.2)-(s.lost-s.diverted.reduce((a,b)=>a+b,0))/6)));
    career.funds=Math.round((career.funds+profit)*100)/100;
-   career.day++;
-   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>';
+   career.day++;career.offer=null;
+   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>'+streetReport;
  }
- return summary+row('Passed on price',s.declined)+row('Left the queue',s.lost-s.declined)+'<hr><small>Guest reviews · '+(ratings.length?mean.toFixed(1)+'/5':'No meals')+'</small>'+detail;
+ return summary+row('Passed on price',s.declined)+row('Left the queue',s.lost-s.declined-s.diverted.reduce((a,b)=>a+b,0))+'<hr><small>Guest reviews · '+(ratings.length?mean.toFixed(1)+'/5':'No meals')+'</small>'+detail;
 }
 const stages={queue:'At door',walk:'Arriving',read:'Reading',order:'Ordering',cook:'Kitchen',ready:'Pickup',eat:'Dining',exit:'Paid',gone:'Paid',left:'Left'};
 function inspectAt(e){
@@ -736,14 +890,27 @@ const catalog={
  Plant:['Olive tree',220,'Decor'],Flowers:['Flowers',150,'Decor'],Fountain:['Fountain',1250,'Decor'],Wine:['Wine display',650,'Decor'],Jukebox:['Jukebox',900,'Decor'],Lamp:['Floor lamp',290,'Decor']
 };
 const needs=['Cold','Prep','Range','Pass'],undoStack=[],redoStack=[];
+const fabrics=[
+ [0xb62925,0xed8a76,0xfff4d5,0xa33d41],
+ [0x134c66,0x71b1b1,0xf6efcc,0x23616b],
+ [0x8b612b,0xe2b15e,0xfff1ca,0x486037]
+];
+let fabric=0;
+function dressRoom(id){
+ remember();fabric=id;wallId=[0,2,1][id];finishId=[0,1,2][id];refresh();
+}
+function roomStyles(){
+ return '<h4>House style</h4>'+['Trattoria','Seaside','Supper club'].map((label,i)=>'<button class="check" onclick="dressRoom('+i+')">'+label+'<span style="background:#'+fabrics[i][3].toString(16)+';width:42px;height:14px;border-radius:10px"></span></button>').join('');
+}
 let facing={},rotation=0,finishId=0,wallId=0,category='Dining',drag=null,suppress=false;
 const money=n=>'$'+n.toLocaleString('en-US');
 const remaining=m=>Math.round(((career?.funds??25000)-Object.values(m).reduce((sum,v)=>sum+catalog[v][1],0))*100)/100;
-const snap=()=>JSON.stringify({map,facing,finishId,wallId});
+const snap=()=>JSON.stringify({map,facing,finishId,wallId,fabric});
 function restore(str){
  const state=JSON.parse(str);
  if(![0,1,2].includes(state.finishId)||![0,1,2].includes(state.wallId)||!Object.values(state.facing).every(n=>[0,1,2,3].includes(n)))throw Error('Invalid finishes');
  if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<63&&Object.hasOwn(catalog,v))||remaining(state.map)<0&&remaining(state.map)<remaining(map)||!valid(state.map))throw Error('Invalid layout');
+ fabric=[0,1,2].includes(state.fabric)?state.fabric:0;
  ({map,facing,finishId,wallId}=state);clearSelection();refresh();
 }
 function remember(){undoStack.push(snap());if(undoStack.length>80)undoStack.shift();redoStack.length=0}
@@ -754,7 +921,7 @@ function historyStep(back){
 function clearSelection(){tool='';selected=null;rotation=0;ghost.visible=false;grid.visible=false}
 function preset(empty){
  if(!empty&&remaining(initial)<0)return tell('The furnished layout is over budget.');
- remember();map=empty?{}:{...initial};facing={};finishId=wallId=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
+ remember();map=empty?{}:{...initial};facing={};finishId=wallId=fabric=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
 }
 function storePlan(load){
  try{
@@ -784,15 +951,18 @@ function refresh(){
  $('title').textContent=build?'Design studio':'Dinner menu';
  $('phase').textContent=money(remaining(map))+' left  ·  '+seats+' seats';
  $('panel').innerHTML='<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes','Menu'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>'+
- (category==='Finishes'?['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
+ (category==='Finishes'?roomStyles()+['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
  build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
  menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<p>Higher prices can turn couples away. '+(career?'Reputation affects how many couples visit.':'The same 17 couples visit each night.')+'</p>')+
  (build?'<div class="tabs"><button onclick="turnPiece()">Rotate ↻</button><button class="'+(tool==='Remove'?'on':'')+'" onclick="selectTool(\'Remove\')">Sell</button><button onclick="clearSelection();refresh()">Cancel</button><button onclick="historyStep(true)" '+(!undoStack.length?'disabled':'')+'>Undo</button><button onclick="historyStep(false)" '+(!redoStack.length?'disabled':'')+'>Redo</button><button onclick="storePlan(false)">Save</button></div><div class="row"><button onclick="preset(true)">Empty</button><button onclick="preset(false)">Furnished</button><button onclick="storePlan(true)">Load</button></div>':'')+
  '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+helperCost()+seats*6)+' nightly overhead')+'</p>'+
  '<p><b>Price tolerance '+(boost>=0?'+':'')+boost+'%</b><br>Booths and nearby decor help. Leave two sides open to avoid crowding. Sell for a full refund.</p>';
- $('panel').innerHTML=modeStrip()+$('panel').innerHTML;
+ $('panel').innerHTML=modeStrip()+(office?officePanel():$('panel').innerHTML);
+ if(office)$('title').textContent=office==='Team'?'Staff room':'Market Street';
+ showBlock(office==='Street');
  $('start').disabled=!!missingItems.length||remaining(map)<0;
  if(remaining(map)<0)return tell('Sell furniture to cover the shortfall before opening.');
+ if(office)return tell(office==='Street'?'Market Street · Tonight’s neighbors':'Select a candidate or coach someone on shift.');
  tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
 }
 function proposed(i,origin=selected){
@@ -820,13 +990,13 @@ function bindBuilder(){
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
    const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
    if(arrows[e.key]){e.preventDefault();panView(...arrows[e.key]);return}
-   if(sim||e.repeat)return;
+   if(sim||office||e.repeat)return;
    if(e.key==='Escape'){clearSelection();refresh()}
    if(e.key.toLowerCase()==='r'&&!e.metaKey&&!e.ctrlKey)turnPiece();
    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyStep(!e.shiftKey)}
  });
  canvas.onpointerdown=e=>{
-   if(sim||tool)return;
+   if(sim||office||tool)return;
    const i=pick(e);
    if(map[i]){grid.visible=true;drag={i,x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId)}
  };
@@ -845,7 +1015,7 @@ function bindBuilder(){
  };
  canvas.onpointercancel=canvas.onpointerleave=()=>{ghost.visible=false;grid.visible=!!tool||selected!=null;drag=null};
  canvas.onclick=e=>{
-   if(sim){if(!sim.done)inspectAt(e);return}if(suppress)return;
+   if(sim){if(!sim.done)inspectAt(e);return}if(office||suppress)return;
    const i=pick(e);if(i==null)return;
    if(tool==='Remove'){
      if(!map[i])return;
@@ -884,7 +1054,7 @@ function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.togg
 function openDoors(){
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
- inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ office="";showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
  if(career)saveNight();
  $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div><div id="checks"></div>';
@@ -965,7 +1135,7 @@ function paint(motionOnly=false){
  }
  if(motionOnly)return;
  $('hint').textContent=sim.log;
- $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>';
+ $('live').innerHTML='<hr>'+sim.staff.map(a=>row(career?a.name+' · '+a.role:a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>';
  showChecks();
  stats();
 }
@@ -979,7 +1149,7 @@ function frame(now){
  if(sim.done)finish();else if(sim.minute!==sim.painted){paint();sim.painted=sim.minute}
  else if(speed&&renderer.shadowMap)paint(true);
  }
- last=now;renderer.render(scene,cam);requestAnimationFrame(frame)
+ last=now;renderWorld(now);requestAnimationFrame(frame)
 }
 edit();requestAnimationFrame(frame);
 

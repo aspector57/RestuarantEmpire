@@ -25,7 +25,7 @@ function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.togg
 function openDoors(){
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
- inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ office="";showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
  if(career)saveNight();
  $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div><div id="checks"></div>';
@@ -106,7 +106,7 @@ function paint(motionOnly=false){
  }
  if(motionOnly)return;
  $('hint').textContent=sim.log;
- $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>';
+ $('live').innerHTML='<hr>'+sim.staff.map(a=>row(career?a.name+' · '+a.role:a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>';
  showChecks();
  stats();
 }
@@ -120,6 +120,6 @@ function frame(now){
  if(sim.done)finish();else if(sim.minute!==sim.painted){paint();sim.painted=sim.minute}
  else if(speed&&renderer.shadowMap)paint(true);
  }
- last=now;renderer.render(scene,cam);requestAnimationFrame(frame)
+ last=now;renderWorld(now);requestAnimationFrame(frame)
 }
 edit();requestAnimationFrame(frame);

@@ -61,10 +61,48 @@ for(let day=2;day<=15;day++){
 `,env);
 console.log('15 career nights, feedback, cash, resume and sandbox isolation passed');
 vm.runInContext(`
-toggleHelper();toggleRunner();assert.equal(helperCost(),192);
+recruit(2);recruit(3);assert.equal(helperCost(),192);
 openDoors();assert.equal(sim.staff.length,4);
 for(let i=0;i<100;i++)sim.tick();
 paint();renderer.render(scene,cam);$('start').onclick();
 assert.equal(previous.profit,sim.sales-432-sim.cost);
 `,env);
 console.log('Staff and payroll passed');
+vm.runInContext(`
+edit();openOffice(1);
+assert($('panel').innerHTML.includes('Rosa'));
+recruit(4);recruit(5);assert.equal(helperCost(),110);
+const oldFunds=career.funds;coach(4);coach(5);
+assert.equal(career.funds,oldFunds-65);assert.equal(team(career)[2].skill,45);
+openOffice(0);category='Finishes';dressRoom(1);
+assert.equal(fabric,1);historyStep(true);assert.equal(fabric,0);
+historyStep(false);assert.equal(fabric,1);
+openOffice(2);renderWorld(3000);
+assert(district.visible);assert.equal(promos.filter(o=>o.visible).length,1);
+`,env);
+if(process.argv[3])fs.writeFileSync(process.argv[3],ctx.image.data);
+vm.runInContext(`
+const winsBefore=career.street.map(r=>r.wins);
+openDoors();assert(!district.visible);$('start').onclick();
+assert.equal(sim.staff[2].name,'Dani');
+assert.equal(sim.staff[3].name,'Bea');
+assert.equal(sim.lost,sim.declined+sim.diverted.reduce((a,b)=>a+b,0)+2*sim.parties.filter(p=>p.state==='left').length);
+career.street.forEach((r,i)=>assert.equal(r.wins,winsBefore[i]+sim.diverted[i]));
+const skillAfter=team(career)[2].skill;
+assert(skillAfter>45);
+edit();switchMode();sessionSave=null;switchMode();
+assert.equal(team(career)[2].skill,skillAfter);assert.equal(fabric,1);
+assert.equal(helperCost(),110);
+const legacy=JSON.parse(savedSlot());
+function savedSlot(){return localStorage.getItem(saveKey)}
+delete legacy.career.skills;delete legacy.career.street;delete legacy.career.floorId;delete legacy.career.cookId;
+const layout=JSON.parse(legacy.layout);delete layout.fabric;legacy.layout=JSON.stringify(layout);
+switchMode();sessionSave=null;localStorage.setItem(saveKey,JSON.stringify(legacy));switchMode();
+assert.equal(helperCost(),192);assert.equal(fabric,0);openOffice(2);openDoors();$('start').onclick();
+assert.equal(career.street.length,3);
+`,env);
+console.log('Hiring, coaching, skill growth, district, themes and legacy migration passed');
+vm.runInContext(`
+edit();openOffice(2);runOffer(0);assert.equal(career.offer,0);
+runOffer(2);assert.equal(career.offer,2);openDoors();$('start').onclick();assert.equal(career.offer,null);
+`,env);

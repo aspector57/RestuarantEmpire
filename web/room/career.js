@@ -2,7 +2,7 @@
 let career=null,sandboxState=null,inspected=null,sessionSave=null;
 const saveKey='pass.career.v1';
 function snapshotNight(){
- return {layout:snap(),prices:[...prices],previous,career:career&&{...career}};
+ return {layout:snap(),prices:[...prices],previous,career:career&&JSON.parse(JSON.stringify(career))};
 }
 function readNight(){
  if(sessionSave)return sessionSave;
@@ -13,22 +13,62 @@ function saveNight(){
  try{localStorage.setItem(saveKey,JSON.stringify(sessionSave));return 'Saved in this browser'}
  catch{return 'Storage unavailable · saved for this tab only'}
 }
-function helperCost(){return (career?.helper?120:0)+(career?.runner?72:0)}
-function toggleRunner(){
- if(sim||!career)return;
- career.runner=!career.runner;refresh();
- tell(career.runner?'A second server will take orders, deliver meals and clear tables.':'Back to one server.');
+let office='';
+function helperCost(){return team(career).reduce((sum,r)=>sum+r.wage,0)}
+function recruit(id){
+ const r=roster[id];
+ if(sim||!career||!r||id<2)return;
+ const cook=r.role==='Sous chef',flag=cook?'helper':'runner',key=cook?'cookId':'floorId';
+ career[flag]=!team(career).some(x=>x.id===id);
+ career[key]=id;
+ refresh();tell((career[flag]?r.name+' joins for $'+r.wage+' per night.':r.name+' is off the schedule.')+' '+saveNight());
 }
-function toggleHelper(){
+function coach(id){
  if(sim||!career)return;
- career.helper=!career.helper;refresh();
- tell(career.helper?'A second cook will take orders for $120 per dinner.':'Back to one chef. No extra wage.');
+ const member=team(career).find(r=>r.id===id);
+ if(!member||member.skill>=member.cap||remaining(map)<65||career.lesson===career.day)return;
+ const gain=Math.min(6,member.cap-member.skill);
+ career.funds-=65;career.lesson=career.day;
+ career.skills??={};career.skills[id]=(career.skills[id]||0)+gain;
+ refresh();tell(member.name+' gained '+gain+' skill. '+saveNight());
 }
 function modeStrip(){
  if(!career)return '<div class="strip"><b>Sandbox</b><button onclick="switchMode()">'+(readNight()?'Resume career':'Start career')+' →</button></div>';
- return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><button class="check '+(career.helper?'on':'')+'" onclick="toggleHelper()">'+(career.helper?'Release sous chef':'Hire sous chef')+'<span>$120 / night</span></button><button class="check '+(career.runner?'on':'')+'" onclick="toggleRunner()">'+(career.runner?'Release runner':'Hire runner')+'<span>$72 / night</span></button>';
+ return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Studio','Team','Street'].map((label,i)=>'<button class="'+((office||'Studio')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>';
+}
+function openOffice(i){
+ office=['','Team','Street'][i];clearSelection();refresh();
+}
+function runOffer(focus){
+ if(!career||sim)return;
+ career.offer=career.offer===focus?null:focus;
+ refresh();tell((career.offer===null?'Offer canceled.':'Tonight only · '+tastes[focus].label+' get $2 off per guest.')+' '+saveNight());
+}
+function officePanel(){
+ if(office==='Street')return '<p>Couples compare your prices, room and reputation with these neighbors. Counter one rival tonight with $2 off per guest in their segment, capped at half price. Discounts reduce your sales.</p>'+block(career).map(r=>
+   '<div class="quote" style="border-color:#'+r.color.toString(16).padStart(6,'0')+'"><b>'+r.name+'</b>'+row(r.owner,'Rep '+r.rep)+'<p>'+tastes[r.focus].label+' · '+r.wins+' guests won so far</p>'+(r.special?'<b>Tonight · '+r.offer+'</b>':'')+'<button class="check '+(career.offer===r.focus?'on':'')+'" onclick="runOffer('+r.focus+')">'+(career.offer===r.focus?'Cancel tonight’s offer':'Offer $2 off')+'</button></div>').join('');
+ const active=team(career),busy=career.lesson===career.day;
+ return row('Extra payroll','$'+helperCost()+' / night')+'<p>Cooks prepare food faster as skill rises. Floor staff take orders and clear tables faster. At 85 skill, staff walk faster too.</p><small>On shift</small>'+
+ active.map(r=>'<div class="quote"><b>'+r.name+' · '+r.role+'</b>'+row('Skill / potential',r.skill+' / '+r.cap)+
+ '<meter min="0" max="100" value="'+r.skill+'"></meter><div class="row"><button onclick="coach('+r.id+')" '+(busy||remaining(map)<65||r.skill>=r.cap?'disabled':'')+'>Coach · $65</button>'+
+ (r.id>1?'<button onclick="recruit('+r.id+')">Release</button>':'')+'</div></div>').join('')+
+ '<p>Coach once per night for up to 6 skill. Staff also learn by completing tasks.</p><small>Applicants</small><p>One extra cook and one runner. Hiring replaces the current extra in that role.</p>'+
+ roster.filter(r=>r.id>1&&!active.some(a=>a.id===r.id)).map(r=>'<button class="check" onclick="recruit('+r.id+')"><span>'+r.name+' · '+r.role+'<em>Skill '+Math.min(r.cap,r.base+(career.skills?.[r.id]||0))+' / '+r.cap+'</em></span>Hire $'+r.wage+'</button>').join('');
+}
+function endStreet(s){
+ career.skills??={};
+ const progress=s.staff.map(r=>{
+   const gain=Math.min(r.cap-r.skill,Math.floor(r.completed/5));
+   career.skills[r.id]=(career.skills[r.id]||0)+gain;
+   return row(r.name+' · '+r.completed+' tasks',gain?'+'+gain+' skill':'—');
+ }).join('');
+ career.street=block(career).map((r,i)=>({
+   wins:r.wins+s.diverted[i],rep:Math.max(30,Math.min(80,r.rep+(s.diverted[i]>=4?2:s.diverted[i]?1:-1)))
+ }));
+ return row('Discounts already applied',cash(s.discounts))+'<hr><small>Across the street</small>'+rivals.map((r,i)=>row(r.name,s.diverted[i]+' guests')).join('')+'<hr><small>Team development</small>'+progress;
 }
 function switchMode(){
+ office='';
  if(sim)return;
  let target;
  if(career){saveNight();target=sandboxState}
@@ -40,7 +80,7 @@ function switchMode(){
  try{
    if(!target||!Array.isArray(target.prices)||target.prices.length!==menu.length||!target.prices.every(v=>Number.isFinite(v)&&v>=1))throw Error();
    if(target.career&&(!Number.isInteger(target.career.day)||!Number.isFinite(target.career.rep)||!Number.isFinite(target.career.funds)))throw Error();
-   career=target.career&&{...target.career};prices=target.prices.slice();previous=target.previous;
+   career=target.career&&JSON.parse(JSON.stringify(target.career));prices=target.prices.slice();previous=target.previous;
    restore(target.layout);
  }catch{
    career=backup.career;prices=backup.prices;previous=backup.previous;restore(backup.layout);tell('Could not read the saved restaurant.');return;
@@ -57,12 +97,13 @@ function settle(s,profit){
  let summary='';
  if(career){
    const before=career.rep;
-   career.rep=Math.max(0,Math.min(100,before+Math.round(3*(mean-3.2)-s.lost/6)));
+   const streetReport=endStreet(s);
+   career.rep=Math.max(0,Math.min(100,before+Math.round(3*(mean-3.2)-(s.lost-s.diverted.reduce((a,b)=>a+b,0))/6)));
    career.funds=Math.round((career.funds+profit)*100)/100;
-   career.day++;
-   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>';
+   career.day++;career.offer=null;
+   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>'+streetReport;
  }
- return summary+row('Passed on price',s.declined)+row('Left the queue',s.lost-s.declined)+'<hr><small>Guest reviews · '+(ratings.length?mean.toFixed(1)+'/5':'No meals')+'</small>'+detail;
+ return summary+row('Passed on price',s.declined)+row('Left the queue',s.lost-s.declined-s.diverted.reduce((a,b)=>a+b,0))+'<hr><small>Guest reviews · '+(ratings.length?mean.toFixed(1)+'/5':'No meals')+'</small>'+detail;
 }
 const stages={queue:'At door',walk:'Arriving',read:'Reading',order:'Ordering',cook:'Kitchen',ready:'Pickup',eat:'Dining',exit:'Paid',gone:'Paid',left:'Left'};
 function inspectAt(e){

@@ -102,7 +102,7 @@ walls.forEach((g,i)=>{
  
  box(g,wood,x,1.35,.1,1.6,.94,.1);box(g,0x437080,x,1.35,.17,1.46,.8,.05);
  box(g,cream,x,1.35,.21,.06,.82,.05);box(g,cream,x,1.35,.21,1.46,.06,.05);
- for(let k=-3;k<=3;k++)box(g,k%2?red:cream,x+k*.23,1.85,.26,.23,.18,.37)
+ for(let k=-3;k<=3;k++)box(g,k%2?red:cream,x+k*.23,1.85,.26,.23,.18,.37).userData.stripe=!!(k%2)
  }
 });
 for(const [x,z] of [[-3.35,-.85],[.2,-.85],[3.35,-.85]]){
@@ -231,6 +231,8 @@ for(let i=18;i<63;i++){
  box(marble,i%2?0xe4d9bf:0x435450,x,0,z,.99,.006,.99);
 }
 function styleRoom(){
+ const accent=fabrics[fabric][0];
+ for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=new T.MeshStandardMaterial({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
    const color=finishId===2?[0xdab282,0xe5c79d,0xe8bb89][i%3]:o.userData.wood;
@@ -251,11 +253,11 @@ function piece(g,name){
  box(g,wood,0,.24,0,.11,.48,.11);box(g,cafe?wood:cream,0,.49,0,.55,.07,.68,cafe?round:cube);
  if(!booth&&!cafe)
  for(let u=-2;u<=2;u++)for(let v=-3;v<=3;v++)
-   box(g,u%2&&v%2?0xb62925:u%2||v%2?0xed8a76:0xfff4d5,u*.11,.526,v*.098,.11,.009,.098);
+   box(g,fabrics[fabric][u%2&&v%2?0:u%2||v%2?1:2],u*.11,.526,v*.098,.11,.009,.098);
  for(const j of [-1,1]){
  if(booth){
  box(g,0x6c2630,j*.38,.17,0,.23,.32,.84);
- for(let n=-2;n<=2;n++)box(g,0xa33d41,j*.46,.47,n*.164,.09,.55,.154);
+ for(let n=-2;n<=2;n++)box(g,fabrics[fabric][3],j*.46,.47,n*.164,.09,.55,.154);
  box(g,brass,j*.46,.76,0,.09,.033,.84);
  }else{
  for(const side of [-1,1])for(const k of [-1,1])box(g,wood,j*.38+side*.08,.144,k*.15,.038,.28,.038);
@@ -347,4 +349,73 @@ function pick(e){
  if(!hit)return;
  let o=hit.object;while(o&&o.userData.i==null)o=o.parent;
  return o?.userData.i;
+}
+
+// A second scene keeps the editor and its picking coordinates intact.
+const district=new T.Scene(),streetCam=cam.clone(),promos=[],walkers=[];
+const daylight=new T.DirectionalLight(0xffefcf,2.2);
+daylight.position.set(4,7,6);district.add(daylight,new T.HemisphereLight(0xfffae9,0x9a8882,1.85));
+box(district,0x423e40,0,-.32,0,12,.52,7);
+box(district,0x555c66,0,-.03,2.26,12,.08,2.48);
+for(let i=-5;i<=5;i++)box(district,cream,i,.022,2.33,.5,.02,.055);
+for(let j=0;j<24;j++)box(district,j%2?0xcabcad:0xbfae9d,j*.5-5.75,0,.22,.485,.18,1.62);
+rivals.forEach((r,i)=>{
+ const house=group(district,(i-1)*3.78,-1.95),h=[3.3,4.55,3.65][i];
+ const brick=[0xc46d49,0xe2b472,0x994c3d][i];
+ box(house,brick,0,h/2,0,3.72,h,2.96);
+ box(house,dark,0,h,0,3.8,.16,3.1);
+ box(house,cream,0,h-.14,0,3.78,.14,3.05);
+ box(house,brick,1.2,h+.22,-.7,.46,.54,.47);
+ box(house,dark,1.2,h+.5,-.7,.52,.1,.53);
+ for(let y=2.55;y<h-.28;y+=1.11)for(let j=-1;j<=1;j++){
+   const x=j*1.1;
+   box(house,cream,x,y,1.5,.77,.97,.13);
+   box(house,0x355362,x,y,1.59,.65,.84,.05);
+   box(house,cream,x,y,1.63,.04,.85,.04);
+   box(house,cream,x,y,1.63,.69,.04,.04);
+   box(house,wood,x,y-.46,1.64,.85,.11,.22);
+ }
+ box(house,r.color,0,.99,1.53,3.7,1.97,.14);
+ for(const x of [-1.1,0,1.1]){
+   box(house,brass,x,.84,1.615,.94,1.38,.08);
+   box(house,x?0xffd792:0x263f46,x,.84,1.67,.86,1.29,.035);
+   if(x)for(const n of [-1,1])box(house,r.color,x+n*.17,.84,1.7,.035,1.29,.04);
+ }
+ for(let j=-7;j<=7;j++){
+   box(house,j%2?r.color:cream,j*.24,1.79,1.91,.239,.08,.79).rotation.x=.29;
+   box(house,j%2?r.color:cream,j*.24,1.59,2.28,.239,.21,.06);
+ }
+ const promo=group(house,.76,2.6);
+ box(promo,wood,0,.42,0,.56,.76,.1);
+ box(promo,green,0,.42,.07,.48,.66,.05);
+ for(const y of [.26,.38,.5])box(promo,cream,0,y,.106,.32,.028,.015);
+ box(promo,brass,0,.64,.11,.11,.11,.03,ball);
+ promos.push(promo);
+});
+for(const x of [-5.5,-1.9,1.9,5.5]){
+ const tree=group(district,x,.5);decor(tree,'Plant');tree.scale.setScalar(1.22);
+}
+for(let i=0;i<4;i++){
+ const g=person([red,green,brass,0x5974a1][i],false,i+1);
+ district.add(g);g.book.visible=false;walkers.push(g);
+}
+function showBlock(active){
+ district.visible=active;
+ if(active)block(career).forEach((r,i)=>promos[i].visible=r.special);
+}
+function renderWorld(now){
+ if(!district.visible){renderer.render(scene,cam);return}
+ const a=Math.max(5.2,7.6*canvas.clientHeight/canvas.clientWidth)/scale;
+ const r=canvas.clientWidth/canvas.clientHeight;
+ Object.assign(streetCam,{left:-a*r,right:a*r,top:a,bottom:-a});
+ const yaw=angle-.32;
+ streetCam.position.set(Math.sin(yaw)*13,9,Math.cos(yaw)*13);
+ streetCam.lookAt(0,1.4,0);streetCam.updateProjectionMatrix();
+ walkers.forEach((g,i)=>{
+   const dir=i%2?1:-1;
+   g.position.set(dir*((now*.00073+i*2.85)%11.4-5.7),.1,i%2?.76:.38);
+   g.rotation.y=dir*Math.PI/2;
+   g.legs.forEach((leg,j)=>leg.rotation.x=.47*Math.sin(now*.006+i+j*Math.PI));
+ });
+ renderer.render(district,streetCam);
 }

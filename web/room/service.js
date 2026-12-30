@@ -45,30 +45,67 @@ function review(p,map){
  const score=Math.max(1,Math.min(5,4+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
  return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
 }
+// Roles retain the old shift flags so v1 saves still run with the original wages.
+const roster=[
+ ['Alex','Chef',0,60,91],['Lina','Server',0,60,93],
+ ['Rosa','Sous chef',120,75,90],['Nico','Runner',72,73,90],
+ ['Dani','Sous chef',68,39,98],['Bea','Runner',42,38,97],
+ ['Omar','Sous chef',148,92,95],['Kit','Runner',96,91,94]
+].map(([name,role,wage,base,cap],id)=>({id,name,role,wage,base,cap}));
+const rivals=[
+ {name:'Clover Deli',owner:'June',focus:2,offer:'Two-for-one sandwiches',color:0x1c7669},
+ {name:'Ruby Room',owner:'Emil',focus:1,offer:'Candlelit supper',color:0xb23f48},
+ {name:'The Matinee',owner:'Joan',focus:0,offer:'Express dinner',color:0x39659b}
+];
+function team(c){
+ const ids=[0,1];
+ if(c?.helper)ids.push([2,4,6].includes(c.cookId)?c.cookId:2);
+ if(c?.runner)ids.push([3,5,7].includes(c.floorId)?c.floorId:3);
+ return ids.map(id=>{
+   const r=roster[id],trained=c?.skills?.[id]||0;
+   return {...r,skill:Math.min(r.cap,r.base+trained)};
+ });
+}
+function block(c){
+ return rivals.map((r,i)=>({...r,rep:c.street?.[i]?.rep??50,wins:c.street?.[i]?.wins??0,
+   special:(c.day+i)%3===1}));
+}
+function chooseNeighbor(c,profile,price,dish,room,id){
+ const segment=tastes.indexOf(profile);
+ const rival=block(c).find(r=>r.focus===segment);
+ if(!rival)return -1;
+ // Same diners make the same comparison if the night is replayed.
+ const pull=(rival.rep-c.rep)/180+(rival.special?.28:0)+.16+(price/dish.price-1)-room;
+ const roll=((id*37+c.day*23)%101)/101;
+ return roll<Math.min(.84,Math.max(0,pull))?rivals.findIndex(r=>r.focus===segment):-1;
+}
+
 function dinner(map,prices,career=null){
  const day=career?.day||0;
  const arrivals=career?Math.max(12,Math.min(20,17+Math.trunc((career.rep-50)/8))):17;
  const interval=Math.floor(164/(arrivals-1));
   const keys=Object.keys(map).map(Number), unit=name=>keys.find(k=>map[k]===name);
   const tables=keys.filter(k=>isDining(map[k])),appealBonus=appeal(map);
-  const staff=['Chef','Server',...(career?.helper?['Sous chef']:[]),...(career?.runner?['Runner']:[])].map((role,i)=>{
-    const pos=role==='Runner'?entrance:route(map,entrance,unit(role==='Runner'?'Pass':['Prep','Pass','Cold'][i])).pop()??entrance;
-    return {role,pos,path:[],xy:point(pos)}
+  const staff=team(career).map(r=>{
+    const role=r.role;
+    const pos=role==='Runner'?entrance:route(map,entrance,unit(['Prep','Pass','Cold'][Math.min(r.id,2)])).pop()??entrance;
+    return {...r,completed:0,pos,path:[],xy:point(pos)}
   });
-  const s={arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
+  const s={discounts:0,diverted:[0,0,0],arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
   const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
     if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
     if(p.state==='exit'){
-      p.dirty=true;s.served+=2;s.sales+=p.bill;s.log='Table paid $'+p.bill;
+      p.dirty=true;s.served+=2;s.sales+=p.bill;s.discounts+=2*p.discount;s.log='Table paid $'+p.bill;
       p.path=route(map,p.pos,entrance);
     }
   }
   function move(a){
     if(!a.path.length)return false;
     const target=a.path[0],to=point(target);
-    a.frac=(a.frac||0)+.25;
+    const stride=a.role&&career?(a.skill>=85?3:a.skill<50?5:4):4;
+    a.frac=Math.min(1,(a.frac||0)+1/stride);
     a.xy=point(a.pos).map((n,i)=>n+(to[i]-n)*a.frac);
     if(a.frac>=1){a.pos=a.path.shift();a.frac=0;if(a.role)s.steps++}
     return true;
@@ -84,14 +121,14 @@ function dinner(map,prices,career=null){
       if(a.stops.length){
         const stop=a.stops.shift();
         a.path=route(map,a.pos,stop);a.task=map[stop];a.target=stop;
-        if(chef&&a.stops.length===1)a.cooking=a.job.dish.time*.65;
+        if(chef&&a.stops.length===1)a.cooking=a.job.dish.time*.65*(career?1+(60-a.skill)/80:1);
         return;
       }
       if((a.time-=.25)>0)return;
       if(a.clearing){
         a.job.dirty=false;a.job.busy=false;a.clearing=false;
       }else change(a.job);
-      a.job=null;a.task='';a.target=null;
+      a.completed++;a.job=null;a.task='';a.target=null;
     }
     const find=state=>s.parties.find(p=>!p.busy&&p.state===state);
     const p=chef?find('cook'):find('ready')||find('order')||s.parties.find(p=>p.dirty&&!p.busy);
@@ -104,7 +141,7 @@ function dinner(map,prices,career=null){
     }else{
       a.clearing=!!p.dirty;
       a.stops=p.state==='ready'?[unit('Pass'),p.table]:[p.table];
-      a.time=a.clearing?1.5:1;
+      a.time=(a.clearing?1.5:1)*(career?1+(60-a.skill)/65:1);
     }
   }
   s.tick=()=>{
@@ -113,9 +150,14 @@ function dinner(map,prices,career=null){
     if(t>=1&&t<1+arrivals*interval&&(t-1)%interval===0){
       const n=(t-1)/interval,id=(n+day*3)%guests.length;
       const profile=tastes[id%4],i=(n*3+2+day)%5,dish=menu[i];
-      if(prices[i]>dish.price*(1+appealBonus+(career?profile.markup:((t*7)%13)/20))){s.declined+=2;s.lost+=2;s.log='Two walked past · price'}
-      else{
-        s.parties.push({id,profile,name:guests[id],arrival:t,state:'queue',dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:[]});
+      const discount=career?.offer===id%4?Math.min(2,prices[i]/2):0;
+      const quote=prices[i]-discount;
+      const competitor=career?chooseNeighbor(career,profile,quote,dish,appealBonus,id):-1;
+      if(quote>dish.price*(1+appealBonus+(career?profile.markup:((t*7)%13)/20))){s.declined+=2;s.lost+=2;s.log='Two walked past · price'}
+      else if(competitor>=0){
+        s.diverted[competitor]+=2;s.lost+=2;s.log=guests[id]+' chose '+rivals[competitor].name;
+      }else{
+        s.parties.push({id,profile,name:guests[id],arrival:t,state:'queue',dish,discount,bill:2*quote,pos:entrance,xy:point(entrance),path:[]});
         s.log='Two waiting at the door';
       }
     }
