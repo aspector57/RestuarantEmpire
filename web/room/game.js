@@ -94,14 +94,15 @@ function gestures(g,a,time,seated,reading,walking){
  if(g.fork)g.fork.visible=a.state==='eat';
  for(let i=0;i<2;i++){
    const arm=g.arms[i],side=i?1:-1;
-   arm.rotation.y=arm.rotation.z=arm.elbow.rotation.y=arm.elbow.rotation.z=0;
-   if(g.tray?.visible)reach(arm,side,new T.Vector3(side*.135,.765,.256));
+   arm.rotation.y=arm.elbow.rotation.y=arm.elbow.rotation.z=0;
+   arm.rotation.z=side*.085;
+   if(g.tray?.visible)reach(arm,side,new T.Vector3(side*.121,.64,.275));
    else if(reading)reach(arm,side,new T.Vector3(side*.132,.72,.259));
    else if(!i&&a.state==='eat'){
      const hand=new T.Vector3(-.125+.095*bite,.722+.142*bite,.171+.047*bite);
      reach(arm,side,hand);
      g.fork.position.copy(hand);
-     const tip=new T.Vector3(-.01,.68+.252*bite,.218-.105*bite);
+     const tip=new T.Vector3(-.01,.68+.252*bite,.218-.127*bite);
      g.fork.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tip.sub(hand).normalize());
      g.morsel.visible=bite<.83&&Math.cos(t*.94)>0;
    }else if(seated){
@@ -122,6 +123,7 @@ function pose(g,a,dx=0){
  const [x,z]=seated?point(a.table):a.xy;
  const rot=(facing[a.table]||0)*Math.PI/2;
  const sx=dx*.38*Math.cos(rot),sz=-dx*.38*Math.sin(rot);
+ g.shadow.visible=!seated;
  const settling=a.state==='read'?Math.min(1,(sim.minute-a.since)/1.25):1;
  const leaving=a.state==='exit'?Math.max(0,1-(sim.minute-a.since)/.75):0;
  const walking=!!a.path.length,phase=(sim.minute+elapsed/400)*5+dx;
@@ -130,9 +132,9 @@ function pose(g,a,dx=0){
  const chopping=a.cooking>0&&!walking;
  const working=a.clearing&&!walking;
  const through=a.state==='queue'?Math.max(0,1-(sim.minute-a.arrival))*.86:0;
- g.position.set(x+(seated?sx:dx*.18),seated?-.112:walking?.027*Math.abs(Math.sin(phase)):0,z+through+(seated?sz:0));
+ g.position.set(x+(seated?sx:dx*.18),seated?-.112:standingLift+(walking?.014*Math.abs(Math.sin(phase)):0),z+through+(seated?sz:0));
  if(settling<1){
-   g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,0,a.xy[1]),1-settling);
+   g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,standingLift,a.xy[1]),1-settling);
  }else if(leaving){
    const [tx,tz]=point(a.table);
    g.position.lerp(new T.Vector3(tx+sx,-.112,tz+sz),leaving);
@@ -151,11 +153,13 @@ function pose(g,a,dx=0){
  if(g.tray?.visible)fillTray(g.tray,a.job.dish);
  g.legs.forEach((l,j)=>{
    const swing=Math.sin(phase+j*Math.PI);
-   l.rotation.x=seated?-1.54:walking?swing*.48:0;
-   l.knee.rotation.x=seated?1.52:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
-   // The seat is higher than the standing knee. Keep soles on the floor.
-   const drop=seated?.096:0;
-   l.knee.shoe.position.y=-drop;
+   l.rotation.x=seated?-1.45:walking?swing*.42:0;
+   l.knee.rotation.x=seated?1.66:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
+   // Both seated and standing poses retain the same shin length.
+   l.knee.shoe.rotation.x=seated?-.21:0;
+   l.knee.shoe.position.z=seated?-.062:0;
+   l.knee.shoe.position.y=seated?.006:0;
+   l.rotation.y=seated?(j?1:-1)*.11:0;
    const arm=g.arms[j],bite=a.state==='eat'&&!j;
    arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;
    arm.elbow.rotation.x=reading?-1.6:g.tray?.visible?-.68:chopping||working?-.64:bite?-1.58-.86*Math.sin(phase*.41):seated?-.89:-.17;

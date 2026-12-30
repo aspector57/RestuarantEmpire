@@ -129,10 +129,10 @@ openOffice(3);publishRecipe(false);openDoors();assert(!sim.feature);$('start').o
 console.log('Dish previews, publishing, reporting, goals and retirement passed');
 vm.runInContext(`
 edit();openDoors();while(sim.minute<65)sim.tick();paint();setInside(true);
-for(let n=0;n<5;n++){renderWorld(5000);assert(!canBuild());turn(1)}
+for(let n=0;n<viewpoints.length;n++){renderWorld(5000);assert(!canBuild());turn(1)}
 setInside(false);$('start').onclick();edit();assert(!canBuild());
 `,env);
-console.log('Five dining cameras and post-service layout lock passed');
+console.log('All dining cameras and post-service layout lock passed');
 vm.runInContext(`{
  lightDinner(0);
  const daylight=sun.intensity;
@@ -260,3 +260,18 @@ vm.runInContext(`{
  assert(sim.served>0);
 }`,env);
 console.log('Enclosed kitchen, legacy layouts, finishes, door movement and guest paths passed');
+
+vm.runInContext(`{
+ const cook=person(cream,true);
+ const height=standingLift+cook.head.position.y+.252*cook.head.scale.y;
+ const counter=group(scene),cold=group(scene);
+ piece(counter,'Prep');piece(cold,'Cold');
+ const top=new T.Box3().setFromObject(counter).max.y;
+ const fridge=new T.Box3().setFromObject(cold).max.y;
+ assert(height>1.21&&top<height*.64&&fridge>height);
+ assert(Math.abs(standingLift+cook.legs[0].position.y-thighLength-shinLength)<.001);
+ assert(cook.tray.position.y+standingLift>top);
+ assert(cold.children.length>20);
+ scene.remove(counter,cold);people.remove(cook);
+}`,env);
+console.log('Standing proportions, prep clearance and tall refrigerator passed');

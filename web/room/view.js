@@ -90,14 +90,15 @@ const viewpoints=[
  [2.69,1.04,2.64, 1.69,.66,.7],
  [-3.9,1.08,2.4, -2,.65,.82],
  [2.60,1.12,.72, 2.72,.71,-1.11],
- [-3.72,1.16,-1.91, .12,.72,-2.76],
- [-.94,1.38,3.29, -.68,.62,-.55]
+ [-1.78,1.18,-1.66, .08,.765,-2.25],
+ [-.94,1.38,3.29, -.68,.62,-.55],
+ [-.88,1.04,-1.63, -1.85,.70,-2.98]
 ];
 function aimEye(){
  const [x,y,z,a,b,c]=viewpoints[shot];
  eye.position.set(x,y,z);eye.lookAt(a,b,c);
  eye.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
- eye.fov=Math.min(83,49/Math.min(1,eye.aspect))/lens;
+ eye.fov=Math.min(83,(shot===3?43:shot===5?56:49)/Math.min(1,eye.aspect))/lens;
  eye.updateProjectionMatrix();eye.updateMatrixWorld();
 }
 function setInside(flag){
@@ -668,7 +669,32 @@ function piece(g,name){
  box(g,cream,0,.632,-.21,.088,.083,.088,round);
  box(g,0x71232a,0,.79,-.21,.041,.047,.041,round);
  }else{
- const h=name==='Cold'?1.24:.61;
+ if(name==='Cold'){
+   // Reach-in refrigerator, two inset doors and top-mounted compressor.
+   const steel=0xbccfd2,trim=0x53636d,seal=0x253441;
+   box(g,seal,0,.068,0,.79,.12,.69);
+   box(g,trim,0,.707,-.035,.904,1.254,.735);
+   for(const j of [-1,1]){
+     box(g,steel,j*.449,.712,-.037,.019,1.254,.736);
+     box(g,seal,j*.223,.632,.35,.441,1.045,.052);
+     box(g,steel,j*.222,.636,.383,.428,1.017,.049);
+     box(g,0xdce8e6,j*.222,1.139,.41,.421,.009,.008);
+     box(g,trim,j*.045,.678,.409,.044,.529,.015);
+     for(const y of [.445,.911])box(g,seal,j*.045,y,.446,.021,.026,.069);
+     box(g,0xe5ece5,j*.045,.678,.483,.028,.508,.028,round);
+     for(const y of [.204,1.074])box(g,trim,j*.433,y,.395,.027,.078,.041);
+   }
+   box(g,seal,0,.632,.404,.014,1.044,.011);
+   box(g,steel,0,1.25,.369,.9,.188,.081);
+   box(g,seal,-.094,1.25,.414,.646,.143,.011);
+   for(let i=0;i<6;i++)box(g,trim,-.094,1.193+i*.023,.426,.634,.011,.019).rotation.x=-.25;
+   box(g,seal,.337,1.253,.419,.162,.09,.018);
+   for(const y of [1.225,1.252,1.279])box(g,0x62ffce,.315,y,.43,.032,.006,.004);
+   for(const y of [1.238,1.266])box(g,0x62ffce,.33,y,.43,.006,.027,.004);
+   box(g,0x62ffce,.352,1.277,.431,.011,.011,.006,ball);
+   return;
+ }
+ const h=.61;
  box(g,name==='Pass'?green:0x758786,0,h/2,0,.88,h,.79);
  box(g,name==='Prep'||name==='Pass'?wood:0xcbd2c9,0,h,0,.92,.07,.82);
  box(g,dark,0,h*.52,.401,.72,h*.66,.03);
@@ -680,7 +706,15 @@ function piece(g,name){
  for(const x of [-.26,0,.26])box(g,brass,x,.535,.45,.09,.09,.06,ball);
  }
  if(name==='Range')for(let x of [-.2,.2])for(let z of [-.2,.2])box(g,dark,x,.66,z,.28,.04,.28,round);
- if(name==='Prep')for(let x of [-.17,0,.17])box(g,red,x,.71,0,.16,.16,.16,ball);
+ if(name==='Prep'){
+   box(g,0xdab282,0,.657,.07,.65,.026,.44);
+   for(const x of [-.18,-.074,.045]){
+     box(g,red,x,.722,.13,.108,.102,.111,ball);
+     box(g,0x517133,x,.773,.13,.048,.018,.042,ball);
+   }
+   box(g,0xcbd2c9,.18,.686,.07,.07,.012,.2);
+   box(g,dark,.18,.688,.228,.035,.025,.117);
+ }
  if(name==='Pass')box(g,cream,0,.75,0,.38,.22,.38,round);
  }
 }
@@ -698,32 +732,37 @@ function textile(color,kind='twill'){
  return clothCache.get(key);
 }
 function tailored(rings,start,hinge){
- const geom=sculpt(rings,16),indices=[],weights=[];
+ const geom=sculpt(rings,20),indices=[],weights=[];
  const pos=geom.attributes.position,uv=geom.attributes.uv;
  for(let i=0;i<pos.count;i++){
    const y=pos.getY(i);
-   const ankle=hinge===-.216&&y<-.27;
+   const ankle=hinge===-thighLength&&y<-.385;
    const b=start+Number(ankle);
-   const t=ankle?T.MathUtils.smoothstep(-y,.27,.414):T.MathUtils.smoothstep(hinge-y,-.051,.051);
+   const t=ankle?T.MathUtils.smoothstep(-y,.385,.56):T.MathUtils.smoothstep(hinge-y,-.051,.051);
    indices.push(b,b+1,0,0);weights.push(1-t,t,0,0);
-   uv.setXY(i,(i%16)/16,y*2);
+   uv.setXY(i,(i%20)/20,y*2);
  }
  geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
  geom.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
  return geom;
 }
-const jacketTop=[[-.171,.044,.048],[-.147,.046,.05],[-.127,.047,.053],
- [-.077,.052,.057],[-.021,.057,.065],[.012,.056,.061],[.041,.041,.049],[.057,0,0]];
+// Keep local hand and menu coordinates independent of leg length.
+const thighLength=.304,shinLength=.334,hipHeight=thighLength+shinLength;
+const standingLift=hipHeight-.486;
+const jacketTop=[[-.171,.036,.038],[-.147,.038,.041],[-.127,.037,.04],
+ [-.077,.043,.046],[-.031,.046,.05],[-.005,.047,.055],[.013,.042,.049],[.027,.031,.036],[.035,.012,.017],[.036,0,0]];
 const patterns=[0,5].map(i=>({
- long:tailored([[-.325,0,0],[-.319,.029,.031],[-.295,.032,.034],[-.28,.03,.033],
-   [-.248,.038,.042],[-.217,.043,.046],[-.202,.04,.045],[-.187,.046,.049],...jacketTop],i,-.171),
- short:tailored([[-.146,0,0],[-.143,.05,.054],[-.134,.05,.054],...jacketTop.slice(2)],i,-.171),
- bare:tailored([[-.337,0,0],[-.33,.023,.023],[-.297,.026,.03],[-.244,.036,.04],
-   [-.209,.04,.043],[-.185,.037,.04],[-.171,.036,.038],[-.15,.039,.041],[-.117,.04,.045],[-.1,0,0]],i,-.171),
- pants:tailored([[-.429,0,0],[-.426,.051,.052],[-.41,.053,.053],[-.397,.047,.048],
-   [-.372,.049,.051],[-.312,.055,.06],[-.266,.054,.058],[-.241,.052,.059],
-   [-.216,.055,.063],[-.192,.056,.064],[-.159,.056,.068],[-.119,.059,.072],
-   [-.055,.064,.078],[0,.061,.077],[.045,.048,.054],[.06,0,0]],i+2,-.216)
+ long:tailored([[-.325,0,0],[-.319,.025,.027],[-.296,.027,.03],[-.28,.026,.028],
+   [-.248,.032,.036],[-.217,.035,.038],[-.202,.034,.038],[-.187,.037,.04],...jacketTop],i,-.171),
+ short:tailored([[-.146,0,0],[-.143,.042,.045],[-.134,.042,.045],...jacketTop.slice(2)],i,-.171),
+ bare:tailored([[-.337,0,0],[-.33,.019,.021],[-.297,.021,.023],[-.255,.029,.032],
+   [-.227,.032,.034],[-.185,.029,.033],[-.171,.03,.033],[-.15,.033,.036],[-.117,.037,.041],[-.1,0,0]],i,-.171),
+ pants:tailored([[-.587,0,0],[-.58,.042,.042],[-.569,.043,.043],[-.555,.039,.038],
+   [-.511,.037,.041,-.004],[-.46,.042,.049,-.008],[-.411,.048,.055,-.009],
+   [-.373,.046,.052,-.007],[-.338,.041,.046],[-.313,.042,.05,.004],
+   [-.296,.044,.051,.006],[-.27,.043,.05,.004],[-.23,.047,.053,.002],
+   [-.172,.053,.065],[-.106,.057,.073],[-.059,.06,.077],[0,.059,.075],
+   [.045,.047,.051],[.06,0,0]],i+2,-thighLength)
 }));
 function dress(g,shirt,pants,skin,formal){
  const bones=g.arms.flatMap((arm,i)=>[arm,arm.elbow,g.legs[i],g.legs[i].knee,g.legs[i].knee.shoe]);
@@ -742,8 +781,12 @@ function dress(g,shirt,pants,skin,formal){
  });
  g.addEventListener('removed',()=>skeleton.dispose());
 }
-const palm=sculpt([[-.236,0,0,.011],[-.229,.02,.016,.012],[-.205,.031,.023,.008],
- [-.18,.03,.021],[-.153,.021,.021],[-.145,0,0]],12);
+const palm=sculpt([[-.204,0,0,.007],[-.199,.023,.015,.006],[-.186,.026,.017,.005],
+ [-.174,.024,.017],[-.157,.019,.019],[-.146,0,0]],16);
+const fingers=locks(Array.from({length:4},(_,i)=>{
+ const x=(i-1.5)*.012,y=[-.227,-.236,-.234,-.223][i];
+ return [.007,[[x,-.18,.005],[x,-.201,.006],[x,y+.007,.012],[x*.9,y,.022]]];
+}));
 // Sweep the hairline around the temples, down behind the ears and
 // over the crown. Fine fluting follows the part instead of separate clumps.
 function hairCap(style){
@@ -840,8 +883,33 @@ const whiskers=locks([-1,1].flatMap(j=>[
  [.013,[[j*.072,.081,.015],[j*.066,.034,.029],[j*.046,.001,.059],[j*.022,-.013,.078],[0,-.016,.087]]],
  [.011,[[j*.048,.01,.068],[j*.024,-.006,.086],[0,-.013,.087],[0,-.023,.08]]]
 ]));
-const loafer=sculpt([[-.268,0,0],[-.266,.055,.101,.037],[-.242,.056,.102,.038],
- [-.227,.053,.097,.036],[-.211,.049,.068,.011],[-.192,.049,.054],[-.186,0,0]],14);
+const loafer=sculpt([[-.268,0,0],[-.266,.044,.093,.038],[-.251,.045,.092,.038],
+ [-.239,.044,.089,.036],[-.227,.041,.076,.026],[-.207,.039,.057,.012],[-.19,.04,.045],[-.186,0,0]],24);
+const toque=sculpt([[.128,.094,.108],[.145,.096,.108],[.19,.097,.109],
+ [.204,.108,.118],[.225,.109,.119],[.241,.094,.108],[.25,.054,.071],[.252,0,0]],36);
+const apron=sculpt([[.304,0,0],[.305,.145,.108],[.333,.144,.108],[.453,.14,.104],[.535,.135,.099],[.541,0,0]],28);
+// Cut a V-neck opening along the front of the fitted waistcoat.
+const waistcoat=(()=>{
+ const pos=[],uv=[],idx=[],base=shirtShape.attributes.position,n=32;
+ // Each row terminates exactly on the lapel instead of dropping triangles.
+ for(let row=1;row<=13;row++){
+   const i=row*28,y=Math.max(.53,base.getY(i)),w=base.getX(i+7)*1.055;
+   const center=base.getZ(i+7),d=(base.getZ(i)-center)*1.09;
+   const gap=Math.asin(Math.min(.97,Math.max(0,(y-.64)*.42/w)));
+   for(let j=0;j<=n;j++){
+     const angle=gap+(2*Math.PI-2*gap)*j/n;
+     pos.push(w*Math.sin(angle),y,d*Math.cos(angle)+center);uv.push(j/n,y*2);
+     if(row>1&&j){
+       const v=pos.length/3-1;
+       idx.push(v-n-2,v-n-1,v-1,v-n-1,v,v-1);
+     }
+   }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();return geo;
+})();
+const pipedSeam=locks([-1,1].map(j=>[.005,[[j*.083,.844,.064],[j*.06,.792,.104],[j*.038,.72,.117],[0,.641,.105]]]));
 // Paired guests share the standard animation rig. Outfits and accessories
 // live on the moving bones and never participate in routing or billing.
 const regulars=[
@@ -892,33 +960,38 @@ function person(c,chef=false,id=0,staffIndex=0,look=null){
  const g=group(people),skin=look?.skin??([0xe99f69,0xaf5737,0xffbc80,0xca7146,0x96402d,0xe89869][(variant+Math.floor(variant/6)*2)%6]);
  const style=look?.style??(id?(id+Math.floor((id-1)/8)*3)%6:[0,2,3,1,4,5][staffIndex%6]);
  const model=look?.face??(id?[4,1,3,0,5,2,6,7][(id-1)%8]:[0,1,6,4,3,2][staffIndex%6]);
- const build=look?.width??(id?[1,.94,1.05,.97,1.08,.91][variant%6]:1);
+ const build=(look?.width??(id?[1,.94,1.05,.97,1.08,.91][variant%6]:chef?1.03:.95))*.91;
  const hair=look?.hair??([0x352224,0x522c21,0x271e22,0x754027,0xc4894e,0x858092][style]);
  const sheen=[0x51322c,0x763f29,0x453138,0x975636,0xe6af6b,0xeac59e][style];
  const shirt=look?.shirt??(id?[c,0x714e78,0x305985,0x945331,0x295546,c,0xe4992a][id%7]:chef?0xfdf2db:0xffe8c4);
  const pants=id%3?0x273044:0x322a29;
  g.blink=[];g.offset=variant*1.873;
- contact(g,.68);
+ contact(g,.55);
+ g.userData.lift=standingLift;
+ g.shadow=g.children[0];g.shadow.position.y=.012-standingLift;
  // Torso, tailored waist and collar.
  box(g,pants,0,.49,0,.254,.167,.19,ball);
  box(g,shirt,0,0,0,1,1,1,shirtShape).material=textile(shirt);
  box(g,skin,0,0,0,1,1,1,throat);
- box(g,id?0x513327:dark,0,.534,0,.266,.043,.18,round);
- box(g,brass,0,.532,.092,.046,.03,.008);
+ box(g,id?0x513327:dark,0,.534,0,.275,.043,.193,round);
+ box(g,brass,0,.532,id?.092:.106,.036,.024,.008);
  g.userData.regular=look?regulars.indexOf(look):-1;
  const formal=!look&&(!id||style===3||style===5);
  if(formal){
    for(const j of [-1,1]){
      box(g,0xfff7e6,j*.039,.828,.08,.065,.088,.023,ball).rotation.z=-j*.59;
-     if(!chef){
-       const cloth=id?0x273044:c;
-       box(g,cloth,j*.083,.699,.071,.146,.298,.068,ball).rotation.z=-j*.13;
-       box(g,cloth,j*.056,.765,.104,.045,.156,.015,ball).rotation.z=-j*.48;
-     }
+   }
+   if(!chef){
+     const cloth=id?0x273044:c;
+     box(g,cloth,0,0,0,1,1,1,waistcoat).material=textile(cloth);
+     box(g,cloth,0,0,0,1,1,1,pipedSeam);
    }
    if(!chef)for(const j of [-1,1])box(g,0x6b2330,j*.024,.807,.105,.057,.037,.023,ball).rotation.z=j*.16;
    box(g,chef?red:0x441526,0,.807,.109,.026,.029,.023,ball);
-   for(let k=0;k<4;k++)box(g,brass,0,.743-.05*k,.114,.013,.013,.01,ball);
+   for(let k=0;k<4;k++){
+     const z=[.112,.105,.096,.09][k];
+     for(const col of chef?[-1,1]:[0])box(g,chef?dark:brass,col*.039,.743-.05*k,z-.004*Math.abs(col),.013,.013,.011,ball);
+   }
  }else{
    box(g,shirt,0,0,0,1,1,1,neckline).material=textile(shirt);
    if(!look&&(style===2||style===4)){
@@ -926,8 +999,11 @@ function person(c,chef=false,id=0,staffIndex=0,look=null){
      box(g,brass,0,.768,.112,.023,.032,.012,ball);
    }
  }
- if(!id)box(g,chef?dark:c,0,.456,.084,.245,.193,.025);
- const head=g.head=group(g);head.position.y=.909;
+ if(!id){
+   box(g,chef?0x26333f:c,0,0,0,1,1,1,apron).material=textile(chef?0x26333f:c);
+   box(g,dark,0,.533,0,.279,.035,.208,round);
+ }
+ const head=g.head=group(g);head.position.y=.915;
  const {eye:spacing,lip}=portraits[model];
 
  const face=g.face=new T.Mesh(faces[model],complexion(skin));
@@ -970,29 +1046,31 @@ function person(c,chef=false,id=0,staffIndex=0,look=null){
    if(look?look.beard:model===5||model===3)box(head,hair,0,lip[1]/10000-.02,lip[2]/10000-.099,1,1,1,whiskers);
  }
  if(chef){
-   box(head,0xfffbef,0,.206,0,.239,.111,.224,round);
-   for(let j=-1;j<=1;j++)box(head,0xfffbef,j*.069,.27,0,.164,.138,.255,ball);
+   box(head,0xfffbef,0,0,0,1,1,1,toque);
+   box(head,0xefe4cb,0,.154,0,.198,.041,.224,round);
+   box(head,0x913d32,0,.137,0,.199,.008,.225,round);
  }
  g.arms=[];g.legs=[];
  for(const j of [-1,1]){
    const side=j<0?'Left':'Right';
-   const arm=joint(g,side+'Arm',j*.16,.802);
+   const arm=joint(g,side+'Arm',j*.14,.792);
    const elbow=arm.elbow=joint(arm,side+'ForeArm',0,-.171);
    if(formal)box(elbow,cream,0,-.145,0,.059,.032,.066,round);
    else if(j===-1)box(elbow,brass,0,-.138,0,.056,.013,.061,round);
    box(elbow,skin,0,0,0,1,1,1,palm);
-   box(elbow,skin,-j*.025,-.19,.014,.024,.047,.024,ball).rotation.z=-j*.38;
+   box(elbow,skin,0,0,0,1,1,1,fingers);
+   box(elbow,skin,-j*.021,-.187,.014,.018,.043,.021,ball).rotation.z=-j*.38;
    g.arms.push(arm);
-   const leg=joint(g,side+'Thigh',j*.064,.486);
-   const knee=leg.knee=joint(leg,side+'Shin',0,-.216);
+   const leg=joint(g,side+'Thigh',j*.06,.486);
+   const knee=leg.knee=joint(leg,side+'Shin',0,-thighLength);
    const shoe=knee.shoe=joint(knee,side+'Foot',0,0);
-   box(shoe,0x412920,0,0,0,1,1,1,loafer);
-   box(shoe,0x221c1a,0,-.261,.038,.111,.018,.204,round);
+   box(shoe,0x38262a,0,.268-shinLength,0,1,1,1,loafer);
+   box(shoe,0x221c1a,0,.008-shinLength,.038,.091,.016,.186,round);
    g.legs.push(leg);
  }
  dress(g,shirt,pants,skin,formal);
  g.scale.set(build,1,1+(build-1)*.7);
- head.scale.set(1.065/build,1.05,1.045/g.scale.z);
+ head.scale.set(.83/build,.824,.83/g.scale.z);
  if(look){
    const index=g.userData.regular;
    head.scale.x*=[1.14,1.16,1.14,1.07,.98,1.09][index];
@@ -1011,7 +1089,7 @@ function person(c,chef=false,id=0,staffIndex=0,look=null){
      for(let i=0;i<5;i++)box(g.book,0x604231,j*.07,.053-i*.025,-.017,.086,.004,.003).rotation.y=j*.32;
    }
  }else{
-   g.tray=group(g,0,.29);g.tray.position.y=.79;
+   g.tray=group(g,0,.298);g.tray.position.y=.665;g.tray.scale.setScalar(.86);
    g.tray.food=group(g.tray);
    box(g.tray,wood,0,0,0,.44,.025,.44,round);
    for(const j of [-1,1]){
@@ -1111,7 +1189,7 @@ function renderWorld(now){
  streetCam.lookAt(0,1.4,0);streetCam.updateProjectionMatrix();
  walkers.forEach((g,i)=>{
    const dir=i%2?1:-1;
-   g.position.set(dir*((now*.00073+i*2.85)%11.4-5.7),.1,i%2?.76:.38);
+   g.position.set(dir*((now*.00073+i*2.85)%11.4-5.7),.1+standingLift,i%2?.76:.38);
    g.rotation.y=dir*Math.PI/2;
    g.legs.forEach((leg,j)=>leg.rotation.x=.47*Math.sin(now*.006+i+j*Math.PI));
  });
