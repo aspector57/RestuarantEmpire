@@ -283,6 +283,7 @@ function saveState(){
     // of a night that happened. Same class as the payroll's hidden Potential, which went unsaved
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
+    staffSeq: G.staffSeq,
     rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
@@ -333,6 +334,10 @@ function loadState(save){
 
   G.sites = (save.sites || []).map(deserialiseSite);
   if(!G.sites.length) return false;
+  // Saves from before staff had ids.
+  G.staffSeq = save.staffSeq || 0;
+  for(const s of G.sites) for(const p of [...s.cooks, ...s.servers, ...(s.applicants || [])])
+    if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
   bindActiveSite(G);                           // rebind, or every site field reads undefined
   return true;

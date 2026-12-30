@@ -1730,6 +1730,8 @@ function bestPossibleStars(){
   return (W.food + W.speed + W.value + comfortOf()*W.room) * 5;
 }
 // A hire is priced off what the CV CLAIMS. What they turn out to be comes out on the pass.
+// Everyone needs their own: offers, and the rival's cook going home, pick a person out by it.
+function nextStaffId(){ return "st" + (G.staffSeq = (G.staffSeq || 0) + 1); }
 function makeStaff(role, forceSkill){
   const claim = forceSkill !== undefined ? forceSkill : 0.15 + G.rand()*0.8;
   const drift = (G.rand()*2 - 1) * HIRE.scoutingError;
@@ -1737,6 +1739,7 @@ function makeStaff(role, forceSkill){
   const floor = role==="cook" ? HIRE.cookFloor : HIRE.serverFloor;
   const prem  = role==="cook" ? HIRE.cookPremium : HIRE.serverPremium;
   return {
+    id: nextStaffId(),
     name: FIRST[Math.floor(G.rand()*FIRST.length)] + " " + LAST[Math.floor(G.rand()*LAST.length)],
     role, claim, skill: actual, wage: Math.round((floor + claim*prem)*100)/100
   };

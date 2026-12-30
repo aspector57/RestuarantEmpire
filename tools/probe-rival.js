@@ -75,6 +75,23 @@ check("and lowers your prices", G.prices["margherita"] < JSON.parse(listed)["mar
 G.day = G.rival.cut.until; rivalDay();
 check("which return afterwards", JSON.stringify(G.prices) === listed);
 
+// The cover cook goes home alone, and everyone you employ stays.
+{
+  open("suburban-high-street", 7); rivalArrives("time"); G.rival.hello = null;
+  G.rival.regard = 50; G.rival.owes = true; G.cooks = [];
+  rivalDay();
+  const covering = G.cooks.length;
+  G.cooks.push(makeStaff("cook", 0.5));
+  const mine = G.cooks[1].name;
+  G.day = G.rival.cover.until; rivalDay();
+  check("the covering cook goes back alone", covering === 1 && G.cooks.length === 1 && G.cooks[0].name === mine);
+  const old = saveState(); delete old.staffSeq;
+  for(const s of old.sites) for(const list of [s.cooks, s.servers]) for(const p of list || []) delete p.id;
+  loadState(old);
+  const ids = [...G.cooks, ...G.servers].map(p => p.id);
+  check("older saves give everyone an id", ids.every(Boolean) && new Set(ids).size === ids.length, ids.join(" "));
+}
+
 // --- stage three: money, the shared order, the bid, trouble ---
 {
   const fresh = () => { open("suburban-high-street", 7); G.cash = 100000; rivalArrives("time"); G.rival.hello = null; };
