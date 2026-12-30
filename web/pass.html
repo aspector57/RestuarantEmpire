@@ -639,6 +639,7 @@ body::before{
 </div>
 
 <script src="core/rules.js"></script>
+<script src="core/floor.js"></script>
 <script>
 "use strict";
 
@@ -651,33 +652,7 @@ page.goTo     = tab => { TAB = tab; };
 function saveGame(){
   if(!G) return false;
   try {
-    const save = {
-      v: SAVE_VERSION,
-      seed: G.seed,
-      rngState: G.rand.state ? G.rand.state() : null,
-      // THE ASKS STREAM HAS TO BE SAVED TOO, or reloading re-rolls every future guest ask from the
-      // salt and the seed in the header stops describing the run. Same argument as rngState.
-      asksState: G.randAsks && G.randAsks.state ? G.randAsks.state() : null,
-      // A WON INGREDIENT CAN NEVER BE RE-DERIVED from anything else in the save -- it is the record
-      // of a night that happened. Same class as the payroll's hidden Potential, which went unsaved
-      // and silently emptied every reloaded restaurant.
-      secrets: G.secrets,
-      day: G.day, minute: G.minute, cash: G.cash, name: G.name,
-      active: G.active,
-      sites: G.sites.map(serialiseSite),
-      log: G.log, decisions: G.decisions, history: G.history,
-      goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd, comps: G.comps,
-      // Undefined on a save made before this existed, and stays undefined on load -- an old save
-      // must NOT pop a "first steps" banner on a restaurant that is years old. Only tutorialStart()
-      // ever switches it on, so there is nothing here to default.
-      tutorial: G.tutorial,
-      // The setup choices, because the archetype still decides who is cooking and the opening
-      // buzz was computed from it.
-      chef: chosenChef, chefName: chosenName, house: chosenHouse,
-      stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay,
-      lastAdvice: G.lastAdvice
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(saveState()));
     return true;
   } catch(e){
     // A full or blocked store must not take the game down mid-service.
@@ -692,37 +667,7 @@ function hasSave(){
 function loadGame(){
   let save;
   try { save = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch(e){ return false; }
-  if(!save || save.v !== SAVE_VERSION) return false;
-
-  chosenChef = save.chef || "cook";
-  chosenName = save.chefName || "";
-  chosenHouse = save.house || "";
-
-  // Built by newGame so every field this version expects exists, then overwritten -- which is also
-  // what lets an older save load into a newer build without a migration for every added field.
-  const first = (save.sites && save.sites[0] && save.sites[0].site) || SITES[0];
-  G = newGame(first, save.seed);
-  if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
-  if(G.randAsks && G.randAsks.restore && save.asksState != null) G.randAsks.restore(save.asksState);
-  // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
-  // won and nothing pending, which is exactly what that save meant.
-  G.secrets = save.secrets || G.secrets;
-
-  G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
-  G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
-  G.goals = save.goals || G.goals;
-  G.comps = save.comps || G.comps;
-  G.tutorial = save.tutorial || G.tutorial;
-  G.loan = save.loan || null; G.closed = save.closed || null;
-  G.rnd = save.rnd || G.rnd;
-  G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
-  G.lastAdvice = save.lastAdvice;
-
-  G.sites = (save.sites || []).map(deserialiseSite);
-  if(!G.sites.length) return false;
-  G.active = Math.min(save.active || 0, G.sites.length - 1);
-  bindActiveSite(G);                           // rebind, or every site field reads undefined
-  return true;
+  return loadState(save);
 }
 
 function wipeSave(){
@@ -2710,21 +2655,8 @@ function openTheDoors(){
   const span = openHoursRange();
   if(!span){ say("warn", "The restaurant is not open at any hour — set some hours first."); render(); return; }
 
-  LIVE = {
-    S: beginService(),
-    // The forecast has to be taken NOW, before a single cover is served, because it is the belief
-    // the night gets judged against. See the note in advance().
-    before: G.forecast || forecastDay(),
-    endM: span.to, speed: 1, acc: 0, last: performance.now(),
-    seen: { covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 },
-    feed: []
-  };
-  LIVE.S.m = span.from;                       // straight to opening; nothing happens before it
-  LIVE.startM = span.from;
-  LIVE.fired = {};                            // each kind of pop at most once a night
-  LIVE.popped = 0;
-  LIVE.lastPopAt = null;
-  LIVE.chance = rollTonightsOpportunity();    // is the world turning up with something tonight?
+  openNight({ record:false });               // this page draws from the totals, not from events
+  Object.assign(LIVE, { speed:1, acc:0, last: performance.now() });
   $("#doorsBtn").hidden = true;
   $("#livespeeds").hidden = false;
   $("#closeBtn").hidden = false;
@@ -2760,15 +2692,11 @@ function liveTick(now){
   const steps = Math.floor(LIVE.acc);
   if(steps > 0){
     LIVE.acc -= steps;
-    const to = Math.min(LIVE.endM, LIVE.S.m + steps);
-    runMinutes(LIVE.S, LIVE.S.m, to);
-    readFeed();
+    // One game minute at a time, stopping on anything that needs a decision. Pauses rather than
+    // merely overlaying: a decision taken while the clock carries on is a decision about a night
+    // that has already moved past it.
+    const pop = stepNight(LIVE.S.m + steps).decision;
     paintLive();
-
-    // Checked after the minutes, so the pop describes the kitchen as it is RIGHT NOW rather than as
-    // it was before the tick ran. Pauses rather than merely overlaying: a decision taken while the
-    // clock carries on is a decision about a night that has already moved past it.
-    const pop = checkServicePops(LIVE.S);
     if(pop){
       LIVE.resumeTo = LIVE.speed || 1;
       setLiveSpeed(0);
@@ -2781,25 +2709,15 @@ function liveTick(now){
   requestAnimationFrame(liveTick);
 }
 
-function skipToClose(){
-  if(!LIVE) return;
-  runMinutes(LIVE.S, LIVE.S.m, LIVE.endM);
-  readFeed();
-  closeTheDoors();
-}
+function skipToClose(){ closeTheDoors(); }
 
 function closeTheDoors(){
   if(!LIVE) return;
-  // Handed to advance() rather than finished here, so the night is banked through exactly the same
-  // path a fast-forwarded one is: autopsy, other sites, the month, the day roll.
-  LIVE_DONE = { S: LIVE.S, before: LIVE.before };
-  LIVE = null;
   $("#liveface").classList.remove("on");
   $("#livespeeds").hidden = true;
   $("#closeBtn").hidden = true;
   $("#doorsBtn").hidden = false;
-  G.interrupt = null;
-  advance(1, true);
+  closeNight();
 }
 
 function paintLive(){

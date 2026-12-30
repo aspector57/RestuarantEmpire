@@ -471,6 +471,7 @@ function newSite(site, id, name){
     prices: Object.fromEntries(RECIPES.map(r=>[r.id, r.base])),
     onMenu: new Set(["margherita","caprese-salad","house-focaccia"]),
     stations: {},             // stationId -> [{equipId, speed}]
+    floor: null,              // where tables and equipment stand (web/core/floor.js); null = not drawn
     floorArea: Math.min(900, site.maxArea),
     seats: 0, fittings: [], seatSpend: 0,
     cooks: [], servers: [],
@@ -522,7 +523,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou"
 ];
 
 function bindActiveSite(G){
@@ -546,6 +547,7 @@ function newGame(site, seed){
     // in SECRETS draw from here instead, so adding them changed no existing measurement. The salt
     // is arbitrary; what matters is that it is not the seed.
     randAsks: rng((seed ^ 0x5bf03635) >>> 0),
+    randPops: rng((seed ^ 0x2c1b3c6d) >>> 0),   // mid-service pop-ups, which only a watched night has
     secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
     day: 0,
@@ -2648,16 +2650,16 @@ function autopsy(f, d){
  * `prevSlot`/`prevCook` come back so the booking can be taken off the board again — see
  * the walkout branch in runDay.
  */
-function placePlate(recipe, atMinute, slots, cooks){
+function placePlate(recipe, atMinute, slots, cooks, carry){
   let si = 0; for(let i=1;i<slots.length;i++) if(slots[i]<slots[si]) si = i;
   let ci = 0; for(let i=1;i<cooks.length;i++) if(cooks[i]<cooks[ci]) ci = i;
 
   const prevSlot = slots[si], prevCook = cooks.length ? cooks[ci] : 0;
   const start = Math.max(atMinute, prevSlot, cooks.length ? prevCook : atMinute);
   const cookTime = Math.max(1, Math.round(recipe.prep*complexityLoad()/stationSpeed(recipe.station)));
-  const done = start + cookTime;
+  const done = start + cookTime + (carry || 0);
 
-  slots[si] = done;
+  slots[si] = start + cookTime;         // the oven is free before the cook is
   if(cooks.length) cooks[ci] = done;
 
   return { si, ci, start, done, cookTime, prevSlot, prevCook };
@@ -2687,7 +2689,7 @@ function placePlate(recipe, atMinute, slots, cooks){
  * not see each other at all. And one restaurant alone keeps the whole street, so single-site
  * play is completely untouched by this.
  */
-function pullOf(s){ return 0.25 + s.rep.standing; }
+function pullOf(s){ return 0.25 + (s.pullStanding == null ? s.rep.standing : s.pullStanding); }
 
 function shareOfTheStreet(){
   const here = G.sites[G.active];
@@ -2790,7 +2792,9 @@ function beginService(){
   }
 
   return { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap,
-           goodwill: 1, m:0, done:false };
+           goodwill: 1, m:0, done:false,
+           site: G.active, floor: compileFloor(G.floor), tableFree: {}, partySeq: 0,
+           events: null };
 }
 
 /* One party, from the door to the table. `forced` is the size of a party the player chose to take
@@ -2816,17 +2820,26 @@ function partyArrives(S, m, forced){
     const sens = A.sens * (0.9 + G.rand()*0.2) / nameTolerance();
 
     // Decided before they set off, not at the door.
-    if(!forced && G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; return; }
+    const party = ++S.partySeq;
+    emit(S, m, "arrived", { party, size, guest:arch });
+    const leaves = reason => emit(S, m, "turned_away", { party, reason });
+    if(!forced && G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; leaves("price"); return; }
     const taste = G.rand()<0.45 ? TASTES[Math.floor(G.rand()*TASTES.length)] : null;
 
-    if(!forced && seatsBusy.length + size > seatCap){ d.noTable++; return; }   // no table
+    if(!forced && seatsBusy.length + size > seatCap){ d.noTable++; leaves("no_table"); return; }   // no table
+    // With a floor plan it has to be real tables, not just a count of free chairs.
+    const tables = S.floor ? pickTables(S, size, m, forced) : null;
+    if(S.floor && !tables){ d.noTable++; leaves("no_table"); return; }
+    const seatWalk = serverMinutes(S, "entrance", tables);
+    const serveWalk = serverMinutes(S, "pass", tables);
+    const fireAt = m + seatWalk;            // the order is taken at the table
 
     // PEOPLE COME OUT JUST TO DRINK, and at one in the morning that is most of them. A bar
     // that cannot seat someone who only wants a drink is not a bar — without this a late
     // crowd still counted as "found nothing they wanted" and the whole point was missed.
     let options = menuFor(dp);
     if(!options.length) options = drinksFor(dp);
-    if(!options.length){ d.lostMenu++; return; }
+    if(!options.length){ d.lostMenu++; leaves("menu"); return; }
 
     // what the kitchen would quote
     const avgPrice = options.reduce((a,r)=>a+G.prices[r.id],0)/options.length;
@@ -2872,7 +2885,7 @@ function partyArrives(S, m, forced){
       const cooks = cookFree.slice();
       let last = m;
       for(let p=0; p<size; p++){
-        const done = placePlate(r, m, slots, cooks).done;
+        const done = placePlate(r, fireAt, slots, cooks, carryMinutes(S, r.station)).done + serveWalk;
         if(done > last) last = done;
       }
       weightedWait += weights[i] * (last - m);
@@ -2880,8 +2893,12 @@ function partyArrives(S, m, forced){
     }
     const quoted = Math.round((totalWeight>0 ? weightedWait/totalWeight : 0) * QUOTE_OPTIMISM);
 
-    if(!forced && quoted > patience){ d.balkedWait++; G.lostStreak += size; return; }
-    if(!forced && G.rand() < walkAwayChance(totalValue/options.length) * (MENU_AT_DOOR[G.site.id]||0.5)){ d.balkedPrice++; G.lostStreak += size; return; }
+    if(!forced && quoted > patience){ d.balkedWait++; G.lostStreak += size; leaves("wait"); return; }
+    if(!forced && G.rand() < walkAwayChance(totalValue/options.length) * (MENU_AT_DOOR[G.site.id]||0.5)){ d.balkedPrice++; G.lostStreak += size; leaves("price"); return; }
+
+    const server = serverFor(S);
+    emit(S, fireAt, "seated", { party, size, tables: tables ? tables.map(t => t.id) : null, server });
+    const ordered = [], revenueBefore = d.revenue;
 
     // choose dishes by appetite
     let sat = 0, longest = 0;
@@ -2891,9 +2908,11 @@ function partyArrives(S, m, forced){
 
       // fire it — the same dealing the quote just did, against the real board this time
       const slots = freeAt[pick.station];
-      const booked = placePlate(pick, m, slots, cookFree);
+      const booked = placePlate(pick, fireAt, slots, cookFree, carryMinutes(S, pick.station));
       const start = booked.start;
-      const wait = booked.done - m;
+      const wait = booked.done + serveWalk - m;
+      const plate = party + "." + (g+1);
+      ordered.push(pick.id);
       if(wait > longest) longest = wait;
 
       // Ingredients come off the shelf, oldest first. No charge here — this food was paid
@@ -2925,8 +2944,12 @@ function partyArrives(S, m, forced){
           d.comped = (d.comped||0) + 1;
           d.revenue -= G.prices[pick.id];
           say("bad", `Sent back — ${pick.name} went out wrong and was comped.`);
+          emit(S, booked.done + serveWalk, "plate_comped", { party, plate, dish:pick.id });
         }
+        emit(S, booked.done, "plate_remade", { party, plate, dish:pick.id });
       }
+      if(!(wait > patience && start > m + patience))
+        emitCooking(S, party, plate, pick, booked, m + wait);
 
       if(wait > patience){
         d.walkouts++;
@@ -2948,9 +2971,11 @@ function partyArrives(S, m, forced){
           if(cookFree.length) cookFree[booked.ci] = booked.prevCook;
           d.recovered = (d.recovered||0) + 1;
         }
+        emit(S, m + patience, "guest_walked_out", { party, plate, dish:pick.id, cooked: start <= m + patience });
         continue;
       }
 
+      emit(S, m + wait, "plate_served", { party, plate, dish:pick.id, server });
       d.revenue += G.prices[pick.id];
       d.covers++;
       G.sold[pick.id] = (G.sold[pick.id]||0) + 1;
@@ -2986,6 +3011,7 @@ function partyArrives(S, m, forced){
             d.food += plateCost(drink);
             d.revenue += G.prices[drink.id];
             d.drinks = (d.drinks||0) + 1;
+            emit(S, fireAt, "drink_served", { party, dish:drink.id, server });
             G.sold[drink.id] = (G.sold[drink.id]||0) + 1;
             G.soldToday[drink.id] = (G.soldToday[drink.id]||0) + 1;
           } else if(!barSlots){
@@ -3075,13 +3101,24 @@ function partyArrives(S, m, forced){
     // actually serve with 16 seats over 5 hours." You cannot serve ninety. One entry per seat
     // taken, so the two halves finally agree.
     for(let s = 0; s < size; s++) seatsBusy.push(m + dwellFor(dp) + longest);
+    if(tables) for(const t of tables) S.tableFree[t.id] = m + dwellFor(dp) + longest;
+
+    if(S.events){
+      emit(S, fireAt, "ordered", { party, dishes:ordered, server });
+      const served = S.events.filter(e => e.party === party && e.type === "plate_served").length;
+      const leave = served ? m + dwellFor(dp) + longest : m + patience;
+      if(served) emit(S, leave, "paid", { party, amount: +(d.revenue - revenueBefore).toFixed(2) });
+      emit(S, leave, "party_left", { party });
+      emit(S, m + dwellFor(dp) + longest, "table_free", { party, tables: tables ? tables.map(t => t.id) : null });
+    }
 }
 
 /* Run the night from `from` up to `to`, exclusive. The whole day is runMinutes(S, 0, 1440); one
    tick of the live clock is runMinutes(S, m, m+1). Aliased into locals so the body below reads
    exactly as it always did -- the three that get REASSIGNED rather than mutated in place are
    written back at the end, and missing one of those is the only way this refactor can bite. */
-function runMinutes(S, from, to){
+function runMinutes(S, from, to){ return onNight(S, () => playMinutes(S, from, to)); }
+function playMinutes(S, from, to){
   let seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
 
   for(let m=from; m<to; m++){
@@ -3218,9 +3255,35 @@ function finishService(S){
   return d;
 }
 
+/*
+ * WHICH RESTAURANT, AND WHOSE LUCK. A night reads and writes its own site even if the player is
+ * looking at another. With more than one restaurant each night also draws from its own stream, so
+ * watching one first does not change what happens at the others.
+ */
+function openService(){
+  if(G.sites.length < 2) return beginService();
+  const luck = rng(nightSeed(G.seed, G.active, G.day));
+  const shared = G.rand;
+  G.rand = luck;
+  try { const S = beginService(); S.rand = luck; return S; }
+  finally { G.rand = shared; }
+}
+function nightSeed(seed, site, day){
+  return (Math.imul(seed ^ 0x9e3779b9, 31) ^ Math.imul(site + 1, 0x85ebca6b) ^ Math.imul(day + 1, 0xc2b2ae35)) >>> 0;
+}
+function onNight(S, fn){
+  return withSite(S.site, () => {
+    if(!S.rand) return fn();
+    const shared = G.rand;
+    G.rand = S.rand;
+    try { return fn(); }
+    finally { G.rand = shared; }
+  });
+}
+
 /* The whole night at once, which is what fast-forward, the harnesses and every probe want. */
 function runDay(){
-  const S = beginService();
+  const S = openService();
   runMinutes(S, 0, 1440);
   return finishService(S);
 }
@@ -6090,7 +6153,7 @@ function advance(days, stopOnInterrupt){
     // letting advance() run a second, different night. The forecast comes with it, taken when the
     // doors opened: computing it now would be computing it AFTER the trading it is meant to predict,
     // which would make the autopsy compare the night against itself.
-    const live = (LIVE_DONE && siteIndex === G.active) ? LIVE_DONE : null;
+    const live = (LIVE_DONE && siteIndex === LIVE_DONE.S.site) ? LIVE_DONE : null;
     const before = live ? live.before : ((i === 0 && G.forecast) ? G.forecast : forecastDay());
         const d = live ? finishService(live.S) : runDay();
         if(live) LIVE_DONE = null;
@@ -6173,6 +6236,7 @@ function advance(days, stopOnInterrupt){
     }
 
     // The clock and the rent belong to the company, and tick once however many sites there are.
+    for(const s of G.sites) s.pullStanding = s.rep.standing;
     G.day++;
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
@@ -7198,7 +7262,7 @@ function popEffect(e){
   if(e.cash) G.cash += e.cash;
   if(e.goodwill != null && LIVE) LIVE.S.goodwill = e.goodwill;
   if(e.pull) G.pulledTonight = (G.pulledTonight||[]).concat([e.pull]);
-  if(e.seat && LIVE) partyArrives(LIVE.S, LIVE.S.m, e.seat);      // after goodwill, so it applies to them
+  if(e.seat && LIVE) onNight(LIVE.S, () => partyArrives(LIVE.S, LIVE.S.m, e.seat));      // after goodwill, so it applies to them
   // Standing is normally EARNED over weeks, so a pop nudges it rather than setting it -- a single
   // evening should not be able to undo or manufacture a reputation.
   if(e.standing) G.rep.standing = clamp01(G.rep.standing + e.standing);
@@ -7319,7 +7383,7 @@ const POPS = [
     when(S, c){
       // Nobody famous walks into a restaurant nobody has heard of.
       if(awareness() < 0.5) return null;
-      return { table: 1 + Math.floor(G.rand() * Math.max(1, tablesFrom(G.seats))) };
+      return { table: 1 + Math.floor(G.randPops() * Math.max(1, tablesFrom(G.seats))) };
     },
     build(S, c, f){
       return {
@@ -7375,9 +7439,9 @@ const POPS = [
   {
     id: "bigparty", tier: "opportunity",
     when(S, c){
-      const free = Math.max(0, servableSeats() - S.seatsBusy.length);
+      const free = freeSeats(S, S.m);
       if(free >= 10) return null;              // no decision to make if they simply fit
-      return { free, size: 9 + Math.floor(G.rand()*4) };
+      return { free, size: 9 + Math.floor(G.randPops()*4) };
     },
     build(S, c, f){
       return {
@@ -7401,7 +7465,7 @@ const POPS = [
     id: "influencer", tier: "opportunity",
     when(S, c){
       if(awareness() < 0.35) return null;
-      return { followers: 8 + Math.floor(G.rand()*40) };
+      return { followers: 8 + Math.floor(G.randPops()*40) };
     },
     build(S, c, f){
       return {
@@ -7436,14 +7500,14 @@ function rollTonightsOpportunity(){
   const reach = Math.max(G.rep.standing, awareness()*0.8);
   const t = clamp01((reach - SERVICE_POPS.opportunityFrom) /
                     (SERVICE_POPS.opportunityAt - SERVICE_POPS.opportunityFrom));
-  if(G.rand() > t * SERVICE_POPS.opportunityChanceMax) return null;
+  if(G.randPops() > t * SERVICE_POPS.opportunityChanceMax) return null;
 
   const pool = POPS.filter(p => p.tier === "opportunity");
   if(!pool.length) return null;
   return {
-    id: pool[Math.floor(G.rand()*pool.length)].id,
+    id: pool[Math.floor(G.randPops()*pool.length)].id,
     // Never in the first or last fifth of service: too early to be interesting, too late to matter.
-    at: Math.round(LIVE.startM + span*0.2 + G.rand()*span*0.6)
+    at: Math.round(LIVE.startM + span*0.2 + G.randPops()*span*0.6)
   };
 }
 
