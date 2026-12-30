@@ -60,7 +60,7 @@ minutes, past a batch runner's time limit. Load it after `rules.js`.
 dish; if it goes, gets 20% dearer or gets worse twice running, they leave and standing drops.
 `advance()` calls `regularsDay()`, so watched and skipped nights match. Load after `rules.js`.
 
-- Not an event yet: the room could seat them as a named party if you want to show them.
+- On a watched night the `ordered` event carries `regular` (their name), if you want to show them.
 - Effects are small and unmeasured; whether they change what a player does is untested.
 
 ## Fixed since

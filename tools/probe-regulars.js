@@ -34,6 +34,10 @@ const main = G.rand.state();
 for(let i = 0; i < 200; i++) regularsDay({ covers: 30 });
 check("they do not move the main stream", G.rand.state() === main);
 
+open(9); firstRegular(); G.regulars[0].next = G.day;
+const name = G.regulars[0].name; openNight(); const seen = stepNight(LIVE.endM).events.concat(closeNight().events);
+check("a watched night names them once", seen.filter(e => e.regular === name).length === 1);
+
 for(const site of ["suburban-high-street", "nightlife-quarter"]){
   let had = 0, lost = 0;
   for(let seed = 1; seed <= 4; seed++){

@@ -57,7 +57,7 @@ Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` i
 | `arrived` | `size`, `guest` |
 | `turned_away` | `reason`: price, no_table, menu, wait |
 | `seated` | `size`, `tables` (ids, or null), `server` |
-| `ordered` | `dishes[]`, `server` |
+| `ordered` | `dishes[]`, `server`, sometimes `regular` (a returning guest's name) |
 | `cook_started` | `plate`, `dish`, `station`, `unit`, `cook` |
 | `plate_ready` | `plate`, `dish`, `station`, `cook` |
 | `plate_served` | `plate`, `dish`, `server` |

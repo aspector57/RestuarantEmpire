@@ -3130,7 +3130,11 @@ function partyArrives(S, m, forced){
     if(tables) for(const t of tables) S.tableFree[t.id] = m + dwellFor(dp) + longest;
 
     if(S.events){
-      emit(S, fireAt, "ordered", { party, dishes:ordered, server });
+      // A regular due tonight is the first party to order their dish. Only a label.
+      const due = (G.regulars || []).find(p => p.next <= G.day && ordered.includes(p.dish) &&
+                                               !(S.named = S.named || new Set()).has(p.name));
+      if(due) S.named.add(due.name);
+      emit(S, fireAt, "ordered", Object.assign({ party, dishes:ordered, server }, due ? { regular:due.name } : {}));
       const served = S.events.filter(e => e.party === party && e.type === "plate_served").length;
       const leave = served ? m + dwellFor(dp) + longest : m + patience;
       if(served) emit(S, leave, "paid", { party, amount: +(d.revenue - revenueBefore).toFixed(2) });
