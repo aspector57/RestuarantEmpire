@@ -26,7 +26,10 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   star-gated.
 - **Proposed, not built:** one persistent rival (`docs/narrative.md`).
 - **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only
-  the browser uses. There is no engine service loop.
+  the browser uses. The engine does run a service (`SimulationRunner.Advance`), but lacks the
+  newer features.
+- **3D:** a room prototype is on branch `one-street-3d` with its own rules. Plan for joining it
+  to the game: `docs/3d-connection.md`.
 - **Open:** following the Advisor for 240 days (`tools/playthrough.js`) ends on 26 seats and one
   cook, taking repeated loans. Not yet diagnosed.
 - **`Sweep.OneHundredRuns` is not trustworthy:** it stocks every ingredient 3,000 deep, so it
