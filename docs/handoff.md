@@ -37,3 +37,7 @@ prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with 
 
 - `tools/build-room.py` inlines only script names without `/`, so it cannot yet take `../core/`.
 - Bought seats and equipment are not placed: add them to the plan and call `setFloorPlan`.
+
+## Next, not built
+
+`rival.md` designs a persistent rival. Say where it would not work.

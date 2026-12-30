@@ -140,7 +140,7 @@ competition you lost fails it.
 
 ## Status
 
-Nothing in this document is built. It is a sketch for Aaron to react to, written down rather than
+The rival now has a full design in `rival.md`. Nothing here is built. It is a sketch for Aaron to react to, written down rather than
 left in a conversation because nothing here lives in a chat.
 
 The first increment, if it is wanted, is **one persistent rival with a relationship number and two
