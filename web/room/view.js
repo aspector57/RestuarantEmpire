@@ -404,6 +404,7 @@ function showBlock(active){
  if(active)block(career).forEach((r,i)=>promos[i].visible=r.special);
 }
 function renderWorld(now){
+ if(office==='Special')return renderPlate();
  if(!district.visible){renderer.render(scene,cam);return}
  const a=Math.max(5.2,7.6*canvas.clientHeight/canvas.clientWidth)/scale;
  const r=canvas.clientWidth/canvas.clientHeight;
@@ -418,4 +419,50 @@ function renderWorld(now){
    g.legs.forEach((leg,j)=>leg.rotation.x=.47*Math.sin(now*.006+i+j*Math.PI));
  });
  renderer.render(district,streetCam);
+}
+
+const tasting=new T.Scene(),dishCam=cam.clone(),plate=group(tasting);
+const keyLight=new T.DirectionalLight(0xffe2b4,2.3);
+keyLight.position.set(-4,8,5);tasting.add(keyLight,new T.HemisphereLight(0xfff5df,0xbda485,1.7));
+function platePreview(d){
+ plate.clear();
+ const disc=(c,y,w,h,depth=w)=>box(plate,c,0,y,0,w,h,depth,round);
+ disc(0x643621,-.29,6,.3);
+ disc(wood,-.12,5.94,.04);
+ disc(0x234d48,.01,4.82,.21);
+ disc(brass,.13,4.72,.06);
+ disc(0xfff4dd,.17,4.56,.08);
+ disc(0xefd6b2,.21,3.84,.05);
+ disc(0xfff4dd,.24,3.78,.04);
+ if(d.base===0){
+   disc(0xd68a3d,.34,3.23,.18,2.45);disc(red,.44,3,.08,2.22);
+   for(let j=0;j<9;j++)box(plate,cream,Math.cos(j*2.4)*(j+2)*.134,.49,Math.sin(j*2.4)*(j+2)*.085,.54,.12,.4,ball);
+ }else if(d.base===1){
+   disc(0xe1b665,.43,2.63,.38);
+   for(let j=0;j<105;j++){
+     const r=Math.sqrt(j/105)*1.25;
+     box(plate,j%3?0xffdd91:cream,r*Math.cos(j*2.4),.71-r*.07,r*Math.sin(j*2.4),.22,.15,.11,ball).rotation.y=j;
+   }
+ }else if(d.base===2){
+   for(const z of [-.54,.54]){
+     box(plate,0xf4c583,0,.46,z,2.63,.44,.94,ball);
+     for(let j=-3;j<=3;j++)box(plate,0x9d512a,j*.26,.68-j*j*.005,z,.05,.026,.61,ball).rotation.y=.43;
+   }
+ }else{
+   for(let j=0;j<16;j++)box(plate,j%2?0xffeed1:red,Math.cos(j*.3927)*1.14,.39+j%2*.09,Math.sin(j*.3927)*1.14,.77,.17,.77,round);
+ }
+ for(let j=0;j<17;j++){
+   const r=.16+Math.sqrt(j/17)*.84;
+   const x=r*Math.cos(j*2.4),z=r*Math.sin(j*2.4);
+   const y=[.55,.78,.695,.58][d.base];
+   const garnish=box(plate,d.color,x,y,z,d.top===1?.48:.3,.085,d.top===3?.065:.21,ball);
+   garnish.rotation.y=j*1.4;
+ }
+ for(let j=0;j<3;j++)box(plate,0x427037,Math.sin(j*2.1)*.17,[.64,.84,.72,.36][d.base],Math.cos(j*2.1)*.17,.24,.1,.51,ball).rotation.y=j*2.1;
+}
+function renderPlate(){
+ const r=canvas.clientWidth/canvas.clientHeight,a=Math.max(3.2,3.6/r)/scale;
+ Object.assign(dishCam,{left:-a*r,right:a*r,top:a,bottom:-a});
+ dishCam.position.set(Math.sin(angle)*6,8,Math.cos(angle)*6);dishCam.lookAt(0,.2,0);dishCam.updateProjectionMatrix();
+ renderer.render(tasting,dishCam);
 }

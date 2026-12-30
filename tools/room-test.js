@@ -1,6 +1,6 @@
 // node tools/room-test.js
 const fs=require('fs'),assert=require('assert');
-const src=['menu','service'].map(n=>fs.readFileSync(__dirname+'/../web/room/'+n+'.js','utf8')).join('\n');
+const src=['menu','service','special'].map(n=>fs.readFileSync(__dirname+'/../web/room/'+n+'.js','utf8')).join('\n');
 new Function('assert',src+`
 assert(valid(initial));assert(!valid({...initial,49:'Plant',57:'Plant',59:'Plant'}));
 for(const map of [initial,{...initial,2:undefined,54:'Cold'}]){
@@ -50,4 +50,23 @@ for(let day=1;day<=30;day++){
 }
 assert(retained>0&&discounts>0);
 console.log('30 matched promotions:',retained,'fewer guests chose rivals, discounts $'+discounts);
+let tested=0,portions=0;
+for(let base=0;base<4;base++)for(let top=0;top<4;top++)for(let tier=0;tier<3;tier++){
+ const recipe={base,top,tier,price:1};
+ const dish=createDish(recipe);
+ assert(dish.cost>0&&dish.time>0);
+ recipe.price=dish.price;
+ let count=0;
+ for(let day=1;day<=7;day++){
+   const s=dinner(initial,menu.map(d=>d.price),{day,rep:50,featured:true,recipe,offer:day%4,runner:true});
+   for(let t=0;t<3000&&!s.done;t++)s.tick();
+   assert(s.done&&s.served+s.lost===34);
+   const paid=s.parties.filter(p=>p.review);
+   assert(Math.abs(s.cost-paid.reduce((v,p)=>v+2*p.dish.cost,0))<.001);
+   assert.equal(s.sales+s.discounts,paid.reduce((v,p)=>v+2*p.dish.price,0));
+   count+=paid.filter(p=>p.dish.special).length*2;
+ }
+ assert(count>0);tested++;portions+=count;
+}
+console.log(tested,'specials tested over',tested*7,'nights;',portions,'portions sold');
 `)(assert);

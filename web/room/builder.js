@@ -74,10 +74,13 @@ function refresh(){
  '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+helperCost()+seats*6)+' nightly overhead')+'</p>'+
  '<p><b>Price tolerance '+(boost>=0?'+':'')+boost+'%</b><br>Booths and nearby decor help. Leave two sides open to avoid crowding. Sell for a full refund.</p>';
  $('panel').innerHTML=modeStrip()+(office?officePanel():$('panel').innerHTML);
- if(office)$('title').textContent=office==='Team'?'Staff room':'Market Street';
+ if(office)$('title').textContent=({Team:'Staff room',Street:'Market Street',Special:'Test kitchen',Goals:'Ambitions'})[office];
+ if(office==='Special')editRecipe();
  showBlock(office==='Street');
  $('start').disabled=!!missingItems.length||remaining(map)<0;
  if(remaining(map)<0)return tell('Sell furniture to cover the shortfall before opening.');
+ if(office==='Special')return tell('Design a dish · Add it to the menu to serve it.');
+ if(office==='Goals')return tell('Progress is saved after each dinner.');
  if(office)return tell(office==='Street'?'Market Street · Tonight’s neighbors':'Select a candidate or coach someone on shift.');
  tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
 }
@@ -104,6 +107,7 @@ const ghost=group(scene);ghost.visible=false;
 const outline=box(ghost,0x7fd19b,0,.035,0,.96,.034,.96);
 function bindBuilder(){
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
+   if(['INPUT','SELECT'].includes(e.target?.tagName))return;
    const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
    if(arrows[e.key]){e.preventDefault();panView(...arrows[e.key]);return}
    if(sim||office||e.repeat)return;

@@ -91,7 +91,8 @@ function dinner(map,prices,career=null){
     const pos=role==='Runner'?entrance:route(map,entrance,unit(['Prep','Pass','Cold'][Math.min(r.id,2)])).pop()??entrance;
     return {...r,completed:0,pos,path:[],xy:point(pos)}
   });
-  const s={discounts:0,diverted:[0,0,0],arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
+  const feature=career?.featured?createDish(career.recipe):null;
+  const s={feature,discounts:0,diverted:[0,0,0],arrivals,declined:0,minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
   const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
@@ -149,9 +150,12 @@ function dinner(map,prices,career=null){
     const t=s.minute+=.25;
     if(t>=1&&t<1+arrivals*interval&&(t-1)%interval===0){
       const n=(t-1)/interval,id=(n+day*3)%guests.length;
-      const profile=tastes[id%4],i=(n*3+2+day)%5,dish=menu[i];
-      const discount=career?.offer===id%4?Math.min(2,prices[i]/2):0;
-      const quote=prices[i]-discount;
+      const profile=tastes[id%4],i=(n*3+2+day)%5;
+      const offer=career?.offer===id%4?2:0;
+      const special=feature&&wantsSpecial(feature,id,day,offer);
+      const dish=special?feature:menu[i],ask=special?feature.ask:prices[i];
+      const discount=Math.min(offer,ask/2);
+      const quote=ask-discount;
       const competitor=career?chooseNeighbor(career,profile,quote,dish,appealBonus,id):-1;
       if(quote>dish.price*(1+appealBonus+(career?profile.markup:((t*7)%13)/20))){s.declined+=2;s.lost+=2;s.log='Two walked past · price'}
       else if(competitor>=0){

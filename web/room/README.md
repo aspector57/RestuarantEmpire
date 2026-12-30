@@ -33,3 +33,11 @@ Career → Team offers three cooks and three runners at different wages. Existin
 Career → Street shows three local restaurants. Each targets a customer segment and takes a turn running a special. Diners compare reputation, prices and atmosphere. One segment can receive a discount of up to $2 per guest for that night. The report separates diners lost to neighbors from queues and price refusals. Rival reputations and guest counts persist. Rivals compete for demand but do not simulate full businesses. Pedestrians are scenery.
 
 Studio → Finishes coordinates awnings, textiles, booths, floor and paneling. Individual flooring and paint choices can override the preset. Styles are cosmetic.
+
+## Test kitchen and first ambitions
+
+Career → Special previews a custom plate. Choose a base, finish and one of the three general supplier tiers. Name and price the dish, then publish it. One house special stays on sale until replaced or taken off the menu. The draft is temporary. The preview shows estimated ingredient margin before promotions, overhead and wages. The dinner report uses actual paid checks. Customers who choose a special switch away from their usual order. No extra couples are generated.
+
+Career → Goals tracks three first milestones simultaneously. Operating profit excludes coaching and furniture transactions. Two portions count for each couple rating the special at least four stars. Existing saves start tracking from their next dinner. Multi-location ambitions are deferred.
+
+Run python3 tools/room-menu.py before tools/build-room.py when supplier prices change. The recipe tests in tools/room-test.js exercise all 48 combinations over seven dinners each.

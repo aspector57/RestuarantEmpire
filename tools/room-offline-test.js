@@ -106,3 +106,23 @@ vm.runInContext(`
 edit();openOffice(2);runOffer(0);assert.equal(career.offer,0);
 runOffer(2);assert.equal(career.offer,2);openDoors();$('start').onclick();assert.equal(career.offer,null);
 `,env);
+vm.runInContext(`
+edit();openOffice(3);
+for(let base=0;base<4;base++){
+ editRecipe('base',base);renderWorld(5000);
+ assert(plate.children.length>15);
+}
+draft.name="Lina's <b>special</b>";editRecipe('base',0);editRecipe('price',12);
+publishRecipe(true);renderWorld(5001);assert(career.featured&&!career.recipe.name.includes('<'));
+`,env);
+if(process.argv[4])fs.writeFileSync(process.argv[4],ctx.image.data);
+vm.runInContext(`
+const priorPlates=career.progress.plates;
+openDoors();$('start').onclick();
+assert(sim.feature&&$('panel').innerHTML.includes('House special'));
+assert.equal(career.progress.plates,priorPlates+sim.parties.filter(p=>p.dish.special&&p.review?.score>=4).length*2);
+edit();openOffice(4);assert($('panel').innerHTML.includes('The Chef'));
+switchMode();sessionSave=null;switchMode();assert(career.featured);
+openOffice(3);publishRecipe(false);openDoors();assert(!sim.feature);$('start').onclick();
+`,env);
+console.log('Dish previews, publishing, reporting, goals and retirement passed');

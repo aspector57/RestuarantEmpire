@@ -34,10 +34,11 @@ function coach(id){
 }
 function modeStrip(){
  if(!career)return '<div class="strip"><b>Sandbox</b><button onclick="switchMode()">'+(readNight()?'Resume career':'Start career')+' →</button></div>';
- return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Studio','Team','Street'].map((label,i)=>'<button class="'+((office||'Studio')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>';
+ const activeDish=career.featured&&createDish(career.recipe);
+ return '<div class="strip"><b>Night '+career.day+' · Rep '+career.rep+'</b><button onclick="switchMode()">Sandbox</button></div><div class="tabs">'+['Studio','Team','Street','Special','Goals'].map((label,i)=>'<button class="'+((office||'Studio')===label?'on':'')+'" onclick="openOffice('+i+')">'+label+'</button>').join('')+'</div>'+(activeDish&&office!=='Special'?'<button class="check" onclick="openOffice(3)"><span>★ '+activeDish.name+'</span>$'+activeDish.ask+'</button>':'');
 }
 function openOffice(i){
- office=['','Team','Street'][i];clearSelection();refresh();
+ draft=null;office=['','Team','Street','Special','Goals'][i];clearSelection();refresh();
 }
 function runOffer(focus){
  if(!career||sim)return;
@@ -45,6 +46,8 @@ function runOffer(focus){
  refresh();tell((career.offer===null?'Offer canceled.':'Tonight only · '+tastes[focus].label+' get $2 off per guest.')+' '+saveNight());
 }
 function officePanel(){
+ if(office==='Special')return specialPanel();
+ if(office==='Goals')return goalPanel();
  if(office==='Street')return '<p>Couples compare your prices, room and reputation with these neighbors. Counter one rival tonight with $2 off per guest in their segment, capped at half price. Discounts reduce your sales.</p>'+block(career).map(r=>
    '<div class="quote" style="border-color:#'+r.color.toString(16).padStart(6,'0')+'"><b>'+r.name+'</b>'+row(r.owner,'Rep '+r.rep)+'<p>'+tastes[r.focus].label+' · '+r.wins+' guests won so far</p>'+(r.special?'<b>Tonight · '+r.offer+'</b>':'')+'<button class="check '+(career.offer===r.focus?'on':'')+'" onclick="runOffer('+r.focus+')">'+(career.offer===r.focus?'Cancel tonight’s offer':'Offer $2 off')+'</button></div>').join('');
  const active=team(career),busy=career.lesson===career.day;
@@ -68,6 +71,7 @@ function endStreet(s){
  return row('Discounts already applied',cash(s.discounts))+'<hr><small>Across the street</small>'+rivals.map((r,i)=>row(r.name,s.diverted[i]+' guests')).join('')+'<hr><small>Team development</small>'+progress;
 }
 function switchMode(){
+ draft=null;
  office='';
  if(sim)return;
  let target;
@@ -100,8 +104,9 @@ function settle(s,profit){
    const streetReport=endStreet(s);
    career.rep=Math.max(0,Math.min(100,before+Math.round(3*(mean-3.2)-(s.lost-s.diverted.reduce((a,b)=>a+b,0))/6)));
    career.funds=Math.round((career.funds+profit)*100)/100;
+   const milestones=trackAmbitions(s,profit);
    career.day++;career.offer=null;
-   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>'+streetReport;
+   summary=row('Available cash',cash(remaining(map)))+row('Reputation',before+' → '+career.rep)+'<p>'+saveNight()+'</p>'+milestones+featureReport(s)+streetReport;
  }
  return summary+row('Passed on price',s.declined)+row('Left the queue',s.lost-s.declined-s.diverted.reduce((a,b)=>a+b,0))+'<hr><small>Guest reviews · '+(ratings.length?mean.toFixed(1)+'/5':'No meals')+'</small>'+detail;
 }

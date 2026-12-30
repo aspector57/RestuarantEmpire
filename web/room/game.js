@@ -25,7 +25,7 @@ function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.togg
 function openDoors(){
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
- office="";showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ office="";draft=null;showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
  if(career)saveNight();
  $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div><div id="checks"></div>';
@@ -93,7 +93,7 @@ function paint(motionOnly=false){
  p.guests??=[person([red,green,0x4b74a0][i%3],false,1+i*2),person(i%2?brass:0xab6688,false,2+i*2)];
  if(p.state==='eat'&&!p.food){
    p.food=group(people,...point(p.table));p.food.rotation.y=(facing[p.table]||0)*Math.PI/2;
-   for(const x of [-.16,.16])box(p.food,p.dish.station==='garde-manger'?green:red,x,.567,0,.14,.035,.14,round);
+   for(const x of [-.16,.16])box(p.food,p.dish.color??(p.dish.station==='garde-manger'?green:red),x,.567,0,.14,.035,.14,round);
  }
  if(p.food){
    p.food.visible=p.state==='eat'||!!p.dirty;
