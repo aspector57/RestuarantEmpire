@@ -3,7 +3,7 @@
 function softwareRenderer(canvas,T){
  const ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
- let w,h,img,depth,pixels,previous='';
+ let w,h,img,depth,pixels,output,samples,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
  let texture,shade,skin;
  const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
@@ -37,7 +37,7 @@ function softwareRenderer(canvas,T){
          const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&255;
          l*=texture[(ty*256+tx)*4]/255;
        }
-       if(skin)l=.55*l+.45*(.38+.68*light);
+       if(skin)l=.17*l+.83*(.38+.68*light);
        const shadow=Math.max(0,Math.min(1,(.83-light)*2.8));
        const r=(color>>16)*l*1.09+8*shadow;
        const g=((color>>8)&255)*l*(.99-.14*shadow);
@@ -47,8 +47,14 @@ function softwareRenderer(canvas,T){
    }
  }
  return {setPixelRatio(){},setSize(x,y){
-   w=canvas.width=Math.max(1,x);h=canvas.height=Math.max(1,y);
-   img=ctx.createImageData(w,h);pixels=new Uint32Array(img.data.buffer);depth=new Float32Array(w*h);previous='';
+   canvas.width=Math.max(1,x);canvas.height=Math.max(1,y);
+   // Cover four subpixels on smaller displays. Bound the fallback's work on large canvases.
+   samples=canvas.width*canvas.height<=540000?2:1;
+   w=canvas.width*samples;h=canvas.height*samples;
+   img=ctx.createImageData(canvas.width,canvas.height);
+   output=new Uint32Array(img.data.buffer);
+   pixels=samples===1?output:new Uint32Array(w*h);
+   depth=new Float32Array(w*h);previous='';
  },render(scene,cam){
    scene.updateMatrixWorld();cam.updateMatrixWorld();
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
@@ -125,6 +131,18 @@ function softwareRenderer(canvas,T){
      if(jump>threshold){
        const c=pixels[i],ink=(isPerspectiveCamera?.78:.35)*Math.min(1,jump/threshold-1);
        pixels[i]=0xff000000|((c&255)*(1-ink)+43*ink)|(((c>>8)&255)*(1-ink)+20*ink)<<8|(((c>>16)&255)*(1-ink)+31*ink)<<16;
+     }
+   }
+   if(samples===2){
+     let out=0;
+     for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
+       const j=y*w+x,a=pixels[j],b=pixels[j+1],c=pixels[j+w],d=pixels[j+w+1];
+       const count=(a>>>31)+(b>>>31)+(c>>>31)+(d>>>31);
+       if(!count){output[out++]=0;continue}
+       const r=((a&255)+(b&255)+(c&255)+(d&255))/count;
+       const g=(((a>>8)&255)+((b>>8)&255)+((c>>8)&255)+((d>>8)&255))/count;
+       const blue=(((a>>16)&255)+((b>>16)&255)+((c>>16)&255)+((d>>16)&255))/count;
+       output[out++]=r|(g<<8)|(blue<<16)|(Math.round(255*count/4)<<24);
      }
    }
    ctx.putImageData(img,0,0);

@@ -225,3 +225,14 @@ vm.runInContext(`{
  people.remove(actor);
 }`,env);
 console.log('Painted material hook, swept hair and speech poses passed');
+vm.runInContext(`{
+ edit(); inviteFamily(true); openDoors();
+ while(sim.parties.length<3&&!sim.done){sim.tick();paint()}
+ assert.deepEqual(sim.parties.slice(0,3).flatMap(p=>p.guests.map(g=>g.userData.regular)),[0,1,2,3,4,5]);
+ const i=sim.parties.findIndex(p=>p.table!=null&&p.familyLabel&&!['gone','exit'].includes(p.state));
+ assert(i>=0);inspect(i);visitFamily();assert(inside);setInside(false);
+ $('start').onclick();edit();inviteFamily(false);openDoors();
+ while(!sim.parties.length&&!sim.done)sim.tick();
+ paint();assert(sim.parties[0].guests.every(g=>g.userData.regular===-1));
+}`,env);
+console.log('Family pairings, table camera and regular service passed');

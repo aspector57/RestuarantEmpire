@@ -1,3 +1,28 @@
+let familyNight=false; // private-edition-default
+const partyLabels=['Holiday pair','Party ribbons','Baseball cap duo'];
+function inviteFamily(on){
+ if(sim)return;
+ familyNight=on;
+ $('familyButton').textContent=on?'Family Night · 6 invited':'Family Night';
+}
+function openAlbum(){
+ if(!sim)$('familyAlbum').showModal();
+}
+function visitFamily(){
+ const p=inspected;
+ if(!p?.familyLabel||p.table==null||['gone','left','exit'].includes(p.state))return;
+ const [x,z]=point(p.table),vertical=(facing[p.table]||0)%2;
+ const side=(vertical?x:z)>0?-1:1;
+ setInside(true);
+ eye.position.set(x+(vertical?side*1.23:.15),1.09,z+(vertical?.15:side*1.23));
+ eye.lookAt(x,.72,z);eye.updateMatrixWorld();
+}
+function seatGuests(p,i){
+ const family=sim.familyNight&&i<3;
+ if(family)p.familyLabel=partyLabels[i];
+ return [0,1].map(j=>person(j?(i%2?brass:0xab6688):[red,green,0x4b74a0][i%3],false,1+i*2+j,0,
+   family?regulars[2*i+j]:null));
+}
 let map={...initial},prices=menu.map(d=>d.price),selected=null,tool='',sim,speed=1,last='',previous=null;
 const names={Pass:'Pickup counter',Prep:'Prep counter',Cold:'Fridge',Range:'Range & oven',Table:'Table for two',Plant:'Planter'};
 const cash=n=>'$'+n.toFixed(2),row=(label,value)=>'<div class="row"><span>'+label+'</span><b>'+value+'</b></div>';
@@ -10,7 +35,7 @@ function drawRoom(){
 }
 function edit(){
  doorLeaf.rotation.y=0;
- sim=null;people.clear();lockRoom();refresh();
+ sim=null;$('familyButton').hidden=false;inviteFamily(familyNight);people.clear();lockRoom();refresh();
  $('start').textContent='Open for dinner →';$('start').onclick=openDoors;
  stats();
 }
@@ -27,6 +52,7 @@ function openDoors(){
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
  office="";draft=null;showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ sim.familyNight=familyNight;$('familyButton').hidden=true;
  if(career)saveNight();
  $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div><div id="checks"></div>';
@@ -146,7 +172,7 @@ function paint(motionOnly=false){
    if(p.food&&!p.dirty)people.remove(p.food);
    continue;
  }
- p.guests??=[person([red,green,0x4b74a0][i%3],false,1+i*2),person(i%2?brass:0xab6688,false,2+i*2)];
+ p.guests??=seatGuests(p,i);
  if(p.state==='eat'&&!p.food){
    p.food=group(people,...point(p.table));p.food.rotation.y=(facing[p.table]||0)*Math.PI/2;
    for(const x of [-.155,.155])portion(p.food,p.dish,x,.55);

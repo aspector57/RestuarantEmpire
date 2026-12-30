@@ -128,9 +128,9 @@ function inspect(i){
 function showChecks(){
  const p=inspected;
  const checks=sim.parties.map((a,i)=>['left','exit','gone'].includes(a.state)?'':
-   '<button class="check '+(a===p?'on':'')+'" onclick="inspect('+i+')"><span>'+a.name+'</span>'+stages[a.state]+'</button>').join('');
- const html=(p?'<div class="quote"><button style="float:right" onclick="inspect(-1)">×</button><b>'+p.name+'</b><p>'+p.profile.label+' · '+stages[p.state]+'</p>'+p.dish.name+' × 2 · '+cash(p.bill)+
-    '<p>'+(p.review?p.review.score+'/5 · '+p.review.text:p.state==='left'?'Couldn’t get a table.':p.profile.tip+'<br>Wait '+Math.floor(sim.minute-p.arrival)+' / '+p.profile.goal+' min to eat')+'</p></div>':'<p>Select a guest or table to inspect the order.</p>')+checks;
+   '<button class="check '+(a===p?'on':'')+'" onclick="inspect('+i+')"><span>'+(a.familyLabel||a.name)+'</span>'+stages[a.state]+'</button>').join('');
+ const html=(p?'<div class="quote"><button style="float:right" onclick="inspect(-1)">×</button><b>'+(p.familyLabel||p.name)+'</b><p>'+p.profile.label+' · '+stages[p.state]+'</p>'+p.dish.name+' × 2 · '+cash(p.bill)+
+    '<p>'+(p.review?p.review.score+'/5 · '+p.review.text:p.state==='left'?'Couldn’t get a table.':p.profile.tip+'<br>Wait '+Math.floor(sim.minute-p.arrival)+' / '+p.profile.goal+' min to eat')+'</p>'+(p.familyLabel&&p.table!=null&&!['gone','left','exit'].includes(p.state)?'<button onclick="visitFamily()">Visit table</button>':'')+'</div>':'<p>Select a guest or table to inspect the order.</p>')+checks;
  const node=$('checks');
  if(node.lastChecks!==html){node.innerHTML=html;node.lastChecks=html}
 }

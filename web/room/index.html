@@ -20,10 +20,20 @@ footer{background:#122f2b;padding:6px;border-radius:14px}footer button{backgroun
 .recipe label{display:block;font-size:12px;margin:10px 0}.recipe select,.recipe input{display:block;width:100%;font:14px system-ui;padding:8px;border-radius:7px;border:1px solid #d9cab0;background:#fffaf0;color:#193e36;margin-top:4px}progress{width:100%;accent-color:#236254}.quote b,.check,small{overflow-wrap:anywhere}
 #viewMode{background:#d2a76d;color:#29251d}.interior{background:#362720;filter:none}footer{max-width:98%;overflow:auto}footer button{white-space:nowrap}
 canvas,canvas:active{cursor:default}canvas.building{cursor:grab}canvas.building:active{cursor:grabbing}.buildSwitch{background:#1c5246;color:#fff;width:100%;padding:12px;margin:4px 0 10px}.buildSwitch:hover{background:#2a705e}.building~#hint{background:#ffdc96;color:#392816}
+#familyButton{width:100%;margin:12px 0 0;padding:9px;border:1px solid #c7904b;background:#f8e5bc;color:#513019}
+#familyAlbum{border:0;border-radius:16px;padding:0;background:#fff6e1;color:#173f34;width:min(640px,93vw);text-align:center}
+#familyAlbum::backdrop{background:#071f1ccb}#familyAlbum img{display:block;width:100%;max-height:58vh;object-fit:contain;background:#132b26}
+#familyAlbum form{padding:16px}#familyAlbum button{margin:5px}
 </style>
 <header><div><small>The Pass</small><strong>One Street</strong></div><div><small>Dinner</small><b id="clock">5:00 PM</b></div><div><small>Paid covers</small><b id="covers">0</b></div><div><small>Lost</small><b id="lost">0</b></div><div><small>Sales</small><b id="sales">$0</b></div></header>
 <main><section><canvas id="roomCanvas"></canvas><div id="hint">Select a piece, then tap an empty tile to move it.</div><footer><button id="viewMode" onclick="changeView()">Dining view</button><button id="backCam" onclick="turn(-1)">↶ Rotate</button><button onclick="zoom(.88)">−</button><button onclick="homeView()" title="Reset camera. Use arrow keys to pan.">Center</button><button onclick="zoom(1.12)">+</button><button id="nextCam" onclick="turn(1)">Rotate ↷</button></footer></section>
-<aside><small id="phase">Before service</small><h2 id="title">Set the room</h2><div id="panel"></div><button id="start">Open for dinner →</button></aside></main>
+<aside><small id="phase">Before service</small><h2 id="title">Set the room</h2><button id="familyButton" onclick="openAlbum()">Family Night</button><div id="panel"></div><button id="start">Open for dinner →</button></aside></main>
+<dialog id="familyAlbum">
+<!-- private-family-art -->
+<form method="dialog"><small>One Street · Regulars</small><h2>Family Night</h2>
+<p>Invite the knit cap and blonde pair, the two with party ribbons, and the couple in gray and cream. They arrive as your first three parties and order from your menu.</p>
+<button onclick="inviteFamily(true)">Invite all six</button><button onclick="inviteFamily(false)">Regular service</button><button>Close</button></form>
+</dialog>
 <noscript>Open Dinner3D.html in a browser with JavaScript enabled.</noscript>
 <script>
 window.addEventListener('error',function(e){
