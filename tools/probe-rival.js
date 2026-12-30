@@ -103,6 +103,11 @@ check("which return afterwards", JSON.stringify(G.prices) === listed);
   const plain = cost(0), after = cost(2000);
   check("a branch is not charged your launch spending again", plain === after, `${plain} and ${after}`);
   check("and its head cook is hired and paid", G.sites[1].chefIsYou === false && G.sites[1].cooks.length === 1);
+  const [first, second] = G.sites;
+  check("it opens with your prices and supplier", JSON.stringify(second.prices) === JSON.stringify(first.prices) &&
+        second.supplier === first.supplier);
+  check("and only dishes its kitchen can cook", [...second.onMenu].every(id =>
+        (second.stations[RECIPES.find(x => x.id === id).station] || []).length));
   LAUNCH_SPEND = 0;
   G.active = 1; G.cooks.push(makeStaff("cook", 0.5));
   G.rival.ask = "favor"; const gone = G.cooks[1].name; lendCook();

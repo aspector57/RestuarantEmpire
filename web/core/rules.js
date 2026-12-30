@@ -6578,7 +6578,7 @@ function nextSiteId(){ return "r" + (1 + Math.max(-1, ...G.sites.map(s => +Strin
 
 /* Fit out a second or later restaurant. You cannot cook in two, so its head cook is hired and paid,
    and the launch spending from the first opening is not charged again. */
-function fitOutBranch(concept){
+function fitOutBranch(concept, from){
   const launch = LAUNCH_SPEND;
   LAUNCH_SPEND = 0;
   fitOutOpening(concept);
@@ -6586,12 +6586,27 @@ function fitOutBranch(concept){
   const head = makeStaff("cook", 0.55);
   G.cooks = [head];
   G.chefIsYou = false;
+  if(!from || concept) return;
+
+  // It opens as your restaurant does: your prices and supplier, the dishes its kitchen can cook,
+  // and hours when its own street has people in it. All of it is yours to change.
+  G.prices = Object.assign({}, from.prices);
+  G.supplier = from.supplier;
+  const card = [...from.onMenu].filter(id => {
+    const r = RECIPES.find(x => x.id === id);
+    return r && !r.licence && (G.stations[r.station] || []).length;
+  });
+  if(card.length >= 2) G.onMenu = new Set(card);
+  const best = bestHoursForThisStreet().preset.w;
+  if(hoursAreWorth(G.windows) <= 0) G.windows = best.map(w => ({ name:w.name, from:w.from, to:w.to }));
+  for(const r of RECIPES) if(G.onMenu.has(r.id)) for(const k in r.ing) orderStock(k, 20);
 }
 
 function openSite(site){
   if(!canOpenSite(site)) return null;
 
   const key = siteKey(site);
+  const from = G.sites[G.active];
   G.cash -= key;
   const s = newSite(site, nextSiteId());
   s.ledger.capex += key;
@@ -6599,11 +6614,12 @@ function openSite(site){
   G.active = G.sites.length - 1;
 
   // FIT IT OUT, or you have bought a lease and nothing else.
-  fitOutBranch();
+  fitOutBranch(null, from);
 
   if(rivalOpen() && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
-          `fit-out, twelve covers, ${formatMoney(G.cash)} left.`);
+          `fit-out, twelve covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
+          `add seats, a cook and a server.`);
   return s;
 }
 

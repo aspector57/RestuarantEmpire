@@ -68,6 +68,14 @@ dish; if it goes, gets 20% dearer or gets worse twice running, they leave and st
 - On a watched night the `ordered` event carries `regular` (their name), if you want to show them.
 - Effects are small and unmeasured; whether they change what a player does is untested.
 
+## Branches
+
+A new restaurant now opens with your prices, supplier and cookable dishes, hours that suit its
+street, and a paid head cook (it used to get a second unpaid "you" at list prices). Measured over
+two years, 4 seeds: left at 12 seats it loses money on every street; built to 36 seats and two cooks
+it roughly doubles cash on the nightlife strip and in the city, and still loses on your own street.
+Older multi-restaurant figures are out of date.
+
 ## Fixed since
 
 - Three concepts opened with a dish their kit could not cook (`tools/probe-kit.js`).
