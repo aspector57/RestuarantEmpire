@@ -106,6 +106,11 @@ check("which return afterwards", JSON.stringify(G.prices) === listed);
   const [first, second] = G.sites;
   check("it opens with your prices and supplier", JSON.stringify(second.prices) === JSON.stringify(first.prices) &&
         second.supplier === first.supplier);
+  G.active = 0; live(31, () => {});
+  G.active = 0;
+  const item = advise().find(a => a.id === "branch" + second.id);
+  check("a branch losing money is raised where you are", !!item, item && item.head);
+  check("with a way there", !!item && item.acts[0].fn() && G.active === 1);
   check("and only dishes its kitchen can cook", [...second.onMenu].every(id =>
         (second.stations[RECIPES.find(x => x.id === id).station] || []).length));
   LAUNCH_SPEND = 0;

@@ -4827,6 +4827,17 @@ function advise(){
     out.push({ rank:4, id:"rival" + theirMove.kind, head: theirMove.title,
                body: theirMove.body + " " + theirMove.why, acts: theirMove.acts });
 
+  // Advice is about the restaurant you are looking at, so one losing money elsewhere needs naming here.
+  G.sites.forEach((s, i) => {
+    if(i === G.active || s.metrics.length < 30) return;
+    const month = s.metrics.slice(-30).reduce((a, row) => a + row.profit, 0) - s.site.rent;
+    if(month >= 0) return;
+    out.push({ rank:4, id:"branch" + s.id, head:`${s.name} is losing money.`,
+               body:`About ${formatMoney(Math.round(-month))} over the last 30 days, after rent. It seats ${s.seats} ` +
+                    `with ${s.cooks.length} cook${s.cooks.length===1?"":"s"}; a small room often cannot cover its wages.`,
+               acts:[{ label:`Go to ${s.name}`, fn:() => { G.active = i; G.suggest = null; return true; } }] });
+  });
+
   const unhappy = regularAtRisk();
   if(unhappy)
     out.push({ rank:4, id:"regular", head:`${unhappy.name}, a regular, is not happy.`,
