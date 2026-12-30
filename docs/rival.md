@@ -1,10 +1,19 @@
 # The rival — design
 
-**Stages one and two are built** (`web/core/rival.js`, `tools/probe-rival.js`). In a busy suburban
-restaurant over two years (3 seeds): friend $100k profit, ignorer $95k, fighter $84k. That passes
-the 10% gap between friend and fighter, but **the friend wins**, because friendship's costs (not
-hiring their staff or opening beside them without losing it) barely exist yet. Their money, ordering
-together, the pitch bid and buyout are not built.
+**All three stages are built** (`web/core/rival.js`, `tools/probe-rival.js`). Two years, 4 seeds,
+cash gained:
+
+| Player | Suburban | Nightlife |
+|---|---:|---:|
+| friend: says hello, lends, orders together, lends money | $140k | $351k |
+| ignorer | $141k | $353k |
+| fighter: matches cuts, hires their cook, buys them out | $66k | $268k |
+| raider: holds prices, hires their cook, signs first, buys them out | $43k | $231k |
+
+Friend and ignorer are level. The two hostile players earn less and end with more covers. They lose
+mostly through matching every cut, hiring cooks they do not need and opening sites the probe does
+not manage well; a player who only holds prices earns what the ignorer does. Hostility has no
+payoff in cash within two years yet.
 
 One person who runs a restaurant near yours and stays for the whole game. It gives the middle game
 something that happens every month, and replaces three anonymous things with one face: "somebody has
@@ -38,7 +47,7 @@ answer. Figures are starting values, unmeasured.
 | Cut-price fortnight | they are short of money | match, or hold | match: margin down. Hold: price-minded guests drift to them |
 | Courts your best cook | hostile to neutral | match the wage, or let go | the existing staff offer, with their name; lost staff make them stronger |
 | Enters your competition | standing near the tier's | enter, or skip | they are in the field with their real standing |
-| Asks a favor: borrow a cook for a week | friendly or neutral | lend or refuse | lend: your pass is slower that week, regard up |
+| Asks a favor: borrow a cook for a week | friendly or neutral | lend or refuse | lend for 14 days: you still pay them, your pass is slower, regard up |
 | Offers to order together | friendly | join for 90 days, or not | ingredients 6% cheaper, but your cards drift alike and you split more guests |
 | Bids for the pitch you are saving for | hostile, both can afford it | sign now at a premium, or let it go | they get the site, or you pay 25% more key money |
 | In trouble | money low | lend, buy them out, or let them close | loan repaid with regard; buyout gives a second site cheaply with its staff |
@@ -60,6 +69,13 @@ both, and they do the same to you. Regard drifts back toward neutral, so either 
 - No move takes money or staff without a window to answer.
 - No story gates anything. The rival never unlocks or forbids.
 - Not in this version: them buying you out, dialogue, a second rival.
+
+## Added while building
+
+- **Money:** 0 to 1. A restaurant of yours on their street with a better name drains it; matching a
+  cut and hiring their cook drain it too. Under a quarter they ask for help; at zero they close.
+- **Your move:** offer their best cook a job (every 90 days). Regard -25, their standing and money drop.
+- **A friend you help does better** (+standing), so lending is not free.
 
 ## Build order
 

@@ -7,13 +7,20 @@ function open(siteId, seed){
   G = newGame(SITES.find(s => s.id === siteId), seed);
   fitOutOpening(CONCEPTS.find(c => c.id === "neighborhood-standard"));
 }
+// Leavers are replaced like for like at EVERY site, so a second restaurant is not left to empty.
 function live(days, each){
-  const cooks = G.cooks.slice(), servers = G.servers.slice();
+  const crews = [];
   for(let d = 0; d < days; d++){
-    // Leavers are replaced like for like, so the only variable is the rival.
-    const away = G.rival && G.rival.lent ? 1 : 0;
-    if(G.cooks.length + away < cooks.length) G.cooks.push(Object.assign({}, cooks[G.cooks.length], {offer:null}));
-    if(G.servers.length < servers.length) G.servers.push(Object.assign({}, servers[G.servers.length], {offer:null}));
+    const was = G.active;
+    G.sites.forEach((s, i) => {
+      if(!crews[i]) crews[i] = { cooks: s.cooks.slice(), servers: s.servers.slice() };
+      const away = G.rival && G.rival.lent && G.rival.lent.site === i ? 1 : 0;
+      for(const k of ["cooks", "servers"]){
+        const crew = crews[i][k], out = k === "cooks" ? away : 0;
+        if(s[k].length + out < crew.length) s[k].push(Object.assign({}, crew[s[k].length], {offer:null}));
+      }
+    });
+    G.active = was;
     G.interrupt = null; if(each) each(); advance(1, false);
   }
 }
@@ -52,6 +59,7 @@ G.cooks.push({ id:"t2", name:"Spare Cook", role:"cook", skill:0.5, claim:0.5, wa
 const brigade = G.cooks.length;
 r.ask = "favor"; r.askBy = G.day + 10;
 check("lending takes a cook out of your kitchen", lendCook() && G.cooks.length === brigade - 1);
+check("and you still pay them", wageBill() >= G.rival.lent.person.wage, formatMoney(wageBill()) + "/hr");
 loadState(JSON.parse(JSON.stringify(saveState())));
 G.day = G.rival.lent.back; rivalDay();
 check("and they come home, even across a save", G.cooks.length === brigade);
@@ -67,38 +75,81 @@ check("and lowers your prices", G.prices["margherita"] < JSON.parse(listed)["mar
 G.day = G.rival.cut.until; rivalDay();
 check("which return afterwards", JSON.stringify(G.prices) === listed);
 
+// --- stage three: money, the shared order, the bid, trouble ---
+{
+  const fresh = () => { open("suburban-high-street", 7); G.cash = 100000; rivalArrives("time"); G.rival.hello = null; };
+  fresh();
+  const price = unitPrice("tomato"), alone = namedRivalShare();
+  G.rival.ask = "order"; joinOrder();
+  check("ordering together is cheaper", unitPrice("tomato") < price);
+  check("and costs you guests", namedRivalShare() < alone);
+  fresh(); G.rival.bid = { site:"nightlife-quarter", until:G.day+10, lost:false }; G.rival.ask = "bid";
+  const nq = SITES.find(x => x.id === "nightlife-quarter");
+  letBidGo();
+  check("losing a bid makes the pitch dearer", siteKey(nq) > nq.key);
+  G.day += RIVAL.bidDays + 1;
+  check("for a year", siteKey(nq) === nq.key);
+  fresh(); G.rival.health = 0.2; G.rival.ask = "trouble";
+  lendMoney();
+  const lent = G.cash;
+  G.day = G.rival.loan.due; rivalDay();
+  check("a loan comes back with interest", G.cash - lent === Math.round(RIVAL.loan * RIVAL.loanRepay));
+  fresh(); G.rival.ask = "trouble"; const n = G.sites.length, before = G.cash, cost = buyoutPrice();
+  check("buying them out opens their place", buyOutRival() && G.sites.length === n + 1 && G.rival.closed != null,
+        `${before - G.cash} paid, ${cost} quoted`);
+  check("with two cooks and no rival share", G.sites[1].cooks.length === 2 && namedRivalShare() === 1,
+        G.sites[1].cooks.length + " cooks, share " + namedRivalShare());
+  G.active = 1; let served = 0; G.cash = 100000; live(20, () => { served += G.today.covers; });
+  check("and it trades", served > 0, served + " covers");
+  fresh(); const cooks = G.cooks.length, stood = G.rival.standing;
+  check("you can hire their cook", hireFromRival() && G.cooks.length === cooks + 1);
+  check("which costs their standing and your friendship", G.rival.standing < stood && G.rival.regard < 0 && !canHireFromRival());
+  fresh(); G.rival.health = 0; G.rival.standing = 0.2; G.rival.ask = null; rivalMonth();
+  check("with no money left they close", G.rival.closed != null && rivalMove() === null && namedRivalShare() === 1);
+}
+
 // --- does it change play? ---
-print("\n  730 days, 3 seeds, each player answering in character:");
+print("\n  730 days, 4 seeds, each player answering in character:");
+const SEEDS = 4;
 const PLAYERS = {
-  friend:  { hello: () => visitRival(),  favor: () => lendCook(),    cut: () => holdPrices() },
-  ignorer: { hello: () => ignoreRival(), favor: () => {},            cut: () => {} },
-  fighter: { hello: () => ignoreRival(), favor: () => refuseFavor(), cut: () => matchCut() }
+  friend:  { hello: () => visitRival(),  favor: () => lendCook(),    cut: () => holdPrices(),
+             order: () => joinOrder(),   bid: () => letBidGo(),     trouble: () => lendMoney() || leaveThemToIt() },
+  ignorer: { hello: () => ignoreRival(), favor: () => {},           cut: () => {},
+             order: () => {},            bid: () => {},             trouble: () => {} },
+  fighter: { hello: () => ignoreRival(), favor: () => refuseFavor(), cut: () => matchCut(),
+             order: () => declineOrder(), bid: () => letBidGo(),    trouble: () => buyOutRival() || leaveThemToIt() },
+  // Fights without matching prices: takes their cook, signs first, buys them out.
+  raider:  { hello: () => ignoreRival(), favor: () => refuseFavor(), cut: () => holdPrices(),
+             order: () => declineOrder(), bid: () => signNow() || letBidGo(), trouble: () => buyOutRival() || leaveThemToIt() }
 };
-for(const BUSY of [true]){              // [false, true] to see the small room too
- print(BUSY ? "   a busy room:" : "   the opening room with a second cook:");
+for(const SITE of ["suburban-high-street", "nightlife-quarter"]){
+ print("   " + SITE + ":");
  for(const who in PLAYERS){
-  let profit = 0, covers = 0, offers = 0, regard = 0, asked = {};
-  for(let seed = 1; seed <= 3; seed++){
-    open("suburban-high-street", seed * 31); G.cash = 100000;
+  let worth = 0, profit = 0, covers = 0, offers = 0, regard = 0, asked = {}, closed = 0, bought = 0, sites = 0;
+  for(let seed = 1; seed <= SEEDS; seed++){
+    open(SITE, seed * 31); G.cash = 100000;
     G.cooks.push({ id:"p"+seed, name:"Second Cook", role:"cook", skill:0.5, claim:0.5, wage:16, morale:0.7 });
     // Busy enough that a second cook earns their wage.
-    if(BUSY){
+    {
       buyEquipSilent("oven-secondhand");
       G.seats = 36; G.fittings.push({seats:20, comfort:0.55, installedOn:G.day});
       G.servers.push({ id:"w"+seed, name:"Second Server", role:"server", skill:0.5, claim:0.5, wage:13.5, morale:0.7 });
     }
-    const start = G.cash; let served = 0, last = null;
+    const start = G.cash; let served = 0, last = null; G.active = 0;
     live(730, () => {
       const move = rivalMove();
       const id = move && move.kind + (G.rival.hello || G.rival.askBy);
       if(move){ if(id !== last){ asked[move.kind] = (asked[move.kind] || 0) + 1; last = id; } PLAYERS[who][move.kind](); }
+      if((who === "fighter" || who === "raider") && G.day % 30 === 5 && canHireFromRival() && G.cooks.length < 3) hireFromRival();
       for(const p of staffWithOffers()){ offers++; matchOffer(p); }
-      served += G.today.covers;
+      served += G.sites.reduce((a, x) => a + (x.recent.length ? x.recent[x.recent.length-1].covers : 0), 0);
     });
-    profit += G.cash - start; covers += served; regard += G.rival.regard;
+    closed += G.rival.closed ? 1 : 0; bought += G.rival.bought ? 1 : 0; sites += G.sites.length;
+    profit += G.cash - start;
+    worth += G.cash - start + G.sites.reduce((a, x, i) => i ? a + restaurantValue(i).total : a, 0); covers += served; regard += G.rival.regard;
   }
-  print(`    ${who.padEnd(8)} profit ${formatMoney(Math.round(profit/3))}  covers ${Math.round(covers/3)}  ` +
-        `offers ${(offers/3).toFixed(1)}  ends ${regardWord(regard/3)}  asked ${JSON.stringify(asked)}`);
+  print(`    ${who.padEnd(8)} cash gained ${formatMoney(Math.round(profit/SEEDS))}  with extra sites ${formatMoney(Math.round(worth/SEEDS))}  covers ${Math.round(covers/SEEDS)}  ` +
+        `offers ${(offers/SEEDS).toFixed(1)}  ends ${regardWord(regard/SEEDS)}  closed ${closed} bought ${bought}  asked ${JSON.stringify(asked)}`);
  }
 }
 print(fails ? `${fails} CHECKS FAILED` : "ALL CHECKS PASSED");

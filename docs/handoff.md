@@ -38,14 +38,22 @@ prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with 
 - `tools/build-room.py` inlines only script names without `/`, so it cannot yet take `../core/`.
 - Bought seats and equipment are not placed: add them to the plan and call `setFloorPlan`.
 
-## The rival, stages one and two
+## The rival, all three stages
 
-`web/core/rival.js` (design: `rival.md`). Check with `tools/probe-rival.js`, about a minute; it can
-outrun a batch runner's time limit. Load it after `rules.js`.
+`web/core/rival.js` (design and results: `rival.md`). Check with `tools/probe-rival.js`, several
+minutes, past a batch runner's time limit. Load it after `rules.js`.
 
-- Moves: hello, borrow a cook, price cut; one open at a time, each in `rivalMove()`, which feeds both
-  the pop-up and the Advisor.
-- A lent cook is taken out of `G.cooks` and held in `G.rival.lent`.
-- Being friendly is the best play so far. All its numbers are guesses, measured on one street.
+- Moves: hello, borrow a cook, price cut, shared ordering, pitch bid, money trouble; one open at a
+  time, each in `rivalMove()`, which feeds both the pop-up and the Advisor. `hireFromRival()` is the
+  player's own move, in the rival card.
+- Read a pitch's key money through `siteKey(site)`, not `site.key`: a lost bid raises it.
+- `rivalOpen()` is false once they close or are bought out; `closed` can be day 0, so test `!= null`.
+- A lent cook is out of `G.cooks`, in `G.rival.lent`, and still on the wage bill.
+- All numbers are guesses. Worth doubting: the buyout puts a second site on your own street, which
+  splits your own guests; and fighting does not pay in cash within two years.
 - They arrive by day 180 even with no other competitor, so long games lose a little footfall that
   they did not before; older balance figures predate this.
+
+## Fixed since
+
+- Three concepts opened with a dish their kit could not cook (`tools/probe-kit.js`).

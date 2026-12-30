@@ -952,7 +952,7 @@ function renderAdvisor(){
     if(a.openSite){
       const b = document.createElement("button");
       b.className = "btn primary";
-      b.textContent = `Open on ${a.openSite.name} — $${a.openSite.key.toLocaleString()}`;
+      b.textContent = `Open on ${a.openSite.name} — $${siteKey(a.openSite).toLocaleString()}`;
       b.onclick = ()=>{ if(openSite(a.openSite)) render(); };
       row.appendChild(b);
     }
@@ -1066,14 +1066,14 @@ function renderSiteStrip(){
     const can = canOpenSite(site);
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
-            `title="${can ? `Open a restaurant here. $${site.key.toLocaleString()} key money, ` +
+            `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
                             `$${site.rent.toLocaleString()}/mo rent, ${site.maxArea} sq ft ceiling.`
                     : !starred ? `The landlords here want a name they have heard of — ` +
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
                                  `advertise: either one gets you known.`
-                               : `Needs $${(site.key+4000).toLocaleString()} to open — key money plus enough to fit out.`}">` +
-            `+ ${site.name} · ${starred ? `$${site.key.toLocaleString()}` : `${Math.round(bestKnown()*100)}/${Math.round(GATES.siteKnown*100)}% known`}</button>`;
+                               : `Needs $${(siteKey(site)+fitOutCost()).toLocaleString()} to open — key money plus enough to fit out.`}">` +
+            `+ ${site.name} · ${starred ? `$${siteKey(site).toLocaleString()}` : `${Math.round(bestKnown()*100)}/${Math.round(GATES.siteKnown*100)}% known`}</button>`;
   }
 
   strip.innerHTML = html;
@@ -2311,6 +2311,10 @@ function panelRival(){
   if(!G.rival) return;
   const r = G.rival;
   const here = SITES.filter(s => s.id === r.site)[0];
+  if(r.closed != null){
+    card("Your rival", r.bought ? `${r.name}'s place on ${here.name} is yours.` : `${r.name} closed on day ${r.closed}.`);
+    return;
+  }
   const c = card("Your rival",
     `${r.name} runs a ${CONCEPTS.filter(x => x.id === r.concept)[0].name.toLowerCase()} place on ${here.name}, ` +
     `since day ${r.since}.`);
@@ -2322,11 +2326,22 @@ function panelRival(){
   if(r.lent) extra.push(`${r.lent.person.name} is working there until day ${r.lent.back}.`);
   if(r.cut && G.day < r.cut.until) extra.push(`Their price cut runs to day ${r.cut.until}.`);
   if(r.owes) extra.push(`They owe you a favor.`);
+  if(r.loan) extra.push(`They owe you $${Math.round(r.loan.amount * RIVAL.loanRepay).toLocaleString()} on day ${r.loan.due}.`);
+  if(orderingTogether()) extra.push(`You order together until day ${r.together.until}.`);
+  if(r.health != null && r.health < RIVAL.trouble + 0.1) extra.push(`Word is they are short of money.`);
   if(extra.length){
     const q = document.createElement("p");
     q.className = "hint";
     q.textContent = extra.join(" ");
     c.appendChild(q);
+  }
+  if(canHireFromRival()){
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = `Offer their best cook a job — $${theirCookWage().toFixed(2)}/hr`;
+    b.title = "You gain a cook and they lose one. They will not take it well.";
+    b.onclick = () => { if(hireFromRival()) render(); };
+    c.appendChild(b);
   }
 }
 

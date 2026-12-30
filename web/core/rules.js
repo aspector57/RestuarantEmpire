@@ -628,7 +628,10 @@ function companyLedger(){
 // Ported from the C# after it shipped there. Two rules matter and both are Aaron's: you pay
 // when the food ARRIVES, not when it is cooked, and stock is consumed oldest-first so that
 // topping up before you hit zero does not quietly refresh what is underneath it.
-function unitPrice(id){ return supplierOf().prices[id] || 0; }
+function unitPrice(id){
+  const p = supplierOf().prices[id] || 0;
+  return orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p;
+}
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
 // over-ordering, and it bins itself week after week.
@@ -1769,7 +1772,9 @@ function bartenderWage(){
 }
 function wageBill(){
   const paid = [...G.cooks.slice(G.chefIsYou ? 1 : 0), ...G.servers];
-  return paid.reduce((a,b)=>a+b.wage,0) + bartenderWage();
+  // A cook you have lent is still yours to pay.
+  const lent = G.rival && G.rival.lent && G.sites[G.rival.lent.site] === G.sites[G.active] ? G.rival.lent.person.wage : 0;
+  return paid.reduce((a,b)=>a+b.wage,0) + lent + bartenderWage();
 }
 function plateCapacity(){
   return Math.floor(G.cooks.reduce((a,c)=>a + PLATES_PER_COOK*(0.7+c.skill*0.6), 0));
@@ -3896,7 +3901,7 @@ function resolveCompetition(){
   // Your rival takes one of the four places when the tier is their level. Drawn after the others,
   // so the main stream is the same whether they are there or not.
   const plate = rivalPlate(c);
-  if(G.rival){
+  if(rivalOpen()){
     const spare = COMP_RIVAL_NAMES.find(n => n !== G.rival.name && !field.some(x => x.name === n));
     for(const x of field) if(x.name === G.rival.name) x.name = spare;
   }
@@ -5433,7 +5438,7 @@ function advise(){
   if(G.sites.length < SITES.length){
     const spare = G.cash - (monthlyBurn() * 3);          // three months here, untouched
     const options = SITES.filter(s => !G.sites.some(x => x.site.id === s.id))
-                         .filter(s => spare >= s.key + fitOutCost())
+                         .filter(s => spare >= siteKey(s) + fitOutCost())
                          .sort((a,b) => a.key - b.key);
     const fc = forecastDay();
 
@@ -5467,7 +5472,7 @@ function advise(){
              `of a ${G.site.maxArea} sq ft site, all of it spoken for. ` +
              `**The next restaurant is the growth now, not this one.** ` +
              `${best.site.name} looks the most promising — your card reads ${Math.round(best.fit*100)}% for the ` +
-             `crowd on that street. $${best.site.key.toLocaleString()} in key money plus about ` +
+             `crowd on that street. $${siteKey(best.site).toLocaleString()} in key money plus about ` +
              `$${Math.round(fitOutCost()).toLocaleString()} to fit it out, and you have ${formatMoney(G.cash)} ` +
              `with ${formatMoney(spare)} spare after keeping three months here.`,
         openSite: best.site });
@@ -6013,7 +6018,7 @@ function rivalPressure(){
 }
 
 function maybeARivalOpens(){
-  const theyAreHere = G.rival && G.rival.site === G.site.id;
+  const theyAreHere = rivalOpen() && G.rival.site === G.site.id;
   if((G.rivals || 0) >= (theyAreHere ? 3 : 4)) return;
   // They come when the street looks worth taking, and turning people away is what that looks
   // like from outside.
@@ -6112,7 +6117,7 @@ function maybeSomebodyLeaves(){
         // weather -- and the fix is the one he named: tell the player while it is still a decision.
         // Their name is on it unless they like you. A drawn roll either way, so nothing shifts.
         const roll = G.rand();
-        const theirs = G.rival && G.rival.site === G.site.id && G.rival.regard <= 10;
+        const theirs = rivalOpen() && G.rival.site === G.site.id && G.rival.regard <= 10;
         makeOffer(person, market, mood, theirs ? G.rival.name : null, roll);
       }
       return;   // one at a time; a whole brigade walking out is a different game
@@ -6548,23 +6553,24 @@ function canOpenSite(site){
   // Key money AND the fit-out, because a restaurant you cannot trade from is not a
   // restaurant. The old gate asked for a flat $4,000 on top and then handed over a shell.
   // And the dear pitches want a name: nobody leases a City Center corner to a one-room unknown.
-  return siteUnlocked(site) && G.cash >= site.key + fitOutCost();
+  return siteUnlocked(site) && G.cash >= siteKey(site) + fitOutCost();
 }
 
 function openSite(site){
   if(!canOpenSite(site)) return null;
 
-  G.cash -= site.key;
+  const key = siteKey(site);
+  G.cash -= key;
   const s = newSite(site, "r" + G.sites.length);
-  s.ledger.capex += site.key;
+  s.ledger.capex += key;
   G.sites.push(s);
   G.active = G.sites.length - 1;
 
   // FIT IT OUT, or you have bought a lease and nothing else.
   fitOutOpening();
 
-  if(G.rival && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
-  didThat(`Opened on ${site.name} — $${site.key.toLocaleString()} in key money and a starting ` +
+  if(rivalOpen() && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
+  didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
           `fit-out, twelve covers, ${formatMoney(G.cash)} left.`);
   return s;
 }
