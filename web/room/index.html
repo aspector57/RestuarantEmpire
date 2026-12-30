@@ -16,6 +16,7 @@ button.on,.catalog button.on{background:#21574c;color:white}.on em{color:#ffdb95
 p{font-size:13px;margin:10px 0}#hint,footer{box-shadow:0 4px 18px #17201c33}#hint{width:max-content;pointer-events:none;font-size:13px}
 footer{background:#122f2b;padding:6px;border-radius:14px}footer button{background:transparent;border:0;color:white}footer button:hover{background:#396056}
 @media(max-width:760px){main{height:auto}header{height:64px}#hint{top:6px;padding:7px 12px;font-size:11px}}
+.strip,.check{display:flex;align-items:center;justify-content:space-between;width:100%;gap:5px;margin:5px 0}.strip{padding-bottom:8px;border-bottom:1px solid #ded2bc}.strip button{padding:6px 10px;color:#923e25}.quote{padding:12px;background:#f2e6cd;border-left:3px solid #bf5633;border-radius:5px;margin:10px 0}.check span{font-weight:bold}.check{font-weight:400}
 </style>
 <header><div><small>The Pass</small><strong>One Street</strong></div><div><small>Dinner</small><b id="clock">5:00 PM</b></div><div><small>Paid covers</small><b id="covers">0</b></div><div><small>Lost</small><b id="lost">0</b></div><div><small>Sales</small><b id="sales">$0</b></div></header>
 <main><section><canvas></canvas><div id="hint">Select a piece, then tap an empty tile to move it.</div><footer><button onclick="turn(-1)">↶ Rotate</button><button onclick="zoom(.88)">−</button><button onclick="homeView()" title="Reset camera. Use arrow keys to pan.">Center</button><button onclick="zoom(1.12)">+</button><button onclick="turn(1)">Rotate ↷</button></footer></section>
@@ -27,4 +28,4 @@ window.addEventListener('error',function(e){
  hint.textContent='Game could not start. '+(e.message||'Open the complete Dinner3D.html file in a browser.');
 },true);
 </script>
-<script src="three.min.js"></script><script src="menu.js"></script><script src="service.js"></script><script src="software.js"></script><script src="view.js"></script><script src="builder.js"></script><script src="game.js"></script>
+<script src="three.min.js"></script><script src="menu.js"></script><script src="service.js"></script><script src="software.js"></script><script src="view.js"></script><script src="career.js"></script><script src="builder.js"></script><script src="game.js"></script>

@@ -289,7 +289,22 @@ function piece(g,name){
 function person(c,chef=false,id=0){
  const g=group(people),skin=[0xd49669,0x915634,0xe6aa81,0xb2734e][id%4];
  contact(g,.76);
- box(g,c,0,.45,0,.32,.38,.23);box(g,skin,0,.77,0,.32,.36,.31,ball);
+ box(g,c,0,.45,0,.36,.43,.27,ball);
+ box(g,c,0,.39,0,.31,.22,.22);
+ box(g,skin,0,.65,0,.115,.13,.115,round);
+ for(const j of [-1,1]){
+   box(g,skin,j*.153,.772,0,.062,.094,.066,ball);
+   box(g,cream,j*.052,.606,.083,.094,.054,.064,ball).rotation.z=j*.5;
+ }
+ if(id%4===2){
+   for(const j of [-1,1])box(g,dark,j*.069,.781,.141,.119,.076,.023,ball);
+   box(g,dark,0,.79,.14,.08,.014,.02);
+ }
+ if(!id){
+   box(g,chef?red:brass,0,.592,.123,.091,.047,.05,ball);
+   box(g,chef?dark:cream,0,.404,0,.33,.045,.25);
+ }
+ box(g,skin,0,.77,0,.32,.36,.31,ball);
  const hair=[dark,0x613020,0xbb6534,0x452923,0xd8a35c][id%5];
  box(g,hair,0,.87,-.025,.35,.2,.34,ball);
  if(id%2)box(g,hair,0,.76,-.13,.35,.39,.17,ball);

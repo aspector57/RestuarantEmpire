@@ -22,4 +22,16 @@ for(const map of [initial,{...initial,2:undefined,54:'Cold'}]){
  assert.equal(s.sales,s.parties.filter(p=>p.state==='gone').reduce((v,p)=>v+p.bill,0));
  console.log(s.steps,s.served,s.lost,s.sales,s.cost,s.wait);
 }
+for(const helper of [false,true])for(const runner of [false,true]){
+ const totals={helper,paid:0,minutes:0,net:0};
+ for(let day=1;day<=15;day++){
+   const s=dinner(initial,menu.map(d=>d.price),{day,rep:50,helper,runner});
+   for(let i=0;i<3000&&!s.done;i++)s.tick();
+   assert(s.done);assert.equal(s.served+s.lost,34);
+   assert.equal(s.staff.length,2+Number(helper)+Number(runner));
+   totals.paid+=s.served;totals.minutes+=s.wait*2;
+   totals.net+=s.sales-s.cost-240-(helper?120:0)-(runner?72:0);
+ }
+ console.log(helper?'Two cooks':'One cook',runner?'with runner':'solo server',totals.paid,'paid',Math.round(totals.minutes/totals.paid),'minutes average wait',Math.round(totals.net),'net');
+}
 `)(assert);

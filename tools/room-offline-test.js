@@ -39,3 +39,32 @@ assert(appeal({20:'Booth',21:'Plant'})>appeal({20:'Cafe'}));
 preset(false);for(const k in catalog){if(needs.includes(k))continue;selectTool(k);place(32);assert.equal(map[32],k);historyStep(true);clearSelection()}
 `,env);
 console.log('Budget, stations, rotation, doors, aisle checks, finishes, undo, save, catalog and custom dinner passed');
+vm.runInContext(`
+const original=snap(),basePrice=prices[0];
+switchMode();assert.equal(career.day,1);
+price(0,2);selectTool('Flowers');place(30);const savedPlan=snap();
+const funds=remaining(map);openDoors();
+for(let i=0;i<35;i++)sim.tick();
+paint();inspect(0);assert($('checks').innerHTML.includes(sim.parties[0].name));
+$('start').onclick();assert.equal(career.day,2);
+assert(Math.abs(remaining(map)-funds-previous.profit)<.01);
+assert(sim.parties.filter(p=>p.review).length===sim.served/2);
+assert.equal(sim.lost+sim.served,2*sim.arrivals);
+const balance=remaining(map),rep=career.rep;
+edit();switchMode();assert(!career);assert.equal(snap(),original);assert.equal(prices[0],basePrice);
+sessionSave=null;switchMode();assert.equal(career.day,2);assert.equal(career.rep,rep);
+assert.equal(snap(),savedPlan);assert.equal(prices[0],basePrice+2);assert.equal(remaining(map),balance);
+for(let day=2;day<=15;day++){
+ openDoors();$('start').onclick();assert.equal(career.day,day+1);
+ assert.equal(sim.served+sim.lost,sim.arrivals*2);edit();
+}
+`,env);
+console.log('15 career nights, feedback, cash, resume and sandbox isolation passed');
+vm.runInContext(`
+toggleHelper();toggleRunner();assert.equal(helperCost(),192);
+openDoors();assert.equal(sim.staff.length,4);
+for(let i=0;i<100;i++)sim.tick();
+paint();renderer.render(scene,cam);$('start').onclick();
+assert.equal(previous.profit,sim.sales-432-sim.cost);
+`,env);
+console.log('Staff and payroll passed');

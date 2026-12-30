@@ -17,3 +17,11 @@ Open ../Dinner3D.html for the self-contained game. Rebuild with
 Start furnished or choose Empty for $25,000. Select a catalog item and click a free tile. Drag a piece or click it and then a destination. R rotates the selection, Escape cancels, Cmd/Ctrl+Z undoes and Shift+Cmd/Ctrl+Z redoes. Arrow keys pan the camera. Center restores the original view.
 
 An archway is walkable. Panel walls and glass dividers each block one tile. Every kitchen station and table needs access from the green entrance. Booths and nearby decor raise the price guests tolerate. Crowding reduces it. Every table fits one couple. Decor and finishes are visual except for the stated price effect. The build allowance is separate from nightly profit. Save and Load use one local browser slot for furniture, rotations and finishes. Menu prices and results are separate.
+
+## Career and guest feedback
+
+Choose Start career in Design studio to carry the current layout and prices into a separate run. The $25,000 opening capital includes furniture. Cash remaining after fitting out the room changes with nightly profit and purchases. Each staffing choice repeats until released. The sous chef costs $120 per night and the runner costs $72. Guests share stations and aisles without collision avoidance.
+
+Inspect couples from the room or the open-check list. Guest profiles affect price tolerance and patience in career mode. Reviews use actual time to food, booth preference and value. Reputation determines the next night's arrival count. Sandbox keeps fixed arrivals and prices can still affect demand.
+
+Career saves are local to this browser and file location, separate from the manual layout slot. Opening saves the starting state and closing saves the next night. Mid-service reload repeats the night. If browser storage is blocked, the career lasts only in memory. This prototype is separate from the original management simulator.

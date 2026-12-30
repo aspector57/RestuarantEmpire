@@ -24,26 +24,32 @@ function stats(){
 function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.toggle('on',+b.value===n)}
 function openDoors(){
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
- clearSelection();drawRoom();sim=dinner(map,prices);
- $('phase').textContent='Dinner service';$('title').textContent='On the floor';
- $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div>';
+ if(remaining(map)<0)return;
+ inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ if(career)saveNight();
+ $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';
+ $('panel').innerHTML='<div id="tools">'+[0,1,3,8].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="live"></div><div id="checks"></div>';
  setSpeed(1);$('start').textContent='Skip to close';$('start').onclick=()=>{while(!sim.done)sim.tick();finish()};
 }
 function finish(){
  doorLeaf.rotation.y=0;const s=sim;people.clear();stats();
- const rent=180+12*Object.values(map).filter(isDining).length,profit=s.sales-rent-s.cost;
+ const rent=180+helperCost()+12*Object.values(map).filter(isDining).length,profit=s.sales-rent-s.cost;
  $('phase').textContent='After hours';$('title').textContent='Dinner report';
- $('panel').innerHTML=row('Sales',cash(s.sales))+row('Ingredients',cash(s.cost))+row('Staff, rent & tables',cash(rent))+'<hr>'+row('Net profit',cash(profit))+row('Staff tiles walked',s.steps)+row('Avg. wait to eat',s.served?(2*s.wait/s.served).toFixed(1)+' min':'—')+row('Guests lost',s.lost)+(previous?'<hr><small>Previous night</small>'+row('Net profit',cash(previous.profit))+row('Staff tiles walked',previous.steps):'')+'<p>Try moving the pickup counter closer to the tables and replay the same rush.</p>';
- previous={profit,steps:s.steps};$('hint').textContent='Closed · '+s.served+' guests paid';$('start').textContent='Rearrange & replay →';$('start').onclick=edit;
+ $('panel').innerHTML=row('Sales',cash(s.sales))+row('Ingredients',cash(s.cost))+row('Staff, rent & tables',cash(rent))+'<hr>'+row('Net profit',cash(profit))+row('Staff tiles walked',s.steps)+row('Avg. wait to eat',s.served?(2*s.wait/s.served).toFixed(1)+' min':'—')+row('Guests lost',s.lost)+(previous?'<hr><small>Previous night</small>'+row('Net profit',cash(previous.profit))+row('Staff tiles walked',previous.steps):'');
+ previous={profit,steps:s.steps};$('panel').innerHTML+=settle(s,profit);$('hint').textContent='Closed · '+s.served+' guests paid';$('start').textContent=career?'Plan night '+career.day+' →':'Rearrange & replay →';$('start').onclick=edit;
 }
 function pose(g,a,dx=0){
+ // Interpolate visual transforms independently of fixed simulation steps.
+ const old=g.position.clone(),yaw=g.rotation.y;
+ const blend=g.placed?motionBlend:1;
+ g.placed=true;
  const seated=a.table!=null&&['read','order','cook','ready','eat'].includes(a.state);
  const [x,z]=seated?point(a.table):a.xy;
  const rot=(facing[a.table]||0)*Math.PI/2;
  const sx=dx*.38*Math.cos(rot),sz=-dx*.38*Math.sin(rot);
  const settling=a.state==='read'?Math.min(1,(sim.minute-a.since)/1.25):1;
  const leaving=a.state==='exit'?Math.max(0,1-(sim.minute-a.since)/.75):0;
- const walking=!!a.path.length,phase=sim.minute*5+dx;
+ const walking=!!a.path.length,phase=(sim.minute+elapsed/400)*5+dx;
  const reading=a.state==='read'||a.state==='order';
  const serving=a.job&&a.job.state==='ready'&&isDining(a.task);
  const chopping=a.cooking>0&&!walking;
@@ -60,8 +66,11 @@ function pose(g,a,dx=0){
  else if(walking||a.target!=null){
    const [u,v]=point(walking?a.path[0]:a.target);g.rotation.y=Math.atan2(u-x,v-z)
  }else if(a.state==='queue')g.rotation.y=Math.PI;
+ g.position.lerp(old,1-blend);
+ const delta=g.rotation.y-yaw;
+ g.rotation.y=yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*blend;
  if(g.book)g.book.visible=reading;
- if(g.tray)g.tray.visible=!!serving||!!(a.job&&a.role==='Chef'&&a.task==='Pass');
+ if(g.tray)g.tray.visible=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
  g.legs.forEach((l,j)=>{
    const swing=Math.sin(phase+j*Math.PI);
    l.rotation.x=seated?-1.35:walking?swing*.55:0;
@@ -71,10 +80,10 @@ function pose(g,a,dx=0){
      seated?-1.1:walking?-swing*.46:0;
  });
 }
-function paint(){
+function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(i?green:0xffffff,!i);pose(a.avatar,a)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5][i],['Chef','Sous chef'].includes(a.role));pose(a.avatar,a)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
@@ -93,18 +102,23 @@ function paint(){
      plate.material=materials[wood];
    }
  }
- p.guests.forEach((g,j)=>{g.visible=p.state!=='gone';pose(g,p,j?1:-1)});
+ p.guests.forEach((g,j)=>{g.userData.party=p;g.visible=p.state!=='gone';pose(g,p,j?1:-1)});
  }
+ if(motionOnly)return;
  $('hint').textContent=sim.log;
- $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>'+sim.parties.filter(p=>!['exit','gone','left'].includes(p.state)).map(p=>row(p.dish.name,({queue:'Waiting',read:'Reading menu',walk:'Arriving',order:'Ordering',cook:'Kitchen',ready:'Pickup',eat:'Dining'})[p.state])).join('');
+ $('live').innerHTML='<hr>'+sim.staff.map(a=>row(a.role,a.clearing?'Clearing':a.cooking&&!a.path.length?'Cooking':a.job?.state==='ready'&&isDining(a.task)?'Serving':a.task?catalog[a.task][0]:'Available')).join('')+'<hr><small>Open checks</small>';
+ showChecks();
  stats();
 }
-let elapsed=0;
+let elapsed=0,motionBlend=1;
 function frame(now){
  if(sim&&!sim.done){
- elapsed+=Math.min(100,now-last)*speed;
+ const dt=Math.min(100,now-last)*speed;
+ motionBlend=1-Math.exp(-dt/65);
+ elapsed+=dt;
  while(elapsed>=100&&!sim.done){sim.tick();elapsed-=100}
  if(sim.done)finish();else if(sim.minute!==sim.painted){paint();sim.painted=sim.minute}
+ else if(speed&&renderer.shadowMap)paint(true);
  }
  last=now;renderer.render(scene,cam);requestAnimationFrame(frame)
 }
