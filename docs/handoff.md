@@ -33,6 +33,11 @@ prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with 
 - **The C# engine** got the concept prices only; its other rules are behind the browser's.
 - **Not looked at on screen:** the new licence, setup and Advisor wording.
 
+## Checking
+
+`python3 -B tools/check-all.py` runs every probe (node, about ten minutes); `dotnet test` for the
+engine and the drift guard. Run both before saying a change is done.
+
 ## Yours to do
 
 - `tools/build-room.py` inlines only script names without `/`, so it cannot yet take `../core/`.
