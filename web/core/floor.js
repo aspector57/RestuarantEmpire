@@ -283,6 +283,7 @@ function saveState(){
     // of a night that happened. Same class as the payroll's hidden Potential, which went unsaved
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
+    rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
     sites: G.sites.map(serialiseSite),
@@ -314,6 +315,8 @@ function loadState(save){
   if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
   if(G.randAsks && G.randAsks.restore && save.asksState != null) G.randAsks.restore(save.asksState);
   if(save.popsState != null) G.randPops.restore(save.popsState);
+  if(save.rivalState != null) G.randRival.restore(save.rivalState);
+  G.rival = save.rival || null;
   // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
   // won and nothing pending, which is exactly what that save meant.
   G.secrets = save.secrets || G.secrets;

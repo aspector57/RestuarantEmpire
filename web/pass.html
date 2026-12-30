@@ -639,6 +639,7 @@ body::before{
 </div>
 
 <script src="core/rules.js"></script>
+<script src="core/rival.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -788,6 +789,14 @@ function renderAdvisor(){
       g.textContent = `Pass`;
       g.onclick = ()=>{ letThemGo(a.keep); render(); };
       row.appendChild(g);
+    }
+    if(a.hello){
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = `Drop in — $${RIVAL.hello}`;
+      b.disabled = G.cash < RIVAL.hello;
+      b.onclick = ()=>{ visitRival(); render(); };
+      row.appendChild(b);
     }
     if(a.enter){
       const b = document.createElement("button");
@@ -1204,6 +1213,7 @@ function render(){
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected", String(t.dataset.tab===TAB)));
   $("#panel").innerHTML = "";
   ({ service:panelService, menu:panelMenu, pantry:panelPantry, build:panelBuild, team:panelTeam, books:panelBooks })[TAB]();
+  if(TAB === "service") panelRival();
 }
 
 function card(title, note){
@@ -2277,6 +2287,19 @@ function complaintsCard(){
       c.appendChild(p);
     }
   }
+}
+
+function panelRival(){
+  if(!G.rival) return;
+  const r = G.rival;
+  const here = SITES.filter(s => s.id === r.site)[0];
+  const c = card("Your rival",
+    `${r.name} runs a ${CONCEPTS.filter(x => x.id === r.concept)[0].name.toLowerCase()} place on ${here.name}, ` +
+    `since day ${r.since}.`);
+  const p = document.createElement("p");
+  p.className = "why";
+  p.textContent = `Towards you: ${regardWord(r.regard)}. Their standing: ${Math.round(r.standing*100)}/100.`;
+  c.appendChild(p);
 }
 
 function panelTeam(){

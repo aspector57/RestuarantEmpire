@@ -1,4 +1,8 @@
-# The rival — design (not built)
+# The rival — design
+
+**Stage one is built** (`web/core/rival.js`, `tools/probe-rival.js`). On its own it does not pass the test
+below: over two years friend, ignorer and fighter differ by under 1% in profit. Stage two is what has to
+make them differ. Their money is not built.
 
 One person who runs a restaurant near yours and stays for the whole game. It gives the middle game
 something that happens every month, and replaces three anonymous things with one face: "somebody has

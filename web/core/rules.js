@@ -547,6 +547,8 @@ function newGame(site, seed){
     // in SECRETS draw from here instead, so adding them changed no existing measurement. The salt
     // is arbitrary; what matters is that it is not the seed.
     randAsks: rng((seed ^ 0x5bf03635) >>> 0),
+    randRival: rng((seed ^ 0x6a09e667) >>> 0),
+    rival: null,              // one person, for the whole game (rival.js)
     randPops: rng((seed ^ 0x2c1b3c6d) >>> 0),   // mid-service pop-ups, which only a watched night has
     secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
@@ -3535,7 +3537,7 @@ function answerOffer(person, wage){
   }
   const list = person.role === "cook" ? G.cooks : G.servers;
   const i = list.indexOf(person);
-  if(i >= 0) list.splice(i, 1);
+  if(i >= 0){ list.splice(i, 1); lostToRival(person); }
   didThat(`${person.name} turned it down and went anyway — ` +
           `${person.role} at ${(person.skill*5).toFixed(1)}/5. ` +
           (person.offer && person.offer.mood < 0.5
@@ -3555,6 +3557,7 @@ function letThemGo(person){
   const i = list.indexOf(person);
   if(i < 0) return false;
   list.splice(i, 1);
+  lostToRival(person);
   didThat(`${person.name} has gone — ${person.role} at ${(person.skill*5).toFixed(1)}/5. ` +
           `${list.length} ${person.role}${list.length===1?"":"s"} left.`);
   return true;
@@ -3567,6 +3570,7 @@ function resolveOffers(){
     const i = list.indexOf(person);
     if(i >= 0){
       list.splice(i, 1);
+      lostToRival(person);
       say("bad", siteLabel() + person.name + " took the other job — nobody answered it. " +
           person.role + " at " + (person.skill*5).toFixed(1) + "/5 gone, " +
           list.length + " " + person.role + (list.length===1?"":"s") + " left.");
@@ -3847,6 +3851,7 @@ function enterCompetition(tierId, dishId){
   G.cash -= c.fee;
   G.ledger.running = (G.ledger.running || 0) + c.fee;   // a fee, not an asset: it is spent either way
   const on = compNextOn(c);
+  rivalArrives("competition");
   G.comps.entry = { tier: tierId, dishId, on, fee: c.fee, theme: compThemeFor(c, on),
                     basket: null, pick: null };
   didThat(`Entered the ${r.name} in ${c.name} — $${c.fee.toLocaleString()}, judged on day ${on}. ` +
@@ -3888,6 +3893,14 @@ function resolveCompetition(){
     field.push({ name: COMP_RIVAL_NAMES[Math.floor(G.rand() * COMP_RIVAL_NAMES.length)],
                  score: q * jitter() });
   }
+  // Your rival takes one of the four places when the tier is their level. Drawn after the others,
+  // so the main stream is the same whether they are there or not.
+  const plate = rivalPlate(c);
+  if(G.rival){
+    const spare = COMP_RIVAL_NAMES.find(n => n !== G.rival.name && !field.some(x => x.name === n));
+    for(const x of field) if(x.name === G.rival.name) x.name = spare;
+  }
+  if(plate != null) field[0] = { name: G.rival.name, score: plate * (0.94 + G.randRival() * 0.12), rival: true };
   // The theme was announced at entry; a dish that suits it carries the room.
   const themed = mine.r.tags && mine.r.tags.includes(e.theme.tag);
   // The basket: read right it lifts, read wrong it drags, left untouched the judges call it timid.
@@ -3941,6 +3954,9 @@ function resolveCompetition(){
                `took it. The judges' note: yours was weakest on ${weakest[2]}.` + grudge +
                (basketNote ? ` ${basketNote}` : ``));
   }
+
+  const them = field.find(x => x.rival);
+  if(them) judgedAgainstRival(yours, them.score);
 
   const result = { tier: e.tier, name: c.name, dish: mine.r.name, place, won,
                    podium: podium.map(x => ({ name: x.you ? "You" : x.name, score: x.score })),
@@ -4793,13 +4809,21 @@ function advise(){
       refurbish: affordable ? affordable.tier.id : null });
   }
 
+  if(G.rival && G.rival.hello != null)
+    out.push({ rank:4, id:"rivalhello",
+      head: `${G.rival.name} has opened down the road.`,
+      body: `Going to say hello costs $${RIVAL.hello}. It is ${Math.max(0, G.rival.hello - G.day)} days ` +
+            `before the moment passes.`,
+      hello: true });
+
   // --- 1d2. SOMEBODY IS BEING TAKEN. Days, not months, so it outranks almost everything. ---
   for(const person of staffWithOffers()){
     const days = Math.max(0, person.offer.by - G.day);
     const extra = (person.offer.wage - person.wage) * openHours() * 30;
     const mood = person.offer.mood;
     out.push({ rank:0, id:"offer-" + person.id,
-      head: `${person.name} has been offered $${person.offer.wage.toFixed(2)}/hr elsewhere.`,
+      head: `${person.name} has been offered $${person.offer.wage.toFixed(2)}/hr ` +
+            (person.offer.from ? `by ${person.offer.from}.` : `elsewhere.`),
       body: `${person.role === "cook" ? "A cook" : "A server"} at ${(person.skill*5).toFixed(1)}/5, ` +
             `on $${person.wage.toFixed(2)} with you. Matching costs about ` +
             `${formatMoney(Math.round(extra))} a month more than you pay now, for ever. ` +
@@ -5009,6 +5033,7 @@ function advise(){
         const lastCall = compNextOn(want) - G.day <= 14;
         out.push({ rank: lastCall ? 2 : 5, id:"compsoon",
           head: (compNextOn(want) - G.day <= 14 ? `Last call: ` : ``) +
+                (rivalPlate(want) != null ? `${G.rival.name} is entering. ` : ``) +
                 `${want.name} is on day ${compNextOn(want)}, and you are not in it.`,
           body: `Winning it is on your ladder, and it will not come round again for ` +
                 `${want.every === 180 ? "six months" : "a year"}. This year's theme: ` +
@@ -5979,17 +6004,19 @@ function buyEquip(e){
    success itself the thing that creates the next problem. --- */
 function rivalPressure(){
   const n = G.rivals || 0;
-  if(!n) return 1;
+  const named = namedRivalShare();
+  if(!n) return named;
   // Your name is the defence: a well-regarded restaurant keeps its crowd, an unknown one does
   // not. Each rival bites less than the last — the street is finite, but so is the damage.
   const defence = 0.55 + G.rep.standing * 0.45;
   let share = 1;
   for(let i = 0; i < n; i++) share *= (1 - 0.16 * (1 - defence * 0.75));
-  return Math.max(0.35, share);
+  return Math.max(0.35, share * named);
 }
 
 function maybeARivalOpens(){
-  if((G.rivals || 0) >= 4) return;
+  const theyAreHere = G.rival && G.rival.site === G.site.id;
+  if((G.rivals || 0) >= (theyAreHere ? 3 : 4)) return;
   // They come when the street looks worth taking, and turning people away is what that looks
   // like from outside.
   const recent = G.metrics.slice(-30);
@@ -5997,6 +6024,7 @@ function maybeARivalOpens(){
   if(recent.reduce((a,x)=>a+x.noTable, 0) / 30 < 6) return;
 
   if(G.rand() < 0.18){
+    if(!G.rival){ rivalArrives("street"); return; }   // the first one down the road is a person
     G.rivals = (G.rivals || 0) + 1;
     say("bad", siteLabel() + "Somebody has opened up down the road. " +
         (G.rivals === 1 ? "You are no longer the only option on this street" : "That is " + G.rivals + " of them now") +
@@ -6084,22 +6112,29 @@ function maybeSomebodyLeaves(){
         // if the chef is somewhat happy or very happy you should have the ability to match the
         // rival's offer." Losing somebody with no warning and no move is not a mechanic, it is
         // weather -- and the fix is the one he named: tell the player while it is still a decision.
-        person.offer = {
-          wage: +(Math.max(market, person.wage) * (1.08 + G.rand()*0.14)).toFixed(2),
-          by: G.day + 10,
-          mood
-        };
-        say("warn", siteLabel() + person.name + " has an offer from somewhere else — " + person.role +
-            " at " + (person.skill*5).toFixed(1) + "/5, currently on $" + person.wage.toFixed(2) + "/hr, " +
-            "offered $" + person.offer.wage.toFixed(2) + ". " +
-            (mood > 0.7 ? "They are happy here and would rather stay."
-             : mood > 0.45 ? "They are not unhappy, but they are listening."
-             : "They have not been happy for a while.") +
-            " You have until day " + person.offer.by + ".");
+        // Their name is on it unless they like you. A drawn roll either way, so nothing shifts.
+        const roll = G.rand();
+        const theirs = G.rival && G.rival.site === G.site.id && G.rival.regard <= 10;
+        makeOffer(person, market, mood, theirs ? G.rival.name : null, roll);
       }
       return;   // one at a time; a whole brigade walking out is a different game
     }
   }
+}
+
+function makeOffer(person, market, mood, from, roll){
+  person.offer = {
+    wage: +(Math.max(market, person.wage) * (1.08 + roll*0.14)).toFixed(2),
+    by: G.day + 10,
+    mood, from
+  };
+  say("warn", siteLabel() + person.name + " has an offer from " + (from || "somewhere else") + " — " +
+      person.role + " at " + (person.skill*5).toFixed(1) + "/5, currently on $" + person.wage.toFixed(2) +
+      "/hr, offered $" + person.offer.wage.toFixed(2) + ". " +
+      (mood > 0.7 ? "They are happy here and would rather stay."
+       : mood > 0.45 ? "They are not unhappy, but they are listening."
+       : "They have not been happy for a while.") +
+      " You have until day " + person.offer.by + ".");
 }
 
 /* --- 4. THE LEASE — a landlord who can see you making money asks for more of it. This is the
@@ -6301,6 +6336,8 @@ function advance(days, stopOnInterrupt){
     G.day++;
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
+    if(G.day % 30 === 0) rivalMonth();
+    if(G.rival && G.rival.hello != null && G.day > G.rival.hello) G.rival.hello = null;
 
     // AFTER every restaurant has traded and the month has been billed, so an objective about the
     // whole company is asked of a company whose day has actually finished.
@@ -6334,6 +6371,22 @@ function advance(days, stopOnInterrupt){
       };
       interrupted = { at: siteIndex, kind: G.interrupt };
       G.stoppedFor = "basket"; G.stoppedOnDay = G.day;
+    }
+
+    if(G.rival && !G.rival.told && stopOnInterrupt !== false && !interrupted){
+      G.rival.told = true;
+      const theirs = CONCEPTS.find(x => x.id === G.rival.concept).name.toLowerCase();
+      G.interrupt = {
+        kind: "rival",
+        title: `${G.rival.name} has opened down the road.`,
+        body: `A ${theirs} place. They will take some of the guests who would have come to you, more ` +
+              `where your cards overlap, and you will meet them at competitions.`,
+        why: `Going to say hello costs $${RIVAL.hello}. People who know you are slower to poach your staff.`,
+        acts: [{ label: `Drop in — $${RIVAL.hello}`, fn: () => visitRival() },
+               { label: `Leave them to it`, fn: () => ignoreRival() }]
+      };
+      interrupted = { at: G.active, kind: G.interrupt };
+      G.stoppedFor = "rival"; G.stoppedOnDay = G.day;
     }
 
     // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
@@ -6518,6 +6571,7 @@ function openSite(site){
   // FIT IT OUT, or you have bought a lease and nothing else.
   fitOutOpening();
 
+  if(G.rival && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
   didThat(`Opened on ${site.name} — $${site.key.toLocaleString()} in key money and a starting ` +
           `fit-out, twelve covers, ${formatMoney(G.cash)} left.`);
   return s;

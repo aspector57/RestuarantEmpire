@@ -38,6 +38,11 @@ prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with 
 - `tools/build-room.py` inlines only script names without `/`, so it cannot yet take `../core/`.
 - Bought seats and equipment are not placed: add them to the plan and call `setFloorPlan`.
 
-## Next, not built
+## The rival, stage one
 
-`rival.md` designs a persistent rival. Say where it would not work.
+`web/core/rival.js` (design: `rival.md`). Check with `tools/probe-rival.js`. Load it after `rules.js`.
+
+- It does not yet change how a game plays (under 1% on profit).
+- Their footfall share and competition plate (0.30 + standing x 0.60) are guesses.
+- They arrive by day 180 even with no other competitor, so long games lose a little footfall that they
+  did not before; older balance figures predate this.

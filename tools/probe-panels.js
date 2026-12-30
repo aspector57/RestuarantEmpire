@@ -23,7 +23,7 @@ G.cooks.push({id:"c0",name:"C",role:"cook",wage:16,skill:0.5,claim:0.5,potential
 G.stations["cold-storage"]=[{id:"c",speed:1,foot:90,capacity:3000}];
 G.stations["dry-storage"]=[{id:"d",speed:1,foot:34,capacity:4000}];
 
-var panels = ["panelService","panelMenu","panelPantry","panelBuild","panelTeam","panelBooks"];
+var panels = ["panelService","panelMenu","panelPantry","panelBuild","panelTeam","panelBooks","panelRival"];
 var failed = 0;
 [false, true].forEach(function(licensed){
   G.licence = licensed;
