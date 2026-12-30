@@ -6,6 +6,7 @@ function softwareRenderer(canvas,T){
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
  let texture,shade;
+ const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
@@ -45,7 +46,7 @@ function softwareRenderer(canvas,T){
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
    const night=scene.userData.night||0;
    const meshes=[];let key=vp.elements.join()+night;
-   scene.traverseVisible(o=>{if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
+   scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
    previous=key;pixels.fill(0);depth.fill(Infinity);
@@ -54,9 +55,19 @@ function softwareRenderer(canvas,T){
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
      const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
+     // Garments use two influences with translation-only rest poses.
+     const {skinIndex,skinWeight}=o.geometry.attributes;
+     const bones=o.skeleton?.bones;
      for(let i=0;i<pos.count;i++){
-       const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-       v.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
+       vertex.fromBufferAttribute(pos,i);
+       v.fromBufferAttribute(norm,i);
+       if(bones){
+         o.applyBoneTransform(i,vertex);
+         n0.copy(v).transformDirection(bones[skinIndex.getX(i)].matrixWorld);
+         n1.copy(v).transformDirection(bones[skinIndex.getY(i)].matrixWorld);
+         v.copy(n0).lerp(n1,skinWeight.getY(i)).normalize();
+       }else v.applyMatrix3(normal).normalize();
+       const {x,y,z}=vertex;
        let l=color===0xffecad?1.55:.51+.17*v.y+.49*Math.max(0,v.x*.45+v.y*.74+v.z*.48);
        if(cam.isPerspectiveCamera&&color!==0xffecad){
          const e=o.matrixWorld.elements;

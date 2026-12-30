@@ -351,6 +351,7 @@ function softwareRenderer(canvas,T){
  let w,h,img,depth,pixels,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
  let texture,shade;
+ const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
@@ -390,7 +391,7 @@ function softwareRenderer(canvas,T){
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
    const night=scene.userData.night||0;
    const meshes=[];let key=vp.elements.join()+night;
-   scene.traverseVisible(o=>{if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
+   scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
    previous=key;pixels.fill(0);depth.fill(Infinity);
@@ -399,9 +400,19 @@ function softwareRenderer(canvas,T){
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
      const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
+     // Garments use two influences with translation-only rest poses.
+     const {skinIndex,skinWeight}=o.geometry.attributes;
+     const bones=o.skeleton?.bones;
      for(let i=0;i<pos.count;i++){
-       const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-       v.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
+       vertex.fromBufferAttribute(pos,i);
+       v.fromBufferAttribute(norm,i);
+       if(bones){
+         o.applyBoneTransform(i,vertex);
+         n0.copy(v).transformDirection(bones[skinIndex.getX(i)].matrixWorld);
+         n1.copy(v).transformDirection(bones[skinIndex.getY(i)].matrixWorld);
+         v.copy(n0).lerp(n1,skinWeight.getY(i)).normalize();
+       }else v.applyMatrix3(normal).normalize();
+       const {x,y,z}=vertex;
        let l=color===0xffecad?1.55:.51+.17*v.y+.49*Math.max(0,v.x*.45+v.y*.74+v.z*.48);
        if(cam.isPerspectiveCamera&&color!==0xffecad){
          const e=o.matrixWorld.elements;
@@ -541,6 +552,8 @@ function surface(kind){
    const u=2*Math.PI*x/n,v=2*Math.PI*y/n;
    const vein=24*v+1.5*Math.sin(2*u+v)+3*Math.sin(u-3*v)+.6*Math.sin(5*u+v*7);
    const t=kind==='oak'?211+16*Math.sin(vein)+12*Math.sin(vein*2)+9*Math.sin(vein*4)+19*rand():
+     kind==='pinstripe'?219+16*rand()+(x%16<2?19:0):
+     kind==='twill'?216+17*rand()+12*Math.sin(32*(u+v))+8*Math.cos(8*u):
      kind==='linen'?212+((x+y)%2)*21+17*rand():196+42*rand()+8*Math.sin(u*7+v*5);
    texels.set([t,t,t,255],(y*n+x)*4);
  }
@@ -698,6 +711,9 @@ for(const w of walls){
 }
 
 const furniture=group(scene),people=group(scene);
+// A leaf bends along the midrib from the stem to a tapered tip.
+const frond=sculpt([[0,0,0],[.075,.012,.013,.019],[.135,.054,.031,.056],
+ [.194,.081,.041,.118],[.24,.074,.034,.208],[.261,.041,.021,.274],[.253,0,0,.339]],8);
 function decor(g,name){
  if(['Wall','Window','Door'].includes(name)){
    for(const x of [-.45,.45])box(g,wood,x,.73,0,.1,1.46,.18);
@@ -737,12 +753,19 @@ function decor(g,name){
  }else if(name==='Flowers'||name==='Plant'){
    box(g,0xc05c38,0,.19,0,.43,.35,.43,round);
    box(g,0xe19065,0,.36,0,.51,.09,.51,round);
-   const h=name==='Flowers'?.55:1.08;
-   box(g,wood,0,h/2,0,.084,h,.084);
-   for(let i=0;i<13;i++){
-     const x=.22*Math.cos(i*2.4),z=.22*Math.sin(i*2.4),y=h+.12*Math.sin(i*4);
-     box(g,[0x28563c,0x668447,0x8eac57][i%3],x,y,z,.32,.36,.32,ball);
-     if(i%2===0)box(g,name==='Plant'?brass:i%4?red:cream,x*1.32,y+.12,z*1.32,.13,.13,.13,ball);
+   box(g,0x432c20,0,.403,0,.44,.012,.44,round);
+   const tall=name==='Plant';
+   const h=tall?1.11:.54;
+   box(g,0x5b542a,0,(h+.4)/2,0,.035,h-.4,.035,round);
+   for(let i=0;i<(tall?24:11);i++){
+     const a=i*2.4,t=i/24;
+     const leaf=box(g,[0x235340,0x467746,0x63934a,0x345d37][i%4],0,tall?.49+.61*t:.41,0,
+       1.08-.3*t,tall?.85+.19*Math.sin(i):.53,tall?1.12-.41*t:.68,frond);
+     leaf.rotation.order='YXZ';leaf.rotation.y=a;leaf.rotation.x=tall?.95-t*1.27:.45;
+     if(!tall&&i%2===0){
+       const x=.17*Math.cos(a),z=.17*Math.sin(a);
+       box(g,i%4?red:cream,x,h+.04*Math.sin(i),z,.135,.116,.135,ball);
+     }
    }
  }else if(name==='Jukebox'){
    for(const [c,w,z] of [[wood,.71,0],[brass,.63,.035],[red,.55,.065],[dark,.45,.09]]){
@@ -839,6 +862,10 @@ const shirtShape=sculpt([[.505,0,0],[.512,.133,.091],[.557,.122,.082],[.579,.129
 const stemGlass=sculpt([[0,0,0],[.005,.038,.038],[.009,.032,.032],[.014,.006,.006],[.065,.005,.005],[.078,.029,.029],[.103,.04,.04],[.137,.032,.032],[.137,.028,.028],[.104,.035,.035],[.07,0,0]]);
 const cruet=sculpt([[0,0,0],[.002,.043,.043],[.145,.043,.043],[.17,.04,.04],[.192,.02,.02],[.254,.016,.016],[.26,.019,.019],[.268,.019,.019],[.27,0,0]]);
 const china=sculpt([[0,0,0],[0,.065,.065],[.004,.078,.078],[.019,.105,.105],[.023,.106,.106],[.024,.099,.099],[.012,.076,.076],[.01,0,0]],28);
+const bolster=sculpt([[-.264,0,0],[-.256,.039,.069],[-.212,.052,.081],
+ [.14,.049,.081],[.234,.045,.079],[.269,.036,.068],[.277,0,0]],16);
+const candleBase=sculpt([[0,0,0],[.002,.053,.053],[.013,.051,.051],[.021,.032,.032],
+ [.037,.015,.015],[.068,.014,.014],[.082,.038,.038],[.091,.038,.038],[.092,0,0]]);
 const cushion=sculpt([[0,0,0],[.005,.125,.194],[.044,.129,.2],[.061,.114,.187],[.068,0,0]]);
 
 function piece(g,name){
@@ -857,8 +884,23 @@ function piece(g,name){
  box(g,wood,j*.38,.17,0,.23,.28,.84);
  box(g,fabrics[fabric][3],j*.38,.31,0,.24,.062,.84);
  box(g,wood,j*.495,.52,0,.055,.49,.86);
- for(let n=-2;n<=2;n++)box(g,fabrics[fabric][3],j*.46,.47,n*.164,.09,.55,.154);
- box(g,brass,j*.46,.76,0,.09,.033,.84);
+ for(let n=-2;n<=2;n++){
+   box(g,fabrics[fabric][3],j*.46,.47,n*.164,1,1,1,bolster);
+   for(const y of [.44,.622])box(g,0xa5733c,j*.413,y,n*.164,.013,.02,.02,ball);
+ }
+ for(const edge of [-1,1]){
+   box(g,0x553328,j*.47,.46,edge*.413,.102,.56,.024);
+   box(g,brass,j*.422,.46,edge*.429,.009,.528,.008);
+ }
+ box(g,0x553328,j*.38,.19,0,.237,.182,.85);
+ box(g,brass,j*.38,.267,0,.24,.009,.852);
+ box(g,0x553328,j*.46,.76,0,.113,.039,.878);
+ box(g,brass,j*.46,.742,0,.115,.009,.88);
+ box(g,fabrics[fabric][2],j*.151,.527,0,.238,.005,.35).material=textile(fabrics[fabric][2],'linen');
+ box(g,0x553328,0,.484,j*.341,.554,.064,.012);
+ box(g,brass,0,.498,j*.348,.549,.005,.004);
+ box(g,fabrics[fabric][3],0,.484,j*.354,.132,.105,.008);
+ for(const side of [-1,1])box(g,cream,.053*side,.484,j*.359,.006,.105,.003);
  }else{
  for(const side of [-1,1])for(const k of [-1,1])box(g,wood,j*.38+side*.08,.144,k*.15,.038,.28,.038);
  box(g,cafe?0x864129:green,j*.38,.256,0,1,1,1,cushion);
@@ -874,9 +916,13 @@ function piece(g,name){
  box(g,0xc6c5b0,j*.143,.535,-.221,1,1,1,stemGlass);
  box(g,0x80213a,j*.143,.641,-.221,.07,.036,.07,round);
  }
- box(g,brass,0,.551,.22,.103,.025,.103,round);
- box(g,cream,0,.60,.22,.052,.102,.052,round);
- box(g,0xffecad,0,.677,.22,.022,.052,.022,ball);
+ if(booth){
+   box(g,fabrics[fabric][3],0,.528,0,.132,.005,.71);
+   for(const j of [-1,1])box(g,cream,j*.053,.531,0,.006,.002,.71);
+ }
+ box(g,brass,0,.535,.22,1,1,1,candleBase);
+ box(g,cream,0,.66,.22,.045,.081,.045,round);
+ box(g,0xffecad,0,.721,.22,.023,.046,.023,ball);
  box(g,0x213c28,0,.536,-.21,1,1,1,cruet);
  box(g,cream,0,.632,-.21,.088,.083,.088,round);
  box(g,0x71232a,0,.79,-.21,.041,.047,.041,round);
@@ -899,11 +945,62 @@ function piece(g,name){
 }
 // Figures use local shoulder, elbow, hip and knee pivots. Forward is +Z.
 // Shared garment and hair meshes. Limb origins are the animation pivots.
-const trouser=new T.CylinderGeometry(.5,.38,1,10);
-const sleeve=sculpt([[-.19,0,0],[-.181,.042,.046],[-.16,.046,.051],[-.149,.043,.048],
- [-.137,.047,.05],[-.066,.054,.06],[-.012,.061,.066],[.032,.05,.054],[.051,.028,.031],[.058,0,0]],12);
-const forearm=sculpt([[-.17,0,0],[-.163,.023,.024],[-.121,.026,.03],[-.062,.039,.041],
- [-.024,.041,.043],[.008,.037,.039],[.025,0,0]],12);
+// Shared rest-pose surfaces. Each side occupies five consecutive bones
+// (upper arm, elbow, thigh, knee, shoe) in the same character skeleton.
+function joint(parent,name,x,y){
+ const b=new T.Bone();b.name=name;b.position.set(x,y,0);parent.add(b);return b;
+}
+const clothCache=new Map();
+function textile(color,kind='twill'){
+ const key=kind+color;
+ if(!clothCache.has(key))clothCache.set(key,new T.MeshStandardMaterial({color,map:surface(kind),roughness:.88}));
+ return clothCache.get(key);
+}
+function tailored(rings,start,hinge){
+ const geom=sculpt(rings,16),indices=[],weights=[];
+ const pos=geom.attributes.position,uv=geom.attributes.uv;
+ for(let i=0;i<pos.count;i++){
+   const y=pos.getY(i);
+   const ankle=hinge===-.216&&y<-.27;
+   const b=start+Number(ankle);
+   const t=ankle?T.MathUtils.smoothstep(-y,.27,.414):T.MathUtils.smoothstep(hinge-y,-.051,.051);
+   indices.push(b,b+1,0,0);weights.push(1-t,t,0,0);
+   uv.setXY(i,(i%16)/16,y*2);
+ }
+ geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
+ geom.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+ return geom;
+}
+const jacketTop=[[-.171,.044,.048],[-.147,.046,.05],[-.127,.047,.053],
+ [-.077,.052,.057],[-.021,.057,.065],[.012,.056,.061],[.041,.041,.049],[.057,0,0]];
+const patterns=[0,5].map(i=>({
+ long:tailored([[-.325,0,0],[-.319,.029,.031],[-.295,.032,.034],[-.28,.03,.033],
+   [-.248,.038,.042],[-.217,.043,.046],[-.202,.04,.045],[-.187,.046,.049],...jacketTop],i,-.171),
+ short:tailored([[-.146,0,0],[-.143,.05,.054],[-.134,.05,.054],...jacketTop.slice(2)],i,-.171),
+ bare:tailored([[-.337,0,0],[-.33,.023,.023],[-.297,.026,.03],[-.244,.036,.04],
+   [-.209,.04,.043],[-.185,.037,.04],[-.171,.036,.038],[-.15,.039,.041],[-.117,.04,.045],[-.1,0,0]],i,-.171),
+ pants:tailored([[-.429,0,0],[-.426,.051,.052],[-.41,.053,.053],[-.397,.047,.048],
+   [-.372,.049,.051],[-.312,.055,.06],[-.266,.054,.058],[-.241,.052,.059],
+   [-.216,.055,.063],[-.192,.056,.064],[-.159,.056,.068],[-.119,.059,.072],
+   [-.055,.064,.078],[0,.061,.077],[.045,.048,.054],[.06,0,0]],i+2,-.216)
+}));
+function dress(g,shirt,pants,skin,formal){
+ const bones=g.arms.flatMap((arm,i)=>[arm,arm.elbow,g.legs[i],g.legs[i].knee,g.legs[i].knee.shoe]);
+ g.updateMatrixWorld(true);
+ const skeleton=g.rig=new T.Skeleton(bones);
+ function garment(pattern,material,pivot){
+   const m=new T.SkinnedMesh(pattern,material);
+   m.position.copy(pivot.position);g.add(m);
+   m.bind(skeleton,pivot.matrixWorld);
+   m.frustumCulled=false;m.castShadow=m.receiveShadow=true;
+ }
+ patterns.forEach((pat,i)=>{
+   garment(formal?pat.long:pat.short,textile(shirt),g.arms[i]);
+   if(!formal)garment(pat.bare,finishMaterial(skin),g.arms[i]);
+   garment(pat.pants,textile(pants,'pinstripe'),g.legs[i]);
+ });
+ g.addEventListener('removed',()=>skeleton.dispose());
+}
 const palm=sculpt([[-.236,0,0,.011],[-.229,.02,.016,.012],[-.205,.031,.023,.008],
  [-.18,.03,.021],[-.153,.021,.021],[-.145,0,0]],12);
 const nose=sculpt([[.041,0,0,.107],[.047,.016,.014,.113],[.055,.015,.018,.115],
@@ -929,7 +1026,7 @@ function person(c,chef=false,id=0,staffIndex=0){
  contact(g,.68);
  // Torso, tailored waist and collar.
  box(g,pants,0,.49,0,.254,.167,.19,ball);
- box(g,shirt,0,0,0,1,1,1,shirtShape);
+ box(g,shirt,0,0,0,1,1,1,shirtShape).material=textile(shirt);
  box(g,skin,0,.886,0,.107,.126,.116,round);
  box(g,id?0x513327:dark,0,.534,0,.266,.043,.18,round);
  box(g,brass,0,.532,.092,.046,.03,.008);
@@ -1022,25 +1119,22 @@ function person(c,chef=false,id=0,staffIndex=0){
  }
  g.arms=[];g.legs=[];
  for(const j of [-1,1]){
-   const arm=group(g,j*.167);arm.position.y=.802;
-   box(arm,shirt,0,0,0,1,1,1,sleeve);
-   box(arm,shirt,0,-.16,0,.097,.024,.106,round);
-   const elbow=arm.elbow=group(arm);elbow.position.y=-.171;
-   box(elbow,formal?shirt:skin,0,0,0,1,1,1,forearm);
+   const side=j<0?'Left':'Right';
+   const arm=joint(g,side+'Arm',j*.16,.802);
+   const elbow=arm.elbow=joint(arm,side+'ForeArm',0,-.171);
    if(formal)box(elbow,cream,0,-.145,0,.059,.032,.066,round);
    else if(j===-1)box(elbow,brass,0,-.138,0,.056,.013,.061,round);
    box(elbow,skin,0,0,0,1,1,1,palm);
    box(elbow,skin,-j*.025,-.19,.014,.024,.047,.024,ball).rotation.z=-j*.38;
    g.arms.push(arm);
-   const leg=group(g,j*.064);leg.position.y=.486;
-   box(leg,pants,0,-.11,0,.119,.244,.147,trouser);
-   const knee=leg.knee=group(leg);knee.position.y=-.216;
-   knee.shin=box(knee,pants,0,-.113,0,.103,.235,.115,trouser);
-   const shoe=knee.shoe=group(knee);
+   const leg=joint(g,side+'Thigh',j*.064,.486);
+   const knee=leg.knee=joint(leg,side+'Shin',0,-.216);
+   const shoe=knee.shoe=joint(knee,side+'Foot',0,0);
    box(shoe,0x412920,0,0,0,1,1,1,loafer);
    box(shoe,0x221c1a,0,-.261,.038,.111,.018,.204,round);
    g.legs.push(leg);
  }
+ dress(g,shirt,pants,skin,formal);
  if(id){
    g.fork=group(g);g.fork.visible=false;
    box(g.fork,0xe1ded6,0,0,.023,.011,.009,.148);
@@ -1779,8 +1873,6 @@ function pose(g,a,dx=0){
    l.knee.rotation.x=seated?1.52:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
    // The seat is higher than the standing knee. Keep soles on the floor.
    const drop=seated?.096:0;
-   l.knee.shin.position.y=-.113-drop/2;
-   l.knee.shin.scale.y=.235+drop;
    l.knee.shoe.position.y=-drop;
    const arm=g.arms[j],bite=a.state==='eat'&&!j;
    arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;

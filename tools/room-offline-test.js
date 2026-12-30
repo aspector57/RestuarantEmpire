@@ -154,3 +154,33 @@ vm.runInContext(`{
  people.remove(guest);
 }`,env);
 console.log('Evening light, daylight reset and fork gestures passed');
+vm.runInContext(`{
+ for(const id of [0,1,3]){
+   const actor=person(green,false,id);
+   const meshes=actor.children.filter(m=>m.isSkinnedMesh);
+   assert.equal(actor.rig.bones.length,10);
+   assert(meshes.length>=4);
+   const sleeve=meshes.find(m=>m.geometry===patterns[0].long||m.geometry===patterns[0].bare);
+   const sample=()=>sleeve.applyBoneTransform(0,new T.Vector3().fromBufferAttribute(sleeve.geometry.attributes.position,0));
+   const rest=sample();
+   actor.arms[0].elbow.rotation.x=-1.4;
+   actor.legs[1].rotation.x=.4;
+   actor.position.set(2,0,1);
+   actor.rotation.y=.7;
+   actor.updateMatrixWorld(true);
+   assert(sample().distanceTo(rest)>.1);
+   for(const mesh of meshes){
+     assert(mesh.material.map||mesh.geometry===patterns[0].bare||mesh.geometry===patterns[1].bare);
+     const {skinWeight:w,position}=mesh.geometry.attributes;
+     for(let i=0;i<w.count;i++){
+       assert(Math.abs(w.getX(i)+w.getY(i)-1)<1e-6);
+       const v=mesh.applyBoneTransform(i,new T.Vector3().fromBufferAttribute(position,i));
+       assert(Number.isFinite(v.length())&&v.length()<.7);
+     }
+   }
+   actor.rig.computeBoneTexture();
+   people.remove(actor);
+   assert(!actor.rig.boneTexture);
+ }
+}`,env);
+console.log('Weighted sleeves, trousers, moving skeletons and cleanup passed');

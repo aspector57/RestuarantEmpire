@@ -127,8 +127,6 @@ function pose(g,a,dx=0){
    l.knee.rotation.x=seated?1.52:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
    // The seat is higher than the standing knee. Keep soles on the floor.
    const drop=seated?.096:0;
-   l.knee.shin.position.y=-.113-drop/2;
-   l.knee.shin.scale.y=.235+drop;
    l.knee.shoe.position.y=-drop;
    const arm=g.arms[j],bite=a.state==='eat'&&!j;
    arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;
