@@ -19,6 +19,7 @@ no-op. Your probe script is appended after the model and can use G, RECIPES, EQU
 newGame, runDay, forecastDay, autopsy — whatever the build defines.
 """
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -53,8 +54,16 @@ var console = { log: function(){
 """
 
 
+def script_of(build):
+    """Every script the page runs, in order: the files it loads, then what is written in it."""
+    html = build.read_text()
+    loaded = [(build.parent / src).read_text() for src in re.findall(r'<script src="([^"]+)"></script>', html)]
+    inline = html[html.index("<script>") + 8:html.rindex("</script>")]
+    return "\n".join(loaded + [inline])
+
+
 def find_build():
-    """pass.html lives in the scratchpad, not the repo. Take a path or go looking."""
+    """The build is web/pass.html; pass another path as the second argument."""
     for candidate in ROOT.rglob("pass.html"):
         return candidate
     raise SystemExit("pass.html not found — pass its path as the second argument.")
@@ -67,8 +76,7 @@ def main():
     probe = pathlib.Path(sys.argv[1]).read_text()
     build = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else find_build()
 
-    html = build.read_text()
-    js = html[html.index("<script>") + 8:html.rindex("</script>")]
+    js = script_of(build)
 
     bundle = ROOT / "tools" / ".headless-bundle.js"
     bundle.write_text(DOM_STUB + js + "\n" + probe)

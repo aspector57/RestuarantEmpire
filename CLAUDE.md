@@ -24,6 +24,8 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   save/load, a five-star ladder, competitions, dish development, loans and closure, staff offers
   you can match, a tutorial. Gates on suppliers and sites are earned (standing, awareness), not
   star-gated.
+- **The browser rules live in `web/core/rules.js`**, with no page code. `web/pass.html` only draws
+  them. Decided 2026-12-30: the 3D game runs on these rules, not on C#/Unity.
 - **Proposed, not built:** one persistent rival (`docs/narrative.md`).
 - **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only
   the browser uses. The engine does run a service (`SimulationRunner.Advance`), but lacks the

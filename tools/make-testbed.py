@@ -87,7 +87,7 @@ out.write_text(src)
 
 # Guard: the generated file must still contain the game, not just the shell.
 for needed in ["function runDay(", "function advise(", "function fullTranscript("]:
-    if needed not in src:
+    if needed not in src + pathlib.Path("web/core/rules.js").read_text():
         sys.exit("generated testbed is missing " + needed)
 
 print("wrote %s (%d lines) — %s / %s" % (out, src.count("\n") + 1, CONCEPT, SITE))

@@ -2,6 +2,8 @@
 
 Written 2026-12-30, against `one-street-3d` at d224380. A plan; nothing here is built.
 
+**Decided:** A, the browser rules. Step 1 is done: the rules are in `web/core/rules.js`.
+
 ## The problem
 
 There are three sets of rules:

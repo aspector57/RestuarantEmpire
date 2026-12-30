@@ -137,6 +137,17 @@ namespace RestaurantEmpire.Core.Tests
                 "Declared in Tuning and read by nothing in the engine: " + string.Join(", ", unread));
         }
 
+        /// <summary>The page together with the script files it loads, which is where the rules live.</summary>
+        private static string ReadBuild(string page)
+        {
+            var html = File.ReadAllText(page);
+            var folder = Path.GetDirectoryName(page);
+            var loaded = Regex.Matches(html, "<script src=\"([^\"]+)\"></script>")
+                .Cast<Match>()
+                .Select(m => File.ReadAllText(Path.Combine(folder, m.Groups[1].Value)));
+            return string.Join("\n", loaded) + "\n" + html;
+        }
+
         private static string BrowserBuildPath()
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -158,7 +169,7 @@ namespace RestaurantEmpire.Core.Tests
                 "web/pass.html not found. The browser build must live in the repository — while it " +
                 "sat in a scratchpad it could not be checked and could not be worked on elsewhere.");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var wrong = new List<string>();
 
             foreach (var (js, expected, note) in Shared())
@@ -206,7 +217,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             Assert.True(path != null, "web/pass.html not found");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var wrong = new List<string>();
 
             var sites = new[]
@@ -272,7 +283,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             Assert.True(path != null, "web/pass.html not found");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "data", "recipes")))
                 dir = dir.Parent;
@@ -337,7 +348,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             Assert.True(path != null, "web/pass.html not found");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", "extras.json")))
                 dir = dir.Parent;
@@ -415,7 +426,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             Assert.True(path != null, "web/pass.html not found");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", "concepts.json")))
                 dir = dir.Parent;
@@ -473,7 +484,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             Assert.True(path != null, "web/pass.html not found");
 
-            var source = File.ReadAllText(path);
+            var source = ReadBuild(path);
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "data", "suppliers.json")))
                 dir = dir.Parent;
@@ -532,7 +543,7 @@ namespace RestaurantEmpire.Core.Tests
             var path = BrowserBuildPath();
             if (path == null) return;
 
-            var match = Regex.Match(File.ReadAllText(path),
+            var match = Regex.Match(ReadBuild(path),
                 @"const\s+W\s*=\s*\{\s*food:\s*([0-9.]+),\s*speed:\s*([0-9.]+),\s*service:\s*([0-9.]+),\s*value:\s*([0-9.]+),\s*room:\s*([0-9.]+)");
             Assert.True(match.Success, "could not find the weight table in the browser build");
 
