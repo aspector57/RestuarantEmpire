@@ -1,5 +1,12 @@
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),T=THREE;
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+function createRenderer(){
+ if(typeof location==='undefined'||location.hash!=='#software'){
+   try{return new T.WebGLRenderer({canvas,antialias:true,alpha:true})}
+   catch(error){console.warn('Using software graphics',error)}
+ }
+ return softwareRenderer(canvas,T);
+}
+const renderer=createRenderer();
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
 let angle=.61,scale=1;
