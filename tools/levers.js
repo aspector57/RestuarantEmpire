@@ -48,12 +48,12 @@ function play(over){
   var ovenModel = EQUIPMENT.filter(function(e){ return e.id === cfg.oven; })[0];
   G.stations = {};
   G.stations["oven"] = [];
-  for(var u=0;u<cfg.ovens;u++) G.stations["oven"].push({id:ovenModel.id, speed:ovenModel.speed, foot:ovenModel.foot, capacity:0});
+  for(var u=0;u<cfg.ovens;u++) G.stations["oven"].push({id:ovenModel.id, speed:ovenModel.speed, foot:ovenModel.foot, capacity:0, holds:ovenModel.holds});
   ["garde-manger","grill","bar","saute","coffee"].forEach(function(st){
     var need = RECIPES.some(function(r){ return G.onMenu.has(r.id) && r.station === st; });
     if(!need) return;
     var m = EQUIPMENT.filter(function(e){ return e.station === st; })[1] || EQUIPMENT.filter(function(e){ return e.station === st; })[0];
-    G.stations[st] = [{id:m.id, speed:m.speed, foot:m.foot, capacity:0}, {id:m.id, speed:m.speed, foot:m.foot, capacity:0}];
+    G.stations[st] = [{id:m.id, speed:m.speed, foot:m.foot, capacity:0, holds:m.holds}, {id:m.id, speed:m.speed, foot:m.foot, capacity:0, holds:m.holds}];
   });
   G.stations["cold-storage"] = [{id:"cold-walkin", speed:1, foot:90, capacity:3000}];
   G.stations["dry-storage"]  = [{id:"dry-racking", speed:1, foot:34, capacity:4000}];
@@ -61,7 +61,7 @@ function play(over){
 
   RECIPES.forEach(function(r){ if(G.onMenu.has(r.id)) G.prices[r.id] = Math.round(r.base*cfg.price*100)/100; });
   RECIPES.forEach(function(r){ if(!G.onMenu.has(r.id)) return; for(var k in r.ing) orderStock(k, 150); });
-  G.rep.standing = 0.5; G.rep.meals = 12000;     // established, so awareness is not the variable
+  G.rep.standing = 0.5; G.rep.meals = 12000; G.rep.word = 12000;     // established, so awareness is not the variable
 
   var rev=0, food=0, cov=0, walk=0;
   for(var d=0; d<DAYS; d++){
@@ -74,7 +74,9 @@ function play(over){
   // a second implementation waiting to disagree.
   var labor = G.ledger.labor;
   var rent  = sub.rent * (DAYS/30) + (cfg.licence ? LICENCE_RENEWAL*(DAYS/30) : 0);
-  return { net: rev - food - labor - rent, covers: cov/DAYS, walk: walk/DAYS,
+  // Ovens are bought: without their price, a fifth one that earns $90 looks worth having.
+  var kit = ovenModel.cost * cfg.ovens;
+  return { net: rev - food - labor - rent - kit, covers: cov/DAYS, walk: walk/DAYS,
            rev: rev/DAYS, foodPct: rev>0 ? food/rev : 0 };
 }
 

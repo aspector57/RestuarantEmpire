@@ -27,7 +27,8 @@ prices: 1.0x $6k, 1.4x $13k, 1.8x bankrupt (before the change below).
 
 1. **Fine dining and the wine bar struggle in the business district.** Evening concepts on a
    lunch street: about -$80 and -$120 a day in year one.
-2. **Ovens are a purchase, not a choice.** More and better always pays until the queue is gone.
+2. ~~Ovens are a purchase, not a choice.~~ Rechecked with `tools/levers.js` charging for them:
+   two ovens beat one or three, and a dearer oven does not pay back within 120 days.
 3. **Overstaffing is the main way to lose money.** Extra cooks are pure cost; 6 cooks loses $29k.
 4. **A mature restaurant is hard to hurt** by sourcing or by idle kit. Doubling prices no longer
    pays (rechecked: $310 a day falls to $42); the old finding came from a test restaurant priced at
@@ -65,6 +66,6 @@ Whether that is enough needs a person to play it.
 
 ## Proposed order
 
-1. Running costs per oven that make a second one a judgment.
+1. ~~Running costs per oven.~~ Not needed; see 2 above.
 2. Something to decide monthly in the middle game (the proposed persistent rival,
    `docs/narrative.md`).
