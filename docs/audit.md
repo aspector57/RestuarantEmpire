@@ -29,8 +29,9 @@ prices: 1.0x $6k, 1.4x $13k, 1.8x bankrupt (before the change below).
    lunch street: about -$80 and -$120 a day in year one.
 2. **Ovens are a purchase, not a choice.** More and better always pays until the queue is gone.
 3. **Overstaffing is the main way to lose money.** Extra cooks are pure cost; 6 cooks loses $29k.
-4. **A mature restaurant is hard to hurt.** Doubling prices raises its profit. It goes bust from
-   firing all but one server, or claiming quality it lacks.
+4. **A mature restaurant is hard to hurt** by sourcing or by idle kit. Doubling prices no longer
+   pays (rechecked: $310 a day falls to $42); the old finding came from a test restaurant priced at
+   list. It goes bust from firing all but one server.
 5. **The middle months are quiet.** Once set up, the player mostly waits for awareness to grow.
    Competitions are the only regular event worth stopping for.
 
@@ -56,6 +57,11 @@ It was the hours, not the street. Concepts opened for dinner, when it is empty (
 day), and the earlier "loses at every price" finding came from test games that never changed them.
 A concept now opens with the street's own hours when its usual ones are empty there; five of the
 seven make $73-197 a day. Also fixed: opening hours with nothing on the card crashed the Advisor.
+
+## Since then
+
+The rival (`rival.md`) and regulars (`regulars.js`) give the middle months something to answer.
+Whether that is enough needs a person to play it.
 
 ## Proposed order
 

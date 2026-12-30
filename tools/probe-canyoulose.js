@@ -28,7 +28,10 @@ function established(){
   G.stations["garde-manger"]=[{id:gm.id,speed:gm.speed,foot:gm.foot,capacity:0,holds:gm.holds}];
   G.stations["cold-storage"]=[{id:"c",speed:1,foot:90,capacity:3000}];
   G.stations["dry-storage"]=[{id:"d",speed:1,foot:34,capacity:4000}];
-  G.rep.standing=0.96; G.rep.meals=40000;
+  G.rep.standing=0.96; G.rep.meals=40000; G.rep.word=40000;      // awareness reads word of mouth
+  // Priced the way the game opens this concept; list price would make the control the mistake.
+  var pos = CONCEPTS.filter(function(c){return c.id==="neighborhood-standard";})[0].pricePosition;
+  RECIPES.forEach(function(r){ G.prices[r.id] = +(designedPrice(r)*pos).toFixed(2); });
   RECIPES.forEach(function(r){ if(!G.onMenu.has(r.id)) return; for(var k in r.ing) orderStock(k,400); });
 }
 // REPLACING SOMEBODY WHO QUIT IS NOT A STRATEGY, IT IS OPENING THE DOORS.
