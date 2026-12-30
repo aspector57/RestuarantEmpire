@@ -284,7 +284,7 @@ function saveState(){
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
     staffSeq: G.staffSeq,
-    rival: G.rival, rivalState: G.randRival.state(),
+    rival: G.rival, rivalState: G.randRival.state(), regularsState: G.randRegulars.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
     sites: G.sites.map(serialiseSite),
@@ -318,6 +318,7 @@ function loadState(save){
   if(save.popsState != null) G.randPops.restore(save.popsState);
   if(save.rivalState != null) G.randRival.restore(save.rivalState);
   G.rival = save.rival || null;
+  if(save.regularsState != null) G.randRegulars.restore(save.regularsState);
   // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
   // won and nothing pending, which is exactly what that save meant.
   G.secrets = save.secrets || G.secrets;

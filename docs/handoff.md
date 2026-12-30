@@ -54,6 +54,16 @@ minutes, past a batch runner's time limit. Load it after `rules.js`.
 - They arrive by day 180 even with no other competitor, so long games lose a little footfall that
   they did not before; older balance figures predate this.
 
+## Regulars
+
+`web/core/regulars.js`, check with `tools/probe-regulars.js`. Up to four per restaurant come for one
+dish; if it goes, gets 20% dearer or gets worse twice running, they leave and standing drops.
+`advance()` calls `regularsDay()`, so watched and skipped nights match. Load after `rules.js`.
+
+- Not an event yet: the room could seat them as a named party if you want to show them.
+- Effects are small and unmeasured; whether they change what a player does is untested.
+
 ## Fixed since
 
 - Three concepts opened with a dish their kit could not cook (`tools/probe-kit.js`).
+- Staff had no id, so the rival's covering cook leaving removed every cook. Fixed.

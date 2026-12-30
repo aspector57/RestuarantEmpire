@@ -97,7 +97,7 @@ implemented at all.
 becomes legal.** Clear ★2 and the rival notices you. Clear ★4 and someone from your past turns up.
 The ladder already latches, already climbs in order, and already fires a line when it moves.
 
-### 3. Recurring guests
+### 3. Recurring guests (first version built: `web/core/regulars.js`)
 
 The guest's ask already introduces a stranger with a parcel. Letting a few guests recur — the
 regular who always orders the risotto, the one who brought the truffle and comes back to see what

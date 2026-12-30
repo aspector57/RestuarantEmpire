@@ -657,6 +657,7 @@ body::before{
 
 <script src="core/rules.js"></script>
 <script src="core/rival.js"></script>
+<script src="core/regulars.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -1232,6 +1233,7 @@ function render(){
   $("#panel").innerHTML = "";
   ({ service:panelService, menu:panelMenu, pantry:panelPantry, build:panelBuild, team:panelTeam, books:panelBooks })[TAB]();
   if(TAB === "service") panelRival();
+  if(TAB === "service" || TAB === "menu") panelRegulars();
 }
 
 function card(title, note){
@@ -2342,6 +2344,21 @@ function panelRival(){
     b.title = "You gain a cook and they lose one. They will not take it well.";
     b.onclick = () => { if(hireFromRival()) render(); };
     c.appendChild(b);
+  }
+}
+
+/* The guests who come back, and what each comes for, so changing a dish is done knowingly. */
+function panelRegulars(){
+  if(!G.regulars || !G.regulars.length) return;
+  const c = card("Your regulars",
+    "They notice if their dish goes, gets much dearer or gets worse. Twice running and they stop coming.");
+  for(const person of G.regulars){
+    const r = RECIPES.filter(x => x.id === person.dish)[0];
+    const p = document.createElement("p");
+    p.className = person.strikes ? "why" : "hint";
+    p.textContent = `${person.name} — ${r.name}, $${person.price.toFixed(2)} when they started.` +
+                    (person.strikes ? ` Not happy: ${regularComplaint(person) || "waiting to see it put right."}` : ``);
+    c.appendChild(p);
   }
 }
 

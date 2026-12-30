@@ -484,7 +484,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, regulars: [],
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -523,7 +523,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","regulars"
 ];
 
 function bindActiveSite(G){
@@ -549,6 +549,7 @@ function newGame(site, seed){
     randAsks: rng((seed ^ 0x5bf03635) >>> 0),
     randRival: rng((seed ^ 0x6a09e667) >>> 0),
     rival: null,              // one person, for the whole game (rival.js)
+    randRegulars: rng((seed ^ 0x3c6ef372) >>> 0),
     randPops: rng((seed ^ 0x2c1b3c6d) >>> 0),   // mid-service pop-ups, which only a watched night has
     secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
@@ -6285,6 +6286,8 @@ function advance(days, stopOnInterrupt){
           `${who}Day ${G.day}: ${d.covers} covers, ${formatMoney(d.revenue)} in, ${formatMoney(profit)} kept. ` +
           `Standing ${Math.round(G.rep.standing*100)}, cash ${formatMoney(G.cash)}.` +
           (lost.length ? `  Lost: ${lost.join(", ")}.` : ""));
+
+        regularsDay(d);
 
         if(d.remakes)
           say("warn", `${who}Day ${G.day}: ${d.remakes} plates remade${d.comped?`, ${d.comped} comped`:""} — ${formatMoney(d.wasted||0)} of food in the bin.`);
