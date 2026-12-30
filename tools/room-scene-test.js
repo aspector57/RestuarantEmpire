@@ -1,0 +1,20 @@
+// Smoke test the real geometry, picking and UI flow without a GPU.
+const fs=require('fs'),assert=require('assert'),root=__dirname+'/../web/room/';
+const THREE=require(root+'three.min.js');
+THREE.WebGLRenderer=class {setSize(){} setPixelRatio(){} render(){}};
+const elements={},document={getElementById:id=>elements[id]??={children:[]},
+ querySelector:()=>({clientWidth:900,clientHeight:700,getBoundingClientRect:()=>({width:900,height:700,left:0,top:0})})};
+const src=['menu','service','view','game'].map(n=>fs.readFileSync(root+n+'.js','utf8')).join('\n');
+new Function('THREE','document','assert','devicePixelRatio','ResizeObserver','requestAnimationFrame',src+`
+scene.updateMatrixWorld();cam.updateMatrixWorld();
+function tap(i,y){
+ const [x,z]=point(i),v=new T.Vector3(x,y,z).project(cam);
+ canvas.onclick({clientX:(v.x+1)*450,clientY:(1-v.y)*350});
+}
+tap(38,.5);assert.equal(selected,38);tap(37,0);assert.equal(map[37],'Table');
+openDoors();for(let i=0;i<150;i++)frame(i*100);
+assert(people.children.length>2);$('start').onclick();assert(sim.done);
+$('start').onclick();assert(!sim);turn(1);zoom(1.12);openDoors();$('start').onclick();
+assert($('panel').innerHTML.includes('Previous night'));
+console.log('Room smoke test passed')
+`)(THREE,document,assert,1,class {observe(){}},()=>{});
