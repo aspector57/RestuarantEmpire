@@ -5249,9 +5249,9 @@ function advise(){
         // immediately: the advice fired every day for 220 days and offered nothing to do, so
         // an obedient player following it changed nothing at all. Carry whatever the actual
         // move is — the same one the kitchen advice would offer.
-        buy: (!brigade && fitsNow(lim)) ? bestFor(lim.station) : null,
+        buy: (!brigade && lim && fitsNow(lim)) ? bestFor(lim.station) : null,
           alt: lim ? cheapestFor(lim.station) : null,
-        upgrade: (!brigade && !fitsNow(lim)) ? upgradeFor(lim.station) : null });
+        upgrade: (!brigade && lim && !fitsNow(lim)) ? upgradeFor(lim.station) : null });
     }
   }
 
@@ -7122,7 +7122,8 @@ function fitOutOpening(concept){
     // able to win with any concept anywhere if you run it properly" only means something if
     // running it properly is still something you do.
     G.onMenu = new Set(concept.card);
-    G.windows = concept.windows.map(w => ({name:w.name, from:w.from, to:w.to}));
+    const hours = hoursAreWorth(concept.windows) > 0 ? concept.windows : bestHoursForThisStreet().preset.w;
+    G.windows = hours.map(w => ({name:w.name, from:w.from, to:w.to}));
     // Every dish, not only the card: one added later starts where the rest of the card sits.
     for(const r of RECIPES) G.prices[r.id] = +(designedPrice(r) * concept.pricePosition).toFixed(2);
   }

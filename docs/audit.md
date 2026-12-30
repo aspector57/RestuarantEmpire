@@ -25,8 +25,8 @@ prices: 1.0x $6k, 1.4x $13k, 1.8x bankrupt (before the change below).
 
 ## Weak spots, most important first
 
-1. **The business district barely works.** Most concepts there lose about $300 a day in year one
-   at every price; coffee is the exception.
+1. **Fine dining and the wine bar struggle in the business district.** Evening concepts on a
+   lunch street: about -$80 and -$120 a day in year one.
 2. **Ovens are a purchase, not a choice.** More and better always pays until the queue is gone.
 3. **Overstaffing is the main way to lose money.** Extra cooks are pure cost; 6 cooks loses $29k.
 4. **A mature restaurant is hard to hurt.** Doubling prices raises its profit. It goes bust from
@@ -50,9 +50,15 @@ Advised games on the neighborhood card, 12 seeds: suburban $49k to $62k, city $4
 nightlife $164k to $205k. Cheap ingredients above about 1.2x now stall a restaurant; the Advisor
 says so.
 
+## Done since: the business district
+
+It was the hours, not the street. Concepts opened for dinner, when it is empty (about one guest a
+day), and the earlier "loses at every price" finding came from test games that never changed them.
+A concept now opens with the street's own hours when its usual ones are empty there; five of the
+seven make $73-197 a day. Also fixed: opening hours with nothing on the card crashed the Advisor.
+
 ## Proposed order
 
 1. Running costs per oven that make a second one a judgment.
-2. A look at why the business district fails.
-3. Something to decide monthly in the middle game (the proposed persistent rival,
+2. Something to decide monthly in the middle game (the proposed persistent rival,
    `docs/narrative.md`).

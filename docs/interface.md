@@ -1,5 +1,7 @@
 # Simulation ↔ room interface
 
+Check `handoff.md` first: what Claude changed and where to doubt it.
+
 The rules decide what happens. The room supplies a floor plan and draws events.
 
 ## Load and start

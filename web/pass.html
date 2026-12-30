@@ -2621,8 +2621,8 @@ function buildSitePicker(){
       // business district all score negative there, and the one that survives scores +65.
       const h = hoursFitAt(chosenConcept, s);
       if(h.worth <= 0){
-        fit += `<br><span class="bad">this street is empty at those hours — ` +
-               `${h.best.preset.name.toLowerCase()} is what it wants</span>`;
+        fit += `<br><span class="bad">this street is empty at its usual hours — ` +
+               `it opens ${h.best.preset.name.toLowerCase()} here</span>`;
       }
     }
 
