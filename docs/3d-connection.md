@@ -1,8 +1,8 @@
 # Connecting the 3D room to the game
 
-Written 2026-12-30, against `one-street-3d` at d224380. Only step 1 is built.
+Written 2026-12-30, against `one-street-3d` at d224380. Steps 1 and 2 are built.
 
-**Decided:** A, the browser rules. Step 1 is done: the rules are in `web/core/rules.js`.
+**Decided:** A, the browser rules. Steps 1 and 2 are done; the interface is in `interface.md`.
 
 ## The problem
 
