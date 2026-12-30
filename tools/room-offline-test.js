@@ -14,7 +14,7 @@ assert(elements.panel.innerHTML.includes('Margherita'));
 assert(ctx.image.data.filter((v,i)=>i%4===3&&v).length>45000);
 if(process.argv[2])fs.writeFileSync(process.argv[2],ctx.image.data);
 elements.start.onclick();env.setSpeed(8);env.frame(100);env.frame(200);
-elements.start.onclick();assert(elements.panel.innerHTML.includes('$51.46'));
+elements.start.onclick();assert(elements.panel.innerHTML.includes('$31.26'));
 console.log('Standalone rendering and service passed');
 // Exercise the bundled edition, including simulated browser storage.
 const saved=new Map();
@@ -34,8 +34,8 @@ const before=snap();storePlan(false);preset(true);historyStep(true);assert.equal
 historyStep(false);assert.equal(remaining(map),25000);storePlan(true);assert.equal(snap(),before);
 toggleBuild();openDoors();$('start').onclick();assert(sim.done&&sim.served>0);
 edit();toggleBuild();preset(true);selectTool('Fountain');
-for(let i=0;i<21;i++)place(i);
-assert.equal(remaining(map),0);assert(!map[20]);assert.match($('hint').textContent,/budget/);
+for(let i=0;i<22;i++)if(i!==staffEntry)place(i);
+assert.equal(remaining(map),0);assert(!map[21]);assert.match($('hint').textContent,/budget/);
 assert(appeal({20:'Booth',21:'Plant'})>appeal({20:'Cafe'}));
 preset(false);for(const k in catalog){if(needs.includes(k))continue;selectTool(k);place(32);assert.equal(map[32],k);historyStep(true);clearSelection()}
 `,env);
@@ -236,3 +236,27 @@ vm.runInContext(`{
  paint();assert(sim.parties[0].guests.every(g=>g.userData.regular===-1));
 }`,env);
 console.log('Family pairings, table camera and regular service passed');
+
+vm.runInContext(`{
+ $('start').onclick();edit();toggleBuild();preset(false);
+ assert.match(proposed(13,38),/doorway/);
+ assert.match(proposed(22,38),/doorway/);
+ assert.match(proposed(9,38),/dining room/);
+ assert.match(proposed(30,2),/behind/);
+ const enclosed=snap();
+ const old=JSON.parse(enclosed);delete old.enclosed;
+ old.map[30]=old.map[2];delete old.map[2];restore(JSON.stringify(old));
+ assert(legacyOpen.has(map));assert(valid(map));
+ restore(enclosed);assert(!legacyOpen.has(map));
+ dressRoom(3);setLights(2);const japanese=snap();dressRoom(0);restore(japanese);
+ assert.equal(fabric,3);assert.equal(lighting,2);
+ toggleBuild();openDoors();let opened=false;
+ while(!sim.done){
+   sim.tick();updatePartition();
+   if(serviceDoors[0].leaf.rotation.y)opened=true;
+   assert(sim.parties.every(p=>p.pos>=kitchenEnd&&p.path.every(i=>i>=kitchenEnd)));
+ }
+ assert(opened);updatePartition();assert.equal(serviceDoors[0].leaf.rotation.y,0);
+ assert(sim.served>0);
+}`,env);
+console.log('Enclosed kitchen, legacy layouts, finishes, door movement and guest paths passed');

@@ -166,8 +166,22 @@ const sources = [
 
 </script><script>
 // One tile is a two-seat table including both chairs, or one kitchen unit.
-const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
+const entrance=58, initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
 const isDining=k=>['Table','Booth','Cafe'].includes(k);
+// The back two rows are staff-only. A partition lies on the tile edge
+// between rows, so the furnished room retains all five tables.
+const kitchenEnd=18,staffEntry=13,serviceAisle=22;
+const kitchenUnit=k=>['Cold','Prep','Range','Pass'].includes(k);
+const legacyOpen=new WeakSet();
+function zoneError(i,k){
+ if(i===staffEntry||i===serviceAisle)return 'Leave the kitchen doorway clear.';
+ if(isDining(k)&&i<kitchenEnd)return 'Tables belong in the dining room.';
+ if(kitchenUnit(k)&&i>=kitchenEnd)return 'Place kitchen equipment behind the staff door.';
+ return '';
+}
+function crossesWall(a,b){
+ return (a<kitchenEnd)!==(b<kitchenEnd)&&Math.min(a,b)!==staffEntry;
+}
 function appeal(map){
  const seats=Object.keys(map).map(Number).filter(i=>isDining(map[i]));
  if(!seats.length)return 0;
@@ -176,6 +190,7 @@ function appeal(map){
    let decor=0,open=0;
    for(let j=0;j<63;j++){
      const [u,v]=point(j),d=Math.abs(u-x)+Math.abs(v-z);
+     if(!legacyOpen.has(map)&&(i<kitchenEnd)!==(j<kitchenEnd))continue;
      if(d===1&&(!map[j]||map[j]==='Door'))open++;
      if(d<=2&&['Plant','Flowers','Wine','Fountain','Jukebox','Lamp'].includes(map[j]))decor++;
    }
@@ -189,6 +204,7 @@ function route(map,start,end){
     if(i===end)return p.slice(1);
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=63||Math.abs(i%9-j%9)>1||seen.has(j))continue;
+      if(!legacyOpen.has(map)&&crossesWall(i,j))continue;
       if(j===end&&map[end])return p.slice(1);
       if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }
@@ -196,6 +212,7 @@ function route(map,start,end){
   return null;
 }
 function valid(map){
+  if(!legacyOpen.has(map)&&Object.keys(map).some(i=>zoneError(+i,map[i])))return false;
   return !map[entrance]&&Object.keys(map).every(k=>(!isDining(map[k])&&!['Cold','Prep','Range','Pass'].includes(map[k]))||route(map,entrance,+k)!==null);
 }
 const point=i=>[i%9-4,Math.floor(i/9)-3];
@@ -206,11 +223,12 @@ const tastes=[
  {label:'Value seekers',goal:40,queue:6,markup:.06,tip:'We’re watching what we spend.'},
  {label:'Food lovers',goal:46,queue:7,markup:.28,tip:'Happy to wait for something special.'}
 ];
-function review(p,map){
+function review(p,map,style=0){
  const late=p.wait-p.profile.goal, booth=p.profile===tastes[1]&&map[p.table]==='Booth';
  const pricey=p.bill>p.dish.price*2.1&&p.profile===tastes[2];
- const score=Math.max(1,Math.min(5,4+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
- return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
+ const atmosphere=style===1&&p.profile===tastes[1]||style===2&&p.profile===tastes[3]||style===3&&p.profile===tastes[0]||style===0&&p.profile===tastes[2];
+ const score=Math.max(1,Math.min(5,4+(atmosphere&&late<=0?1:0)+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
+ return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':atmosphere?'The room was just our style.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
 }
 // Roles retain the old shift flags so v1 saves still run with the original wages.
 const roster=[
@@ -247,7 +265,7 @@ function chooseNeighbor(c,profile,price,dish,room,id){
  return roll<Math.min(.84,Math.max(0,pull))?rivals.findIndex(r=>r.focus===segment):-1;
 }
 
-function dinner(map,prices,career=null){
+function dinner(map,prices,career=null,style=0){
  const day=career?.day||0;
  const arrivals=career?Math.max(12,Math.min(20,17+Math.trunc((career.rep-50)/8))):17;
  const interval=Math.floor(164/(arrivals-1));
@@ -263,7 +281,7 @@ function dinner(map,prices,career=null){
   const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
-    if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
+    if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map,style);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
     if(p.state==='exit'){
       p.dirty=true;s.served+=2;s.sales+=p.bill;s.discounts+=2*p.discount;s.log='Table paid $'+p.bill;
       p.path=route(map,p.pos,entrance);
@@ -360,7 +378,7 @@ function softwareRenderer(canvas,T){
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,output,samples,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
- let texture,shade,skin;
+ let texture,shade,skin,mood;
  const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
@@ -393,10 +411,11 @@ function softwareRenderer(canvas,T){
          l*=texture[(ty*256+tx)*4]/255;
        }
        if(skin)l=.17*l+.83*(.38+.68*light);
+       if(mood)l*=mood===1?1.15:.84;
        const shadow=Math.max(0,Math.min(1,(.83-light)*2.8));
        const r=(color>>16)*l*1.09+8*shadow;
        const g=((color>>8)&255)*l*(.99-.14*shadow);
-       const blue=(color&255)*l*.93+18*shadow;
+       const blue=(color&255)*l*(mood===2?.72:mood===1?1:.93)+18*shadow;
        pixels[i]=0xff000000|Math.min(255,r)|Math.min(255,g)<<8|Math.min(255,blue)<<16;
      }
    }
@@ -414,7 +433,8 @@ function softwareRenderer(canvas,T){
    scene.updateMatrixWorld();cam.updateMatrixWorld();
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
    const night=scene.userData.night||0;
-   const meshes=[];let key=vp.elements.join()+night;
+   mood=scene.userData.mood||0;
+   const meshes=[];let key=vp.elements.join()+night+'/'+mood;
    scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()+'_'+(o.morphTargetInfluences?.[0]||0)}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
@@ -611,7 +631,7 @@ const viewpoints=[
  [2.69,1.04,2.64, 1.69,.66,.7],
  [-3.9,1.08,2.4, -2,.65,.82],
  [2.60,1.12,.72, 2.72,.71,-1.11],
- [-2.1,1.23,-.34, .08,.78,-2.88],
+ [-3.72,1.16,-1.91, .12,.72,-2.76],
  [-.94,1.38,3.29, -.68,.62,-.55]
 ];
 function aimEye(){
@@ -661,13 +681,18 @@ const windowTint=new T.Color(),glow=new T.Color(0xffae42);
 function lightDinner(minutes){
  const t=Math.min(1,Math.max(0,(minutes-12)/135));
  const night=t*t*(3-2*t);
- if(scene.userData.night===night)return;
+ if(scene.userData.night===night&&scene.userData.mood===lighting)return;
+ scene.userData.mood=lighting;
+ const boost=[1,1.22,.71][lighting];
  scene.userData.night=night;
- sun.intensity=1.84-1.17*night;
+ sun.intensity=(1.84-1.17*night)*boost;
  sun.color.setRGB(1,.82-.26*night,.64-.25*night);
- skylight.intensity=1.62-.53*night;
+ skylight.intensity=(1.62-.53*night)*boost;
  skylight.color.setRGB(.95-.35*night,.94-.28*night,1);
- for(const light of pendants)light.intensity=1.8+night*2.55;
+ for(const light of pendants){
+   light.intensity=1.8+night*2.55;
+   light.color.setHex([0xffb55a,0xffdfb8,0xff883a][lighting]);
+ }
  windowTint.copy(daySky).lerp(duskSky,night);
  for(const key of [0x437080,0x244957]){
    materials[key].color.copy(windowTint);
@@ -971,8 +996,59 @@ for(let i=18;i<63;i++){
  const [x,z]=point(i);
  box(marble,i%2?0xe4d9bf:0x435450,x,0,z,.99,.006,.99);
 }
+// The wall is scenery, outside furniture picking and the room budget.
+const partition=group(scene,0,-1.5),serviceDoors=[];
+const panelWood=0x553328;
+for(const side of [-1,1]){
+ const wing=group(partition,side*2.49);
+ box(wing,0xe2b781,0,1.19,0,4.02,2.38,.078);
+ box(wing,green,0,.392,.044,4.02,.784,.024).userData.paint=true;
+ for(const y of [.065,.716,.795,2.25,2.36])box(wing,panelWood,0,y,.056,4.03,.049,.052);
+ for(let i=-2;i<=2;i++)box(wing,panelWood,i*.96,.394,.06,.033,.66,.034);
+ for(const u of [-1,1]){
+   // Framed landscape prints on the dining side.
+   const print=group(wing,u*.96,.06);
+   print.position.y=1.35;
+   box(print,panelWood,0,0,0,1.04,.72,.035);
+   box(print,cream,0,0,.021,.976,.655,.012);
+   box(print,0x588491,0,0,.031,.868,.55,.012);
+   box(print,0xffce72,u*.21,.112,.041,.175,.175,.012,ball);
+   for(const j of [-1,1])box(print,j===1?0x254e46:0x7c9147,j*.124,-.149,.05+j*.009,.604,.242,.014,ball);
+   box(print,0x244555,0,-.219,.07,.87,.111,.014);
+ }
+ for(const u of [-1.7,0,1.7]){
+   box(wing,brass,u,1.39,.102,.078,.36,.075);
+   box(wing,0xffecad,u,1.405,.145,.101,.255,.106,round);
+ }
+ box(wing,0xb7cac3,0,.78,-.043,4.02,1.56,.015);
+ box(wing,dark,0,1.56,-.05,4.02,.044,.024);
+ box(partition,panelWood,side*.493,.755,0,.065,1.51,.115);
+ const leaf=group(partition,side*.46);
+ serviceDoors.push({leaf,side});
+ box(leaf,green,-side*.227,.731,0,.452,1.434,.048).userData.paint=true;
+ for(const sign of [-1,1]){
+   box(leaf,brass,-side*.227,1.067,sign*.025,.248,.248,.016,ball);
+   box(leaf,0x2d4044,-side*.227,1.067,sign*.034,.21,.21,.015,ball);
+   box(leaf,brass,-side*.227,.131,sign*.026,.414,.178,.01);
+   box(leaf,brass,-side*.395,.713,sign*.026,.055,.23,.01);
+ }
+}
+box(partition,0xe2b781,0,1.94,0,1.02,.9,.078);
+box(partition,panelWood,0,1.49,0,1.08,.083,.119);
+box(partition,panelWood,0,2.35,0,1.06,.085,.112);
+function updatePartition(){
+ partition.visible=!legacyOpen.has(map);
+ if(!partition.visible)return;
+ partition.scale.y=inside?1:building?.055:.34;
+ const distance=!sim||sim.done?Infinity:Math.min(...sim.staff.map(a=>
+   (a.pos===staffEntry&&a.path[0]===serviceAisle)||(a.pos===serviceAisle&&a.path[0]===staffEntry)
+    ?Math.abs(a.xy[1]+1.5):Infinity));
+ const swing=1-T.MathUtils.smoothstep(distance,.22,.5);
+ for(const {leaf,side} of serviceDoors)leaf.rotation.y=-side*swing*1.45;
+}
 function styleRoom(){
  const accent=fabrics[fabric][0];
+ partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId])});
  for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=painted({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
@@ -1557,6 +1633,7 @@ function renderWorld(now){
  if(office==='Special')return renderPlate();
  if(!district.visible){
    lightDinner(sim?.minute||0);
+   updatePartition();
    const hidden=[];
    if(inside)for(const root of [furniture,people])for(const g of root.children){
      if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<.49){
@@ -1913,9 +1990,10 @@ const needs=['Cold','Prep','Range','Pass'],undoStack=[],redoStack=[];
 const fabrics=[
  [0xb62925,0xed8a76,0xfff4d5,0xa33d41],
  [0x134c66,0x71b1b1,0xf6efcc,0x23616b],
- [0x8b612b,0xe2b15e,0xfff1ca,0x486037]
+ [0x8b612b,0xe2b15e,0xfff1ca,0x486037],
+ [0x344747,0x879787,0xf9eed2,0x295957]
 ];
-let fabric=0,building=false;
+let fabric=0,lighting=0,building=false;
 function lockRoom(){
  building=false;drag=null;clearSelection();
  canvas.classList?.remove('building');
@@ -1932,21 +2010,56 @@ function toggleBuild(){
 }
 function canBuild(){return building&&!sim&&!inside&&!office}
 
+const collections=[
+ ['Italian trattoria',0,0,0,'Value seekers'],
+ ['French bistro',2,1,1,'Date nights'],
+ ['American steakhouse',1,0,2,'Food lovers'],
+ ['Modern Japanese',0,2,1,'Pre-theater guests']
+];
 function dressRoom(id){
- remember();fabric=id;wallId=[0,2,1][id];finishId=[0,1,2][id];refresh();
+ remember();fabric=id;
+ [,wallId,finishId,lighting]=collections[id];refresh();
 }
+function setLights(id){remember();lighting=id;refresh()}
 function roomStyles(){
- return '<h4>House style</h4>'+['Trattoria','Seaside','Supper club'].map((label,i)=>'<button class="check" onclick="dressRoom('+i+')">'+label+'<span style="background:#'+fabrics[i][3].toString(16)+';width:42px;height:14px;border-radius:10px"></span></button>').join('');
+ return '<h4>Collections</h4>'+collections.map(([label,,,light,guests],i)=>
+   '<button class="check '+(fabric===i?'on':'')+'" onclick="dressRoom('+i+')"><span>'+label+'<br>'+guests+'</span>'+
+   fabrics[i].map(c=>'<i style="flex:0 0 10px;height:24px;background:#'+c.toString(16).padStart(6,'0')+'"></i>').join('')+'</button>'
+ ).join('')+'<p>Guests who like the style can give an extra star for on-time service.</p><h4>Lighting</h4>'+
+ ['Warm','Bright','Candlelight'].map((label,i)=>'<button class="'+(lighting===i?'on':'')+'" onclick="setLights('+i+')">'+label+'</button>').join('');
+}
+// Render the actual catalog pieces once per finish combination.
+const previews=new Map();
+function thumbnail(k){
+ if(!document.createElement)return '';
+ const key=[k,fabric,wallId].join('/');
+ if(!previews.has(key)){
+   const image=document.createElement('canvas'),preview=softwareRenderer(image,T);
+   preview.setSize(148,96);
+   const studio=new T.Scene(),subject=group(studio);
+   piece(subject,k);
+   const bounds=new T.Box3().setFromObject(subject),center=bounds.getCenter(new T.Vector3());
+   const size=bounds.getSize(new T.Vector3());
+   const half=Math.max(.57,(size.y*.86+.36*(size.x+size.z))*.57);
+   const camera=new T.OrthographicCamera(-half*148/96,half*148/96,half,-half,.1,20);
+   camera.position.copy(center).add(new T.Vector3(2,2.6,4));camera.lookAt(center);
+   preview.render(studio,camera);
+   previews.set(key,image.toDataURL());
+ }
+ return '<img alt="" width="100%" style="display:block" src="'+previews.get(key)+'">';
 }
 let facing={},rotation=0,finishId=0,wallId=0,category='Dining',drag=null,suppress=false;
 const money=n=>'$'+n.toLocaleString('en-US');
 const remaining=m=>Math.round(((career?.funds??25000)-Object.values(m).reduce((sum,v)=>sum+catalog[v][1],0))*100)/100;
-const snap=()=>JSON.stringify({map,facing,finishId,wallId,fabric});
+const snap=()=>JSON.stringify({map,facing,finishId,wallId,fabric,lighting,enclosed:!legacyOpen.has(map)});
 function restore(str){
  const state=JSON.parse(str);
+ // Preserve older custom plans whose equipment would otherwise be stranded.
+ if(state.map&&state.enclosed!==true&&!valid(state.map))legacyOpen.add(state.map);
  if(![0,1,2].includes(state.finishId)||![0,1,2].includes(state.wallId)||!Object.values(state.facing).every(n=>[0,1,2,3].includes(n)))throw Error('Invalid finishes');
  if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<63&&Object.hasOwn(catalog,v))||remaining(state.map)<0&&remaining(state.map)<remaining(map)||!valid(state.map))throw Error('Invalid layout');
- fabric=[0,1,2].includes(state.fabric)?state.fabric:0;
+ lighting=[0,1,2].includes(state.lighting)?state.lighting:0;
+ fabric=[0,1,2,3].includes(state.fabric)?state.fabric:0;
  ({map,facing,finishId,wallId}=state);clearSelection();refresh();
 }
 function remember(){undoStack.push(snap());if(undoStack.length>80)undoStack.shift();redoStack.length=0}
@@ -1957,7 +2070,7 @@ function historyStep(back){
 function clearSelection(){tool='';selected=null;rotation=0;ghost.visible=false;grid.visible=false}
 function preset(empty){
  if(!empty&&remaining(initial)<0)return tell('The furnished layout is over budget.');
- remember();map=empty?{}:{...initial};facing={};finishId=wallId=fabric=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
+ remember();map=empty?{}:{...initial};facing={};finishId=wallId=fabric=lighting=0;clearSelection();category=empty?'Kitchen':'Dining';refresh();
 }
 function storePlan(load){
  try{
@@ -1988,7 +2101,7 @@ function refresh(){
  $('phase').textContent=money(remaining(map))+' left  ·  '+seats+' seats';
  $('panel').innerHTML=(build?'<div class="tabs">'+['Dining','Kitchen','Structure','Decor','Finishes'].map(n=>'<button class="'+(category===n?'on':'')+'" onclick="category=this.textContent;clearSelection();refresh()">'+n+'</button>').join('')+'</div>':'')+
  (build&&category==='Finishes'?roomStyles()+['Walnut,Marble,Oak','Forest,Merlot,Indigo'].map((list,j)=>'<h4>'+(j?'Wall paint':'Floor')+'</h4>'+list.split(',').map((n,i)=>'<button class="'+((j?wallId:finishId)===i?'on':'')+'" onclick="setFinish('+j+','+i+')">'+n+'</button>').join('')).join(''):
- build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
+ build?'<div class="catalog">'+Object.entries(catalog).filter(([,v])=>v[2]===category).map(([k,[name,cost]])=>'<button class="'+(tool===k?'on':'')+'" onclick="selectTool(\''+k+'\')">'+thumbnail(k)+name+'<em>'+money(cost)+'</em></button>').join('')+'</div>':
  menu.map((d,i)=>'<div class="row"><span>'+d.name+'</span><button onclick="price('+i+',-1)">−</button><b id="p'+i+'">$'+prices[i]+'</b><button onclick="price('+i+',1)">+</button></div>').join('')+'<p>Higher prices can turn couples away. '+(career?'Reputation affects how many couples visit.':'The same 17 couples visit each night.')+'</p>')+
  (build?'<div class="tabs"><button onclick="turnPiece()">Rotate ↻</button><button class="'+(tool==='Remove'?'on':'')+'" onclick="selectTool(\'Remove\')">Sell</button><button onclick="clearSelection();refresh()">Cancel</button><button onclick="historyStep(true)" '+(!undoStack.length?'disabled':'')+'>Undo</button><button onclick="historyStep(false)" '+(!redoStack.length?'disabled':'')+'>Redo</button><button onclick="storePlan(false)">Save</button></div><div class="row"><button onclick="preset(true)">Empty</button><button onclick="preset(false)">Furnished</button><button onclick="storePlan(true)">Load</button></div>':'')+
  '<p class="note">'+(missingItems.length?'Add '+missingItems.map(k=>catalog[k][0]).join(', '):'Ready for dinner · '+money(180+helperCost()+seats*6)+' nightly overhead')+'</p>'+
@@ -2005,16 +2118,20 @@ function refresh(){
  if(office==='Special')return tell('Design a dish · Add it to the menu to serve it.');
  if(office==='Goals')return tell('Progress is saved after each dinner.');
  if(office)return tell(office==='Street'?'Market Street · Tonight’s neighbors':'Select a candidate or coach someone on shift.');
- if(!build)return tell('Layout locked · Choose Build to move furniture.');
+ if(legacyOpen.has(map))return tell('Saved open plan · Build → Furnished restores the enclosed kitchen.');
+ if(!build)return tell('Ready to open · Choose Build to customize the room.');
+ if(category==='Kitchen'&&!tool&&selected==null)return tell('Kitchen · Use the back two rows and keep the central door clear.');
  tell(tool==='Remove'?'Tap a piece to sell it.':tool?catalog[tool][0]+' · Tap a free tile to place · '+rotation*90+'°':selected!=null?catalog[map[selected]][0]+' · Tap a tile to move':'Drag furniture or choose a piece from the catalog.');
 }
 function proposed(i,origin=selected){
  if(i==null||i===entrance||map[i])return 'Choose an empty tile away from the entrance.';
  const k=origin!=null?map[origin]:tool;
  if(!catalog[k])return 'Select a piece first.';
+ if(!legacyOpen.has(map)&&zoneError(i,k))return zoneError(i,k);
  if(needs.includes(k)&&origin==null&&Object.values(map).includes(k))return 'One per kitchen. Drag the existing station to move it.';
  const next={...map,[i]:k};
  if(origin!=null)delete next[origin];
+ if(legacyOpen.has(map))legacyOpen.add(next);
  if(remaining(next)<0)return 'Over budget. Sell a piece to free up cash.';
  if(!valid(next))return 'Blocked route. Leave an aisle from the door.';
  return next;
@@ -2125,7 +2242,7 @@ function openDoors(){
  if(building||sim)return;
  if(missing(map).length||!valid(map)){$('hint').textContent='Place a table first.';return}
  if(remaining(map)<0)return;
- office="";draft=null;showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career);
+ office="";draft=null;showBlock(false);inspected=null;elapsed=0;clearSelection();drawRoom();sim=dinner(map,prices,career,fabric);
  sim.familyNight=familyNight;$('familyButton').hidden=true;
  if(career)saveNight();
  $('phase').textContent=career?'Night '+career.day+' · Rep '+career.rep:'Dinner service';$('title').textContent='On the floor';

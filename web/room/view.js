@@ -90,7 +90,7 @@ const viewpoints=[
  [2.69,1.04,2.64, 1.69,.66,.7],
  [-3.9,1.08,2.4, -2,.65,.82],
  [2.60,1.12,.72, 2.72,.71,-1.11],
- [-2.1,1.23,-.34, .08,.78,-2.88],
+ [-3.72,1.16,-1.91, .12,.72,-2.76],
  [-.94,1.38,3.29, -.68,.62,-.55]
 ];
 function aimEye(){
@@ -140,13 +140,18 @@ const windowTint=new T.Color(),glow=new T.Color(0xffae42);
 function lightDinner(minutes){
  const t=Math.min(1,Math.max(0,(minutes-12)/135));
  const night=t*t*(3-2*t);
- if(scene.userData.night===night)return;
+ if(scene.userData.night===night&&scene.userData.mood===lighting)return;
+ scene.userData.mood=lighting;
+ const boost=[1,1.22,.71][lighting];
  scene.userData.night=night;
- sun.intensity=1.84-1.17*night;
+ sun.intensity=(1.84-1.17*night)*boost;
  sun.color.setRGB(1,.82-.26*night,.64-.25*night);
- skylight.intensity=1.62-.53*night;
+ skylight.intensity=(1.62-.53*night)*boost;
  skylight.color.setRGB(.95-.35*night,.94-.28*night,1);
- for(const light of pendants)light.intensity=1.8+night*2.55;
+ for(const light of pendants){
+   light.intensity=1.8+night*2.55;
+   light.color.setHex([0xffb55a,0xffdfb8,0xff883a][lighting]);
+ }
  windowTint.copy(daySky).lerp(duskSky,night);
  for(const key of [0x437080,0x244957]){
    materials[key].color.copy(windowTint);
@@ -450,8 +455,59 @@ for(let i=18;i<63;i++){
  const [x,z]=point(i);
  box(marble,i%2?0xe4d9bf:0x435450,x,0,z,.99,.006,.99);
 }
+// The wall is scenery, outside furniture picking and the room budget.
+const partition=group(scene,0,-1.5),serviceDoors=[];
+const panelWood=0x553328;
+for(const side of [-1,1]){
+ const wing=group(partition,side*2.49);
+ box(wing,0xe2b781,0,1.19,0,4.02,2.38,.078);
+ box(wing,green,0,.392,.044,4.02,.784,.024).userData.paint=true;
+ for(const y of [.065,.716,.795,2.25,2.36])box(wing,panelWood,0,y,.056,4.03,.049,.052);
+ for(let i=-2;i<=2;i++)box(wing,panelWood,i*.96,.394,.06,.033,.66,.034);
+ for(const u of [-1,1]){
+   // Framed landscape prints on the dining side.
+   const print=group(wing,u*.96,.06);
+   print.position.y=1.35;
+   box(print,panelWood,0,0,0,1.04,.72,.035);
+   box(print,cream,0,0,.021,.976,.655,.012);
+   box(print,0x588491,0,0,.031,.868,.55,.012);
+   box(print,0xffce72,u*.21,.112,.041,.175,.175,.012,ball);
+   for(const j of [-1,1])box(print,j===1?0x254e46:0x7c9147,j*.124,-.149,.05+j*.009,.604,.242,.014,ball);
+   box(print,0x244555,0,-.219,.07,.87,.111,.014);
+ }
+ for(const u of [-1.7,0,1.7]){
+   box(wing,brass,u,1.39,.102,.078,.36,.075);
+   box(wing,0xffecad,u,1.405,.145,.101,.255,.106,round);
+ }
+ box(wing,0xb7cac3,0,.78,-.043,4.02,1.56,.015);
+ box(wing,dark,0,1.56,-.05,4.02,.044,.024);
+ box(partition,panelWood,side*.493,.755,0,.065,1.51,.115);
+ const leaf=group(partition,side*.46);
+ serviceDoors.push({leaf,side});
+ box(leaf,green,-side*.227,.731,0,.452,1.434,.048).userData.paint=true;
+ for(const sign of [-1,1]){
+   box(leaf,brass,-side*.227,1.067,sign*.025,.248,.248,.016,ball);
+   box(leaf,0x2d4044,-side*.227,1.067,sign*.034,.21,.21,.015,ball);
+   box(leaf,brass,-side*.227,.131,sign*.026,.414,.178,.01);
+   box(leaf,brass,-side*.395,.713,sign*.026,.055,.23,.01);
+ }
+}
+box(partition,0xe2b781,0,1.94,0,1.02,.9,.078);
+box(partition,panelWood,0,1.49,0,1.08,.083,.119);
+box(partition,panelWood,0,2.35,0,1.06,.085,.112);
+function updatePartition(){
+ partition.visible=!legacyOpen.has(map);
+ if(!partition.visible)return;
+ partition.scale.y=inside?1:building?.055:.34;
+ const distance=!sim||sim.done?Infinity:Math.min(...sim.staff.map(a=>
+   (a.pos===staffEntry&&a.path[0]===serviceAisle)||(a.pos===serviceAisle&&a.path[0]===staffEntry)
+    ?Math.abs(a.xy[1]+1.5):Infinity));
+ const swing=1-T.MathUtils.smoothstep(distance,.22,.5);
+ for(const {leaf,side} of serviceDoors)leaf.rotation.y=-side*swing*1.45;
+}
 function styleRoom(){
  const accent=fabrics[fabric][0];
+ partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId])});
  for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=painted({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
@@ -1036,6 +1092,7 @@ function renderWorld(now){
  if(office==='Special')return renderPlate();
  if(!district.visible){
    lightDinner(sim?.minute||0);
+   updatePartition();
    const hidden=[];
    if(inside)for(const root of [furniture,people])for(const g of root.children){
      if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<.49){

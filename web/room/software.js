@@ -5,7 +5,7 @@ function softwareRenderer(canvas,T){
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,output,samples,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
- let texture,shade,skin;
+ let texture,shade,skin,mood;
  const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
@@ -38,10 +38,11 @@ function softwareRenderer(canvas,T){
          l*=texture[(ty*256+tx)*4]/255;
        }
        if(skin)l=.17*l+.83*(.38+.68*light);
+       if(mood)l*=mood===1?1.15:.84;
        const shadow=Math.max(0,Math.min(1,(.83-light)*2.8));
        const r=(color>>16)*l*1.09+8*shadow;
        const g=((color>>8)&255)*l*(.99-.14*shadow);
-       const blue=(color&255)*l*.93+18*shadow;
+       const blue=(color&255)*l*(mood===2?.72:mood===1?1:.93)+18*shadow;
        pixels[i]=0xff000000|Math.min(255,r)|Math.min(255,g)<<8|Math.min(255,blue)<<16;
      }
    }
@@ -59,7 +60,8 @@ function softwareRenderer(canvas,T){
    scene.updateMatrixWorld();cam.updateMatrixWorld();
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
    const night=scene.userData.night||0;
-   const meshes=[];let key=vp.elements.join()+night;
+   mood=scene.userData.mood||0;
+   const meshes=[];let key=vp.elements.join()+night+'/'+mood;
    scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()+'_'+(o.morphTargetInfluences?.[0]||0)}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));

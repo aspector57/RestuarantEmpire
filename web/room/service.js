@@ -1,6 +1,20 @@
 // One tile is a two-seat table including both chairs, or one kitchen unit.
-const entrance=58, initial={2:'Cold',3:'Prep',4:'Range',5:'Pass',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
+const entrance=58, initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
 const isDining=k=>['Table','Booth','Cafe'].includes(k);
+// The back two rows are staff-only. A partition lies on the tile edge
+// between rows, so the furnished room retains all five tables.
+const kitchenEnd=18,staffEntry=13,serviceAisle=22;
+const kitchenUnit=k=>['Cold','Prep','Range','Pass'].includes(k);
+const legacyOpen=new WeakSet();
+function zoneError(i,k){
+ if(i===staffEntry||i===serviceAisle)return 'Leave the kitchen doorway clear.';
+ if(isDining(k)&&i<kitchenEnd)return 'Tables belong in the dining room.';
+ if(kitchenUnit(k)&&i>=kitchenEnd)return 'Place kitchen equipment behind the staff door.';
+ return '';
+}
+function crossesWall(a,b){
+ return (a<kitchenEnd)!==(b<kitchenEnd)&&Math.min(a,b)!==staffEntry;
+}
 function appeal(map){
  const seats=Object.keys(map).map(Number).filter(i=>isDining(map[i]));
  if(!seats.length)return 0;
@@ -9,6 +23,7 @@ function appeal(map){
    let decor=0,open=0;
    for(let j=0;j<63;j++){
      const [u,v]=point(j),d=Math.abs(u-x)+Math.abs(v-z);
+     if(!legacyOpen.has(map)&&(i<kitchenEnd)!==(j<kitchenEnd))continue;
      if(d===1&&(!map[j]||map[j]==='Door'))open++;
      if(d<=2&&['Plant','Flowers','Wine','Fountain','Jukebox','Lamp'].includes(map[j]))decor++;
    }
@@ -22,6 +37,7 @@ function route(map,start,end){
     if(i===end)return p.slice(1);
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=63||Math.abs(i%9-j%9)>1||seen.has(j))continue;
+      if(!legacyOpen.has(map)&&crossesWall(i,j))continue;
       if(j===end&&map[end])return p.slice(1);
       if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }
@@ -29,6 +45,7 @@ function route(map,start,end){
   return null;
 }
 function valid(map){
+  if(!legacyOpen.has(map)&&Object.keys(map).some(i=>zoneError(+i,map[i])))return false;
   return !map[entrance]&&Object.keys(map).every(k=>(!isDining(map[k])&&!['Cold','Prep','Range','Pass'].includes(map[k]))||route(map,entrance,+k)!==null);
 }
 const point=i=>[i%9-4,Math.floor(i/9)-3];
@@ -39,11 +56,12 @@ const tastes=[
  {label:'Value seekers',goal:40,queue:6,markup:.06,tip:'We’re watching what we spend.'},
  {label:'Food lovers',goal:46,queue:7,markup:.28,tip:'Happy to wait for something special.'}
 ];
-function review(p,map){
+function review(p,map,style=0){
  const late=p.wait-p.profile.goal, booth=p.profile===tastes[1]&&map[p.table]==='Booth';
  const pricey=p.bill>p.dish.price*2.1&&p.profile===tastes[2];
- const score=Math.max(1,Math.min(5,4+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
- return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
+ const atmosphere=style===1&&p.profile===tastes[1]||style===2&&p.profile===tastes[3]||style===3&&p.profile===tastes[0]||style===0&&p.profile===tastes[2];
+ const score=Math.max(1,Math.min(5,4+(atmosphere&&late<=0?1:0)+(late<=-5||booth?1:0)-Math.ceil(Math.max(0,late)/10)-(pricey?1:0)));
+ return {score,text:late>0?'Our food took '+Math.round(p.wait)+' minutes. We hoped for '+p.profile.goal+'.':pricey?'A little expensive for us.':atmosphere?'The room was just our style.':booth?'Loved the cozy booth.':p.dish.name+' arrived in '+Math.round(p.wait)+' minutes.'};
 }
 // Roles retain the old shift flags so v1 saves still run with the original wages.
 const roster=[
@@ -80,7 +98,7 @@ function chooseNeighbor(c,profile,price,dish,room,id){
  return roll<Math.min(.84,Math.max(0,pull))?rivals.findIndex(r=>r.focus===segment):-1;
 }
 
-function dinner(map,prices,career=null){
+function dinner(map,prices,career=null,style=0){
  const day=career?.day||0;
  const arrivals=career?Math.max(12,Math.min(20,17+Math.trunc((career.rep-50)/8))):17;
  const interval=Math.floor(164/(arrivals-1));
@@ -96,7 +114,7 @@ function dinner(map,prices,career=null){
   const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
-    if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
+    if(p.state==='eat'){p.wait=s.minute-p.arrival;p.review=review(p,map,style);s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
     if(p.state==='exit'){
       p.dirty=true;s.served+=2;s.sales+=p.bill;s.discounts+=2*p.discount;s.log='Table paid $'+p.bill;
       p.path=route(map,p.pos,entrance);
