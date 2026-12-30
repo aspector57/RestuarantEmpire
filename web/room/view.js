@@ -369,13 +369,13 @@ function styleRoom(){
 }
 
 // Closed profiles in local coordinates, shared by every character and place setting.
-// Rings are [height, half-width, half-depth, forward offset].
+// Rings are [height, half-width, half-depth, forward offset, lateral offset].
 function sculpt(rings,n=16){
  const p=[],uv=[],idx=[];
- rings.forEach(([y,w,d,z=0],i)=>{
+ rings.forEach(([y,w,d,z=0,x=0],i)=>{
    for(let j=0;j<n;j++){
      const t=2*Math.PI*j/n;
-     p.push(w*Math.sin(t),y,z+d*Math.cos(t));uv.push(j/n,i/(rings.length-1));
+     p.push(x+w*Math.sin(t),y,z+d*Math.cos(t));uv.push(j/n,i/(rings.length-1));
      if(i){
        const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n;
        idx.push(a,b,a+n,b,b+n,a+n);
@@ -457,13 +457,34 @@ function piece(g,name){
  }
 }
 // Figures use local shoulder, elbow, hip and knee pivots. Forward is +Z.
-const jacket=new T.CylinderGeometry(.5,.405,1,12),trouser=new T.CylinderGeometry(.5,.38,1,10);
-function person(c,chef=false,id=0){
- const g=group(people),skin=[0xdca27b,0x92563f,0xf1b790,0xb97952,0x814831,0xe2a176][id%6];
- const hair=[0x261b18,0x582e1e,0x9b4a27,0x372421,0xd39754][id%5];
+// Shared garment and hair meshes. Limb origins are the animation pivots.
+const trouser=new T.CylinderGeometry(.5,.38,1,10);
+const sleeve=sculpt([[-.19,0,0],[-.181,.042,.046],[-.16,.046,.051],[-.149,.043,.048],
+ [-.137,.047,.05],[-.066,.054,.06],[-.012,.061,.066],[.032,.05,.054],[.051,.028,.031],[.058,0,0]],12);
+const forearm=sculpt([[-.17,0,0],[-.163,.023,.024],[-.121,.026,.03],[-.062,.039,.041],
+ [-.024,.041,.043],[.008,.037,.039],[.025,0,0]],12);
+const palm=sculpt([[-.236,0,0,.011],[-.229,.02,.016,.012],[-.205,.031,.023,.008],
+ [-.18,.03,.021],[-.153,.021,.021],[-.145,0,0]],12);
+const nose=sculpt([[.041,0,0,.107],[.047,.016,.014,.113],[.055,.015,.018,.115],
+ [.063,.011,.015,.11],[.096,.009,.008,.099],[.109,0,0,.096]],12);
+const wave=sculpt([[.094,0,0,.048,-.089],[.134,.021,.031,.061,-.081],
+ [.158,.045,.038,.081,-.052],[.181,.064,.039,.083,-.019],
+ [.205,.06,.037,.067,.009],[.222,.04,.028,.044,.022],[.231,0,0,.024,.031]],12);
+const bob=sculpt([[-.096,0,0,-.061],[-.076,.093,.058,-.068],[-.038,.114,.078,-.059],
+ [.048,.12,.081,-.045],[.13,.114,.081,-.039],[.201,.085,.082,-.026],[.232,0,0]],18);
+const beard=sculpt([[-.04,0,0,.062],[-.034,.044,.038,.06],[-.009,.073,.063,.043],
+ [.011,.08,.067,.038],[.03,.084,.065,.031],[.038,0,0,.031]]);
+const loafer=sculpt([[-.268,0,0],[-.266,.055,.101,.037],[-.242,.056,.102,.038],
+ [-.227,.053,.097,.036],[-.211,.049,.068,.011],[-.192,.049,.054],[-.186,0,0]],14);
+function person(c,chef=false,id=0,staffIndex=0){
+ const variant=id||staffIndex;
+ const g=group(people),skin=[0xdca27b,0x92563f,0xf1b790,0xb97952,0x814831,0xe2a176][(variant+Math.floor(variant/6)*2)%6];
+ const style=id?(id+Math.floor(id/6))%6:[0,2,3,1,4,5][staffIndex%6];
+ const hair=[0x352224,0x522c21,0x271e22,0x754027,0xc4894e,0x716461][style];
+ const sheen=[0x51322c,0x763f29,0x453138,0x975636,0xe6af6b,0x98877c][style];
  const shirt=id?[c,0x714e78,0x3b637e,0x945331,0x295546,c,0xc68246][id%7]:chef?0xfdf2db:0xffe8c4;
  const pants=id%3?0x273044:0x322a29;
- g.blink=[];g.offset=id*1.873;
+ g.blink=[];g.offset=variant*1.873;
  contact(g,.68);
  // Torso, tailored waist and collar.
  box(g,pants,0,.49,0,.254,.167,.19,ball);
@@ -471,24 +492,52 @@ function person(c,chef=false,id=0){
  box(g,skin,0,.886,0,.107,.126,.116,round);
  box(g,id?0x513327:dark,0,.534,0,.266,.043,.18,round);
  box(g,brass,0,.532,.092,.046,.03,.008);
- for(const j of [-1,1]){
-   box(g,id?0xffecd4:0xfff7e6,j*.048,.839,.077,.073,.084,.034).rotation.z=-j*.56;
-   if(!id&&!chef)box(g,c,j*.078,.696,.072,.126,.267,.051).rotation.z=-j*.11;
+ const formal=!id||style===3||style===5;
+ if(formal){
+   for(const j of [-1,1]){
+     box(g,0xfff7e6,j*.039,.828,.08,.058,.08,.022).rotation.z=-j*.59;
+     if(!chef){
+       const cloth=id?0x273044:c;
+       box(g,cloth,j*.083,.699,.071,.13,.275,.056).rotation.z=-j*.13;
+       box(g,cloth,j*.056,.765,.104,.045,.156,.013).rotation.z=-j*.48;
+     }
+   }
+   if(!chef)for(const j of [-1,1])box(g,0x6b2330,j*.024,.807,.105,.057,.037,.023,ball).rotation.z=j*.16;
+   box(g,chef?red:0x441526,0,.807,.109,.026,.029,.023,ball);
+   for(let k=0;k<4;k++)box(g,brass,0,.743-.05*k,.114,.013,.013,.01,ball);
+ }else{
+   box(g,shirt,0,.861,0,.157,.046,.151,round);
+   if(style===2||style===4){
+     for(const j of [-1,1])box(g,brass,j*.034,.814,.093,.005,.109,.006).rotation.z=-j*.66;
+     box(g,brass,0,.768,.112,.023,.032,.012,ball);
+   }
  }
- if(!id){
-   box(g,chef?red:dark,0,.814,.105,.085,.037,.028,ball);
-   box(g,chef?dark:c,0,.456,.084,.245,.193,.025);
- }
- for(let k=0;k<4;k++)box(g,id?cream:brass,0,.758-.05*k,.103,.015,.015,.012,ball);
- const head=g.head=group(g);head.position.y=.907;head.scale.set(.93,.96,.93);
+ if(!id)box(g,chef?dark:c,0,.456,.084,.245,.193,.025);
+ const head=g.head=group(g);head.position.y=.907;
+ head.scale.set([.88,.83,.85,.94,.88,.91][style],.93,.89);
  box(head,skin,0,0,0,1,1,1,faceShape);
- box(head,skin,0,.062,.109,.025,.047,.033,ball);
- g.mouth=box(head,0x874739,0,.023,.104,.049,.007,.01,ball);
+ box(head,skin,0,0,0,1,1,1,nose);
+ const lips=style===2||style===4?0x993d3e:0x814339;
+ g.mouth=box(head,0x532525,0,.022,.105,.055,.007,.008,ball);
+ box(head,lips,0,.016,.104,.042,.008,.008,ball);
  for(const j of [-1,1]){
-   box(head,skin,j*.103,.081,0,.036,.062,.04,ball);
-   g.blink.push(box(head,0xfff3db,j*.04,.09,.096,.037,.016,.011,ball));
-   g.blink.push(box(head,0x362320,j*.04,.09,.101,.015,.015,.008,ball));
-   box(head,hair,j*.04,.11,.096,.046,.008,.011,ball).rotation.z=j*.09;
+   box(head,skin,j*.097,.081,0,.033,.057,.037,ball);
+   box(head,lips,j*.111,.084,.004,.005,.029,.02,ball);
+   const eye=group(head,j*.039,.095);eye.position.y=.089;eye.rotation.y=j*.37;
+   const white=box(eye,0xfff3e3,0,0,0,.038,.014,.01,ball);
+   const iris=box(eye,0x302324,-j*.003,0,.004,.014,.014,.006,ball);
+   const glint=box(eye,0xffffff,-.005,.003,.007,.004,.004,.003,ball);
+   box(eye,hair,0,.006,.002,.039,.004,.006,ball).rotation.z=j*.11;
+   g.blink.push(white,iris,glint);
+   box(eye,hair,0,.021,0,.047,style===3?.011:.007,.012,ball).rotation.z=j*.13;
+   box(head,lips,j*.022,.025,.103,.017,.005,.006,ball).rotation.z=j*.32;
+ }
+ if(style===3){
+   box(head,hair,0,0,0,1,1,1,beard);
+   for(const side of [-1,1]){
+     box(head,hair,side*.079,.043,.03,.024,.107,.054,ball).rotation.z=-side*.32;
+     box(head,hair,side*.02,.035,.106,.048,.012,.012,ball).rotation.z=-side*.19;
+   }
  }
  if(id&&id%4===0){
    for(const side of [-1,1]){
@@ -506,13 +555,25 @@ function person(c,chef=false,id=0){
  box(head,hair,0,.107,-.059,.211,.198,.116,ball);
  for(const j of [-1,1]){
    box(head,hair,j*.091,.132,.015,.034,.116,.101,ball);
-   if(id%3===1)box(head,hair,j*.092,.04,-.029,.067,.278,.14,ball).rotation.z=j*.13;
  }
- if(id%3===1)box(head,hair,0,.015,-.093,.219,.313,.095,ball);
- if(id%3===2)box(head,hair,0,.223,-.065,.14,.139,.14,ball);
- if(!chef)for(let k=0;k<6;k++){
-   const side=id%2?1:-1;
-   box(head,hair,side*(.061-k*.022),.164+.012*Math.sin(k),.079-Math.abs(.06-k*.022)*.35,.051,.097,.07,ball).rotation.z=side*.64;
+ if(style===1||style===4){
+   box(head,hair,0,0,0,1,style===4?.83:1,1,bob);
+   for(const j of [-1,1]){
+     box(head,hair,j*.095,.065,.016,.045,.213,.092,ball).rotation.x=.21;
+     box(head,sheen,j*.111,.076,.03,.012,.159,.036,ball).rotation.x=.21;
+   }
+ }
+ if(style===2){
+   box(head,hair,0,.155,-.02,.219,.165,.199,ball);
+   box(head,brass,0,.196,-.087,.105,.048,.096,round);
+   box(head,hair,0,.231,-.097,.148,.121,.134,ball);
+ }
+ if(!chef&&style!==3&&style!==2){
+   const side=style%2?1:-1;
+   box(head,hair,0,0,0,side,1,1,wave);
+   box(head,sheen,0,.016,.013,side*.93,.94,.9,wave);
+   box(head,hair,0,.038,.004,side*.88,.86,1,wave);
+   box(head,hair,side*.073,.168,.058,.076,.122,.083,ball).rotation.z=side*.63;
  }
  if(chef){
    box(head,0xfffbef,0,.206,0,.239,.111,.224,round);
@@ -521,16 +582,22 @@ function person(c,chef=false,id=0){
  g.arms=[];g.legs=[];
  for(const j of [-1,1]){
    const arm=group(g,j*.167);arm.position.y=.802;
-   box(arm,shirt,0,-.077,0,.098,.24,.111,ball);
+   box(arm,shirt,0,0,0,1,1,1,sleeve);
+   box(arm,shirt,0,-.16,0,.097,.024,.106,round);
    const elbow=arm.elbow=group(arm);elbow.position.y=-.171;
-   box(elbow,id%2?skin:shirt,0,-.077,0,.074,.175,.081,trouser);
-   box(elbow,skin,0,-.189,.006,.071,.096,.074,ball);
+   box(elbow,formal?shirt:skin,0,0,0,1,1,1,forearm);
+   if(formal)box(elbow,cream,0,-.145,0,.059,.032,.066,round);
+   else if(j===-1)box(elbow,brass,0,-.138,0,.056,.013,.061,round);
+   box(elbow,skin,0,0,0,1,1,1,palm);
+   box(elbow,skin,-j*.025,-.19,.014,.024,.047,.024,ball).rotation.z=-j*.38;
    g.arms.push(arm);
    const leg=group(g,j*.064);leg.position.y=.486;
    box(leg,pants,0,-.11,0,.119,.244,.147,trouser);
    const knee=leg.knee=group(leg);knee.position.y=-.216;
-   box(knee,pants,0,-.113,0,.103,.235,.115,trouser);
-   box(knee,0x362320,0,-.232,.031,.107,.083,.191,ball);
+   knee.shin=box(knee,pants,0,-.113,0,.103,.235,.115,trouser);
+   const shoe=knee.shoe=group(knee);
+   box(shoe,0x412920,0,0,0,1,1,1,loafer);
+   box(shoe,0x221c1a,0,-.261,.038,.111,.018,.204,round);
    g.legs.push(leg);
  }
  if(id){

@@ -56,7 +56,7 @@ function gestures(g,a,time,seated,reading,walking){
  const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.offset%3>1.5?1:-1)>.3;
  const bite=a.state==='eat'?Math.max(0,Math.sin(t*.94))**3:0;
  const blink=(t%8.7)<.24;
- g.blink.forEach((o,i)=>o.scale.y=blink?.002:i%2?.015:.016);
+ g.blink.forEach((o,i)=>o.scale.y=blink?.001:i%3===2?.004:.014);
  g.mouth.scale.y=speaking&&bite<.1?.011+.009*Math.sin(6*t):.007;
  if(seated){
    g.head.rotation.x=reading?.36:!speaking&&a.state==='eat'?.22-.14*bite:.04+.08*Math.sin(t*1.9);
@@ -125,6 +125,11 @@ function pose(g,a,dx=0){
    const swing=Math.sin(phase+j*Math.PI);
    l.rotation.x=seated?-1.54:walking?swing*.48:0;
    l.knee.rotation.x=seated?1.52:walking?.52*Math.max(0,-Math.cos(phase+j*Math.PI)):0;
+   // The seat is higher than the standing knee. Keep soles on the floor.
+   const drop=seated?.096:0;
+   l.knee.shin.position.y=-.113-drop/2;
+   l.knee.shin.scale.y=.235+drop;
+   l.knee.shoe.position.y=-drop;
    const arm=g.arms[j],bite=a.state==='eat'&&!j;
    arm.rotation.x=reading?-.83:g.tray?.visible?-1.17:chopping||working?-.67+.25*swing:seated?-.46:walking?-swing*.38:0;
    arm.elbow.rotation.x=reading?-1.6:g.tray?.visible?-.68:chopping||working?-.64:bite?-1.58-.86*Math.sin(phase*.41):seated?-.89:-.17;
@@ -134,7 +139,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5][i],['Chef','Sous chef'].includes(a.role));pose(a.avatar,a)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5][i],['Chef','Sous chef'].includes(a.role),0,i);pose(a.avatar,a)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
