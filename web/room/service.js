@@ -25,12 +25,12 @@ function dinner(map,prices){
     return {role,pos,path:[],xy:point(pos)}
   });
   const s={minute:0,staff,parties:[],served:0,lost:0,sales:0,cost:0,steps:0,wait:0,log:'Doors open',done:false};
-  const changes={walk:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
+  const changes={walk:'read',read:'order',order:'cook',cook:'ready',ready:'eat',eat:'exit',exit:'gone'};
   function change(p){
     p.state=changes[p.state];p.since=s.minute;p.busy=false;
     if(p.state==='eat'){s.wait+=s.minute-p.arrival;s.log='Served '+p.dish.name}
     if(p.state==='exit'){
-      s.served+=2;s.sales+=p.bill;s.log='Table paid $'+p.bill;
+      p.dirty=true;s.served+=2;s.sales+=p.bill;s.log='Table paid $'+p.bill;
       p.path=route(map,p.pos,entrance);
     }
   }
@@ -52,15 +52,18 @@ function dinner(map,prices){
       }
       if(a.stops.length){
         const stop=a.stops.shift();
-        a.path=route(map,a.pos,stop);a.task=map[stop];
+        a.path=route(map,a.pos,stop);a.task=map[stop];a.target=stop;
         if(chef&&a.stops.length===1)a.cooking=a.job.dish.time*.65;
         return;
       }
       if((a.time-=.25)>0)return;
-      change(a.job);a.job=null;a.task='';
+      if(a.clearing){
+        a.job.dirty=false;a.job.busy=false;a.clearing=false;
+      }else change(a.job);
+      a.job=null;a.task='';a.target=null;
     }
     const find=state=>s.parties.find(p=>!p.busy&&p.state===state);
-    const p=chef?find('cook'):find('ready')||find('order');
+    const p=chef?find('cook'):find('ready')||find('order')||s.parties.find(p=>p.dirty&&!p.busy);
     if(!p)return;
     p.busy=true;a.job=p;
     if(chef){
@@ -68,8 +71,9 @@ function dinner(map,prices){
       a.stops=['Cold','Prep',...(p.dish.station==='garde-manger'?[]:['Range']),'Pass'].map(unit);
       a.time=.25;
     }else{
+      a.clearing=!!p.dirty;
       a.stops=p.state==='ready'?[unit('Pass'),p.table]:[p.table];
-      a.time=1;
+      a.time=a.clearing?1.5:1;
     }
   }
   s.tick=()=>{
@@ -77,20 +81,28 @@ function dinner(map,prices){
     const t=s.minute+=.25;
     if(t<=165&&(t-1)%10===0){
       const i=((t-1)/10*3+2)%5,dish=menu[i];
-      const table=tables.find(k=>!s.parties.some(p=>p.table===k&&p.state!=='gone'));
       if(prices[i]>dish.price*(1+((t*7)%13)/20)){s.lost+=2;s.log='Two walked past · price'}
-      else if(table===undefined){s.lost+=2;s.log='Two turned away · full'}
       else{
-        s.parties.push({arrival:t,state:'walk',table,dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:route(map,entrance,table)});
-        s.log='Two arrived · '+dish.name;
+        s.parties.push({arrival:t,state:'queue',dish,bill:2*prices[i],pos:entrance,xy:point(entrance),path:[]});
+        s.log='Two waiting at the door';
       }
     }
     for(const p of s.parties){
+      if(p.state==='queue'&&t-p.arrival>=1){
+        const table=tables.find(k=>!s.parties.some(q=>q.table===k&&(q.dirty||!['exit','gone'].includes(q.state))));
+        if(table!==undefined){
+          p.table=table;p.state='walk';p.path=route(map,entrance,table);
+          s.log='On the way to table '+(tables.indexOf(table)+1);
+        }else if(t-p.arrival>=6){
+          p.state='left';s.lost+=2;s.log='Two left after waiting six minutes';
+        }
+      }
+      if(p.state==='read'&&t-p.since>=3)change(p);
       if(['walk','exit'].includes(p.state)&&!move(p))change(p);
       if(p.state==='eat'&&t-p.since>=17)change(p);
     }
     staff.forEach(work);
-    s.done=t>=180&&s.parties.every(p=>p.state==='gone');
+    s.done=t>=180&&s.parties.every(p=>!p.dirty&&['gone','left'].includes(p.state));
   };
   return s;
 }

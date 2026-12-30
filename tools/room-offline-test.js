@@ -11,5 +11,5 @@ assert(elements.panel.innerHTML.includes('Margherita'));
 assert(ctx.image.data.filter((v,i)=>i%4===3&&v).length>45000);
 if(process.argv[2])fs.writeFileSync(process.argv[2],ctx.image.data);
 elements.start.onclick();env.setSpeed(8);env.frame(100);env.frame(200);
-elements.start.onclick();assert(elements.panel.innerHTML.includes('$107.34'));
+elements.start.onclick();assert(elements.panel.innerHTML.includes('$51.46'));
 console.log('Standalone rendering and service passed');
