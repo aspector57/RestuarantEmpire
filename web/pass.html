@@ -640,8 +640,9 @@ body::before{
 
 <script src="core/rules.js"></script>
 <script src="core/rival.js"></script>
-<script src="core/regulars.js"></script>
+<script src="core/guests.js"></script>
 <script src="core/shifts.js"></script>
+<script src="core/events.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -1189,11 +1190,23 @@ function render(){
       <h3>${i.title}</h3><p>${i.body}</p>${i.why?`<p class="why">${i.why}</p>`:""}
       <div class="acts"></div>`;
     const acts = el.querySelector(".acts");
+    let always = null;
+    if(i.routine){
+      const label = document.createElement("label");
+      label.className = "hint";
+      always = document.createElement("input");
+      always.type = "checkbox";
+      const words = document.createElement("span");
+      words.textContent = " Always do what I choose here";
+      label.appendChild(always); label.appendChild(words);
+      el.appendChild(label);
+    }
     i.acts.forEach((a,ix)=>{
       const b = document.createElement("button");
       b.className = "btn" + (ix===0?" primary":"");
-      b.textContent = a.label;
+      b.textContent = a.hint ? `${a.label} — ${a.hint}` : a.label;
       b.onclick = ()=>{
+        if(always && always.checked) setPolicy(i.kind, ix);
         if(typeof a.fn !== "function"){
           // Never fail silently. A dead button is worse than a missing one, because the
           // player believes they acted and the game says nothing.
@@ -1207,7 +1220,7 @@ function render(){
     });
     const dismiss = document.createElement("button");
     dismiss.className = "btn";
-    dismiss.textContent = i.acts.length ? "Leave it for now" : "Carry on";
+    dismiss.textContent = i.event ? "Let them decide" : i.acts.length ? "Leave it for now" : "Carry on";
     dismiss.onclick = ()=>{ G.interrupt = null; render(); resumeAfterPop(); };
     acts.appendChild(dismiss);
     slot.appendChild(el);
@@ -1243,6 +1256,20 @@ function panelService(){
   // Above the rail, because it answers "how did last night go" in words rather than leaving
   // the player to infer it from a satisfaction number.
   complaintsCard();
+
+  const orders = Object.keys(G.policies || {}).map(eventById).filter(Boolean);
+  if(orders.length){
+    const o = card("Standing orders", "What your staff do without asking you.");
+    for(const e of orders){
+      const b = document.createElement("button");
+      b.className = "btn";
+      const what = { "off-menu":"Off-menu requests", "birthday-table":"Birthdays", "wrong-plate":"Plates sent back",
+                     "supplier-deal":"Supplier deals", "late-table":"Late tables" }[e.id] || e.id;
+      b.textContent = `${what}: ask me again`;
+      b.onclick = ()=>{ setPolicy(e.id, null); render(); };
+      o.appendChild(b);
+    }
+  }
 
   const c = card("The rail",
     "Every night, and every decision you made. Newest first. Walkouts and balks are trade you never got — and your own moves are marked, so you can see what you did just before the numbers turned.");
@@ -2333,17 +2360,34 @@ function panelRival(){
 
 /* The guests who come back, and what each comes for, so changing a dish is done knowingly. */
 function panelRegulars(){
-  if(!G.regulars || !G.regulars.length) return;
-  const c = card("Your regulars",
-    "They notice if their dish goes, gets much dearer or gets worse. Twice running and they stop coming.");
-  for(const person of G.regulars){
-    const r = RECIPES.filter(x => x.id === person.dish)[0];
+  const book = guestBook();
+  if(!book.length) return;
+  const regulars = book.filter(g => g.regular).length;
+  const c = card("Your guests",
+    `${book.length} people you would recognize, ${regulars} of them regulars. They come back if the evening was good, ` +
+    `and they notice when their dish goes, gets much dearer or gets worse.`);
+  const MOOD = { delighted:"delighted", content:"content", disappointed:"disappointed", upset:"upset", turned_away:"turned away" };
+  for(const g of book.slice(0, 8)){
+    const dish = g.favorite ? RECIPES.find(x => x.id === g.favorite) : null;
     const p = document.createElement("p");
-    p.className = person.strikes ? "why" : "hint";
-    p.textContent = `${person.name} — ${r.name}, $${person.price.toFixed(2)} when they started.` +
-                    (person.strikes ? ` Not happy: ${regularComplaint(person) || "waiting to see it put right."}` : ``);
+    p.className = g.mood === "upset" || g.mood === "disappointed" ? "why" : "hint";
+    p.textContent = `${g.name} — ${g.regular ? "regular" : "seen"} ${g.visits}×, ${ARCHETYPES[g.kind].label}` +
+      (dish ? `, usually the ${dish.name}` : ``) +
+      (g.mood ? `. Last time: ${MOOD[g.mood]}${g.why ? ` — ${g.why}` : ``}` : ``) +
+      (g.occasion.days <= 14 ? `. Their ${g.occasion.kind} is in ${g.occasion.days} day${g.occasion.days===1?"":"s"}` : ``) + `.`;
     c.appendChild(p);
   }
+  const row = document.createElement("label");
+  row.className = "hint";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = !!G.treats;
+  box.onchange = () => { G.treats = box.checked; didThat(G.treats ? "Celebrations get something on the house." : "No more treats for celebrations."); render(); };
+  row.appendChild(box);
+  const words = document.createElement("span");
+  words.textContent = ` Bring something out for birthdays and anniversaries (${formatMoney(GUESTS.treatCost)} a party)`;
+  row.appendChild(words);
+  c.appendChild(row);
 }
 
 /* Who works which service. Only worth showing once there is more than one. */

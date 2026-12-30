@@ -1,0 +1,102 @@
+// Guests remember, come back for reasons, have occasions, and never change what watching does.
+let fails = 0;
+const check = (what, ok, detail) => { if(!ok) fails++; print(`  ${ok ? "PASS" : "FAIL"}  ${what}  ${detail || ""}`); };
+function open(seed, siteId){
+  chosenChef = "cook"; LAUNCH_SPEND = 0;
+  G = newGame(SITES.find(s => s.id === (siteId || "suburban-high-street")), seed);
+  fitOutOpening(CONCEPTS.find(c => c.id === "neighborhood-standard"));
+  G.cash = 100000;
+}
+function run(days){
+  const cooks = G.cooks.slice(), servers = G.servers.slice();
+  for(let d = 0; d < days; d++){ G.cooks = cooks.slice(); G.servers = servers.slice(); G.interrupt = null; advance(1, false); }
+}
+const stranger = extra => Object.assign({ id:null, kind:"Local", size:2, taste:"classic", patience:30,
+                                          dish:"margherita", mood:"delighted", occasion:null, why:null }, extra);
+const night = visits => guestsAfterService({ visits, luck: rng(1) });
+
+open(5);
+const p = newGuest(stranger(), rng(3));
+check("a face keeps their own details", p.favorite === "margherita" && p.budget >= G.prices.margherita && p.patience === 30);
+const visit = (mood, extra) => night([stranger(Object.assign({ id:p.id, mood }, extra))]);
+const closeness = p.loyalty; visit("delighted");
+check("a good night brings them closer and sooner", p.loyalty > closeness && p.visits === 2 && p.next - G.day < p.every * 1.3);
+visit("delighted"); visit("delighted");
+check("and makes a regular", isRegular(p));
+check("who orders their usual", guestOrder(p, menuFor("dinner")).dish.id === "margherita");
+G.prices.margherita = p.budget + 5;
+check("unless it is past their budget", guestOrder(p, menuFor("dinner")).dish === null);
+const item = advise().find(x => x.id === "regular");
+check("the Advisor raises it, with the fix", !!item && item.acts.length === 1, item && item.head);
+item.acts[0].fn();
+check("which fixes it", guestAtRisk() === null);
+const name = G.rep.standing; visit("upset"); visit("upset"); visit("upset"); visit("upset"); visit("upset");
+check("enough bad nights and they are gone, and say so", !G.guests.includes(p) && G.rep.standing < name &&
+      G.log.some(x => /stopped coming/.test(x.text)));
+
+open(5);
+const q = newGuest(stranger({ kind:"RomanticCouple" }), rng(3));
+check("couples have an anniversary", q.anniversary != null && q.birthday >= 0);
+q.anniversary = yearDay(G.day); q.next = G.day + 40;
+let came = 0;
+for(let i = 0; i < 20; i++) came += guestsExpected({ luck: rng(i + 1) }).length;
+check("and usually come in on it", came >= 10, came + "/20");
+
+open(9); G.critic = { next:0 };
+G.rep.meals = G.rep.word = 40000;
+const S = openService(); S.events = []; runMinutes(S, 0, 1440);
+const critic = S.visits.filter(v => v.critic);
+check("a critic comes once", critic.length === 1);
+finishService(S);
+if(critic.length && critic[0].mood !== "turned_away"){
+  const before = G.rep.standing; const review = G.critic.review;
+  review.score = 0.9; G.day = review.due; night([]);
+  check("and their review moves your name", G.rep.standing > before && G.log.some(x => /food critic/.test(x.text)));
+}
+
+open(9); run(120);
+check("strangers become faces", G.guests.length > 5, G.guests.length + " remembered");
+check("and some become regulars", G.guests.some(isRegular), G.guests.filter(isRegular).length + " regulars");
+const saved = JSON.stringify(saveState());
+loadState(JSON.parse(saved));
+check("they survive save and load", JSON.stringify(saveState().sites) === JSON.stringify(JSON.parse(saved).sites));
+
+// Watched and skipped, over the same month.
+const month = watched => {
+  open(21); G.treats = true;
+  for(let d = 0; d < 30; d++){
+    G.interrupt = null;
+    if(watched){ openNight(); while(LIVE && !LIVE.done && LIVE.S.m < LIVE.endM){ stepNight(LIVE.S.m + 11); if(LIVE.S.decision) LIVE.S.decision = null; } closeNight(); }
+    else advance(1, false);
+  }
+  return JSON.stringify([G.cash, G.rep.standing, G.guests]);
+};
+const skipped = month(false);
+check("watched and skipped remember the same people", month(true) === skipped);
+
+open(21); run(60);
+for(const g of G.guests.slice(0, 8)) g.next = G.day;
+const night1 = openNight(); const events = [];
+for(let i = 0; i < 200 && LIVE && LIVE.S.m < LIVE.endM; i++) events.push(...stepNight(LIVE.S.m + 5).events);
+events.push(...closeNight().events);
+const types = new Set(events.map(e => e.type));
+check("the room is told how people feel", types.has("mood") && types.has("action"));
+check("every party that arrives has a mood", events.filter(e => e.type === "arrived")
+      .every(a => events.some(e => e.type === "mood" && e.party === a.party)));
+check("known guests are named on arrival", events.some(e => e.type === "arrived" && e.known), "");
+
+open(9);
+loadState((() => { const s = saveState(); delete s.sites[0].guests;
+  s.sites[0].regulars = [{ name:"Old Friend", dish:"margherita", price:18, food:3, every:7, next:9, since:1, visits:6 }]; return s; })());
+check("old saves keep their regulars", G.guests.length === 1 && isRegular(G.guests[0]) && !G.sites[0].regulars);
+
+for(const site of ["suburban-high-street", "nightlife-quarter"]){
+  let cash = 0, kept = 0, regulars = 0, lost = 0, stand = 0;
+  for(let seed = 1; seed <= 4; seed++){
+    open(seed * 13, site); run(365);
+    cash += G.cash - 100000; kept += G.guests.length; regulars += G.guests.filter(isRegular).length;
+    lost += G.log.filter(x => /stopped coming/.test(x.text)).length; stand += G.rep.standing;
+  }
+  print(`    ${site}, one year: cash ${Math.round(cash/4)}, standing ${Math.round(stand*25)}, ${kept/4} known, ${regulars/4} regulars, ${lost/4} lost`);
+}
+print(fails ? `${fails} CHECKS FAILED` : "ALL CHECKS PASSED");

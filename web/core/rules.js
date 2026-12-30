@@ -484,7 +484,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, regulars: [],
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null,
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -523,7 +523,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","regulars"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight"
 ];
 
 function bindActiveSite(G){
@@ -549,7 +549,6 @@ function newGame(site, seed){
     randAsks: rng((seed ^ 0x5bf03635) >>> 0),
     randRival: rng((seed ^ 0x6a09e667) >>> 0),
     rival: null,              // one person, for the whole game (rival.js)
-    randRegulars: rng((seed ^ 0x3c6ef372) >>> 0),
     randPops: rng((seed ^ 0x2c1b3c6d) >>> 0),   // mid-service pop-ups, which only a watched night has
     secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
@@ -631,7 +630,8 @@ function companyLedger(){
 // topping up before you hit zero does not quietly refresh what is underneath it.
 function unitPrice(id){
   const p = supplierOf().prices[id] || 0;
-  return orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p;
+  const deal = G.deal && G.deal.until >= G.day ? G.deal.factor : 1;
+  return deal * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
 }
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
@@ -2821,10 +2821,15 @@ function beginService(){
     }
   }
 
-  return { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap,
+  const night = { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap,
            goodwill: 1, m:0, done:false,
            site: G.active, floor: compileFloor(G.floor), tableFree: {}, partySeq: 0,
-           events: null };
+           events: null, visits: [], luck: rng(nightSeed(G.seed ^ 0x3c6ef372, G.active, G.day)) };
+  night.expected = guestsExpected(night);
+  night.eventLuck = rng(nightSeed(G.seed ^ 0x51ed270b, G.active, G.day));
+  Object.assign(night, { ask:null, watched:false, boost:1, happened:[] });
+  night.agenda = planTonight(night);
+  return night;
 }
 
 /* One party, from the door to the table. `forced` is the size of a party the player chose to take
@@ -2838,6 +2843,8 @@ function partyArrives(S, m, forced){
   row.covers += d.covers - covers;
   row.lost += lost() - before;
 }
+const TURNED_AWAY = { price:"Too dear for me now.", no_table:"There was no table.",
+                      menu:"There was nothing I wanted.", wait:"The wait was too long." };
 function seatParty(S, m, forced){
   const d = S.d, freeAt = S.freeAt, cookFree = S.cookFree, seatCap = S.seatCap, seatsBusy = S.seatsBusy;
   const goodwill = S.goodwill == null ? 1 : S.goodwill;
@@ -2850,20 +2857,40 @@ function seatParty(S, m, forced){
       size = roll<0.15?1 : roll<0.60?2 : roll<0.80?3 : roll<0.95?4 : 5+Math.floor(G.rand()*3);
     }
     const pool = likelyAt(dp, G.site.id);
-    const arch = pickWhoWalksIn(pool);
+    const who = guestArriving(S, m, forced, dp);
+    let arch = pickWhoWalksIn(pool);
+    if(who.kind) arch = who.kind;
+    if(who.size) size = who.size;
     const A = ARCHETYPES[arch];
     // A party that asked at the door has said they will wait.
-    const patience = forced ? A.ph : A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
+    let patience = forced ? A.ph : A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
+    if(who.patience) patience = who.patience;
     // Divided by the name, so one number carries it into every price judgement that follows:
     // whether they come at all, which dish they pick, and whether it felt worth it afterwards.
-    const sens = A.sens * (0.9 + G.rand()*0.2) / nameTolerance();
+    const sens = (who.sensitivity || A.sens) * (0.9 + G.rand()*0.2) / nameTolerance();
 
     // Decided before they set off, not at the door.
     const party = ++S.partySeq;
-    emit(S, m, "arrived", { party, size, guest:arch });
-    const leaves = reason => emit(S, m, "turned_away", { party, reason });
-    if(!forced && G.rand() >= wouldConsider(sens, pricePosition())){ d.balkedPrice++; leaves("price"); return; }
-    const taste = G.rand()<0.45 ? TASTES[Math.floor(G.rand()*TASTES.length)] : null;
+    const occasion = occasionFor(who, arch, dp), known = who.guest;
+    const label = {};
+    if(known) label.known = { id:known.id, name:known.name, visits:known.visits, loyalty:known.loyalty, regular:isRegular(known) };
+    if(occasion) label.occasion = occasion;
+    emit(S, m, "arrived", Object.assign({ party, size, guest:arch }, label));
+    emit(S, m, "mood", { party, mood: ARRIVING_MOOD[occasion] || "hopeful", why:null });
+    if(known) emit(S, m, "action", { party, action:"greet" });
+    const seen = { id: known ? known.id : null, critic: !!who.critic, occasion, kind:arch, size, patience, dish:null };
+    const leaves = reason => {
+      emit(S, m, "turned_away", { party, reason });
+      emit(S, m, "mood", { party, mood:"disappointed", why:reason });
+      if(S.visits && (seen.id || seen.critic))
+        S.visits.push(Object.assign(seen, { mood:"turned_away", why:TURNED_AWAY[reason] }));
+    };
+    // Somebody who has eaten here knows the prices: they only stay away if their usual is past them.
+    const deterred = !forced && G.rand() >= wouldConsider(sens, pricePosition());
+    if(known ? known.favorite && G.prices[known.favorite] > known.budget : deterred){ d.balkedPrice++; leaves("price"); return; }
+    let taste = G.rand()<0.45 ? TASTES[Math.floor(G.rand()*TASTES.length)] : null;
+    if(who.taste) taste = who.taste;
+    seen.taste = taste;
 
     if(!forced && seatsBusy.length + size > seatCap){ d.noTable++; leaves("no_table"); return; }   // no table
     // With a floor plan it has to be real tables, not just a count of free chairs.
@@ -2938,12 +2965,18 @@ function seatParty(S, m, forced){
     const server = serverFor(S);
     emit(S, fireAt, "seated", { party, size, tables: tables ? tables.map(t => t.id) : null, server });
     const ordered = [], revenueBefore = d.revenue;
+    const want = known ? guestOrder(known, options) : null;
+    const lift = CELEBRATIONS.has(occasion) && G.treats ? GUESTS.treatLift : 0;
+    if(lift){ d.treats = (d.treats||0) + 1; d.food += GUESTS.treatCost; G.cash -= GUESTS.treatCost; G.ledger.food += GUESTS.treatCost; }
+    let served = 0, waited = 0, scoredFood = 0, scoredSpeed = 0, scoredValue = 0;
 
     // choose dishes by appetite
     let sat = 0, longest = 0;
     for(let g=0; g<size; g++){
       let pick = options[options.length-1], roll2 = G.rand()*totalWeight, run = 0;
       for(let i=0;i<options.length;i++){ run += weights[i]; if(roll2<run){ pick = options[i]; break; } }
+      if(g === 0 && want && want.dish) pick = want.dish;       // their usual
+      if(g === 0) seen.dish = pick.id;
 
       // fire it — the same dealing the quote just did, against the real board this time
       const slots = freeAt[pick.station];
@@ -2992,6 +3025,7 @@ function seatParty(S, m, forced){
 
       if(wait > patience){
         d.walkouts++;
+        waited++;
         G.lostStreak++;
         recordMeal(0);
 
@@ -3109,7 +3143,8 @@ function seatParty(S, m, forced){
       const cService = judgedAgainstClaim("service", serviceScore(seatsBusy.length));
 
       const s = clamp01((cFood*W.food + cSpeed*W.speed + cService*W.service + cValue*W.value + cRoom*W.room)
-                        * goodwill);
+                        * goodwill + lift);
+      served++; scoredFood += cFood; scoredSpeed += cSpeed; scoredValue += cValue;
       logComplaints(d, { food:cFood, speed:cSpeed, service:cService, value:cValue, room:cRoom,
                          dish:pick, wait:wait, fresh:recipeFreshness(pick),
                          occupancy: occupancy,
@@ -3142,15 +3177,29 @@ function seatParty(S, m, forced){
     for(let s = 0; s < size; s++) seatsBusy.push(m + dwellFor(dp) + longest);
     if(tables) for(const t of tables) S.tableFree[t.id] = m + dwellFor(dp) + longest;
 
+    // HOW THEY WILL REMEMBER IT.
+    const score = served + waited ? (sat / Math.max(1, served)) * served / (served + waited) : 0;
+    const mood = waited && waited >= served ? "upset" : moodOf(score);
+    const why = waited ? "We waited and waited, and left."
+              : mood === "delighted" || mood === "content" ? null
+              : scoredSpeed <= Math.min(scoredFood, scoredValue) ? "The food took too long."
+              : scoredFood <= scoredValue ? "The food was not up to much." : "Dear for what it was.";
+    if(S.visits) S.visits.push(Object.assign(seen, { mood, why, score:+score.toFixed(3), gripe: want ? want.gripe : null }));
+
+    if(longest > patience * 0.6) emit(S, m + patience * 0.6, "mood", { party, mood:"impatient", why:"wait" });
+    if(longest > patience * 0.6) emit(S, m + patience * 0.6, "action", { party, action:"check_watch" });
+    const verdictAt = waited && waited >= served ? m + patience : m + longest + 1;
+    emit(S, verdictAt, "mood", { party, mood: waited && !served ? "angry" : mood, why });
+    if(served && CELEBRATIONS.has(occasion)) emit(S, verdictAt, "action", { party, action:"celebrate" });
+    if(who.critic && served) emit(S, verdictAt, "action", { party, action:"take_notes" });
+
     if(S.events){
-      // A regular due tonight is the first party to order their dish. Only a label.
-      const due = (G.regulars || []).find(p => p.next <= G.day && ordered.includes(p.dish) &&
-                                               !(S.named = S.named || new Set()).has(p.name));
-      if(due) S.named.add(due.name);
-      emit(S, fireAt, "ordered", Object.assign({ party, dishes:ordered, server }, due ? { regular:due.name } : {}));
-      const served = S.events.filter(e => e.party === party && e.type === "plate_served").length;
+      emit(S, fireAt, "ordered", Object.assign({ party, dishes:ordered, server },
+                                               known && isRegular(known) ? { regular:known.name } : {}));
       const leave = served ? m + dwellFor(dp) + longest : m + patience;
       if(served) emit(S, leave, "paid", { party, amount: +(d.revenue - revenueBefore).toFixed(2) });
+      if(served && (mood === "delighted" || mood === "upset"))
+        emit(S, leave, "action", { party, action: mood === "upset" ? "complain" : "wave" });
       emit(S, leave, "party_left", { party });
       emit(S, m + dwellFor(dp) + longest, "table_free", { party, tables: tables ? tables.map(t => t.id) : null });
     }
@@ -3167,9 +3216,10 @@ function playMinutes(S, from, to){
   for(let m=from; m<to; m++){
     const h = Math.floor(m/60);
     if(!isOpenAt(h)) continue;
-    openMinutes++;
-
     seatsBusy = S.seatsBusy = seatsBusy.filter(t => t > m);
+    // Something may need an answer. A watched night stops here, before this minute is played.
+    if(S.agenda && runAgenda(S, m)){ to = m; break; }
+    openMinutes++;
 
     // How full the room looked at its busiest tonight — what a passer-by would have seen.
     if(G.seats > 0){
@@ -3194,7 +3244,7 @@ function playMinutes(S, from, to){
     const dp = daypartAt(h);
     const base = G.site.traffic[h] + (G.site.traffic[(h+1)%24]-G.site.traffic[h])*((m%60)/60);
     const footfall = base * shareOfTheStreet() * rivalPressure() * trafficMultiplier()
-                          * menuDrawAt(dp) * doorAppeal();
+                          * menuDrawAt(dp) * doorAppeal() * (S.boost || 1);
     if(G.rand() >= footfall/60) continue;
 
     partyArrives(S, m);
@@ -3245,6 +3295,9 @@ function finishService(S){
   // was fine while there was exactly one site and would have advanced the calendar once per
   // restaurant the moment there were two. Both the day and the monthly billing moved up into
   // `advance`, which runs once whatever the size of the group.
+
+  guestsAfterService(S);
+  G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers, lost:d.walkouts + d.balkedWait + d.noTable };
 
   G.recent.push({ covers:d.covers, walkouts:d.walkouts, revenue:d.revenue, food:d.food, labor:d.labor });
   if(G.recent.length > 30) G.recent.shift();
@@ -3744,6 +3797,10 @@ function serialiseSite(s){
 function deserialiseSite(raw){
   const s = Object.assign({}, raw);
   s.onMenu = new Set(raw.onMenu || []);
+  adoptOldRegulars(s);
+  s.guests = s.guests || [];
+  s.threads = s.threads || [];
+  s.eventsSeen = s.eventsSeen || {};
   return s;
 }
 
@@ -4872,12 +4929,18 @@ function advise(){
     acts:[{ label:`Give ${quiet.person.name} ${quiet.service.toLowerCase()} off`,
             fn:() => setShift(quiet.person, quiet.service, false).ok }] });
 
-  const unhappy = regularAtRisk();
+  const unhappy = guestAtRisk();
   if(unhappy)
     out.push({ rank:4, id:"regular", head:`${unhappy.name}, a regular, is not happy.`,
                body:`${unhappy.gripe} They are due again in ${unhappy.days} day${unhappy.days===1?"":"s"}; ` +
-                    `another visit like the last and they stop coming. Letting them go is a fair choice.`,
+                    `keep letting them down and they stop coming. Letting them go is a fair choice.`,
                acts: unhappy.acts });
+
+  const soon = (G.guests || []).find(p => isRegular(p) && daysToOccasion(p).days <= 7);
+  if(soon && !G.treats) out.push({ rank:6, id:"treats", head:`${soon.name} has ${daysToOccasion(soon).kind === "anniversary" ? "an anniversary" : "a birthday"} coming up.`,
+    body:`Bringing something out for birthdays and anniversaries costs about ${formatMoney(GUESTS.treatCost)} a party, ` +
+         `and people remember it.`,
+    acts:[{ label:"Do that from now on", fn:() => { G.treats = true; didThat("Celebrations get something on the house."); return true; } }] });
 
   // --- 1d2. SOMEBODY IS BEING TAKEN. Days, not months, so it outranks almost everything. ---
   for(const person of staffWithOffers()){
@@ -6343,8 +6406,6 @@ function advance(days, stopOnInterrupt){
           `Standing ${Math.round(G.rep.standing*100)}, cash ${formatMoney(G.cash)}.` +
           (lost.length ? `  Lost: ${lost.join(", ")}.` : ""));
 
-        regularsDay(d);
-
         if(d.remakes)
           say("warn", `${who}Day ${G.day}: ${d.remakes} plates remade${d.comped?`, ${d.comped} comped`:""} — ${formatMoney(d.wasted||0)} of food in the bin.`);
 
@@ -6434,7 +6495,7 @@ function advance(days, stopOnInterrupt){
           fn: () => chooseBasket(i)
         }))
       };
-      interrupted = { at: siteIndex, kind: G.interrupt };
+      interrupted = { at: G.active, kind: G.interrupt };
       G.stoppedFor = "basket"; G.stoppedOnDay = G.day;
     }
 
@@ -6463,7 +6524,7 @@ function advance(days, stopOnInterrupt){
                         : `The fee is spent either way. Fix the weak leg and enter again.`,
         acts: []
       };
-      interrupted = { at: siteIndex, kind: G.interrupt };
+      interrupted = { at: G.active, kind: G.interrupt };
       G.stoppedFor = "competition"; G.stoppedOnDay = G.day;
     }
 
@@ -6914,7 +6975,7 @@ function fullTranscript(){
     // THIRD INSTANCE OF THIS, and the note above was already here when `axes` was added. Any OBJECT
     // on the row renders as "[object Object]" and ruins the column. Complaints and tables are
     // summarised; the scorecard is worth more than that, so it is flattened into five real columns.
-    const skip = { complaints:1, tables:1, axes:1 };
+    const skip = { complaints:1, tables:1, axes:1, shifts:1 };
     const AX = ["food","service","speed","value","room"];
     const cols = Object.keys(G.metrics[0]).filter(k => !skip[k])
                    .concat(AX.map(a => "ax_" + a))
@@ -7399,6 +7460,7 @@ const SERVICE_POPS = {
   // mess all the time." Two a night is the ceiling and an hour has to pass between them, so even a
   // genuinely terrible service cannot turn into a wall of dialogs.
   maxPerNight: 2,
+  repeatDays: 6,
   minGapMinutes: 60,
   serviceLeftToCare: 0.30,     // past this point in the night, intervening saves nobody anything
 
@@ -7717,7 +7779,8 @@ function rollTonightsOpportunity(){
 }
 
 function checkServicePops(S){
-  if(LIVE.popped >= SERVICE_POPS.maxPerNight) return null;
+  // Two decisions a night in all, so room is left for whatever is still due.
+  if(LIVE.popped + (S.agenda || []).length >= SERVICE_POPS.maxPerNight) return null;
   if(LIVE.lastPopAt != null && S.m - LIVE.lastPopAt < SERVICE_POPS.minGapMinutes) return null;
 
   const span = LIVE.endM - LIVE.startM;
@@ -7729,7 +7792,10 @@ function checkServicePops(S){
   };
   if(c.left <= SERVICE_POPS.serviceLeftToCare) return null;
 
+  // The same trouble two nights running is a nag, not a decision.
+  const lately = id => G.day - (G.eventsSeen["pop:" + id] ?? -999) < SERVICE_POPS.repeatDays;
   const raise = (p, found) => {
+    G.eventsSeen["pop:" + p.id] = G.day;
     LIVE.fired[p.id] = true;
     LIVE.popped = (LIVE.popped||0) + 1;
     LIVE.lastPopAt = S.m;
@@ -7737,7 +7803,7 @@ function checkServicePops(S){
   };
 
   // The scheduled opportunity first: it is the rarer thing and the one the player will remember.
-  if(LIVE.chance && S.m >= LIVE.chance.at && !LIVE.fired[LIVE.chance.id]){
+  if(LIVE.chance && S.m >= LIVE.chance.at && !LIVE.fired[LIVE.chance.id] && !lately(LIVE.chance.id)){
     const p = POPS.find(x => x.id === LIVE.chance.id);
     const found = p && p.when(S, c);
     if(found) return raise(p, found);
@@ -7745,7 +7811,7 @@ function checkServicePops(S){
   }
 
   for(const p of POPS){
-    if(p.tier !== "fire" || LIVE.fired[p.id]) continue;
+    if(p.tier !== "fire" || LIVE.fired[p.id] || lately(p.id)) continue;
     const found = p.when(S, c);
     if(found) return raise(p, found);
   }

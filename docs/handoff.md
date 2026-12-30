@@ -59,15 +59,6 @@ minutes, past a batch runner's time limit. Load it after `rules.js`.
 - They arrive by day 180 even with no other competitor, so long games lose a little footfall that
   they did not before; older balance figures predate this.
 
-## Regulars
-
-`web/core/regulars.js`, check with `tools/probe-regulars.js`. Up to four per restaurant come for one
-dish; if it goes, gets 20% dearer or gets worse twice running, they leave and standing drops.
-`advance()` calls `regularsDay()`, so watched and skipped nights match. Load after `rules.js`.
-
-- On a watched night the `ordered` event carries `regular` (their name), if you want to show them.
-- Effects are small and unmeasured; whether they change what a player does is untested.
-
 ## Branches
 
 A new restaurant now opens with your prices, supplier and cookable dishes, hours that suit its
@@ -76,7 +67,27 @@ two years, 4 seeds: left at 12 seats it loses money on every street; built to 36
 it roughly doubles cash on the nightlife strip and in the city, and still loses on your own street.
 Older multi-restaurant figures are out of date.
 
+## Guests (replaces `regulars.js`) and shifts
+
+- `core/guests.js`: remembered people with a favorite dish, budget, patience, taste, loyalty,
+  birthday and anniversary. A due guest takes a walk-in's place. A critic visits every 90-150 days.
+  Its chance comes from `S.luck`, a per-night stream, so watched and skipped nights agree.
+- `core/shifts.js`: a person's `off` lists services they sit out. Rules read `cooksOn()` /
+  `serversOn()`; wages are `dailyWages()`. No rota, no change.
+- New events: `mood`, `action`, and `known` / `occasion` on `arrived` (`interface.md`). Nothing in
+  `web/room/` was touched.
+- Doubt: the guest numbers are guesses. Over a year with nothing changed, cash is within a few
+  thousand of the game without guests, except the suburban street (about $8k better).
+
 ## Fixed since
 
 - Three concepts opened with a dish their kit could not cook (`tools/probe-kit.js`).
 - Staff had no id, so the rival's covering cook leaving removed every cook. Fixed.
+
+## House events (new, `web/core/events.js`)
+
+20 decisions and 8 follow-ups. Own RNG stream (`S.eventLuck`), state per restaurant (`threads`, `eventsSeen`,
+`deal`, `lastNight`) and company (`policies`), all saved. Older crisis prompts now share the cap of two a
+night and do not repeat within 6 days. Probe: `tools/probe-events.js`. 3D: show `house_event` at a table or
+the pass and render `decision.acts` with their `hint`. Please check: whether choices are real trade-offs
+when played, and whether any text repeats too soon.

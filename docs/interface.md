@@ -6,7 +6,8 @@ The rules decide what happens. The room supplies a floor plan and draws events.
 
 ## Load and start
 
-Load `web/core/rules.js`, then `web/core/floor.js` (classic scripts, shared global scope).
+Load `web/core/rules.js`, `rival.js`, `guests.js`, `shifts.js`, `events.js`, then `floor.js`, all from `web/core/`
+(classic scripts, shared global scope).
 
 ```js
 chosenChef = "cook"; LAUNCH_SPEND = 0;
@@ -54,10 +55,12 @@ Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` i
 
 | type | also has |
 |---|---|
-| `arrived` | `size`, `guest` |
+| `arrived` | `size`, `guest` (archetype), sometimes `known`, `occasion` |
 | `turned_away` | `reason`: price, no_table, menu, wait |
 | `seated` | `size`, `tables` (ids, or null), `server` |
-| `ordered` | `dishes[]`, `server`, sometimes `regular` (a returning guest's name) |
+| `ordered` | `dishes[]`, `server`, sometimes `regular` (a regular's name) |
+| `mood` | `mood`, `why` |
+| `action` | `action` |
 | `cook_started` | `plate`, `dish`, `station`, `unit`, `cook` |
 | `plate_ready` | `plate`, `dish`, `station`, `cook` |
 | `plate_served` | `plate`, `dish`, `server` |
@@ -67,6 +70,40 @@ Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` i
 | `paid` | `amount` |
 | `party_left` | |
 | `table_free` | `tables` |
+
+## Guests
+
+Every party gets `mood` events, and some get `action` events. Events for one party can share a
+minute; take them in list order.
+
+| `mood` | when |
+|---|---|
+| `hopeful`, `festive`, `romantic`, `businesslike`, `watchful` | on arrival, by occasion |
+| `impatient` | has waited 60% of their patience |
+| `delighted`, `content`, `disappointed`, `upset` | how the meal went |
+| `angry` | left without being fed |
+| `disappointed` | turned away (`why` is the reason) |
+
+`why` is a short sentence in the guest's words, or null (`"wait"` on `impatient`).
+
+| `action` | when |
+|---|---|
+| `greet` | a known guest arrives |
+| `check_watch` | with `impatient` |
+| `celebrate` | a birthday or anniversary, served |
+| `take_notes` | the food critic, served |
+| `complain`, `wave` | leaving upset, or delighted |
+
+`known` is `{ id, name, visits, loyalty (0–1), regular }`. `occasion` is `birthday`,
+`anniversary`, `date_night`, `business_dinner` or `critic`. The player is not told who the critic
+is before the review, so do not label them on screen.
+
+`guestBook()` returns everyone remembered at the current restaurant, for a list or a profile
+card: the `known` fields plus `kind`, `size`, `favorite` (dish id), `budget`, `patience`, `taste`,
+last `mood` and `why`, `expected` (days until due), `occasion` (`{days, kind}`) and `history`
+(`{day, mood, dish, why, occasion}`, newest first).
+
+Ignore event types, moods and actions you do not know.
 
 `server` and `cook` index `G.servers` / `G.cooks`; `unit` counts that station's units from 0.
 They say who to animate and do not affect results. A table stays taken until `table_free`,
@@ -90,3 +127,17 @@ Save between nights, not during one.
 - Check a new plan with `floorProblems(plan)`; build on `G`'s owned seats and equipment rather
   than a separate budget.
 - Seats bought are not placed automatically: add them to the plan and call `setFloorPlan` again.
+
+## House events
+
+`core/events.js` (load after `shifts.js`). A night raises up to two decisions.
+
+- Events: `house_event {id, title, choices[], asked}` then `house_event_decided {id, choice, auto}`.
+- `stepNight()` returns `decision` with `event:true`, `kind` (the id), `title`, `body`, `why`,
+  `acts[{label, hint, fn}]`, `safe`, `routine`. Call `fn()` to answer. Stepping on without answering takes
+  the standing order, else `safe`. The clock does not pass the minute until then.
+- `setPolicy(id, choiceIndex | null)` sets a standing order for `routine` events.
+- `G.lastNight {day, events[{id,title,choice,said,auto}], guests[], covers, lost}` is for an end-of-day view.
+- Ids: opening-friends, off-menu, blogger, birthday-table, wrong-plate, recipe-idea, supplier-deal,
+  short-delivery, cold-oven, booking, proposal, late-table, festival, raise; follow-ups friends-return,
+  asked-again, post, bad-review, trial-result, booked, festival-day, raise-due.

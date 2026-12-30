@@ -1,0 +1,271 @@
+/* GUESTS -- people who remember (docs/interface.md, "Guests"). A known guest takes the place of a
+   walk-in, so nobody is added to the street; what happens at their table decides whether they come
+   back. Chance comes from a stream of its own per night (S.luck), so watched and skipped nights
+   agree. No page code. */
+"use strict";
+
+const GUESTS = {
+  most: 40,                         // remembered at one restaurant
+  adopt: { delighted:0.06, content:0.02 },   // a happy stranger becomes a face
+  adoptCelebration: 0.25,
+  regularVisits: 4, regularLoyalty: 0.6,
+  gone: 0.12,                       // loyalty below this and they stop coming
+  shift: { delighted:0.12, content:0.06, disappointed:-0.08, upset:-0.18, turned_away:-0.02 },
+  every: [10, 30],                  // days between visits, before loyalty
+  visit: 0.001, friends: 8, friendsStanding: 0.005, friendsWord: 120, lost: 0.01,
+  treatCost: 6, treatLift: 0.08,
+  celebrating: 0.02,                // of walk-ins have a birthday; couples as likely an anniversary
+  critic: { first:[45, 90], every:[90, 150], known:0.25, swing:0.25, most:0.05, delay:3, word:400 }
+};
+
+/* ---------- people ---------- */
+const moodOf = s => s >= 0.74 ? "delighted" : s >= 0.60 ? "content" : s >= 0.46 ? "disappointed" : "upset";
+const isRegular = p => p.visits >= GUESTS.regularVisits && p.loyalty >= GUESTS.regularLoyalty;
+const yearDay = d => ((d % 365) + 365) % 365;
+const between = (luck, [lo, hi]) => lo + Math.floor(luck() * (hi - lo + 1));
+function cookable(r){ return (G.stations[r.station] || []).length > 0; }
+function dishFood(r){ return ratingFor(r).food * 5; }
+function dishOf(id){ return RECIPES.find(x => x.id === id); }
+function celebrating(p, day){
+  return yearDay(day) === p.birthday ? "birthday" : p.anniversary === yearDay(day) ? "anniversary" : null;
+}
+/* Days until their next birthday or anniversary. */
+function daysToOccasion(p){
+  const to = d => d == null ? Infinity : yearDay(d - yearDay(G.day));
+  const b = to(p.birthday), a = to(p.anniversary);
+  return b <= a ? { days:b, kind:"birthday" } : { days:a, kind:"anniversary" };
+}
+
+function newGuest(seen, luck){
+  const roll = list => list[Math.floor(luck() * list.length)];
+  const taken = new Set(G.guests.map(p => p.name));
+  let name = roll(FIRST) + " " + roll(LAST);
+  for(let i = 0; taken.has(name) && i < 20; i++) name = roll(FIRST) + " " + roll(LAST);
+  if(taken.has(name)) return null;
+  const fav = seen.dish ? dishOf(seen.dish) : null;
+  const every = between(luck, GUESTS.every);
+  const p = {
+    id: "g" + (G.guestSeq = (G.guestSeq || 0) + 1), name, kind: seen.kind, size: seen.size,
+    taste: seen.taste || roll(TASTES), patience: seen.patience,
+    picky: +(0.85 + luck() * 0.3).toFixed(2),
+    favorite: fav ? fav.id : null, tally: fav ? { [fav.id]:1 } : {},
+    price: fav ? G.prices[fav.id] : null, food: fav ? dishFood(fav) : null,
+    budget: +((fav ? G.prices[fav.id] : ARCHETYPES[seen.kind].ph) * (1.1 + luck() * 0.3)).toFixed(2),
+    loyalty: seen.mood === "delighted" ? 0.45 : 0.35, visits: 1, since: G.day, every, next: G.day + every,
+    birthday: seen.occasion === "birthday" ? yearDay(G.day) : Math.floor(luck() * 365),
+    anniversary: seen.occasion === "anniversary" ? yearDay(G.day)
+               : seen.kind === "RomanticCouple" ? Math.floor(luck() * 365) : null,
+    history: [{ day:G.day, mood:seen.mood, dish:seen.dish, why:seen.why, occasion:seen.occasion }]
+  };
+  G.guests.push(p);
+  return p;
+}
+
+/* ---------- a night ---------- */
+const KIND_HOURS = { BusinessLuncher:["lunch","dinner"], RomanticCouple:["dinner"], Influencer:["dinner","latenight"],
+                     Family:["dinner","lunch"], Local:["breakfast","lunch","dinner","latenight"] };
+
+/* Who means to come tonight, and from what minute. */
+function guestsExpected(S){
+  const out = [];
+  for(const p of G.guests || []){
+    const occasion = celebrating(p, G.day);
+    if(p.next > G.day && !(occasion && S.luck() < 0.4 + p.loyalty)) continue;
+    const likes = KIND_HOURS[p.kind] || [];
+    const suits = G.windows.filter(w => likes.includes(daypartAt(w.from)));
+    const list = suits.length ? suits : G.windows;
+    if(!list.length) continue;
+    const w = list[Math.floor(S.luck() * list.length)];
+    out.push({ id:p.id, at: (w.from * 60 + Math.floor(S.luck() * serviceHours(w) * 45)) % 1440 });
+  }
+  return out;
+}
+
+/* Who this walk-in is: a face we know, a critic, somebody celebrating, or nobody in particular. */
+function guestArriving(S, m, forced, dp){
+  if(forced || !S.luck) return { occasion:null };
+  const i = S.expected.findIndex(e => e.at <= m);
+  if(i >= 0){
+    const p = G.guests.find(x => x.id === S.expected[i].id);
+    S.expected.splice(i, 1);
+    if(p){
+      const occasion = celebrating(p, G.day)
+        || (dp === "dinner" && p.kind === "RomanticCouple" ? "date_night" : null)
+        || (dp === "dinner" && p.kind === "BusinessLuncher" ? "business_dinner" : null);
+      return { guest:p, occasion, kind:p.kind, patience:p.patience, taste:p.taste,
+               size: p.size + (occasion === "birthday" ? 2 : 0),
+               sensitivity: ARCHETYPES[p.kind].sens * p.picky * (1 - p.loyalty * 0.25) };
+    }
+  }
+  const critic = G.critic || (G.critic = { next: G.day + between(S.luck, GUESTS.critic.first) });
+  if(G.day >= critic.next && !S.criticSeen && !critic.review && awareness() >= GUESTS.critic.known){
+    S.criticSeen = true;
+    return { critic:true, occasion:"critic", kind:"Influencer", size:2, sensitivity:1.1 };
+  }
+  return { occasion:null, roll:S.luck() };
+}
+
+/* The label on a stranger's table, once we know what sort of party it is. */
+function occasionFor(who, kind, dp){
+  if(who.occasion || who.roll == null) return who.occasion || null;
+  if(who.roll < GUESTS.celebrating) return "birthday";
+  if(kind === "RomanticCouple" && who.roll < GUESTS.celebrating * 2) return "anniversary";
+  if(dp === "dinner" && kind === "RomanticCouple") return "date_night";
+  if(dp === "dinner" && who.roll > 0.94 && (G.site.id === "business-district" || G.site.id === "city-center"))
+    return "business_dinner";
+  return null;
+}
+const ARRIVING_MOOD = { birthday:"festive", anniversary:"festive", date_night:"romantic",
+                        business_dinner:"businesslike", critic:"watchful" };
+const CELEBRATIONS = new Set(["birthday", "anniversary"]);
+
+/* What a known guest will order first, and anything about it they will remember. */
+function guestOrder(p, options){
+  if(!p.favorite) return { dish:null, gripe:null };
+  const r = dishOf(p.favorite);
+  if(!options.includes(r)) return { dish:null, gripe: guestComplaint(p) };
+  if(G.prices[r.id] > p.budget) return { dish:null, gripe: guestComplaint(p) || `"The ${r.name} is more than I will pay."` };
+  return { dish:r, gripe: guestComplaint(p) };
+}
+
+/* What would disappoint them about their favorite tonight, in their words, or null. */
+function guestComplaint(p){
+  if(!p.favorite) return null;
+  const r = dishOf(p.favorite);
+  if(!G.onMenu.has(r.id) || !cookable(r)) return `"Where has the ${r.name} gone?"`;
+  if(G.prices[r.id] > p.budget)
+    return `"The ${r.name} was $${p.price.toFixed(2)} when I started coming. It is $${G.prices[r.id].toFixed(2)} now."`;
+  if(dishFood(r) < p.food - 0.75) return `"The ${r.name} is not what it was."`;
+  return null;
+}
+
+/* Close of business: everyone remembers their evening, and the critic files. */
+function guestsAfterService(S){
+  if(!S.luck) return;
+  for(const seen of S.visits){
+    if(seen.critic){ criticVisited(seen, S.luck); continue; }
+    if(seen.id){ rememberVisit(seen, S.luck); continue; }
+    if(G.guests.length >= GUESTS.most || !seen.dish) continue;
+    const chance = (GUESTS.adopt[seen.mood] || 0) && CELEBRATIONS.has(seen.occasion)
+                 ? GUESTS.adoptCelebration : GUESTS.adopt[seen.mood] || 0;
+    if(S.luck() < chance) newGuest(seen, S.luck);
+  }
+  criticPublishes();
+  announceOccasions();
+}
+
+function rememberVisit(seen, luck){
+  const p = G.guests.find(x => x.id === seen.id);
+  if(!p) return;
+  const was = isRegular(p);
+  const mood = seen.mood;
+  const why = seen.why || null;
+  let shift = GUESTS.shift[mood === "turned_away" ? "turned_away" : mood];
+  if(seen.gripe) shift -= 0.08;
+  if(CELEBRATIONS.has(seen.occasion)) shift *= 1.5;      // an evening that mattered counts for more
+  p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
+  p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
+  if(p.history.length > 6) p.history.pop();
+  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty)));
+
+  if(mood !== "turned_away"){
+    p.visits++;
+    if(seen.dish && (mood === "delighted" || mood === "content")){
+      p.tally[seen.dish] = (p.tally[seen.dish] || 0) + 1;
+      const best = Object.keys(p.tally).sort((a, b) => p.tally[b] - p.tally[a])[0];
+      if(best !== p.favorite && p.tally[best] > (p.tally[p.favorite] || 0)){
+        const r = dishOf(best);
+        p.favorite = best; p.price = G.prices[best]; p.food = dishFood(r);
+        p.budget = +Math.max(p.budget, G.prices[best] * 1.15).toFixed(2);
+      }
+    }
+  }
+
+  if(p.loyalty < GUESTS.gone){
+    G.guests.splice(G.guests.indexOf(p), 1);
+    if(p.visits >= GUESTS.regularVisits){
+      G.rep.standing = Math.max(0, G.rep.standing - GUESTS.lost);
+      say("bad", `${siteLabel()}${p.name} has stopped coming, and is telling people why: ${seen.gripe || why || '"It is not worth it."'}`);
+    }
+    return;
+  }
+  if(seen.gripe && was) say("warn", `${siteLabel()}${p.name}, a regular: ${seen.gripe}`);
+  if(!was && isRegular(p))
+    say("good", `${siteLabel()}${p.name} has become a regular${p.favorite ? `. They come for the ${dishOf(p.favorite).name}` : ""}.`);
+  if(was && (mood === "delighted" || mood === "content") && !seen.gripe){
+    G.rep.standing = Math.min(1, G.rep.standing + GUESTS.visit);
+    if(p.visits % GUESTS.friends === 0){
+      G.rep.standing = Math.min(1, G.rep.standing + GUESTS.friendsStanding);
+      G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + GUESTS.friendsWord;
+      say("good", `${siteLabel()}${p.name} brought friends.`);
+    }
+  }
+}
+
+function criticVisited(seen, luck){
+  const c = GUESTS.critic;
+  if(seen.mood === "turned_away"){ G.critic = { next: G.day + 30 }; return; }
+  G.critic = { next: G.day + between(luck, c.every),
+               review: { due: G.day + c.delay, score: seen.score, dish: seen.dish, why: seen.why || null } };
+}
+function criticPublishes(){
+  const review = G.critic && G.critic.review;
+  if(!review || G.day < review.due) return;
+  const c = GUESTS.critic;
+  const swing = Math.max(-c.most, Math.min(c.most, (review.score - 0.62) * c.swing));
+  G.rep.standing = clamp01(G.rep.standing + swing);
+  const good = review.score >= 0.68, bad = review.score < 0.55;
+  if(good) G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + c.word;
+  const dish = review.dish ? dishOf(review.dish).name : "the food";
+  say(bad ? "bad" : "good", `${siteLabel()}A food critic ate here, and has written it up: ` +
+      (good ? `"Go for the ${dish}."` : bad ? `"${review.why || "I would not hurry back."}"` : `"Decent. The ${dish} was fine."`));
+  G.critic = { next: G.critic.next };
+}
+
+function announceOccasions(){
+  for(const p of G.guests){
+    if(!isRegular(p)) continue;
+    const o = daysToOccasion(p);
+    if(o.days === 1) say("", `${siteLabel()}Tomorrow is ${p.name}'s ${o.kind}.` + (G.treats ? "" : " Nothing is planned."));
+  }
+}
+
+/* ---------- for the Advisor and the screens ---------- */
+function guestAtRisk(){
+  for(const p of G.guests || []){
+    if(!isRegular(p) && !(p.visits >= GUESTS.regularVisits)) continue;
+    const gripe = guestComplaint(p);
+    if(!gripe) continue;
+    const r = dishOf(p.favorite), acts = [];
+    if(!G.onMenu.has(r.id) && cookable(r))
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); didThat(`Put the ${r.name} back for ${p.name}.`); return true; } });
+    else if(G.onMenu.has(r.id) && G.prices[r.id] > p.budget){
+      const to = Math.floor(p.budget * 100) / 100;               // down, so it clears the line
+      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; didThat(`Brought the ${r.name} down to $${to.toFixed(2)} for ${p.name}.`); return true; } });
+    }
+    return { name:p.name, gripe, days:Math.max(0, p.next - G.day), acts };
+  }
+  return null;
+}
+
+/* Everything known about the guests here, ready to show. */
+function guestBook(){
+  return (G.guests || []).map(p => ({
+    id:p.id, name:p.name, kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
+    favorite:p.favorite, budget:p.budget, patience:p.patience, taste:p.taste,
+    mood:p.history[0] ? p.history[0].mood : null, why:p.history[0] ? p.history[0].why : null,
+    expected:Math.max(0, p.next - G.day), occasion:daysToOccasion(p), history:p.history
+  })).sort((a, b) => (b.regular - a.regular) || (b.visits - a.visits));
+}
+
+/* Saves from before guests had a memory kept a short list of regulars. */
+function adoptOldRegulars(site){
+  if(!site.regulars) return;
+  site.guests = (site.guests || []).concat(site.regulars.map((p, i) => ({
+    id:"g-old" + i + "-" + site.id, name:p.name, kind:"Local", size:2, taste:"classic", patience:30, picky:1,
+    favorite:p.dish, tally:{ [p.dish]:p.visits || 1 }, price:p.price, food:p.food, budget:+(p.price * 1.2).toFixed(2),
+    loyalty:0.65, visits:Math.max(GUESTS.regularVisits, p.visits), since:p.since, every:p.every, next:p.next,
+    birthday:(p.since * 37) % 365, anniversary:null, history:[]
+  })));
+  delete site.regulars;
+}

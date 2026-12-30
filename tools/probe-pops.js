@@ -60,6 +60,7 @@ function openDoors(noChance){
            speed:1, acc:0, last:0, fired:{}, popped:0, lastPopAt:null,
            seen:{covers:0,walkouts:0,noTable:0,remakes:0,balkedWait:0,balkedPrice:0}, feed:[] };
   LIVE.S.m = from;
+  LIVE.S.agenda = [];        // house events are tested in probe-events.js
   LIVE.chance = noChance ? null : rollTonightsOpportunity();
   return { from: from, to: to };
 }

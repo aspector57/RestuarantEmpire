@@ -235,6 +235,7 @@ function openNight(options){
   const S = openService();
   if(!options || options.record !== false) S.events = [];
   S.m = span.from;
+  S.watched = true;
   LIVE = { S, before, startM:span.from, endM:span.to, fired:{}, popped:0, lastPopAt:null, feed:[],
            seen:{ covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 } };
   LIVE.chance = rollTonightsOpportunity();
@@ -249,7 +250,8 @@ function stepNight(toMinute){
   let decision = null;
   while(S.m < to && !decision){
     runMinutes(S, S.m, S.m + 1);
-    decision = onNight(S, () => checkServicePops(S));
+    if(S.ask){ decision = S.ask; LIVE.popped++; LIVE.lastPopAt = S.m; }
+    else decision = onNight(S, () => checkServicePops(S));
   }
   onNight(S, readFeed);
   return { minute:S.m, events:drainEvents(S, S.m), decision, done:S.m >= LIVE.endM };
@@ -259,6 +261,7 @@ function stepNight(toMinute){
 function closeNight(){
   if(!LIVE) return null;
   const S = LIVE.S;
+  S.watched = false;                 // anything still to be asked takes the standing answer
   runMinutes(S, S.m, LIVE.endM);
   onNight(S, readFeed);
   const events = drainEvents(S, Infinity);
@@ -285,7 +288,8 @@ function saveState(){
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
     staffSeq: G.staffSeq,
-    rival: G.rival, rivalState: G.randRival.state(), regularsState: G.randRegulars.state(),
+    guestSeq: G.guestSeq, policies: G.policies,
+    rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
     sites: G.sites.map(serialiseSite),
@@ -319,7 +323,6 @@ function loadState(save){
   if(save.popsState != null) G.randPops.restore(save.popsState);
   if(save.rivalState != null) G.randRival.restore(save.rivalState);
   G.rival = save.rival || null;
-  if(save.regularsState != null) G.randRegulars.restore(save.regularsState);
   // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
   // won and nothing pending, which is exactly what that save meant.
   G.secrets = save.secrets || G.secrets;
@@ -338,6 +341,8 @@ function loadState(save){
   if(!G.sites.length) return false;
   // Saves from before staff had ids.
   G.staffSeq = save.staffSeq || 0;
+  G.guestSeq = save.guestSeq || 0;
+  G.policies = save.policies || {};
   if(G.rival){
     const byId = x => { if(x && typeof x.site === "number") x.site = (G.sites[x.site] || G.sites[0]).id; };
     byId(G.rival.lent); byId(G.rival.cover);
