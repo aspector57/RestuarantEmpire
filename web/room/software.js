@@ -46,7 +46,7 @@ function softwareRenderer(canvas,T){
    vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
    const night=scene.userData.night||0;
    const meshes=[];let key=vp.elements.join()+night;
-   scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()}});
+   scene.traverseVisible(o=>{if(o.isBone)key+=o.matrixWorld.elements.join();if(o.isMesh){meshes.push(o);key+=o.id+':'+o.matrixWorld.elements.join()+'_'+(o.morphTargetInfluences?.[0]||0)}});
    if(previous===key)return;
    meshes.sort((a,b)=>Number(a.material.transparent)-Number(b.material.transparent));
    previous=key;pixels.fill(0);depth.fill(Infinity);
@@ -54,12 +54,14 @@ function softwareRenderer(canvas,T){
      m.multiplyMatrices(vp,o.matrixWorld);
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
-     const mat=m.elements,uv=o.geometry.attributes.uv;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
+     const mat=m.elements,uv=o.geometry.attributes.uv,tint=o.geometry.attributes.color;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
      // Garments use two influences with translation-only rest poses.
      const {skinIndex,skinWeight}=o.geometry.attributes;
      const bones=o.skeleton?.bones;
+     const smile=o.morphTargetInfluences?.[0];
      for(let i=0;i<pos.count;i++){
        vertex.fromBufferAttribute(pos,i);
+       if(smile)vertex.addScaledVector(n0.fromBufferAttribute(o.geometry.morphAttributes.position[0],i),smile);
        v.fromBufferAttribute(norm,i);
        if(bones){
          o.applyBoneTransform(i,vertex);
@@ -78,7 +80,8 @@ function softwareRenderer(canvas,T){
          if(wy>.48&&wy<1.2)l+=night*.19*Math.max(0,1-2*Math.abs(wy-.76));
        }
        const q=mat[3]*x+mat[7]*y+mat[11]*z+mat[15];
-       points.push({u:uv.getX(i),v:uv.getY(i),x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
+       if(tint)l*=Math.sqrt(tint.getY(i));
+       points.push({u:uv?uv.getX(i):0,v:uv?uv.getY(i):0,x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
      }
      const screen=p=>p.projected??=( {x:(1+p.x/p.q)*w/2,y:(1-p.y/p.q)*h/2,z:Math.max(-1,p.z/p.q),l:p.l,u:p.u/p.q,v:p.v/p.q,w:1/p.q} );
      for(let i=0;i<idx.length;i+=3){

@@ -56,8 +56,9 @@ function gestures(g,a,time,seated,reading,walking){
  const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.offset%3>1.5?1:-1)>.3;
  const bite=a.state==='eat'?Math.max(0,Math.sin(t*.94))**3:0;
  const blink=(t%8.7)<.24;
- g.blink.forEach((o,i)=>o.scale.y=blink?.001:i%3===2?.004:.014);
- g.mouth.scale.y=speaking&&bite<.1?.011+.009*Math.sin(6*t):.007;
+ g.face.morphTargetInfluences[0]=seated&&!reading&&bite<.1?.41+.24*Math.sin(t*.72):.12;
+ g.blink.forEach((o,i)=>o.scale.y=blink?.001:[.009,.011,.002][i%3]);
+ g.mouth.scale.y=speaking&&bite<.1?.006+.004*Math.sin(6*t):.002;
  if(seated){
    g.head.rotation.x=reading?.36:!speaking&&a.state==='eat'?.22-.14*bite:.04+.08*Math.sin(t*1.9);
    g.head.rotation.y=.08*Math.sin(.8*t);

@@ -184,3 +184,22 @@ vm.runInContext(`{
  }
 }`,env);
 console.log('Weighted sleeves, trousers, moving skeletons and cleanup passed');
+vm.runInContext(`{
+ const roster=new Set();
+ for(let id=1;id<=24;id++){
+   const g=person(green,false,id);
+   const geo=g.face.geometry;
+   assert.equal(geo.attributes.position.count,geo.attributes.color.count);
+   assert(geo.morphAttributes.position[0].array.some(x=>x!==0));
+   assert(geo.attributes.position.array.every(Number.isFinite));
+   assert(geo.index.array.every(i=>i<geo.attributes.position.count));
+   roster.add([geo.id,g.face.material.color.getHex(),g.scale.x,g.head.children.find(o=>cuts.includes(o.geometry)).geometry.id].join('/'));
+   gestures(g,{id,state:'cook'},2,true,false,false);
+   assert(g.face.morphTargetInfluences[0]>.12);
+   gestures(g,{id,state:'read'},3,true,true,false);
+   assert.equal(g.face.morphTargetInfluences[0],.12);
+   people.remove(g);
+ }
+ assert.equal(roster.size,24);
+}`,env);
+console.log('24 character combinations and MakeHuman expression data passed');
