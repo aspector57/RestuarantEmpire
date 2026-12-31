@@ -22,8 +22,8 @@ function check(label, cond, detail){
 }
 var sub = SITES.filter(function(s){return s.id==="suburban-high-street";})[0];
 
-function open(){
-  G = newGame(sub, 0x8a215a04);
+function open(seed){
+  G = newGame(sub, seed || 0x8a215a04);
   fitOutOpening(CONCEPTS.filter(function(c){return c.id==="neighborhood-standard";})[0]);
 }
 function hire(skill, mult){
@@ -110,18 +110,19 @@ if(p3){
 // --------------------------------------------------------------- 5. morale is what keeps people
 console.log("");
 console.log("BEING TREATED WELL IS WHAT KEEPS PEOPLE");
-console.log("  " + pad("pay",20)+pad("morale",10)+pad("approached in 3y",19)+"lost if ignored");
+console.log("  " + pad("pay",20)+pad("morale",10)+pad("approached in 10y",19)+"lost if ignored");
 var rates = {};
 [["15% under market",0.85],["at market",1.00]].forEach(function(c){
-  open(); hire(1.0, c[1]);
+  // Ten restaurants for a year each: one of them for three years is a handful of approaches, and luck.
   var offers = 0, lost = 0, mood = 0;
-  for(var i=0;i<1080;i++){
+  for(var seed=0;seed<10;seed++){ open(901 + seed); hire(1.0, c[1]);
+  for(var i=0;i<360;i++){
     advance(1,false);
     var q = G.servers[0];
     if(q){ mood = q.morale == null ? moraleTarget(q) : q.morale;
            if(q.offer && q.offer.by === G.day + 10) offers++; }
     if(!G.servers.length){ lost++; hire(1.0, c[1]); }
-  }
+  } }
   rates[c[0]] = offers;
   console.log("  " + pad(c[0],20) + pad(mood.toFixed(2),10) + pad(offers,19) + lost);
 });

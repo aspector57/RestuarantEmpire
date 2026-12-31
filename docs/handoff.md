@@ -17,6 +17,9 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 | A problem the player has seen returns after 14, 28, 56... days | Nothing. `G.interrupt` is now null on days with no news |
 | Saves gain `toldOf`, per restaurant `past`; staff gain `story` | Older saves load |
 
+Last full run: 72 probes, one failed (`probe-poaching`, which counted 0 against 2 on one seed); it now uses ten and passes. `dotnet test`: 300 passed, 14 skipped.
+The page itself was pressed through in Chromium at desktop and phone width: first night, desk, franchise panel, no errors.
+
 `situation-examples.json` is new from this version and adds a franchise problem, a franchise, an applicant and an ambient event.
 
 Found and fixed on the way:
