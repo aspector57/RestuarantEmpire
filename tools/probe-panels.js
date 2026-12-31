@@ -25,6 +25,9 @@ G.stations["dry-storage"]=[{id:"d",speed:1,foot:34,capacity:4000}];
 
 var panels = ["panelService","panelMenu","panelPantry","panelBuild","panelTeam","panelBooks","panelRival"];
 var failed = 0;
+// The stand-in page finds anything it is asked for. A real one does not: $("panel") is null, and that shipped.
+var IDS = {}, finds = document.querySelector;
+document.querySelector = function(sel){ if(!/[#.\[ >:]/.test(sel) && !/^(body|html|main|header|footer|canvas)$/.test(sel)) throw new Error("no such thing on the page: " + sel); return finds(sel); };
 [false, true].forEach(function(licensed){
   G.licence = licensed;
   panels.forEach(function(name){
@@ -35,5 +38,10 @@ var failed = 0;
 });
 try { renderAdvisor(); console.log("  ok    renderAdvisor"); } catch(e){ failed++; console.log("  THROW renderAdvisor -> " + e); }
 try { renderForecast(); console.log("  ok    renderForecast"); } catch(e){ failed++; console.log("  THROW renderForecast -> " + e); }
+try {
+  G.franchise = newFranchise(); G.cash = 400000; newApplicants(G.franchise, franchiseLuck(3), 5); G.franchise.people.slice().forEach(function(p){ p.capital = 200000; signFranchise(p.id, true); });
+  for(var fm = 0; fm < 8; fm++){ G.day += 30; franchiseMonth(); }
+  panelFranchise(); console.log("  ok    panelFranchise, " + G.franchise.units.length + " open");
+} catch(e){ failed++; console.log("  THROW panelFranchise -> " + e); }
 console.log("");
 console.log(failed === 0 ? "ALL PANELS RENDER" : failed + " PANEL(S) THROW");

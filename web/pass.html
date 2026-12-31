@@ -327,7 +327,7 @@ button{font:inherit; color:inherit; cursor:pointer}
 }
 .item .meta{font-family:var(--mono); font-size:11.5px; color:var(--muted)}
 .item .nm{font-size:14px}
-@media (max-width:560px){ .item{grid-template-columns:1fr auto} .item .meta{grid-column:1/-1} }
+@media (max-width:560px){ .item{grid-template-columns:1fr auto} .item .meta{grid-column:1/-1} .item.stack{grid-template-columns:1fr} }
 
 table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}
 th,td{text-align:right; padding:6px 8px; border-bottom:1px solid var(--line)}
@@ -1386,7 +1386,7 @@ function panelFranchise(){
     return b;
   };
   const row = (into, name, meta, buttons) => {
-    const r = document.createElement("div"); r.className = "item";
+    const r = document.createElement("div"); r.className = "item stack";
     const n = document.createElement("span"); n.className = "nm"; n.textContent = name;
     const m = document.createElement("span"); m.className = "meta"; m.textContent = meta;
     n.appendChild(document.createElement("br")); n.appendChild(m); r.appendChild(n);
@@ -1443,7 +1443,7 @@ function panelFranchise(){
     a.appendChild(g);
   }
   a.open = FRANCHISE_OPEN; a.ontoggle = () => { FRANCHISE_OPEN = a.open; };
-  $("panel").appendChild(a);
+  $("#panel").appendChild(a);
 }
 let FRANCHISE_OPEN = false;
 
