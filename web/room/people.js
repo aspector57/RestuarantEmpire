@@ -12,7 +12,7 @@ function bodyOf(name){
   const hair=part==='opacity'||part==='glasses';
   looks[part]=new T.MeshStandardMaterial({map:map(part),normalMap:map(part+'-n')||null,roughness:part==='head'?.58:hair?.62:.82,metalness:0,
    ...(hair?{side:T.DoubleSide,alphaTest:.42}:{})});
-  plainCoats.add(looks[part]);
+  plainCoats.add(steady(looks[part]));
  }
  const levels=who.levels.map(l=>{
   const g=new T.BufferGeometry(),f=(a,by)=>Float32Array.from(a,v=>v/by);
