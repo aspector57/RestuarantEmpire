@@ -6700,7 +6700,8 @@ function advance(days, stopOnInterrupt){
           // Remembered for each problem at each restaurant, not only the last one: two problems taking
           // turns used to stop every single day. Seen and left alone, it comes back after twice as
           // long each time. Running out of money never gets quieter than a fortnight.
-          const key = G.site.id + "/" + siteIndex + "/" + kind, was = G.toldOf[key];
+          // What people think of you or your prices is one lesson, whichever restaurant it is learned at.
+          const key = (kind === "price" || kind === "rep" ? "" : G.site.id + "/" + siteIndex + "/") + kind, was = G.toldOf[key];
           const over = !was || G.day - was.day > was.wait * 2;                // gone long enough to be a new problem
           if(over || G.day - was.day >= was.wait){
             G.toldOf[key] = { day:G.day, wait:over || kind === "cash" ? INTERRUPT_QUIET_DAYS : Math.min(120, was.wait * 2) };

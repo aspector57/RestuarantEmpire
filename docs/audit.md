@@ -223,7 +223,7 @@ $100M takes about nine years of franchising with a $150,000-a-month flagship, si
 
 ### Candidates to simplify
 
-- **Nine kinds of Advisor message about capacity** could be one ("what limits you tonight"), with the reason underneath.
+- **Eight kinds of Advisor message about capacity** (kitchen, brigade, slowpass, room, roomtight, floorstaff, walkouts, grow) could be one ("what limits you tonight"), with the reason underneath.
 - **Ignoring and befriending the rival come out even.** Either make friendship worth something or drop a step from it.
 - **The C# engine's rules**, apart from the drift tests: nothing plays them any more.
 

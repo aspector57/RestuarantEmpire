@@ -136,7 +136,7 @@ function careerBook(){
 
 /* ---------- a failing place comes up for sale ---------- */
 HOUSE_EVENTS.push({
-  id:"for-sale", minDay:75, cooldown:120, safe:1, waits:true, stops:true, area:"group", priority:3, place:"phone", cue:"phone_rings",
+  id:"for-sale", minDay:75, cooldown:120, rare:120, safe:1, waits:true, stops:true, area:"group", priority:3, place:"phone", cue:"phone_rings",
   when(S, d){
     if(d && d.price) return SITES.some(x => x.id === d.site && siteUnlocked(x)) ? d : { over:"The restaurant that was for sale has gone to somebody else." };
     const site = pickFrom(S, SITES.filter(siteUnlocked)), c = pickFrom(S, CONCEPTS);
