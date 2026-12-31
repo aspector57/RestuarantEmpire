@@ -527,7 +527,7 @@ function planTonight(S){
   const luck = S.eventLuck, at = openMinuteAt, doors = openMinuteList()[0];
   const out = [];
   const due = (G.threads || []).filter(t => t.due <= G.day);
-  G.threads = (G.threads || []).filter(t => t.due > G.day);
+  G.threads = (G.threads || []).filter(t => t.due > G.day).concat(due.slice(2));      // a third waits for tomorrow
   for(const t of due.slice(0, 2)) out.push({ id:t.id, data:t.data, at:at(0.25 + out.length * 0.3) });
 
   const opening = G.day <= 2 && !Object.keys(G.eventsSeen || {}).length;
@@ -638,6 +638,7 @@ function dayReport(){
     day:last.day, covers:last.covers, takings:last.takings,
     why: lost && lost[1] >= 4 ? LOST_BECAUSE[lost[0]](lost[1]) : null,
     decisions: last.events.filter(e => e.said).map(e => e.said),
+    project: G.projectNews ? G.projectNews.line : null,
     moments: moments.slice(0, 3), tomorrow: tomorrow.slice(0, 3)
   };
 }

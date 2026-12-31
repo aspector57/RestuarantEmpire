@@ -193,7 +193,7 @@ function guestsAfterService(S){
     if(seen.id){ rememberVisit(seen, S.luck); continue; }
     if(G.guests.length >= GUESTS.most || !seen.dish) continue;
     const chance = (GUESTS.adopt[seen.mood] || 0) && CELEBRATIONS.has(seen.occasion)
-                 ? GUESTS.adoptCelebration : GUESTS.adopt[seen.mood] || 0;
+                 ? GUESTS.adoptCelebration : (GUESTS.adopt[seen.mood] || 0) * habitAdopt();
     if(S.luck() < chance) newGuest(seen, S.luck);
   }
   criticPublishes();

@@ -34,6 +34,7 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   fighting does not pay in cash yet.
 - **Evenings ask something** (`web/core/events.js`): up to two decisions a night, with follow-ups. **Staff
   have characters** (`people.js`); **six career paths, franchising, takeovers** (`career.js`).
+- **Projects** (`web/core/projects.js`): one three-week aim at a time, for the quiet months.
 - **Guests** (`web/core/guests.js`), **shifts** (`web/core/shifts.js`) and **branches**: a new restaurant opens with your prices,
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.
 - **Costs grow with success** (rent as a share of sales, quarterly tax, extra hands): `docs/audit.md`.

@@ -55,9 +55,9 @@ function companyMorale(p){
 }
 function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
-  return (t ? t.leaves : 1) * styleOf().leaves * (p.restless ? 1.8 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
+  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 1.8 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
 }
-function mistakeFactor(){ return styleOf().mistakes * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
+function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 
 /* Close of business: people learn from the night they worked, and from each other. */
 function peopleAfterService(S){

@@ -134,3 +134,17 @@ known whether that feels calm or empty, which only playing will settle.
 - **The Advisor never mentioned a second restaurant** until the last square foot was used, so a player who followed
   it sat on up to $1M with one site. It now also speaks when the money is idle, and no longer offers a street that
   would refuse you. It says staying one good restaurant is a fair answer.
+
+## Projects, for the quiet middle months (2026-12-31)
+
+From day 40 the crew ask what to work on next: one aim, three weeks, measured against your own last three weeks.
+Partway through, the paper offers to print it (more to win, more to lose) and one temptation comes up. Each kind
+leaves a lasting habit the first time. Test: `tools/probe-projects.js`.
+
+- **It takes doing something.** Over 12 settled games, carrying on as before finished 6 of 33; acting on the hint, 31 of 33.
+- **15 months, four streets, three seeds each:** a player who takes them has one running on 31-41% of nights and wins
+  about half. Questions rise only a little (about 0.5 to 0.55 a night), which was the intent: something to aim at, not more pop-ups.
+- **Money:** mostly level or somewhat ahead of a player who refuses. Nightlife results vary too much by seed to read.
+- **A trap found on the way:** a test player who never undid its price cuts and advertising went broke in the city.
+  The result line now says when either is still on.
+- **Doubt:** the aims repeat after five months, so year two will feel familiar. Nobody has played it yet.

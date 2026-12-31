@@ -170,6 +170,17 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 - Franchises: `franchiseBar()` (why not yet, or `null`), `startFranchising(pace)`, `setPace(id | "stop")`,
   `G.franchise {units[{id, town, quality, since}], closed, last}`. They have no room to draw.
 
+## Projects
+
+`core/projects.js`, load after `career.js`. One three-week aim for the whole company, belonging to one restaurant.
+
+- `projectOffers()` -> `[{id, name, says, target, helps, habit}]`, empty while one is running. `startProject(id)`, `dropProject()`.
+- `projectBook()` -> `null` or `{id, name, says, got, need, left, share, line, tonight, loud, helps, habit}` for the current restaurant.
+- `habitBook()` -> `[{id, name, known, habit}]`, what past successes left behind. `dayReport().project` is tonight's line, or null.
+- House events: `project-next` (up to two offers and "nothing"), `project-stakes`, `project-tempt`. They use the ordinary
+  decision object. Read `safe` from it, not from the event definition: here it depends on how many offers there are.
+- Site fields: `project`, `projectsTried`, `projectNews`, `habits`. Older saves load without them.
+
 ## Late hours
 
 - A restaurant open past midnight has a day with a closed gap in it (for example 00:00-02:00, then 18:00-24:00).

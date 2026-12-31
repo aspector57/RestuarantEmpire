@@ -662,6 +662,7 @@ body::before{
 <script src="core/events.js"></script>
 <script src="core/people.js"></script>
 <script src="core/career.js"></script>
+<script src="core/projects.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -1334,12 +1335,41 @@ function lastNightCard(){
       c.appendChild(p);
     }
   };
+  part("What you are working on", r.project ? [r.project] : []);
   part("What you decided", r.decisions);
   part("Worth remembering", r.moments);
   part("Tomorrow", r.tomorrow);
 }
 
+/* One thing to get better at. Offers use your own recent nights, so they change as you do. */
+function projectCard(){
+  const button = (label, on, fn) => { const b = document.createElement("button"); b.className = "btn" + (on ? " primary" : ""); b.textContent = label; b.onclick = ()=>{ fn(); render(); }; return b; };
+  const words = (c, text) => { const p = document.createElement("p"); p.className = "hint"; p.textContent = text; c.appendChild(p); };
+  const now = projectBook(), known = habitBook(), offers = projectOffers();
+  if(now){
+    const c = card(`Working on: ${now.name}`, `${now.says} ${now.line}`);
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.innerHTML = `<div class="track"><i style="width:${Math.round(now.share * 100)}%"></i></div>`;
+    c.appendChild(bar);
+    words(c, `What helps: ${now.helps}`);
+    words(c, `If you manage it: ${now.habit}` + (now.loud ? " The paper is watching." : ""));
+    c.appendChild(button("Let it go", false, dropProject));
+  } else if(offers.length){
+    const c = card("Something to work on", "Pick one, or none. Three weeks, measured against your own last three.");
+    for(const o of offers){
+      const row = document.createElement("div");
+      row.className = "item";
+      row.innerHTML = `<span class="nm">${o.name}<br><span class="meta">${o.says} ${o.target[0].toUpperCase() + o.target.slice(1)}.<br>What helps: ${o.helps}<br>${o.habit}</span></span>`;
+      row.appendChild(button("Start", false, () => startProject(o.id)));
+      c.appendChild(row);
+    }
+  }
+  if(known.length) words(card("What this place is known for", ""), known.map(h => h.known[0].toUpperCase() + h.known.slice(1)).join(". ") + ".");
+}
+
 function panelService(){
+  projectCard();
   // Above the rail, because it answers "how did last night go" in words rather than leaving
   // the player to infer it from a satisfaction number.
   lastNightCard();

@@ -399,7 +399,7 @@ function menuDrawAt(dp){
   if(!pool.length || !G.onMenu.size) return 1;
   let total = 0;
   for(const a of pool) total += menuAppealTo(a);
-  return 0.55 + (total / pool.length) * 0.45;
+  return (0.55 + (total / pool.length) * 0.45) * habitDraw();
 }
 
 /* Draws from the crowd that is out, weighted by who likes the look of the menu.
@@ -485,7 +485,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -524,7 +524,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits"
 ];
 
 function bindActiveSite(G){
@@ -683,7 +683,7 @@ function turningWithin(id, days){
 // How long this actually keeps here, given what you are keeping it in.
 function keepsFor(id){
   const base = SHELF[id] || 0;
-  return base <= 0 ? 0 : Math.round(base * shelfLifeBonus());
+  return base <= 0 ? 0 : Math.round(base * shelfLifeBonus() * habitKeeps());
 }
 
 function storageCapacity(kind){
@@ -2967,6 +2967,7 @@ function seatParty(S, m, forced){
         if(taste===tag) t += 3;
       }
       if(t<1) t = 1;
+      t *= habitPull(r.id);
       const rel = avgPrice>0 ? G.prices[r.id]/avgPrice : 1;
       // FEATURED: the dish the card pushes. A multiplier on the order weight, which normalises
       // against the rest -- so featuring one dish takes share FROM the others rather than minting
@@ -3413,6 +3414,7 @@ function finishService(S){
   }
   G.soldToday = {};
   G.pulledTonight = [];      // tomorrow the full card is back on
+  projectAfterService();
   return d;
 }
 
@@ -3888,6 +3890,9 @@ function deserialiseSite(raw){
   s.threads = s.threads || [];
   s.bonds = s.bonds || [];
   s.style = s.style || "even";
+  s.project = s.project || null;
+  s.projectsTried = s.projectsTried || {};
+  s.habits = s.habits || {};
   s.eventsSeen = s.eventsSeen || {};
   return s;
 }

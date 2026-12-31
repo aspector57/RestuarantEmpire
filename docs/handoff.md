@@ -16,6 +16,7 @@ Rules only; nothing in `web/room/` was touched. What your side needs to do:
 | Fewer false alarms and repeats | Nothing. "Will not see the night out" is now rare; each celebrity, critic, big party or influencer comes at most every 21 days across the company |
 | First question within 25 minutes of opening | Nothing, but do not cover it with an intro |
 | New Advisor buttons | Handle `cardAt`, `repairAll` and `openSite` on advice, as `pass.html` does |
+| **New file `core/projects.js`** | Load it after `career.js`. The rules call it, so nothing runs without it. Show `projectBook()` somewhere small; ideas: a chalkboard in the kitchen, and `habitBook()` as framed things on the wall |
 | Saves | New fields `tax`, `taxedTo`, `wear`. Use `saveState` / `loadState`; older saves load |
 
 Details are in the two 2026-12-31 sections below and in `interface.md`. Checked: 66 probes and 300 C#
