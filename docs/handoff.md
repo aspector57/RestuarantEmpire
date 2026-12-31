@@ -4,7 +4,19 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
-## Latest: 2026-12-31, start here
+## Refinement sprint, part 1: the books (2026-12-31)
+
+| Change | What to do in 3D |
+|---|---|
+| **New file `core/books.js`**, right after `rules.js` | Load it. Nothing runs without it |
+| All money goes through `bankIt(kind, amount)` | Never write `G.cash` yourself |
+| Profit now counts everything (repairs, supplies, spoilage, insurance, payroll tax, marketing) | `incomeStatement()` for one restaurant's month, `moneyReport()` for everything |
+| Saves gain `books`; `campaign` moved onto each restaurant | Nothing: older saves load |
+
+Restaurants used to look about 2-3x as profitable as they were: one that read $8,867 a month clears $3,277. So
+goodwill, "earning" checks and franchising are all harder than before. Your deposit finding is fixed in part 2.
+
+## Sprint before that (2026-12-31)
 
 Rules only; nothing in `web/room/` was touched. What your side needs to do:
 

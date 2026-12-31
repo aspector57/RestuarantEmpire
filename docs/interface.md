@@ -6,9 +6,8 @@ The rules decide what happens. The room supplies a floor plan and draws events.
 
 ## Load and start
 
-Load `web/core/rules.js`, `rival.js`, `guests.js`, `shifts.js`, `events.js`, `people.js`, `career.js`, then
-`floor.js`, all from `web/core/`
-(classic scripts, shared global scope).
+Load everything in `web/core/` in the order `web/pass.html` does (classic scripts, shared global scope):
+`rules`, `books`, `rival`, `guests`, `shifts`, `events`, `people`, `career`, `projects`, `floor`.
 
 ```js
 chosenChef = "cook"; LAUNCH_SPEND = 0;
@@ -192,6 +191,13 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
   a worn or stopped oven. `wornOut()` is the worst machine and what could replace it.
 - Room comfort now fades over three years, not six. New save field `wear: 2`; a save without it keeps the
   condition it had.
+
+## Money
+
+Load `core/books.js` after `rules.js`. `bankIt(kind, amount)` is the only thing that moves cash; kinds are in
+`BOOK`. `reconcile().off` is always 0. Four figures, kept apart: `G.cash`; `incomeStatement().profit` (a month of
+trading at the active restaurant, or null); `restaurantValue(i)` (fit-out plus goodwill); `groupWorth()`.
+`moneyReport()` returns all of it as plain data.
 
 ## Rent and tax
 
