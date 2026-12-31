@@ -687,8 +687,10 @@ def glazing():
 def swingdoor():
     """Hinged at x = 0, reaching to x = .46."""
     m = Model()
-    m.box("paint", .23, .74, 0, .45, 1.46, .035, .006)
+    m.box("paint", .23, .525, 0, .45, 1.03, .035, .006); m.box("paint", .23, 1.335, 0, .45, .27, .035, .006)      # four boards around the round window
+    for x in (.0775, .3825): m.box("paint", x, 1.12, 0, .145, .162, .035, .001)
     for s in (-1, 1):
+        m.lathe("paint", [[.082, 0], [.118, 0], [.118, .001], [.082, .001]], .23, 1.12, s * .0172, 30, turn=(s * np.pi / 2, 0, 0))
         m.lathe("brass", [[.082, 0], [.1, 0], [.1, .006], [.082, .008]], .23, 1.12, s * .0175, 30, turn=(s * np.pi / 2, 0, 0))
         m.box("brass", .23, .13, s * .019, .41, .2, .003, .001); m.box("brass", .395, .74, s * .02, .05, .24, .004, .002)
         q = Model(); panel(q, 0, .55, .3, .5, .0175); m.add(q, (.23, 0, 0), 0 if s > 0 else np.pi)

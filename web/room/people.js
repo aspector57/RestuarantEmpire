@@ -205,7 +205,7 @@ function livePose(g,a,s){
  if(g.tool)g.tool.visible=false;
  if(chopping){
   const beat=Math.max(0,Math.sin(t*8));
-  reachTo(g,'L',.13,1.04,.42,g.mix);reachTo(g,'R',-.09,1.075+.05*beat,.4,g.mix);
+  reachTo(g,'L',.13,.97,.33,g.mix);reachTo(g,'R',-.1,1.0+.05*beat,.31,g.mix);
   grip(g,'R',1);g.tool.visible=true;g.tool.position.copy(P[J['R Hand']]).add(_v.set(.03,-.03,.06));g.tool.rotation.set(-.12+.3*beat,.25,0);
  }else if(working){
   const wipe=Math.sin(t*4);reachTo(g,'R',-.12+.12*wipe,.92,.42+.05*Math.cos(t*4),g.mix);

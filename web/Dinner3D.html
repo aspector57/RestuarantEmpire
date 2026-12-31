@@ -2638,6 +2638,7 @@ function pose(g,a,dx=0){
  else if(walking||a.target!=null){
    const [u,v]=point(walking?a.path[0]:a.target);g.rotation.y=Math.atan2(u-x,v-z)
  }else if(a.state==='queue')g.rotation.y=Math.PI;
+ if(g.real&&(chopping||working)&&!seated)g.position.add(new T.Vector3(Math.sin(g.rotation.y),0,Math.cos(g.rotation.y)).multiplyScalar(.24));     // up to the counter
  g.position.lerp(old,1-blend);
  const delta=g.rotation.y-yaw;
  g.rotation.y=yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*blend;

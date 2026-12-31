@@ -398,7 +398,7 @@ function stageSituations(open){
 }
 function showSituations(room){
  const open=engine.situations();stageSituations(open);
- const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+esc(s.place||'Restaurant')+(s.tables?.length?' · '+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):'')+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
+ const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+(s.tables?.length?(/^table$/i.test(s.place||'')?'':esc(s.place||'Restaurant')+' · ')+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):esc(s.place||'Restaurant'))+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
  if(html!==lastPanel){$('story').innerHTML=html;lastPanel=html}
 }
 function updateLinked(room){

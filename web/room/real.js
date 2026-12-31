@@ -179,7 +179,7 @@ if(props){
    vec3 p=at(vUv);if(-p.z>range.y*.9){gl_FragColor=vec4(1.);return;}
    vec3 l=p-at(vUv-vec2(px.x,0.)),r=at(vUv+vec2(px.x,0.))-p,d=p-at(vUv-vec2(0.,px.y)),u=at(vUv+vec2(0.,px.y))-p;
    vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u));
-   float turn=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283,sum=0.;
+   vec2 cell=mod(floor(gl_FragCoord.xy),4.);float turn=mod(cell.x*4.+cell.y*7.+step(2.,cell.y)*5.,16.)/16.*6.283,sum=0.;
    vec2 size=reach/(ortho*-p.z)*.5;size=min(size,vec2(.09));
    for(int i=0;i<14;i++){
     float q=(float(i)+.5)/14.,a=float(i)*2.39996+turn;vec3 v=at(vUv+vec2(cos(a),sin(a))*size*q)-p;
@@ -200,7 +200,7 @@ if(props){
    float d=far3(vUv);vec3 c=texture2D(art,vUv).rgb;
    {vec3 l=texture2D(art,vUv-vec2(px.x,0.)).rgb,r=texture2D(art,vUv+vec2(px.x,0.)).rgb,b=texture2D(art,vUv-vec2(0.,px.y)).rgb,t=texture2D(art,vUv+vec2(0.,px.y)).rgb;
     vec3 most=max(max(l,r),max(b,t));if(!(dot(c,vec3(1.))<1e4))c=most;c=min(c,most*1.15+.01);}        // no pixel may outshine all its neighbors: thin edges sparkle otherwise
-   if(look.y>0.){float s=0.,w=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 q=vUv+vec2(float(x),float(y))*px*2.;float k=1./(.02*d+abs(far3(q)-d));s+=texture2D(ao,q).r*k;w+=k;}c*=mix(1.,s/w,look.y);}
+   if(look.y>0.){float s=0.,w=0.;for(int x=0;x<4;x++)for(int y=0;y<4;y++){vec2 q=vUv+(vec2(float(x),float(y))-1.5)*px*2.;float k=1./(.02*d+abs(far3(q)-d));s+=texture2D(ao,q).r*k;w+=k;}c*=mix(1.,s/w,look.y);}
    if(lens3.y>0.){                                            // out of focus: a ring of samples from the smaller pictures
     float blur=clamp(abs(1./d-1./lens3.x)*lens3.y,0.,1.);
     if(blur>.03){vec3 sum=vec3(0.);float n=0.;for(int i=0;i<16;i++){float r=sqrt((float(i)+.5)/16.)*blur*.011,a=float(i)*2.4;vec2 q=vUv+vec2(cos(a),sin(a)*lens3.z)*r;float dd=far3(q),b2=clamp(abs(1./dd-1./lens3.x)*lens3.y,0.,1.);float k=dd>d-.05?max(b2,.08):b2+.02;sum+=texture2D(soft,q).rgb*k;n+=k;}c=mix(c,sum/n,smoothstep(.03,.22,blur));}}

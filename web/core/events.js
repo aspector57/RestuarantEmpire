@@ -76,7 +76,7 @@ const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function tableName(p){
   const g = guestOf(p);
   if(g) return g.name + (p.size > 1 ? "'s table" : "");
-  return (p.size === 1 ? "a guest eating alone" : `a table of ${wordFor(p.size)}`) + (p.tables ? ` (${p.tables.join(", ")})` : "");
+  return p.size === 1 ? "a guest eating alone" : `a table of ${wordFor(p.size)}`;
 }
 /* An evening goes better or worse for one table. It moves tonight's rating, what they remember, what
    they tell people, and your name, by as much as their plates count for. */
