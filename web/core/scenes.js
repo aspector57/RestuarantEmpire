@@ -290,7 +290,7 @@ HOUSE_EVENTS.push(
     ]
   },
   {
-    id:"short-delivery", minDay:4, cooldown:25, safe:2, best:0, area:"supplies", cue:"empty_shelf", place:"kitchen",
+    id:"short-delivery", minDay:4, cooldown:25, safe:1, best:0, area:"supplies", cue:"empty_shelf", place:"kitchen",
     when(S){
       const r = pickFrom(S, menuFor(daypartAt(Math.floor(S.m / 60))).filter(r => r.cat !== "drink"));
       const id = r && Object.keys(r.ing).sort((a, b) => stockOf(b) * unitPrice(b) - stockOf(a) * unitPrice(a))[0];

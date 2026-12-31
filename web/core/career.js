@@ -59,7 +59,10 @@ const regularsBest = () => Math.max(...G.sites.map((s, i) => withSite(i, () => G
 const kindsEarning = () => new Set(G.sites.map((s, i) => siteProven(s) && kindOf(s)).filter(Boolean)).size;
 const locations = () => G.sites.filter((s, i) => siteProven(s)).length + profitableUnits();
 const rescued = () => Object.keys(G.career.rescued).length;
-const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => { const r = G.guests.filter(isRegular).length; return Math.min(r / 25, G.rep.standing / 0.85); })));
+/* Coming back for years is the point, not having been counted once. */
+const LEGEND = { faithful:25, visits:20, standing:0.9 };
+const faithful = () => G.guests.filter(p => isRegular(p) && p.visits >= LEGEND.visits).length;
+const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => Math.min(faithful() / LEGEND.faithful, G.rep.standing / LEGEND.standing))));
 /* step: how far, against `need`. gives: cash, name (people hear of you), crew (morale), stand (standing). */
 const PATHS = [
   { id:"entrepreneur", name:"The Entrepreneur", goal:"Build a $100 million restaurant group.", now:groupWorth, money:true, steps:[
@@ -80,7 +83,7 @@ const PATHS = [
     { need:15, title:"On the highway signs",  gives:{ name:1500 } },
     { need:30, title:"In every town",         gives:{ name:2500, cash:25000 } },
     { need:50, title:"The Franchise King",    gives:{ name:5000, cash:100000, crew:0.3 } } ] },
-  { id:"legend", name:"The Neighborhood Legend", goal:"The most beloved restaurant in the city: 25 regulars and a standing of 85.",
+  { id:"legend", name:"The Neighborhood Legend", goal:"The most beloved restaurant in the city: 25 regulars who have each come twenty times, and a standing of 90.",
     now:() => Math.round(beloved() * 100), unit:"points", steps:[
     { need:20,  title:"They know your name",     gives:{ crew:0.1 } },
     { need:40,  title:"A second living room",    gives:{ name:400 } },

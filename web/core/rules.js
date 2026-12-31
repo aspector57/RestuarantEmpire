@@ -852,8 +852,32 @@ function suggestedOrder(id){
   // Food from 2.4/5 to 3.0/5 and satisfaction from 0.685 to 0.742 for NO cost: spoilage stays at $36
   // a day and profit at $220, because par is driven by usage either way. The same stock, held fresher.
   // 1 day buys nothing further, so it is not worth the fragility of ordering hand to mouth.
-  const target = keeps > 0 ? usage * Math.min(keeps, 2) * 1.25 : usage * 14;
-  return Math.max(0, Math.ceil(target - stockOf(id)));
+  return Math.max(0, Math.ceil(stockTarget(id) * storeScale(keeps > 0 ? "cold" : "dry") - stockOf(id)));
+}
+const stockTarget = id => (G.usage[id] || 0) * (keepsFor(id) > 0 ? Math.min(keepsFor(id), 2) * 1.25 : 14);
+/* What fits. A busy kitchen wanting more than its shelves hold cuts everything back alike; before this
+   the flour filled the whole store, the oil had nowhere to go, and nothing could be cooked again. */
+function storeScale(kind){
+  let want = 0;
+  for(const id of menuIngredients()) if((kind === "cold") === ((SHELF[id] || 0) > 0)) want += stockTarget(id);
+  const cap = storageCapacity(kind) * 0.9;
+  return want > cap ? cap / want : 1;
+}
+/* Something needed, none of it left, and no shelf to put it on: clear out what there is too much of. */
+function makeRoom(){
+  let lost = 0;
+  for(const id of menuIngredients()){
+    const need = Math.max(perPlateNeed(id) * 6, stockTarget(id) * 0.2);
+    if(!wantedByACookableDish(id) || stockOf(id) >= Math.max(perPlateNeed(id) * 6, (G.usage[id] || 0) * 1.5) || roomFor(id) >= need) continue;
+    const cold = (SHELF[id] || 0) > 0, scale = storeScale(cold ? "cold" : "dry");
+    const over = x => stockOf(x) - stockTarget(x) * scale;
+    const most = Object.keys(G.pantry).filter(x => x !== id && ((SHELF[x] || 0) > 0) === cold).sort((a, b) => over(b) - over(a))[0];
+    if(!most) continue;
+    const gone = tossOldest(most, Math.min(stockOf(most) * 0.5, need));
+    lost += gone * unitPrice(most);
+    if(gone) say("warn", `${siteLabel()}Cleared out some ${most.replace(/-/g, " ")} to make room for ${id.replace(/-/g, " ")}. The store is too small for what this place gets through.`);
+  }
+  return lost;
 }
 
 function consume(id, qty){
@@ -2322,6 +2346,17 @@ function drinkChance(arch, dp){
   return base * 0.6;
 }
 
+/* WHICH ONE, AND WHETHER AT THAT PRICE. It used to be any drink at random, so the dearest bottle sold as
+   often as the house wine and putting its price up cost nothing. */
+function pickDrink(bar, arch, dp){
+  const a = ARCHETYPES[arch], purse = (dp === "dinner" || dp === "latenight" ? a.ph : a.pl) * 0.45;
+  const weights = bar.map(r => Math.exp(-G.prices[r.id] / purse));
+  let roll = G.rand() * weights.reduce((x, y) => x + y, 0), i = 0;
+  while(i < bar.length - 1 && (roll -= weights[i]) > 0) i++;
+  const over = G.prices[bar[i].id] / designedPrice(bar[i]);
+  return G.rand() < Math.min(1, Math.pow(over, -2 * a.sens)) ? bar[i] : null;
+}
+
 /* =========================================================================
    Forecast, commit, autopsy
 
@@ -3116,8 +3151,8 @@ function seatParty(S, m, forced){
       // concept pay: the wine programme blends the food cost down.
       if(pick.cat !== "drink"){
         const bar = drinksFor(dp);
-        if(bar.length && G.rand() < drinkChance(arch, dp)){
-          const drink = bar[Math.floor(G.rand()*bar.length)];
+        const drink = bar.length && G.rand() < drinkChance(arch, dp) ? pickDrink(bar, arch, dp) : null;
+        if(drink){
 
           // A DRINK HAS TO BE POURED BY SOMEBODY, AT A BAR.
           //
@@ -3339,13 +3374,16 @@ function finishService(S){
   if(G.supplierOut > 0){
     G.supplierOut--;
     if(G.supplierOut === 0) say("", `${siteLabel()}${supplierOf().name} is delivering again.`);
-  } else if(G.standingOrder){
+  }
+  if(!G.supplierOut && G.standingOrder){       // including the morning they are back
     let spent = 0;
+    d.cleared = makeRoom();
     for(const id of menuIngredients()) spent += orderStock(id, suggestedOrder(id));
     if(spent > 0) d.ordered = spent;
   }
 
   const off = binWhatWentOff();
+  off.lost += d.cleared || 0;
   if(off.lost > 0.5){
     G.spoiled += off.lost;
     d.spoiled = off.lost;
@@ -4008,7 +4046,12 @@ const COMP_RIVAL_NAMES = ["Lena Moreau","Dmitri Volkov","Priya Nair","Marco Espo
   "Claude Berger","Rosa Delgado","Ewan MacLeod","Amara Diallo","Henrik Sorensen"];
 
 function compTierIndex(id){ return COMPETITIONS.findIndex(c => c.id === id); }
-function compUnlocked(c){ return starsEarned() >= compTierIndex(c.id); }
+// Winning a table opens the next one. It used to want stars, and the stars want a second restaurant and a
+// city address, so one exceptional kitchen could never cook for the title it was good enough to win.
+function compUnlocked(c){
+  const i = compTierIndex(c.id);
+  return i <= 0 || starsEarned() >= i || !!(G.comps.won || {})[COMPETITIONS[i - 1].id];
+}
 function compNextOn(c){
   const off = c.offset || 0;
   return Math.ceil((G.day + 1 - off) / c.every) * c.every + off;
@@ -4649,6 +4692,24 @@ function switchSupplier(id){
   return true;
 }
 
+/* The dish this street would most like at that hour, that the kitchen could cook today. */
+function dishToAdd(dp){
+  const crowd = likelyAt(dp, G.site.id), wants = r => crowd.reduce((a, k) => a + r.tags.reduce((x, t) => x + (ARCHETYPES[k].pull[t] || 0), 0), 0);
+  return RECIPES.filter(r => r.cat !== "drink" && !G.onMenu.has(r.id) && !r.licence && stationUnits(r.station) > 0 &&
+                             (!r.dayparts.length || r.dayparts.includes(dp))).sort((a, b) => wants(b) - wants(a))[0] || null;
+}
+function putOnCard(id){
+  G.onMenu.add(id); noteDecision(id, "put on the menu");
+  for(const k in dishOf(id).ing) if(stockOf(k) < dishOf(id).ing[k] * 6) orderStock(k, Math.ceil(perPlateNeed(k) * 12));
+}
+function restockNow(){
+  makeRoom();
+  let spent = 0;
+  for(const id of menuIngredients()) spent += orderStock(id, Math.max(suggestedOrder(id), stockOf(id) < perPlateNeed(id) * 12 ? Math.ceil(perPlateNeed(id) * 12) : 0));
+  if(spent) didThat(`${siteLabel()}Restocked for ${formatMoney(spent)}.`);
+  return spent;
+}
+
 function advise(){
   const out = [];
   const d = G.recent.length ? G.recent[G.recent.length-1] : null;
@@ -4656,13 +4717,29 @@ function advise(){
 
   // --- 0. Nothing to sell at an hour you are open. Free to fix, and it bleeds twice. ---
   const bare = G.windows.filter(w => menuFor(daypartAt(w.from)).length === 0 && drinksFor(daypartAt(w.from)).length === 0);
-  if(bare.length)
+  // OUT OF STOCK IS NOT THE SAME AS NOTHING SUITABLE. This said "nothing on the card suits dinner" to a
+  // pizzeria that had run out of oil, which sent people to rewrite a perfectly good menu.
+  const empty = bare.length && bare.every(w => cardFor(daypartAt(w.from)).some(r => r.cat !== "drink"));
+  if(empty){
+    const gone = [...new Set(bare.flatMap(w => cardFor(daypartAt(w.from)).filter(r => r.cat !== "drink").flatMap(r => Object.keys(r.ing).filter(k => stockOf(k) < r.ing[k]))))];
+    out.push({ rank:0, id:"empty", head:"The kitchen has run out, and cannot cook anything on the card.",
+      body:`There is no ${gone.slice(0, 3).map(k => k.replace(/-/g, " ")).join(", or ")} left. ` + (G.supplierOut > 0 ? "Your supplier cannot deliver yet. Another supplier could, or a dish that needs none of it." : "Until some is in, everybody who comes is turned away."),
+      restock:G.supplierOut > 0 ? undefined : true });
+  } else if(bare.length)
     out.push({ rank:0, id:"menu", head:"People are coming in and finding nothing they want.",
       // NAMED BY ITS DAYPART IF THE WINDOW HAS NO LABEL. A window carries a name when it came from
       // an hours preset and does not have to, and this threw a TypeError on `w.name.toLowerCase()`
       // — taking the WHOLE advisor down at exactly the moment it had something urgent to say, since
       // this rule only fires when there is nothing on the card you can cook at all.
       body:`Nothing on the card suits ${bare.map(w => (w.name || daypartAt(w.from)).toLowerCase()).join(" or ")}. Put something on for that service, or stop opening for it — the stock you bought for it is spoiling either way.` });
+
+  // One dish for a whole service is a card most people walk away from.
+  else {
+    const thin = G.windows.find(w => cardFor(daypartAt(w.from)).filter(r => r.cat !== "drink").length === 1 && !drinksFor(daypartAt(w.from)).length);
+    const dish = thin && dishToAdd(daypartAt(thin.from));
+    if(dish) out.push({ rank:2, id:"thincard", head:`There is one thing to eat at ${(thin.name || daypartAt(thin.from)).toLowerCase()}.`,
+      body:`Everybody who comes then wants the ${cardFor(daypartAt(thin.from)).find(r => r.cat !== "drink").name} or nothing. The kitchen can already make the ${dish.name}, and it suits who is about.`, addDish:dish.id });
+  }
 
   // --- 1. Paying for hands you did not need. Stops the bleeding, costs nothing. ---
   const seatsHeld = servableSeats();
@@ -5028,6 +5105,19 @@ function advise(){
                acts:[{ label:`Go to ${s.name}`, fn:() => { G.active = i; G.suggest = null; return true; } }] });
   });
 
+  // A place that has lost money for three months needs to be told why, and that it can be sold.
+  const months = (G.sites[G.active].earned || []).slice(-3);
+  if(months.length === 3 && months.every(x => x < 0)){
+    const n = incomeStatement(), parts = [["wages", n.wages, 0.33], ["rent", n.rent, 0.12], ["food", n.food, 0.32]].map(([k, v, usual]) => ({ k, share:v / Math.max(1, n.sales), usual }))
+      .sort((a, b) => (b.share - b.usual) - (a.share - a.usual));
+    const worst = parts[0], mine = G.sites.filter(s => s.site.id === G.site.id).length, i = G.active;
+    out.push({ rank:1, id:"losing", head:"This restaurant has lost money three months running.",
+      body:`About ${formatMoney(Math.round(-months.reduce((a, b) => a + b, 0) / 3))} a month. ` +
+           (worst.share > worst.usual ? `${worst.k[0].toUpperCase() + worst.k.slice(1)} take${worst.k === "wages" ? "" : "s"} ${Math.round(worst.share * 100)}% of sales, where about ${Math.round(worst.usual * 100)}% is usual. ` : "No one cost stands out: there is not enough trade for the size of it. ") +
+           (mine > 1 ? `You have ${mine} restaurants on this street, and they share the same people.` : ""),
+      acts:canSellSite(i) ? [{ label:`Sell it for ${formatMoney(restaurantValue(i).total)}`, sure:"Press again to sell. There is no undo.", fn:() => sellSite(i) }] : undefined });
+  }
+
   const quiet = quietService();
   if(quiet) out.push({ rank:6, id:"rota", head:`${quiet.service} is quiet for the crew you have on.`,
     body:`About ${Math.round(quiet.covers)} covers a ${quiet.service.toLowerCase()}. Standing ${quiet.person.name} down for it ` +
@@ -5253,12 +5343,12 @@ function advise(){
 
   // --- 1j. THE FAIR IS COMING AND YOU ARE NOT IN IT. ---
   //
-  // The competition at your star tier is a LADDER OBJECTIVE -- not entering is not neutral, it is
+  // The next title you have not won is a LADDER OBJECTIVE -- not entering is not neutral, it is
   // standing still. Only nudges for the tier the ladder actually wants, only when the fee is
   // affordable, and never while something is already entered: one focus at a time.
-  if(!G.comps.entry && goalsOf().stars < COMPETITIONS.length){
-    const want = COMPETITIONS[goalsOf().stars];
-    if(want && compUnlocked(want) && !G.comps.won[want.id] && G.cash >= want.fee * 1.5 &&
+  if(!G.comps.entry){
+    const want = COMPETITIONS.find(c => compUnlocked(c) && !G.comps.won[c.id]);
+    if(want && G.cash >= want.fee * 1.5 &&
        compEntriesOpen(want)){
       const dishes2 = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink");
       const best2 = dishes2.map(r => ({ r, t: (compScore(r.id)||{total:0}).total }))

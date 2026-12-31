@@ -34,7 +34,7 @@ function setUp(id, seed, concept){
            who:"Sam", to:crew[0].wage + 1, secret:SECRETS[0].id, idea:SECRETS[0].name };
 }
 const list = HOUSE_EVENTS.map(e => e.id).filter((id, i) => typeof PART === "undefined" || i % 3 === PART);
-const broken = [], unmet = [], silent = [], one = [];
+const MOST = {}, broken = [], unmet = [], silent = [], one = [];
 for(const id of list){
   const e = eventById(id); let choices = 1;
   for(let i = 0; i < choices; i++){
@@ -52,7 +52,7 @@ for(const id of list){
             const t = e.follow ? later(id, 0, data) : null;
             S.asked = 0; S.open = []; raise(S, e, Object.assign({}, data, found), t);
             const a = S.open[0] || S.ask, note = e.quiet ? S.happened.at(-1) : null;
-            choices = a ? a.acts.length : 1;
+            choices = MOST[id] = a ? a.acts.length : 1;
             if(!e.quiet && choices < 2 && !one.includes(id)) one.push(id);
             const said = a ? decide(S, a, i, "you") : note && note.said;
             const words = [said, a && a.title, a && a.body, a && a.why, ...(a ? a.acts.map(x => x.label + x.hint) : [])].join(" ");
@@ -74,4 +74,6 @@ check(`every choice of ${list.length} events works`, !broken.length, broken.slic
 check("every one of them can really come up", !unmet.length, unmet.join(", "));
 check("each says what happened", !silent.length, silent.join(", "));
 check("a question always has more than one answer", !one.length, one.join(", "));
+const off = HOUSE_EVENTS.filter(e => e.choices).map(e => e.id).filter(id => (MOST[id] || 0) && (eventById(id).safe ?? 0) >= MOST[id]);
+check("the answer staff would give is one of the answers", !off.length, off.join(", "));
 print(failed ? `${failed} CHECKS FAILED` : "ALL CHECKS PASSED");

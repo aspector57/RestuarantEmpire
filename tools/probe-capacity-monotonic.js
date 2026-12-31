@@ -31,11 +31,17 @@ var sub = SITES.filter(function(s){ return s.id === "suburban-high-street"; })[0
 var BASE = { cooks:2, servers:2, seats:24, ovens:2, oven:"oven-secondhand",
              supplier:"valley-produce", menu:["margherita","house-focaccia","caprese-salad"] };
 
+// Four streets' worth of luck: one 45-day run moves a cover or two by itself, which is the size of the thing measured.
 function play(over){
+  var all = [20240802, 11, 12, 13].map(function(seed){ return playOne(over, seed); });
+  function mean(k){ return all.reduce(function(a,r){ return a + r[k]; }, 0) / all.length; }
+  return { covers:mean("covers"), walk:mean("walk"), balk:mean("balk") };
+}
+function playOne(over, seed){
   var cfg = {}; for(var k in BASE) cfg[k] = BASE[k];
   for(var k2 in over) cfg[k2] = over[k2];
 
-  G = newGame(sub, 20240802);
+  G = newGame(sub, seed);
   G.cash = 200000;                                   // capital is not the variable
   G.seats = cfg.seats;
   G.fittings = [{id:"t", name:"Tables", seats:cfg.seats, comfort:0.55}];

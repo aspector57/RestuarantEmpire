@@ -19,6 +19,7 @@ function follow(top){
   else if(top.refurbish) refurbish(top.refurbish);
   else if(top.repay) repayLoan();
   else if(top.reprice) G.prices[top.reprice.id] = top.reprice.to;
+  else if(top.addDish) putOnCard(top.addDish); else if(top.restock) restockNow();
   else if(top.cardAt) priceCardAt(top.cardAt);
   else if(top.keep) matchOffer(top.keep);
   else if(top.campaign) G.campaign = top.campaign;

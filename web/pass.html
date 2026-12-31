@@ -806,7 +806,7 @@ function renderAdvisor(){
         const b = document.createElement("button");
         b.className = "btn";
         b.textContent = act.label;
-        b.onclick = ()=>{ act.fn(); render(); };
+        b.onclick = ()=>{ const go = ()=>{ act.fn(); render(); }; act.sure ? pressTwice(b, act.sure, go) : go(); };
         row.appendChild(b);
       }
     }
@@ -880,6 +880,20 @@ function renderAdvisor(){
       b.onclick = ()=>{ G.prices[a.reprice.id] = a.reprice.to;
                         didThat(`${RECIPES.filter(r=>r.id===a.reprice.id)[0].name} — price set to $${a.reprice.to.toFixed(2)}.`);
                         render(); };
+      row.appendChild(b);
+    }
+    if(a.addDish){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Put the ${dishOf(a.addDish).name} on the menu`;
+      b.onclick = ()=>{ putOnCard(a.addDish); render(); };
+      row.appendChild(b);
+    }
+    if(a.restock){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = "Restock now";
+      b.onclick = ()=>{ if(!restockNow()) say("warn", "There is no money, or no room, for a delivery."); render(); };
       row.appendChild(b);
     }
     if(a.cardAt){
@@ -1047,6 +1061,11 @@ function renderForecast(){
  * And the half of BP4 that fully survives is the SHOWING: a locked site is visible, disabled,
  * with exactly what it takes, because knowing what you are climbing toward is the point.
  */
+/* For the few things that cannot be taken back. */
+function pressTwice(b, ask, fn){
+  if(b.dataset.sure) return fn();
+  b.dataset.sure = "1"; b.textContent = ask;
+}
 function renderSiteStrip(){
   const strip = $("#sitestrip");
   if(!strip) return;
@@ -1068,7 +1087,7 @@ function renderSiteStrip(){
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
-                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(rentShare(site)*100)}% of sales, ${site.maxArea} sq ft ceiling.`
+                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(rentShare(site)*100)}% of sales, ${site.maxArea} sq ft ceiling.${G.sites.some(s => s.site.id === site.id) ? " You already have a restaurant here: they would share the same people." : ""}`
                     : !starred ? `The landlords here want a name they have heard of — ` +
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
@@ -1840,7 +1859,7 @@ function panelMenu(){
           ? `${c0.name} — day ${on3}, theme “${compThemeFor(c0, on3).label.toLowerCase()}”, ` +
             `$${c0.fee.toLocaleString()} to enter. ` +
             (compEntriesOpen(c0) ? c0.blurb : `Entries open day ${on3 - ENTRY_WINDOW}.`)
-          : `${c0.name} — ★${compTierIndex(c0.id)} first.`;
+          : `${c0.name} — win ${COMPETITIONS[compTierIndex(c0.id) - 1].name} first.`;
         row.appendChild(label);
         if(unlocked && compEntriesOpen(c0)){
           const pick = document.createElement("select");
@@ -2310,9 +2329,7 @@ function panelIdentity(){
   sell.textContent = canSellSite(here)
     ? `Sell ${G.sites[here].name} for ${formatMoney(v.total)}`
     : "You cannot sell your only restaurant";
-  sell.onclick = () => {
-    if(sellSite(here)) render();
-  };
+  sell.onclick = () => pressTwice(sell, "Press again to sell. There is no undo.", () => { if(sellSite(here)) render(); });
   c.appendChild(sell);
 }
 
