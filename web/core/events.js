@@ -230,6 +230,11 @@ const PREFS = { pause:"critical", hand:{} };             // pause: critical | al
 const prefs = () => Object.assign({}, PREFS, G.prefs);
 function setPrefs(p){ G.prefs = Object.assign(prefs(), p); }
 
+/* Half an hour later: the rest of a party, or a delivery at the back door. Plain data, so it can be saved. */
+function arriveLate(S, g){
+  if(g.seat) seatExtra(S, g.seat, 0);
+  for(const b of g.buy || []){ const paid = orderStock(b.id, b.qty); if(paid) spend(paid * 0.6, "food"); }
+}
 /* Anything due at this minute. Returns true if a watched night has to stop. */
 function runAgenda(S, m){
   S.m = m;
@@ -239,7 +244,7 @@ function runAgenda(S, m){
     if(a.critical) decide(S, a, null, "nobody");
     return false;
   }
-  for(const g of (S.coming || []).filter(g => g.at <= m)){ g.run(); S.coming = S.coming.filter(x => x !== g); }
+  for(const g of (S.coming || []).filter(g => g.at <= m)){ arriveLate(S, g); S.coming = S.coming.filter(x => x !== g); }
   for(const a of (S.open || []).slice()){
     if(a.staff.some(id => !everyone().some(p => p.id === id))) endSituation(S, a, "cancelled", null);
     else if(m >= a.expires) decide(S, a, null, "nobody");
@@ -306,6 +311,7 @@ function raise(S, e, f, t){
     day:G.day, opened:S.m, expires:e.critical ? S.m : Math.min(S.closes - 1, Math.max(S.m + 5, p && p.served ? Math.min(stays, p.until - 1) : stays)),
     data:Object.assign({}, f), thread:t ? t.uid : null }, e.tell(f));
   delete ask.data.party; delete ask.data.unit;
+  ask.facts = f;                                          // what its answers act on, for a save made while it is open
   ask.acts = e.choices(S, f).map((a, i) => ({ label:a.label, hint:a.hint || "", cost:a.cost || 0, cue:a.cue || null, run:a.run,
                                               fn:() => answerSituation(ask.uid, i) }));
   if(e.start) e.start(S, f);
@@ -363,7 +369,7 @@ function endSituation(S, ask, state, result){
 function settleTheNight(S){
   if(S.ask){ const a = S.ask; S.ask = null; if(a.critical) decide(S, a, null, "nobody"); }
   for(const a of (S.open || []).slice()) decide(S, a, null, "nobody");
-  for(const g of S.coming || []) g.run();
+  for(const g of S.coming || []) arriveLate(S, g);
   S.coming = [];
   for(const item of S.agenda || []){ const t = item.thread && (G.threads || []).find(x => x.uid === item.thread); if(t && t.state !== "asking") notTonight(t); }
   if(S.agenda) S.agenda = [];
@@ -447,6 +453,7 @@ function dayReport(){
   if(!last) return null;
   const lost = Object.entries(last.lost).sort((a, b) => b[1] - a[1])[0];
   const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [];
+  if(G.firstNews && G.firstNews.day === last.day) moments.unshift(G.firstNews.line);
   for(const v of last.guests){
     const p = v.id && G.guests.find(x => x.id === v.id);
     if(v.critic) moments.push("A food critic may have been in.");

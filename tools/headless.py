@@ -46,12 +46,18 @@ var window = { addEventListener:__noop,
   matchMedia:function(){ return { matches:false, addEventListener:__noop }; },
   localStorage:{ getItem:function(){ return null; }, setItem:__noop } };
 globalThis.localStorage = window.localStorage;
+var OLD_SAVES = __OLD_SAVES__;
 var requestAnimationFrame = __noop;
 var console = { log: function(){
   var a = []; for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i]));
   print(a.join(" "));
 } };
 """
+
+
+# Saves made by older versions of the game, for probe-saves.js.
+DOM_STUB = DOM_STUB.replace("__OLD_SAVES__", "{" + ",".join(
+    f'"{p.stem}":{p.read_text().strip()}' for p in sorted((pathlib.Path(__file__).resolve().parent / "old-saves").glob("*.json"))) + "}")
 
 
 def script_of(build):

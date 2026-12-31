@@ -59,4 +59,27 @@ check("turning it around is", rescued() === 1 && path("investor").reached.length
 open(4); advance(1, false); G.career.news = { day:G.day, lines:["A step."] };
 const r = dayReport();
 check("the end of the day says what happened, briefly", r && r.covers === G.lastNight.covers && r.moments[0] === "A step." && r.moments.length <= 3 && r.tomorrow.length <= 3);
+// what a career leaves you with, and the step after the last
+for(const p of PATHS){ open(6); const before = perk(p.id); G.career.done[p.id] = 3; check(`${p.id} has something of its own by the third step`, !before && perk(p.id) && !!path(p.id).perk && path(p.id).hasPerk); }
+open(6); G.loan = { amount:10000, owed:10000, takenOn:0, dueOn:360 }; const dear = loanRate(); G.career.done.entrepreneur = 3; check("the bank charges an entrepreneur less", loanRate() === dear / 2);
+open(6); G.rep.standing = 0.8; recordMeal(0.2); const harm = 0.8 - G.rep.standing; G.rep.standing = 0.8; G.career.done.legend = 3; recordMeal(0.2); check("a legend is forgiven", 0.8 - G.rep.standing < harm * 0.6);
+open(6); const usual = Array.from({ length:60 }, () => makeStaff("cook").claim).reduce((a, b) => a + b) / 60; G.career.done.chef = 3; const drawn = Array.from({ length:60 }, () => makeStaff("cook").claim).reduce((a, b) => a + b) / 60; check("better cooks write to a chef", drawn > usual + 0.03, `${usual.toFixed(2)} ${drawn.toFixed(2)}`);
+open(6); G.career.done.entrepreneur = 5; check("there is a step after the last", path("entrepreneur").finished && path("entrepreneur").next.need === 200000000);
+G.cash = 250e6; tick(); check("and it can be reached", path("entrepreneur").reached.length === 6 && path("entrepreneur").next.need === 300000000);
+G.career.done.legend = 5; check("a legend has nothing left to prove", path("legend").next === null && path("legend").finished);
+G.career.done.restaurateur = 5 + CONCEPTS.length; check("nor is there an eighth kind of seven", path("restaurateur").next === null);
+
+// a failing place: one thing wrong, shown but not said, and worth an evening to find out
+for(const flaw in FLAWS){
+  open(7); G.cash = 400000; G.day = 100;
+  const e = eventById("for-sale"), f = { site:SITES[2].id, where:SITES[2].name, concept:CONCEPTS[1].id, kind:"local", price:60000, flaw };
+  const first = e.tell(f); check(`${flaw}: the sign is there and the answer is not`, first.why.includes(FLAWS[flaw].sign) && !first.why.includes(FLAWS[flaw].truth));
+  const look = e.choices(null, f)[2]; look.run(); const t = G.threads.find(x => x.id === "for-sale");
+  check(`${flaw}: an evening there tells you`, t && t.data.looked && e.tell(t.data).why === FLAWS[flaw].truth && e.choices(null, t.data).length === 2);
+  const had = G.cash; e.choices(null, t.data)[0].run();
+  check(`${flaw}: it costs the asking price and is really wrong`, had - G.cash === 60000 && G.sites[1].takenOver.flaw === flaw && withSite(1, () => ({ kit:() => Object.values(G.stations).flat().every(u => unitCondition(u) < 0.5),
+    crew:() => everyone().every(p => p.skill <= 0.3), card:() => pricePosition() > 1.5, name:() => G.rep.standing < 0.25 })[flaw]()));
+}
+{ open(7); G.cash = 400000; G.day = 100; later("for-sale", 1, { site:SITES[2].id, where:SITES[2].name, concept:CONCEPTS[1].id, kind:"local", price:60000, flaw:"kit", looked:true });
+  for(let d = 0; d < 4; d++){ G.interrupt = null; advance(1, false); } const s = situations().find(x => x.kind === "for-sale" || x.id === "for-sale"); check("the offer comes back once you have eaten there", !!s); }
 print(fails ? `${fails} CHECKS FAILED` : "ALL CHECKS PASSED");

@@ -244,7 +244,7 @@ HOUSE_EVENTS.push(
     choices: (S, f) => [
       { label:"Push tables together", hint:"Seven covers. Everybody else waits while you do it.", cue:"move_tables", run(){ const t = seatExtra(S, 7, 0); sour(S, 0.94, 45); return `All seven sat down: ${formatMoney(t.bill)}.`; } },
       { label:"Four now, three in half an hour", hint:"Kinder to the kitchen. Less kind to them.", cue:"seat_party",
-        run(){ const t = seatExtra(S, 4, 0); please(S, t.party, -0.05); S.coming = (S.coming || []).concat({ at:S.m + 30, run(){ seatExtra(S, 3, 0); } }); return "Four sat down, and three are walking round the block."; } },
+        run(){ const t = seatExtra(S, 4, 0); please(S, t.party, -0.05); S.coming = (S.coming || []).concat({ at:S.m + 30, seat:3 }); return "Four sat down, and three are walking round the block."; } },
       { label:"A table for four is a table for four", hint:"You were ready for four.", run(){ if(S.eventLuck() < 0.5){ seatExtra(S, 4, 0); return "Three of them went for a burger. The other four stayed."; } return "All seven went somewhere else."; } }
     ]
   },

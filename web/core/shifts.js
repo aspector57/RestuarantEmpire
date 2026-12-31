@@ -28,6 +28,25 @@ function hasRota(){ return [...G.cooks, ...G.servers].some(p => p.off && p.off.l
 function hoursFor(person){
   return (G.windows || []).reduce((a, w) => a + (person.off && person.off.includes(w.name) ? 0 : serviceHours(w)), 0);
 }
+/* NOBODY HAS MORE THAN NINE GOOD HOURS IN THEM. Longer days are paid time and a half after that, and the person gets no
+   more done: two cooks open fifteen hours are worth about as much at any moment as one and a bit. Without this, opening all day
+   with the same crew earned up to nine times what dinner did. */
+const GOOD_HOURS = 9, OVERTIME = 1.5;
+const freshness = p => { const h = hoursFor(p); return h > GOOD_HOURS ? GOOD_HOURS / h : 1; };
+const hourlyCost = p => { const h = hoursFor(p); return h > GOOD_HOURS ? p.wage * (GOOD_HOURS + (h - GOOD_HOURS) * OVERTIME) / h : p.wage; };
+const overworked = () => [...G.cooks, ...G.servers].filter(p => hoursFor(p) > GOOD_HOURS + 1);
+/* Share the services out so that nobody works a longer day than they must: each service gets whoever has worked least. */
+function shareTheDay(){
+  for(const l of [G.cooks, G.servers]){
+    if(l.length < 2) continue;
+    for(const p of l) delete p.off;
+    const long = [...G.windows].sort((a, b) => serviceHours(b) - serviceHours(a)), done = new Map(l.map(p => [p, 0]));
+    const need = Math.max(1, Math.floor(l.length * GOOD_HOURS / openHours()));
+    for(const w of long){ const by = [...l].sort((a, b) => done.get(a) - done.get(b));
+      by.forEach((p, i) => { if(i < need || done.get(p) + serviceHours(w) <= GOOD_HOURS) done.set(p, done.get(p) + serviceHours(w)); else p.off = [...(p.off || []), w.name]; }); }
+  }
+}
+
 /* A day's wages, service by service. */
 function dailyWages(){
   return (G.windows || []).reduce((a, w) => a + serviceHours(w) * withDuty(w.name, wageBill), 0);

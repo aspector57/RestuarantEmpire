@@ -115,21 +115,36 @@ const PARTY_MIX = [[1,.15],[2,.45],[3,.20],[4,.15],[5,.05/3],[6,.05/3],[7,.05/3]
 function floorOutlook(){
   const floor = compileFloor(G.floor);
   if(!floor) return null;
-  const seen = new Set();
-  let largest = 0;
-  for(const first of floor.tables){
-    if(seen.has(first)) continue;
-    seen.add(first);
-    const run = [first];
-    for(let i=0;i<run.length;i++)
-      for(const t of floor.tables) if(!seen.has(t) && adjoins(run[i], t)){ seen.add(t); run.push(t); }
-    largest = Math.max(largest, Math.min(MAX_TABLE_SEATS, run.reduce((a,t) => a + t.seats, 0)));
-  }
   const all = PARTY_MIX.reduce((a,[n,p]) => a + n*p, 0);
-  const fit = PARTY_MIX.reduce((a,[n,p]) => a + (n <= largest ? n*p : 0), 0) / all;
+  /* The share of people a table can be found for, with these tables free. */
+  const fitOf = tables => {
+    const seen = new Set();
+    let largest = 0;
+    for(const first of tables){
+      if(seen.has(first)) continue;
+      seen.add(first);
+      const run = [first];
+      for(let i=0;i<run.length;i++)
+        for(const t of tables) if(!seen.has(t) && adjoins(run[i], t)){ seen.add(t); run.push(t); }
+      largest = Math.max(largest, Math.min(MAX_TABLE_SEATS, run.reduce((a,t) => a + t.seats, 0)));
+    }
+    return PARTY_MIX.reduce((a,[n,p]) => a + (n <= largest ? n*p : 0), 0) / all;
+  };
+  // Tables fill in the order pickTables() takes them, so this is the room with one taken, two, and so on.
+  const order = floor.tables.slice().sort((a,b) => a.seats-b.seats || a.entrance-b.entrance);
+  const fits = order.map((_, k) => fitOf(order.slice(k))).concat(0), fit = fits[0];
+  const usual = floor.tables.length ? floor.tables.reduce((a,t) => a + t.seats, 0) / floor.tables.length : 1;
+  const each = PARTY_MIX.reduce((a,[n,p]) => a + p*Math.ceil(n/usual), 0) / PARTY_MIX.reduce((a,[,p]) => a + p, 0);
+  /* The same, for a room with this many parties in it on average. */
+  const fitWith = parties => {
+    const busy = parties * each;
+    let chance = Math.exp(-busy), sum = 0;
+    for(let k=0;k<fits.length-1;k++){ sum += chance * fits[k]; chance *= busy / (k + 1); }
+    return sum;
+  };
   const mean = from => floor.tables.length
     ? floor.tables.reduce((a,t) => a + t[from], 0) / floor.tables.length : 0;
-  return { floor, fit, seats: floor.tables.reduce((a,t) => a + t.seats, 0),
+  return { floor, fit, fitWith, seats: floor.tables.reduce((a,t) => a + t.seats, 0),
            walk: (mean("entrance") + mean("pass")) / walkSpeed(serversOn()) };
 }
 
@@ -177,25 +192,25 @@ function freeSeats(S, m){
 
 /* ---------- events ---------- */
 function emit(S, t, type, data){
-  if(S.events) S.events.push(Object.assign({ t:+t.toFixed(2), type, n:S.events.length }, data));
+  if(S.events){ const n = S.emitted = (S.emitted || 0) + 1; S.events.push(Object.assign({ t:+t.toFixed(2), type, n, key:S.nightId + "." + n }, data)); }
 }
 /* Who looks after this table: they take turns. */
 function serverFor(S){
   if(!G.servers.length) return null;
   S.serverTurn = (S.serverTurn || 0) + 1;
   const on = serversOn();
-  return on.length ? G.servers.indexOf(on[(S.serverTurn - 1) % on.length]) : null;
+  return on.length ? on[(S.serverTurn - 1) % on.length].id : null;
 }
 function emitCooking(S, party, plate, dish, booked, serveMinute){
   if(!S.events) return;
-  let box = 0, slots = 0;
+  let box = 0, slots = 0, machine = null;
   for(const u of G.stations[dish.station] || []){
-    slots += u.holds || 1;
+    slots += u.holds || 1; machine = u.uid || null;
     if(booked.si < slots) break;
     box++;
   }
-  const cook = G.cooks.length ? G.cooks.indexOf(cooksOn()[booked.ci % cooksOn().length]) : null;
-  emit(S, booked.start, "cook_started", { party, plate, dish:dish.id, station:dish.station, unit:box, cook });
+  const cook = cooksOn().length ? cooksOn()[booked.ci % cooksOn().length].id : null;
+  emit(S, booked.start, "cook_started", { party, plate, dish:dish.id, station:dish.station, unit:box, machine, cook });
   emit(S, booked.done, "plate_ready", { party, plate, dish:dish.id, station:dish.station, cook });
 }
 /* Events up to and including a minute, in order, removed from the night. */
@@ -203,6 +218,7 @@ function drainEvents(S, upTo){
   if(!S.events) return [];
   const due = S.events.filter(e => e.t <= upTo).sort((a,b) => a.t-b.t || a.n-b.n);
   S.events = S.events.filter(e => e.t > upTo);
+  (S.told || (S.told = [])).push(...due);
   return due;
 }
 
@@ -231,8 +247,9 @@ function openNight(options){
   const span = openHoursRange();
   if(!span) return null;
 
-  const before = G.forecast || forecastDay();      // the belief the night is judged against
+  const before = G.forecast || forecastDay(true);      // the belief the night is judged against
   const S = openService();
+  S.nightId = G.day + "/" + G.sites[S.site].id;
   if(!options || options.record !== false) S.events = [];
   S.m = span.from;
   S.watched = true;
@@ -273,9 +290,76 @@ function closeNight(){
   return { events, day:rows[rows.length-1] };
 }
 
-/* ---------- saving ---------- */
+/* ---------- saving ----------
+   A save is the company as it stood, and, if the doors are open, the night so far. Every person,
+   table and machine the night refers to is written as a place in the company ({ "$at": "sites.0.cooks.1" }),
+   so after loading it is the same cook, not a copy of one. */
+function placesIn(root){
+  const at = new Map();
+  (function walk(x, path){
+    if(!x || typeof x !== "object" || at.has(x)) return;
+    at.set(x, path);
+    for(const k of Object.keys(x)) walk(x[k], path ? path + "." + k : k);
+  })(root, "");
+  return at;
+}
+const COMPANY_PARTS = () => ({ sites:G.sites, rival:G.rival, franchise:G.franchise, comps:G.comps, story:G.story, streets:G.streets });
+const lookUp = (root, path) => path.split(".").reduce((x, k) => x == null ? x : x[k], root);
+function packNight(saved){
+  if(!LIVE) return null;
+  const places = placesIn(COMPANY_PARTS());
+  for(const [x, path] of places) if(!path || lookUp(saved, path) == null) places.delete(x);      // only what the save itself keeps
+  const seen = new Map(), dishes = new Map(RECIPES.map(r => [r, r.id]));
+  const pack = (x, key, path) => {
+    if(typeof x === "function"){
+      if(x.state) return { $luck:x.state() };
+      if(key === "run" || key === "fn") return undefined;              // an answer: put back by unpackNight
+      throw new Error("a night cannot be saved with a function at " + path);
+    }
+    if(x === Infinity) return { $far:1 };
+    if(!x || typeof x !== "object") return x;
+    if(dishes.has(x)) return { $dish:dishes.get(x) };
+    if(places.has(x)) return { $at:places.get(x) };
+    if(seen.has(x)) return { $same:seen.get(x) };
+    const id = seen.size; seen.set(x, id);
+    if(Array.isArray(x)) return { $id:id, $list:x.map((v, i) => pack(v, i, path + "." + i)) };
+    if(x instanceof Set) return { $id:id, $set:[...x].map((v, i) => pack(v, i, path + "." + i)) };
+    const out = { $id:id };
+    for(const k of Object.keys(x)) out[k] = pack(x[k], k, path + "." + k);
+    return out;
+  };
+  return pack({ S:LIVE.S, before:LIVE.before, startM:LIVE.startM, endM:LIVE.endM, feed:LIVE.feed, seen:LIVE.seen }, "", "night");
+}
+function unpackNight(packed){
+  const root = COMPANY_PARTS(), made = {};
+  const open = x => {
+    if(!x || typeof x !== "object") return x;
+    if("$luck" in x){ const luck = rng(1); luck.restore(x.$luck); return luck; }
+    if("$far" in x) return Infinity;
+    if("$dish" in x) return dishOf(x.$dish);
+    if("$at" in x) return lookUp(root, x.$at);
+    if("$same" in x) return made[x.$same];
+    if("$list" in x){ const out = made[x.$id] = []; for(const v of x.$list) out.push(open(v)); return out; }
+    if("$set" in x){ const out = made[x.$id] = new Set(); for(const v of x.$set) out.add(open(v)); return out; }
+    const out = made[x.$id] = {};
+    for(const k of Object.keys(x)) if(k !== "$id") out[k] = open(x[k]);
+    return out;
+  };
+  LIVE = open(packed);
+  const S = LIVE.S;
+  G.today = S.d;
+  onNight(S, () => {
+    const luck = S.eventLuck.state();
+    for(const ask of new Set([S.ask, ...(S.open || [])].filter(Boolean))){
+      const again = eventById(ask.kind).choices(S, ask.facts);
+      ask.acts.forEach((a, i) => { a.run = again[i].run; a.fn = () => answerSituation(ask.uid, i); });
+    }
+    S.eventLuck.restore(luck);
+  });
+}
+
 function saveState(){
-  return {
+  const saved = {
     v: SAVE_VERSION,
     seed: G.seed,
     rngState: G.rand.state ? G.rand.state() : null,
@@ -287,7 +371,7 @@ function saveState(){
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
     staffSeq: G.staffSeq,
-    guestSeq: G.guestSeq, policies: G.policies, eventSeq: G.eventSeq, prefs: G.prefs, firstWord: G.firstWord, career: G.career, franchise: G.franchise, tax: G.tax,
+    guestSeq: G.guestSeq || 0, policies: G.policies || {}, eventSeq: G.eventSeq || 0, prefs: G.prefs || {}, firstWord: G.firstWord || 0, career: G.career, franchise: G.franchise, tax: G.tax,
     wear: 2,                                  // which wear rates this save has lived under
     rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, books: G.books, name: G.name,
@@ -302,13 +386,68 @@ function saveState(){
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
-    stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null,
-    lastAdvice: G.lastAdvice
+    stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null,
+    lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
+    // What has just been said and not yet read, when it is only words.
+    ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
+    news: G.interrupt && !(G.interrupt.acts || G.interrupt.actions) ? G.interrupt : null,
   };
+  saved.night = packNight(saved);
+  return JSON.parse(JSON.stringify(saved));             // a picture of now: playing on must not change it
 }
 
+/* HOW AN OLDER SAVE BECOMES THIS ONE, a step at a time. A new kind of save adds a step; none is ever edited.
+   Fields that only ever appeared are filled in by loadState itself. */
+const MIGRATIONS = {
+  1: save => {                                            // before a night, or a machine's name, was saved
+    let n = 0;
+    for(const s of save.sites || []) for(const st in s.stations || {}) for(const u of s.stations[st]) if(!u.uid) u.uid = "m" + ++n;
+    save.unitSeq = n; save.night = null;
+    if(typeof save.rnd !== "object") delete save.rnd;
+    return save;
+  }
+};
+let LOAD_NOTES = [];               // what the last load had to leave out, or why it could not be done
+
+/* Anything the game no longer knows is dropped and said so. It never stops the rest from loading. */
+function dropTheUnknown(save){
+  const gone = new Set(), known = (list, id) => list.some(x => x.id === id);
+  for(const s of save.sites || []){
+    s.onMenu = (s.onMenu || []).filter(id => known(RECIPES, id) || !gone.add("the dish " + id));
+    if(!known(SUPPLIERS, s.supplier)){ gone.add("the supplier " + s.supplier); s.supplier = SUPPLIERS[0].id; }
+    if(s.featured && !known(RECIPES, s.featured)) s.featured = null;
+    const used = new Set(); for(const r of RECIPES) for(const k in r.ing) used.add(k);
+    for(const id of Object.keys(s.pantry || {})) if(!(id in INGREDIENTS) && !used.has(id)){ gone.add("the ingredient " + id); delete s.pantry[id]; }
+    for(const id of Object.keys(s.prices || {})) if(!known(RECIPES, id)) delete s.prices[id];
+    s.threads = (s.threads || []).filter(t => eventById(t.id) || !gone.add("something you were waiting for (" + t.id + ")"));
+  }
+  return [...gone].map(x => `This version no longer has ${x}, so it was left out.`);
+}
+
+/* Returns true, or false with LOAD_NOTES saying why. A save that cannot be read changes nothing. */
 function loadState(save){
-  if(!save || save.v !== SAVE_VERSION) return false;
+  LOAD_NOTES = [];
+  if(!save || typeof save !== "object" || !Array.isArray(save.sites) || !save.sites.length){ LOAD_NOTES = ["This is not a saved game."]; return false; }
+  if(!(save.v <= SAVE_VERSION)){ LOAD_NOTES = [`This save is from a newer version of the game (${save.v}; this one reads up to ${SAVE_VERSION}). Nothing has been changed.`]; return false; }
+  const was = { G, LIVE, LIVE_DONE, chosenChef, chosenName, chosenHouse };
+  try {
+    save = JSON.parse(JSON.stringify(save));             // what is loaded never shares anything with what was saved
+    for(let v = save.v; v < SAVE_VERSION; v++){ save = MIGRATIONS[v](save); save.v = v + 1; }
+    const notes = dropTheUnknown(save);
+    LIVE = null; LIVE_DONE = null;
+    restoreState(save);
+    if(save.night) try { unpackNight(save.night); }
+      catch(e){ LIVE = null; notes.push("The night in progress could not be picked up. It starts again from opening time."); }
+    LOAD_NOTES = notes;
+    return true;
+  } catch(e){
+    ({ G, LIVE, LIVE_DONE, chosenChef, chosenName, chosenHouse } = was);
+    LOAD_NOTES = ["This save is damaged and cannot be read. Nothing has been changed."];
+    return false;
+  }
+}
+
+function restoreState(save){
 
   chosenChef = save.chef || "cook";
   chosenName = save.chefName || "";
@@ -335,12 +474,11 @@ function loadState(save){
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
-  G.lastAdvice = save.lastAdvice;
+  G.lastAdvice = save.lastAdvice; G.firsts = save.firsts || {}; G.difficulty = difficultyById(save.difficulty).id;
   G.streets = save.streets || null; G.story = save.story || null;
 
   G.eventSeq = save.eventSeq || 0;
   G.sites = (save.sites || []).map(deserialiseSite);
-  if(!G.sites.length) return false;
   // Diary entries from before they had names of their own.
   for(const s of G.sites) for(const t of s.threads){
     const e = eventById(t.id);
@@ -363,5 +501,5 @@ function loadState(save){
     if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
   bindActiveSite(G);                           // rebind, or every site field reads undefined
-  return true;
+  G.unitSeq = save.unitSeq || 0; G.ambition = save.ambition || null; G.interrupt = save.news || null;
 }

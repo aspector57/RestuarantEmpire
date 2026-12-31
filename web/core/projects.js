@@ -6,7 +6,9 @@
 "use strict";
 
 const PROJECT = {
-  minDay: 40, nights: 21, rest: 6, declined: 25, again: 150,
+  minDay: 8, nights: 21, rest: 6,
+  // The first few are a week long, and count against the only week you have.
+  early:{ until:45, nights:8, look:7, tempt:4 }, declined: 25, again: 150,
   lift: 0.35,                 // the share of your ordinary misses you have to turn into hits
   stakesNight: 7, temptNight: 13,
   win: { talk:600, stand:0.01, crew:0.08 }, lose: { crew:-0.03 },
@@ -81,7 +83,7 @@ const PROJECTS = [
   { id:"rescue", name:"Make them love it", count:"total",
     dish(){ const on = RECIPES.filter(r => G.onMenu.has(r.id) && r.cat !== "drink" && usualSales(r.id) >= 1.5);
             return on.length < 3 ? null : on.sort((a, b) => usualSales(a.id) - usualSales(b.id))[0].id; },
-    bar: (rows, p) => p.dish ? Math.ceil(usualSales(p.dish) * PROJECT.nights * 1.3) : null,
+    bar: (rows, p) => p.dish ? Math.ceil(usualSales(p.dish) * nightsOf(p) * 1.3) : null,
     gain: (m, p) => (G.dishHistory[p.dish] || []).slice(-1)[0] || 0,
     pitch: p => `Sell ${p.need} plates of the ${dishOf(p.dish).name}, the dish people overlook.`,
     helps: "Its price, what goes on the plate, or featuring it on the card.",
@@ -107,22 +109,72 @@ const PROJECTS = [
       half:{ label:"Fit in ten", hint:"Half of it, and a calmer night.",
             run(S){ const t = seatExtra(S, 10, 0); sour(S, 0.98); return `Ten of the wedding found seats: ${formatMoney(t.bill)}.`; } },
       no:{ label:"Look after who is here", hint:"The room stays as good as it was.",
-            run(){ talk(150); return "The wedding went elsewhere. Nobody at the tables was rushed."; } } } }
+            run(){ talk(150); return "The wedding went elsewhere. Nobody at the tables was rushed."; } } } },
+
+  /* Harder ones, for a place that has already got better at something. */
+  { id:"quiet", name:"Make the dead nights live", count:"nights", nightsOnly:m => slowNight(m.day),
+    needs:() => habitCount() >= 1 && hard("swing") > 0,
+    bar: rows => { const slow = rows.filter(m => slowNight(m.day)).map(m => m.covers), rest = rows.filter(m => !slowNight(m.day)).map(m => m.covers);
+                   return slow.length >= 6 && middle(rest) >= 20 && middle(slow) < middle(rest) * 0.85 ? Math.ceil(middle(slow) * 1.12) : null; },
+    hit: (m, p) => slowNight(m.day) && m.covers >= p.bar,
+    pitch: p => `Serve ${p.bar} or more on the nights nobody goes out.`,
+    helps: "A kinder price, advertising, or a dish worth coming out in the rain for.",
+    habit: "People have a reason to come on a slow night: the dips are half as deep, for good.", known:"full on a Monday",
+    tempt: { title:"A quiz league wants a home for its slow nights.", body:"Thirty people who drink slowly and argue about rivers.",
+      yes:{ label:"Give them the back room", hint:"They count. They are not quiet.",
+            run(S){ const t = seatExtra(S, 12, 0.4); sour(S, 0.97); return `The quiz took twelve seats and spent ${formatMoney(t.bill * 0.6)}.`; } },
+      half:{ label:"Once, to see ($60 for a prize)", hint:"A night people will mention.", run(){ spend(60); talk(300); return "The quiz was a riot. Nobody knew the third-longest river."; } },
+      no:{ label:"This is a restaurant", hint:"The regulars will be relieved.", run(){ cheer(hired(), 0.02); return "No quiz. Somebody at the pass said thank you."; } } } },
+
+  { id:"heir", name:"Somebody who could run it", count:"total",
+    needs:() => habitCount() >= 2,
+    who(){ const boss = managerOf(), p = hired().filter(p => p !== boss && p.skill < 0.85).sort((a, b) => b.skill - a.skill)[0]; return p ? p.id : null; },
+    bar: (rows, p) => p.who ? 21 : null,
+    gain: (m, p) => { const x = staffById(p.who); if(!x) return 0; const good = m.sat >= 0.6 && (x.morale == null ? 0.8 : x.morale) >= 0.6; if(good) x.skill = clamp01(x.skill + 0.004); return good ? 1.6 : 0.6; },
+    pitch: p => `Bring on ${nameOfStaff(p.who)}: good nights, in good heart.`,
+    helps: "Happy staff and a room that goes home happy. Teaching goes nowhere in a bad mood.",
+    habit: "This place grows its own: everybody here learns a quarter faster, for good.", known:"where good people start",
+    tempt: { title:"Tonight's trainee has asked to run the pass alone.", body:"They are nearly ready. Nearly.",
+      yes:{ label:"Let them", hint:"It counts double, or it is a long night.",
+            run(S, p){ if(S.eventLuck() < 0.6){ p.got += 3; return "They ran it, and nobody at the tables knew."; } sour(S, 0.95); return "It came apart at eight. They stayed to clean down, and learned a lot."; } },
+      half:{ label:"Stand next to them", hint:"Slower, safer.", run(S, p){ p.got += 1; return "Stood beside them all night and said almost nothing."; } },
+      no:{ label:"Not yet", hint:"They will take it hard.", run(S, p){ const x = staffById(p.who); if(x) cheer([x], -0.06); return "Told them soon. They have heard soon before."; } } } },
+
+  { id:"alike", name:"The same good night everywhere", count:"nights",
+    needs:() => G.sites.length >= 2,
+    bar(){ const each = G.sites.map(s => middle(s.metrics.slice(-21).map(m => m.sat))); return G.sites.every(s => s.metrics.length >= 14) && Math.max(...each) < 0.9 ? +(Math.min(...each) + 0.02).toFixed(3) : null; },
+    hit: (m, p) => G.sites.every(s => { const x = s.metrics[s.metrics.length - 1]; return x && x.sat >= p.bar; }),
+    pitch: p => `Every restaurant you own rated ${(p.bar * 5).toFixed(1)} or better on the same night. The weakest one decides.`,
+    helps: "Look at the weakest room first: its staff, its ingredients, its prices.",
+    habit: "One standard: new restaurants of yours start better known, for good.", known:"never lets you down, whichever door",
+    tempt: { title:"Your best cook has offered to spend a week at the weakest place.", body:"Which leaves this one without its best cook tonight.",
+      yes:{ label:"Send them", hint:"This room feels it. The other one learns.",
+            run(S, p){ sour(S, 0.96); p.got += 1; return "Sent the best cook across. The other kitchen has started labeling things."; } },
+      half:{ label:"Send the recipes instead", hint:"Better than nothing.", run(){ cheer(hired(), 0.02); return "Sent the recipes, with the grease still on them."; } },
+      no:{ label:"Keep them here", hint:"This is the room people judge you by.", run(){ return "Kept the best cook where they are."; } } } }
 ];
+const habitCount = () => Object.keys(G.habits || {}).length;
+const slowNight = day => (G.site.id === "business-district" ? WEEK.offices : WEEK.street)[day % 7] < -0.1;
+const nameOfStaff = id => (staffById(id) || { name:"whoever is coming up" }).name;
+const habitDip = () => hasHabit("quiet") ? 0.5 : 1;
+const habitLearn = () => hasHabit("heir") ? 1.25 : 1;
+const habitAlike = () => G.sites.some(s => s.habits && s.habits.alike) ? 0.06 : 0;
+const nightsOf = p => p.nights || PROJECT.nights;
 const projectById = id => PROJECTS.find(p => p.id === id);
 const hasHabit = id => !!(G.habits && G.habits[id]);
 
 /* What the habits do, read by the rules. */
-const habitMistakes = () => hasHabit("pace") ? 0.9 : 1;
-const habitDraw     = () => hasHabit("packed") ? 1.03 : 1;
-const habitAdopt    = () => hasHabit("delight") ? 1.3 : 1;
-const habitKeeps    = () => hasHabit("waste") ? 1.15 : 1;
-const habitLeaves   = () => hasHabit("record") ? 0.9 : 1;
+const habitMistakes = () => (hasHabit("pace") ? 0.9 : 1) * touch("mistakes");
+const habitDraw     = () => (hasHabit("packed") ? 1.03 : 1) * touch("draw");
+const habitAdopt    = () => (hasHabit("delight") ? 1.3 : 1) * touch("adopt");
+const habitKeeps    = () => (hasHabit("waste") ? 1.15 : 1) * touch("keeps");
+const habitLeaves   = () => (hasHabit("record") ? 0.9 : 1) * touch("leaves");
 const habitPull     = id => (G.habits && G.habits.rescue === id ? 1.2 : 1) * namedPull(id);
 
 /* Each no in a row doubles the wait. Starting one, from anywhere, resets it. */
 function askAgain(){
   const t = G.projectsTried || (G.projectsTried = {});
+  if(G.day < PROJECT.early.until) return later("project-next", PROJECT.early.until - G.day);     // too soon to hold it against you
   later("project-next", PROJECT.declined * Math.pow(2, Math.min(3, t.refused || 0)));
   t.refused = (t.refused || 0) + 1;
 }
@@ -131,15 +183,19 @@ function projectAnywhere(){ return G.sites.find(s => s.project) || null; }
 /* What this project would ask of the restaurant you are looking at, or null. */
 function planProject(kind){
   const rows = recentNights();
-  if(rows.length < 14) return null;
-  const p = { id:kind.id, from:G.day, left:PROJECT.nights, got:0, need:1, loud:false };
+  const young = G.day < PROJECT.early.until, nights = young ? PROJECT.early.nights : PROJECT.nights;
+  if(rows.length < (young ? PROJECT.early.look : 14)) return null;
+  const p = { id:kind.id, from:G.day, nights, left:nights, got:0, need:1, loud:false };
+  if(kind.needs && !kind.needs()) return null;
+  if(kind.who){ p.who = kind.who(); if(!p.who) return null; }
   if(kind.dish){ p.dish = kind.dish(); if(!p.dish) return null; }
   p.bar = kind.bar(rows, p);
   if(p.bar == null) return null;
   if(kind.count === "nights"){
-    const usual = rows.filter(m => kind.hit(m, p)).length / rows.length * PROJECT.nights;
-    if(usual > PROJECT.nights * 0.55) return null;                    // you do this already
-    p.need = Math.ceil(usual + (PROJECT.nights - usual) * PROJECT.lift);
+    const able = kind.nightsOnly ? rows.filter(kind.nightsOnly).length / rows.length * nights : nights;      // how many could count at all
+    const usual = kind.id === "alike" ? able * 0.3 : rows.filter(m => kind.hit(m, p)).length / rows.length * nights;
+    if(usual > able * 0.55) return null;                    // you do this already
+    p.need = Math.ceil(usual + (able - usual) * PROJECT.lift);
   } else if(kind.count === "total") p.need = p.bar;
   return p;
 }
@@ -152,8 +208,8 @@ function projectOffers(){
 /* Doing it twice is for the name: the habit is already there. */
 function habitSays(k, p){ return hasHabit(k.id) && (k.count !== "total" || G.habits[k.id] === p.dish) ? "You have this habit already. This time it is for the name." : k.habit; }
 function targetOf(k, p){
-  return k.count === "nights" ? `${oneOf(p.need)} out of the next ${PROJECT.nights}`
-       : k.count === "total" ? `within ${PROJECT.nights} nights` : `once, within ${PROJECT.nights} nights`;
+  return k.count === "nights" ? `${oneOf(p.need)} out of the next ${nightsOf(p)}`
+       : k.count === "total" ? `within ${nightsOf(p)} nights` : `once, within ${nightsOf(p)} nights`;
 }
 function startProject(id){
   const k = projectById(id), p = k && !projectAnywhere() && G.day >= PROJECT.minDay ? planProject(k) : null;
@@ -180,7 +236,7 @@ function projectBook(){
 }
 function projectLine(k, p){
   const left = `${oneOf(p.left)} left`;
-  return k.count === "nights" ? `${p.got} of ${oneOf(p.need)}, ${left}.` : k.count === "total" ? `${p.got} of ${p.need} plates, ${left}.` : `Not yet. ${left}.`;
+  return k.count === "nights" ? `${p.got} of ${oneOf(p.need)}, ${left}.` : k.id === "heir" ? `${Math.round(clamp01(p.got / p.need) * 100)}% of the way, ${left}.` : k.count === "total" ? `${p.got} of ${p.need} plates, ${left}.` : `Not yet. ${left}.`;
 }
 function habitBook(){ return Object.keys(G.habits || {}).map(id => ({ id, name:projectById(id).name, known:projectById(id).known, habit:projectById(id).habit })); }
 
@@ -200,15 +256,15 @@ function projectAfterService(){
   if(!row || !row.covers) return;                       // the doors stayed shut: not held against you
   p.left--;
   const was = p.got;
-  if(k.count === "total"){ p.got += k.gain(row, p); p.tonight = `${p.got - was} tonight`; }
+  if(k.count === "total"){ p.got = Math.round((p.got + k.gain(row, p)) * 10) / 10; p.tonight = k.id === "heir" ? (p.got - was > 1 ? "A good night to learn on" : "They got through it") : `${p.got - was} tonight`; }
   else {
     const ok = p.void !== G.day && k.hit(row, p);
     if(ok) p.got++;
     p.tonight = ok ? "Tonight counted" : p.void === G.day ? "Tonight did not count" : "Not tonight";
   }
-  const night = PROJECT.nights - p.left;
-  if(night === PROJECT.stakesNight) later("project-stakes", 1, { from:p.from });
-  if(night === PROJECT.temptNight) later("project-tempt", 1, { from:p.from });
+  const night = nightsOf(p) - p.left, short = nightsOf(p) < 14;     // a week is too short for both questions
+  if(!short && night === PROJECT.stakesNight) later("project-stakes", 1, { from:p.from });
+  if(night === (short ? PROJECT.early.tempt : PROJECT.temptNight)) later("project-tempt", 1, { from:p.from });
   if(p.got >= p.need) return endProject(true);
   if(p.left <= 0 || (k.count === "nights" && p.got + p.left < p.need)) return endProject(false);
   G.projectNews = { day:G.day, line:`${k.name}: ${p.tonight.toLowerCase()}. ${projectLine(k, p)}` };
@@ -251,8 +307,9 @@ HOUSE_EVENTS.push(
       return offers.length ? { offers } : { over:true };
     },
     tell: f => ({ title:"What should this place get better at?", safe:f.offers.length,      // the last answer, "nothing"
-      body:"The room runs itself most nights now. The crew are asking what you want to work on next.",
-      why: f.offers.length > 1 ? "Three weeks, measured against your own last three. There are more on the Service tab." : "Three weeks, measured against your own last three." }),
+      body: G.day < PROJECT.early.until ? "Nobody has got lost on the way to the walk-in lately. The crew are asking what to work on first."
+                                        : "The room runs itself most nights now. The crew are asking what you want to work on next.",
+      why: (G.day < PROJECT.early.until ? "Eight nights, measured against the ones so far." : "Three weeks, measured against your own last three.") + (f.offers.length > 1 ? " There are more on the Service tab." : "") }),
     choices: (S, f) => f.offers.map(o => ({ label:o.name, hint:`${o.says} ${o.target[0].toUpperCase() + o.target.slice(1)}.`,
         run(){ return startProject(o.id) ? `You are working on it: ${o.name.toLowerCase()}.` : "The moment had passed."; } }))
       .concat({ label:"Nothing just now", hint:"They will ask again some other time. You can always start one yourself.", run(){ askAgain(); return "No project for now."; } }) },

@@ -1,20 +1,83 @@
-# Simulation ↔ room interface
+# Simulation ↔ room interface, version 1.0
 
-Check `handoff.md` first: what Claude changed and where to doubt it.
+The rules decide what happens. A screen asks through **`SIM`** (`web/core/sim.js`) and draws. Everything on `SIM` is stable: the first
+number of `SIM.version` changes if something is removed or changes meaning, the second when something is added. Anything not on `SIM`
+(`G`, `LIVE`, the functions in the reference below) may change without notice.
 
-The rules decide what happens. The room supplies a floor plan and draws events.
+Proof: `tools/probe-room.js` is a renderer without pictures that uses only `SIM`, on five floor plans. If it passes and the room is wrong, the fault is in the drawing.
 
-## Load and start
+## Load
 
-Load everything in `web/core/` in the order `web/pass.html` does (classic scripts, shared global scope):
-`rules`, `books`, `rival`, `guests`, `shifts`, `events`, `scenes`, `openings`, `people`, `career`, `franchise`, `projects`, `floor`.
+Classic scripts in one shared scope, in the order of `SIM.files`:
+`rules, difficulty, books, rival, guests, shifts, events, scenes, openings, people, career, franchise, projects, firsts, streets, years, advisor, floor, sim`.
+They need no page and no renderer. Two of your top-level names may not match ours: check with `node` or load both and look for "already declared".
+
+## Everything there is
+
+| Call | Gives |
+|---|---|
+| `SIM.start({street, concept, chef, seed, name, chefName, launch, difficulty})` | A new game. All optional |
+| `SIM.company()` | Day, season, cash, worth, `difficulty`, `firsts` (small wins so far), restaurants, the desk, careers, project, streets, loan, franchises, `news` (something to read), `live`, `closed` |
+| `SIM.restaurant(i)` | One restaurant: `machines[{id, station, index, model, plates, condition, broken}]`, `cooks[]`, `servers[]`, `staff[]`, `menu[]`, `hours`, `seats`, `floorPlan`, `floorProblems`, `forecast` (tonight, this weekday), `small` (cheap things to buy, and which are owned) |
+| `SIM.visit(i)` | Go and look at another restaurant. A night in progress stays where it is |
+| `SIM.open()` | Opens the doors. The room, or `null` if there are no hours tonight |
+| `SIM.tick(realMs, speed)` | Call it every frame. Speed 0 is paused, 1 is a game minute a second. Any frame rate gives the same night |
+| `SIM.step(toMinute)` | The same by the clock instead. Both give `{night, minute, events[], stopped, done}` |
+| `SIM.room()` | **The room right now**, enough to draw it from nothing. `null` between nights |
+| `SIM.eventsAfter(key)` | Everything since an event you have already drawn |
+| `SIM.close()` | Skips to closing and banks the night: `{events[], day, report}` |
+| `SIM.skip(days)` | Days nobody watches. Stops early if something needs the player |
+| `SIM.situations()` · `SIM.answer(uid, index)` | What is waiting for an answer, and answering it |
+| `SIM.advice()` | What the Advisor would mention here, at most five: `{id, when:"now" or "later", head, body, teach, leave, options[{id, label, effect, but, cost, sure}]}`. Take one with `do("takeAdvice", {id, option})`, or say no with `do("declineAdvice", {id})` |
+| `SIM.do(action, args, key)` | Everything else the player can do. `SIM.actions` lists them |
+| `SIM.save()` · `SIM.load(save)` | Any time, also in the middle of a night |
+
+What each really returns: [`interface-examples.json`](interface-examples.json).
+
+All of it is plain data, copied: change it and nothing happens to the game. `answer` and `do` return `{ok, why, cash}`; show `why` as it is.
 
 ```js
-chosenChef = "cook"; LAUNCH_SPEND = 0;
-G = newGame(SITES.find(s => s.id === "suburban-high-street"), seed);
-fitOutOpening(CONCEPTS.find(c => c.id === "neighborhood-standard"));
-page.changed = () => redraw();          // optional hooks: changed, autosave, goTo
+SIM.start({ street:"suburban-high-street", concept:"neighborhood-standard", seed });
+SIM.do("setFloorPlan", { plan });
+draw(SIM.open());
+function frame(ms){                                  // ms since the last frame
+  const r = SIM.tick(ms, speed);
+  for(const e of r.events) animate(e);               // e.key is unique: skip one you have seen
+  if(r.stopped) ask(r.stopped);                      // speed 0 until SIM.answer(r.stopped.uid, i)
+  if(r.done){ const end = SIM.close(); end.events.forEach(animate); showReport(end.report); }
+}
 ```
+
+**Losing your place.** An interrupted animation, a hidden tab, a different restaurant, a loaded save: throw the room away and draw `SIM.room()`,
+then carry on with the events after `room.lastEvent`. `room()` holds `{night, day, minute, opens, closes, site, lastEvent, waiting,
+parties[{party, size, guest, known, occasion, stage, since, mood, why, tables, server, plates[{plate, dish, state, station, unit, machine, cook, since, ready}], drinks}],
+tables[{id, party}], tonight{covers, takings, walkouts, turnedAway}, situations[]}`. `stage`: arriving, seated, waiting, eating. A plate is cooking, ready, served or wasted.
+
+**Nothing twice.** An answer counts once; the second returns `ok:false`. Give `do` a `key` for each click (any string) and a repeat returns
+the first result with `repeat:true`. Never add up money from events: `company().cash` is the money.
+
+**Actions** (`site` in the arguments picks a restaurant other than the one being looked at):
+`buyMachine{model}` `sellMachine{id}` `repairAll` `buySeats{kind}` (ten at a time) `extend` `hire{id}` `letGo{id}` `putOnMenu{dish}` `takeOffMenu{dish}`
+`setPrice{dish, price}` `setHours{name}` `setSupplier{id}` `setFloorPlan{plan}` `rename{name}` `setPolicy{id, index}` `setPrefs{pause, hand, advice}`
+`takeAdvice{id, option, sure}` (without `sure`, an option that has one returns the question as `why`) `declineAdvice{id}` `setAmbition{id}` (a career, or null) `buyTouch{id}` `setDifficulty{id}` (`relaxed`, `standard`, `realistic`)
+`openRestaurant{street, concept}` `sellRestaurant{id}`. The last two, `setFloorPlan`, `setHours` and `sellMachine` are refused while the doors are open.
+Franchising, the rival, marketing and projects are not on `SIM` yet: see the reference.
+
+## What to draw for a situation
+
+The same for all of them: a marker at `tables`, `staff`, `unit` or `place`; `cue` while it is open; the chosen `choices[i].cue` afterwards, then
+`house_event_decided`. If nobody answers by `expires` the staff do `safe`.
+
+| | Arrives as | Where | While open | Afterwards |
+|---|---|---|---|---|
+| Birthday | `arrived` with `occasion:"birthday"`, then `birthday-table` | `tables` | `whisper_to_server` | `carry_cake` or `staff_sing`; `celebrate` |
+| Angry customer | `mood` upset or angry, then `unhappy-table` | `tables` | `angry_customer` | `apologize` or `serve_dessert`; they stay until `party_left` |
+| Broken oven | `restaurant().machines[].broken`, or `cold-oven` | `unit{station, index}` | `equipment_smoking` | `engineer_arrives`; `broken` is cleared |
+| Staff falling out | `feud`, with two `staff` | `staff` | `staff_argue` | one may leave the floor: not in `servers` any more |
+| Food blogger | `photograph_food`, then `blogger` | `tables` | `photograph_food` | the post comes days later, as a new situation |
+| A regular | `arrived` with `known.regular` | the door | `greet_staff` | `known.id` is the same person every visit |
+| A plate | `cook_started`, `plate_ready`, `plate_served` | `machine`, pass, `tables` | `cook` stands at `machine` | `guest_walked_out` instead if they gave up |
+| A booking | a `booked` situation with nothing to choose | the door | `escort_to_table` | `result.seated` lists the parties that sat down |
 
 ## Floor plan
 
@@ -37,22 +100,9 @@ setFloorPlan({ version:1, width:9, depth:9,
   adds to each plate.
 - Without a plan, nothing changes from the plain game.
 
-## A night
-
-```js
-const night = openNight();               // null if closed
-const step = stepNight(night.S.m + 1);   // { minute, events[], decision, done }
-situations();                             // everything waiting for an answer: draw these, see "Situations"
-if(step.decision) step.decision.acts[i].fn();   // rare: the clock has stopped for this one
-const end = closeNight();                // { events[], day }  — banks the day
-```
-
-`closeNight()` at any point skips to closing. `advance(1, false)` runs a day unwatched.
-The same seed, plan and choices give the same results however the night is watched.
-
 ## Events
 
-Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` is reached.
+Each has `key` (unique), `t` (minute of the day), `type`, `party`; delivered in order once `t` is reached.
 
 | type | also has |
 |---|---|
@@ -62,7 +112,7 @@ Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` i
 | `ordered` | `dishes[]`, `server`, sometimes `regular` (a regular's name) |
 | `mood` | `mood`, `why` |
 | `action` | `action`: check_watch, celebrate, take_notes, complain, wave, greet_staff (`guest`, `staff`), photograph_food (`dish`) |
-| `cook_started` | `plate`, `dish`, `station`, `unit`, `cook` |
+| `cook_started` | `plate`, `dish`, `station`, `unit`, `machine`, `cook` |
 | `plate_ready` | `plate`, `dish`, `station`, `cook` |
 | `plate_served` | `plate`, `dish`, `server` |
 | `plate_remade`, `plate_comped` | `plate`, `dish` |
@@ -106,20 +156,28 @@ last `mood` and `why`, `expected` (days until due), `occasion` (`{days, kind}`) 
 
 Ignore event types, moods and actions you do not know.
 
-`server` and `cook` index `G.servers` / `G.cooks`; `unit` counts that station's units from 0.
+`server` and `cook` are staff ids; `machine` is the machine's id and `unit` its place among that station's machines, from 0.
 They say who to animate and do not affect results. A table stays taken until `table_free`,
 even if its party left early.
 
 ## Saving
 
-`saveState()` returns a JSON-safe object, floor plan included; `loadState(obj)` restores it.
-Save between nights, not during one.
+`SIM.save()` returns plain JSON, `SIM.load(save)` gives `{ok, why, notes[], room}`. It works in the middle of a night, with a question open, food cooking and
+a delivery on its way, and the night then ends exactly as it would have (`tools/probe-saves.js`).
+
+- `save.v` is the version (2). An older save is brought up to date one step at a time by `MIGRATIONS` in `floor.js`; real ones from November and December are in `tools/old-saves/`.
+- A save from a newer game, or a damaged one, is refused with a reason and changes nothing. A dish or supplier the game no longer has is dropped and named in `notes`.
+- A night that cannot be read starts again from opening time. The rest of the save is kept.
 
 ## Known limits
 
-- The forecast counts tables too small for a party and walking, but not walkouts they cause.
+- The forecast is about 10% high on average, 20-35% for a one-cook kitchen, and low when the cold store is very far away.
 - Servers queueing behind each other is not modeled; floor staff still cap covers.
 - Ordering and table clearing take no time of their own.
+
+# Reference: behind `SIM`
+
+Use these only for what `SIM` does not cover yet.
 
 ## For the room side
 

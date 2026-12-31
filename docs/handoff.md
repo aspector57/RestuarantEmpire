@@ -4,6 +4,43 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## A better first month, three difficulties, careers that differ (2026-12-31)
+
+| Change | What to do in 3D |
+|---|---|
+| **New files `core/difficulty.js`** (after `rules`) **and `core/firsts.js`** (after `projects`) | Load them; order in `SIM.files` |
+| **Three difficulties**: `SIM.start({difficulty})`, `setDifficulty{id}`; `SIM.company().difficulty` | A choice on the title page. `DIFFICULTIES[].says` has the words |
+| **Weeks have a shape.** On Standard and Realistic, Fridays are full and Mondays are not (offices the other way round) | `restaurant().forecast` is for tonight. A fuller street on a Friday would sell it |
+| **Six small things to buy**: a menu board, labels, knives, lockers, lights, plates (`restaurant().small`, `buyTouch{id}`) | **Best new thing to draw.** Each should be seen in the room the next night |
+| **First times**: the hundredth guest, the first regular, a full house (`company().firsts`; also in the day's report) | A moment, never a pop-up |
+| Projects start on day 8 and are shorter at first. Three harder ones come to a place that has finished others | Nothing |
+| A watched night starts at 3 times, and remembers the speed the player chose | Pass their speed to `SIM.tick` |
+| Each career gives something lasting at its third step (`careers[].perk`, `hasPerk`) and goes on after the last | Nothing |
+| A failing restaurant for sale has one real fault: worn kit, beaten staff, silly prices or a bad name. $300 buys an evening there to find out which | Worn machines have a low `condition`; miserable staff have low morale. Both are worth showing |
+| The forecast knows a big party needs tables free together | Nothing |
+
+## Integration sprint: one interface, whole saves, a new Advisor (2026-12-31)
+
+**Start with `interface.md`: it is now version 1.0 and has one entry point, `SIM`.** `tools/probe-room.js` is a renderer without pictures
+that uses nothing else, on five floor plans including awkward ones. Copy its loop.
+
+| Change | What to do in 3D |
+|---|---|
+| **New files `core/advisor.js`** (after `years`) **and `core/sim.js`** (last) | Load them; order in `SIM.files` |
+| **Breaking: `cook` and `server` on events are staff ids**, not positions in a list | Look people up in `SIM.restaurant().staff` |
+| Every event has a unique `key`; cooking events name the `machine` | Skip keys you have drawn. After any interruption draw `SIM.room()`, then `SIM.eventsAfter(room.lastEvent)` |
+| Machines have a permanent `id` | Attach your model to it, not to its position |
+| **A save can be made in the middle of a night** and carries on at the same minute. Saves are version 2; version 1 loads | `SIM.save()` when the page is hidden. A save that cannot be read is refused with a reason and nothing is lost |
+| `saveState()` returned live objects, so playing on changed the "save" | Fixed. Nothing |
+| The forecast counts walking, waiting and people put off at the door | It was up to 4.5 times too high with long walks; now about right |
+| **The Advisor speaks once per subject**, with up to three ways to deal with it, each tried on tomorrow first | Draw `SIM.advice()`. Do not read `advise()`: that is now the raw findings behind it |
+| "Not now" on every piece of advice; three levels (`setPrefs{advice:"guide"\|"brief"\|"off"}`); a career can be chosen as the plan | Buttons, if you draw a desk |
+| **Nobody has more than nine good hours in a day.** Longer days are paid time and a half and get no more done | A tired walk after nine hours would show it |
+| "All day" and "Round the clock" are now separate services: breakfast, lunch, dinner, night | Hours come from `restaurant().hours`. A rota can be shared out |
+| A dear plate has to be good: above 1.2 times the usual price guests expect more of the food | The complaint is an ordinary one |
+
+Tests: `probe-saves`, `probe-room`, `probe-counsel` (whether the Advisor's promises come true). Examples: `interface-examples.json`.
+
 ## Years two to five (2026-12-31)
 
 | Change | What to do in 3D |
@@ -124,7 +161,6 @@ button that buys a restaurant. Advice can carry `cardAt`: call `priceCardAt(a.ca
 
 - **Never run against your room.** The events and floor interface have only met my test plans.
   No top-level names clash with your branch at `692c112`. That branch has no `web/core/` yet.
-- **Forecast with long walks** is 80-90% too high: it ignores guests giving up on the wait.
 - **Balance numbers come from a fixed player** who replaces leavers and takes the Advisor's top
   line, on a few seeds. Six seeds once reversed a result that twelve settled.
 - **I have been wrong this way twice:** test games that skip what a player would do (change

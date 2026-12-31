@@ -1,15 +1,8 @@
 // What a stretch of the game is like to live through: run by enjoyment.py, one line of JSON a game.
 // The player takes the Advisor's first line twice a week, runs a project when there is one, hires replacements,
 // and opens elsewhere once comfortable. FROM, SEEDS and YEARS come from outside.
-function follow(top){
-  if(!top) return false; const cash = G.cash;
-  if(top.enter) enterCompetition(top.enter.tier, top.enter.dishId); else if(top.buy) buyEquip(top.buy); else if(top.repairAll) repairAll(); else if(top.upgrade) swapEquip(top.upgrade.from, top.upgrade.to);
-  else if(top.refurbish) refurbish(top.refurbish); else if(top.repay) repayLoan(); else if(top.reprice) G.prices[top.reprice.id] = top.reprice.to; else if(top.addDish) putOnCard(top.addDish); else if(top.restock) restockNow();
-  else if(top.cardAt) priceCardAt(top.cardAt); else if(top.keep) matchOffer(top.keep); else if(top.campaign) G.campaign = top.campaign; else if(top.stopCampaign) G.campaign = null; else if(top.hours) G.windows = top.hours.w;
-  else if(top.id === "losing" && top.acts) top.acts[0].fn(); else if(top.seats) buySeats(top.seats); else if(top.extend) extendBuilding();
-  else if(top.needsWage && G.cash > 6000){ const role = top.role === "server" ? "server" : "cook"; (role === "server" ? G.servers : G.cooks).push(makeStaff(role, 0.5)); }
-  return !!(top.buy || top.upgrade || top.seats || top.extend) && G.cash < cash;
-}
+// The first thing the Advisor offers that can be afforded, exactly as a button would do it.
+function follow(){ for(const a of counsel()){ const b = adviceButtons(a).filter(b => b.cost <= G.cash)[0]; if(b && b.id !== "hire"){ const cash = G.cash; b.act(); return G.cash < cash || /cook|server/.test(b.id); } } return false; }
 const median = a => a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : 0;
 const MARKS = [1, 7, 30, 90, 180, 365, 730, 1095, 1460, 1825, 3650];
 for(let seed = FROM; seed < FROM + SEEDS; seed++){
@@ -26,7 +19,7 @@ for(let seed = FROM; seed < FROM + SEEDS; seed++){
       while(G.cooks.length < 1) G.cooks.push(makeStaff("cook", 0.5)); while(G.servers.length < 1) G.servers.push(makeStaff("server", 0.5));
       for(const p of staffWithOffers()) if(G.cash > 3000) matchOffer(p);
       const todo = advise(); for(const a of todo){ news("advice:" + a.id, d); }
-      if((d + i) % 3 === 0 && todo[0] && todo[0].id !== "losing" && follow(todo[0])) once("upgrade", d);
+      if((d + i) % 3 === 0 && follow()) once("upgrade", d);
       if(!G.project && d > 20){ const o = projectOffers(); if(o.length && startProject(o[d % o.length].id)) news("project:" + o[d % o.length].id, d); }
       for(const p of hired()) team.add(p.id);
     });

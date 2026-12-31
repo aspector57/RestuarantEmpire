@@ -45,8 +45,8 @@ const HOUR_PRESETS = [
   { name:"Dinner only", w:[{name:"Dinner",from:18,to:23}] },
   { name:"Lunch + dinner", w:[{name:"Lunch",from:12,to:15},{name:"Dinner",from:18,to:23}] },
   { name:"Breakfast + lunch", w:[{name:"Breakfast",from:7,to:11},{name:"Lunch",from:12,to:15}] },
-  { name:"All day", w:[{name:"All day",from:8,to:23}] },
-  { name:"Round the clock", w:[{name:"24h",from:0,to:24}] }
+  { name:"All day", w:[{name:"Breakfast",from:8,to:11},{name:"Lunch",from:11,to:16},{name:"Dinner",from:16,to:23}] },
+  { name:"Round the clock", w:[{name:"Night",from:0,to:7},{name:"Breakfast",from:7,to:11},{name:"Lunch",from:11,to:16},{name:"Dinner",from:16,to:24}] }
 ];
 
 /* HOW MUCH OF THIS STREET YOUR HOURS ACTUALLY REACH.
@@ -486,7 +486,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits:{}, touches:{},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -525,8 +525,9 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign",
-  "pulls","owned","fixedShare","shareAdd","named","grower"        // streets.js, years.js
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","touches","campaign",
+  "pulls","owned","fixedShare","shareAdd","named","grower",        // streets.js, years.js
+  "declined","tried"        // advisor.js
 ];
 
 function bindActiveSite(G){
@@ -543,7 +544,7 @@ function bindActiveSite(G){
 
 function newGame(site, seed){
   const G = {
-    seed, rand: rng(seed),
+    seed, rand: rng(seed), difficulty: chosenDifficulty,
     career: { done:{}, rescued:{}, news:null }, franchise: null, tax: { base:0, paid:0 },       // web/core/career.js
     // A SECOND STREAM, AND THE FIRST ONE IN THIS BUILD. Everything here has always drawn from
     // `rand`, so a draw added anywhere shifts every arrival, party size and dish choice after it --
@@ -1196,7 +1197,7 @@ function wouldConsider(sens, pos){
   // The floor matters as much as the ceiling. At 0.70 a plainly-sourced, competently-run
   // room still carries a normal price without complaint — "happy with lower costs for worse
   // food as long as it isn't horrible" — while everything above that is earned.
-  const allowance = 0.70 + valueOnOffer() * 0.95;
+  const allowance = (0.70 + valueOnOffer() * 0.95) * hard("stretch");
   return Math.max(0.03, 1 - ((pos - 1) / allowance) * sens * 0.85);
 }
 
@@ -1400,6 +1401,13 @@ function claimBar(component){
   return 0.5 + CHANNELS[c.channel].loud;   // "better than ordinary", by how much you shouted
 }
 
+/* A DEARER PLATE HAS TO BE A BETTER ONE. A price is a promise, the same as an advertisement: at the usual price nobody is
+   expecting much, and at twice it they are expecting the best meal of the month. Without this a well-liked place charged
+   2.3 times the usual price for middling ingredients, and stayed well liked. */
+const PRICE_PROMISE = { from:1.2, bar:0.50, each:0.55, most:0.92 };
+const expectedAt = mk => mk <= PRICE_PROMISE.from ? 0 : Math.min(PRICE_PROMISE.most, PRICE_PROMISE.bar + (mk - PRICE_PROMISE.from) * PRICE_PROMISE.each);
+function worthThePrice(food, mk){ const bar = expectedAt(mk); return food >= bar ? food : food * Math.pow(food / bar, 2); }
+
 function judgedAgainstClaim(component, actual){
   const bar = claimBar(component);
   if(bar <= 0 || actual >= bar) return actual;   // no claim, or you delivered on it
@@ -1473,6 +1481,8 @@ function openingBuzz(launchSpend){
   const spend = launchSpend || 0;
   if(spend > 0) buzz += OPENING.fromLaunch * (1 - Math.exp(-spend / 9000));
 
+  if(others.length) buzz += habitAlike();
+  if(others.length && perk("restaurateur")) buzz = Math.max(buzz, 0.5);
   return clamp01(Math.min(0.55, buzz));
 }
 
@@ -1498,6 +1508,9 @@ function opinionMultiplier(){
     ? REP.worstTraffic + (s/REP.neutral)*(1-REP.worstTraffic)
     : 1 + ((s-REP.neutral)/(1-REP.neutral))*(REP.bestTraffic-1);
 }
+/* The share of the people walking past who come to the door. The night and the forecast both read it here. */
+function doorPull(dp){ return shareOfTheStreet() * rivalPressure() * trafficMultiplier() * menuDrawAt(dp) * doorAppeal(); }
+
 function trafficMultiplier(){
   // JUDGING DAY COSTS THE NIGHT AT HOME. The kitchen is at the competition, half the regulars are in
   // the crowd watching, and the room runs quiet -- a twice-a-year event should be felt in the till,
@@ -1508,7 +1521,7 @@ function trafficMultiplier(){
 function recordMeal(sat){
   const ceiling = repCeiling();
   G.rep.ceiling = ceiling;
-  const rate = sat < G.rep.standing ? REP.bad : REP.good;
+  const rate = sat < G.rep.standing ? REP.bad * hard("memory") * (perk("legend") ? 0.5 : 1) : REP.good;
   G.rep.standing = clamp01(G.rep.standing + (sat - G.rep.standing)*rate);
   if(G.rep.standing > ceiling) G.rep.standing -= (G.rep.standing - ceiling)*REP.bad;
   G.rep.meals++;
@@ -1517,7 +1530,7 @@ function recordMeal(sat){
   // measurement -- awareness used to be a pure meal counter, so a budget kitchen with one
   // cook became famous on the same schedule as a good one. A forgettable dinner still counts
   // for something; a delightful one counts for four times as much.
-  G.rep.word = (G.rep.word || 0) + wordOfMouthFrom(sat);
+  G.rep.word = (G.rep.word || 0) + wordOfMouthFrom(sat) * hard("word");
 }
 
 const WOM_FLOOR = 0.25;
@@ -1763,8 +1776,9 @@ function bestPossibleStars(){
 // Everyone needs their own: offers, and the rival's cook going home, pick a person out by it.
 function nextStaffId(){ return "st" + (G.staffSeq = (G.staffSeq || 0) + 1); }
 function makeStaff(role, forceSkill){
-  const claim = forceSkill !== undefined ? forceSkill : 0.15 + G.rand()*0.8;
-  const drift = (G.rand()*2 - 1) * HIRE.scoutingError;
+  const better = role === "cook" && perk("chef") ? 0.12 : 0;
+  const claim = forceSkill !== undefined ? forceSkill : Math.min(0.98, 0.15 + better + G.rand()*0.8);
+  const drift = (G.rand()*2 - 1) * HIRE.scoutingError * hard("scouting");
   const actual = forceSkill !== undefined ? forceSkill : Math.max(0.05, Math.min(1, claim + drift));
   const floor = role==="cook" ? HIRE.cookFloor : HIRE.serverFloor;
   const prem  = role==="cook" ? HIRE.cookPremium : HIRE.serverPremium;
@@ -1808,10 +1822,11 @@ function wageBill(){                 // an hour of whoever is on; everyone, outs
                     : [...G.cooks.slice(G.chefIsYou ? 1 : 0), ...G.servers];
   // A cook you have lent is still yours to pay.
   const lent = G.rival && G.rival.lent && G.rival.lent.site === G.sites[G.active].id ? G.rival.lent.person.wage : 0;
-  return paid.reduce((a,b)=>a+b.wage,0) + lent + bartenderWage();
+  return paid.reduce((a,b)=>a+hourlyCost(b),0) + lent + bartenderWage();
 }
 function plateCapacity(){
-  return Math.floor(cooksOn().reduce((a,c)=>a + PLATES_PER_COOK*(0.7+c.skill*0.6), 0));
+  const on = cooksOn();
+  return on.length ? Math.max(1, Math.floor(on.reduce((a,c)=>a + PLATES_PER_COOK*(0.7+c.skill*0.6)*freshness(c), 0))) : 0;
 }
 function reads(claim){
   if(claim>=0.85) return "a serious CV — worked somewhere good";
@@ -1921,12 +1936,16 @@ const RUNNING = {
   // A BUSY ROOM NEEDS MORE THAN COOKS AND SERVERS. 275 covers a night ran on 17% labor because
   // nobody washed up, stood at the door or peeled anything. Hired in by the hour, past a night
   // your own people can manage; not staff to look after, only a bill that follows the crowd.
+  // A share of what each of those guests spends, so a cafe is not charged a dining room's bill for them.
   handsAfter:     60,      // covers a night before you need them
-  handsPerCover:  2
+  handsShare:     0.14,    // was $2 a cover: a place serving 200 kept 45 cents of every dollar
+  crowdAfter:     160,     // past this somebody has to run the door, the second line and the washing-up at once
+  crowdShare:     0.26
 };
 
 /* Itemised on purpose. A single "overheads" line is a number the player cannot act on, and
    Binding Principle 2 says every outcome traces to a named cause. */
+function handsBill(n, sales){ return n <= RUNNING.handsAfter ? 0 : sales / n * ((Math.min(n, RUNNING.crowdAfter) - RUNNING.handsAfter) * RUNNING.handsShare + Math.max(0, n - RUNNING.crowdAfter) * RUNNING.crowdShare); }
 function runningCosts(){
   const m = G.metrics.slice(-30);
   const covers  = m.reduce((a,x) => a + (x.covers||0), 0);
@@ -1949,7 +1968,7 @@ function runningCosts(){
     ["the room",    G.seats * RUNNING.seatUpkeep],
     ["supplies",    covers * RUNNING.suppliesPerCover],
     ["admin and insurance", RUNNING.adminBase + (G.cooks.length + G.servers.length) * RUNNING.adminPerHead],
-    ["dishwashers, hosts and prep", Math.max(0, covers - RUNNING.handsAfter * m.length) * RUNNING.handsPerCover],
+    ["dishwashers, hosts and prep", m.reduce((a, x) => a + (x.hands == null ? handsBill(x.covers || 0, x.revenue || 0) : x.hands), 0)],
     ["payroll tax", labour * RUNNING.payrollTaxShare],
     ["upkeep",      kitchenWorth * upkeepTier().share]
   ];
@@ -2040,7 +2059,7 @@ function comfortOf(){
   if(!G.fittings.length) return 0.5;
   let seats = 0, w = 0;
   for(const f of G.fittings){ seats += f.seats; w += f.seats*fittingComfort(f); }
-  return seats ? w/seats : 0.5;
+  return seats ? clamp01(w/seats + touchRoom()) : 0.5;
 }
 /* The oldest block, in years, for the advice and the Build tab. */
 function roomAgeYears(){
@@ -2200,7 +2219,7 @@ function seatsAndTables(seats){
   return `${seats} seat${seats===1?"":"s"} — about ${tables} table${tables===1?"":"s"} of ${SEATS_PER_TABLE}`;
 }
 
-function servableSeats(){ const on = serversOn(); return Math.min(G.seats, Math.floor(on.length * SEATS_PER_SERVER * (0.7+avgSkill(on)*0.6))); }
+function servableSeats(){ const on = serversOn(); return Math.min(G.seats, Math.floor(on.reduce((a, p) => a + freshness(p), 0) * SEATS_PER_SERVER * (0.7+avgSkill(on)*0.6))); }
 /* A FRIDGE IS NOT A COOKING STATION. This counted every station including cold and dry
    storage, so Aaron's one oven and one prep bench read as "Kitchen units 4". Same bug as
    balanceNote's, fixed there and missed here — which is the third time a partial fix has
@@ -2555,24 +2574,44 @@ function kitchenThroughput(minutes, dp, plan){
 
 /* Worked HOUR BY HOUR, and that is the whole accuracy of it: a restaurant cannot bank a quiet
    six o'clock and spend it at eight. The peak is where a kitchen jams and people leave. */
-function forecastDay(){
+/* How long dinner takes to reach a table when nothing is queueing: the walk over, the cooking, the
+   carrying and the walk back. In most rooms it is well inside anybody's patience and this changes nothing.
+   In a long thin room, or with the fridge at the far end, it is most of the reason people leave. */
+function quietWait(dp, plan, busy){
+  const on = cardFor(dp);
+  if(!on.length) return 0;
+  const cl = complexityLoad(), carry = r => plan ? carryMinutes(plan, r.station) : 0;
+  const cook = on.reduce((a,r) => a + Math.max(1, Math.round(r.prep*cl/stationSpeed(r.station))), 0) / on.length;
+  const fetch = on.reduce((a,r) => a + carry(r), 0) / on.length;      // walked once a plate, whoever else is waiting
+  // A table of two or three does not fit on one cook's stove at once, and a busy hour has somebody ahead of you.
+  const rounds = AVG_PARTY / Math.max(1, plateCapacity());
+  return (plan ? plan.walk : 0) + fetch + cook * (0.8 + 0.8 * rounds + 0.6 * Math.min(1, busy));
+}
+const carryWorst = plan => Math.max(0, ...cardFor(null).map(r => carryMinutes(plan, r.station)));
+// The host quotes a little under, and somebody at the table is served before the last plate lands.
+const patientEnough = (a, wait) => Math.max(0, Math.min(1, (ARCHETYPES[a].ph + hard("patience") - wait * 0.88) / (ARCHETYPES[a].ph - ARCHETYPES[a].pl)));
+
+/* An ordinary night, or tonight as the week has it. Advice is about ordinary nights; the card on the wall is about this one. */
+function forecastDay(tonight){
+  const rush = tonight ? dayRush() : 1;
   let openMinutes = 0, demand = 0, covers = 0, seatCeil = 0, kitchenCeil = 0;
   let lostSeats = 0, lostKitchen = 0, wages = 0;
   const pos = pricePosition();
   const plan = G.floor ? floorOutlook() : null;
-  let unseatable = 0;
+  let unseatable = 0, impatient = 0, slowest = 0;
+  const grade = ingredientQuality();
 
   for(let h=0; h<24; h++){
     if(!isOpenAt(h)) continue;
     openMinutes += 60;
     const dp = daypartAt(h);
 
-    const pull = trafficMultiplier() * menuDrawAt(dp) * rivalPressure();   // constant across the hour
+    const pull = doorPull(dp);                       // constant across the hour
     let parties = 0;
     const now = passing(h);
     for(let m=0; m<60; m++){
       const base = now + (passing(h+1) - now)*(m/60);
-      parties += Math.min(1, base * pull / 60);
+      parties += Math.min(1, base * pull * rush / 60);
     }
 
     // Share of the crowd that would come at these prices, weighted the way arrivals are.
@@ -2582,7 +2621,10 @@ function forecastDay(){
       let wSum = 0, gSum = 0;
       for(const a of pool){
         const w = G.onMenu.size ? menuAppealTo(a) : 1;
-        gSum += wouldConsider(ARCHETYPES[a].sens, pos) * w;
+        const sens = ARCHETYPES[a].sens / nameTolerance(), card = cardFor(dp);
+        // Those who set off, less those who read the menu at the door and think better of it.
+        const value = card.length ? card.reduce((t,r) => t + scoreValue(markup(r), sens, grade, G.rep.standing), 0) / card.length : 1;
+        gSum += wouldConsider(sens, pos) * (1 - walkAwayChance(value) * (MENU_AT_DOOR[G.site.id] || 0.5)) * w;
         wSum += w;
       }
       gate = wSum > 0 ? gSum/wSum : 1;
@@ -2592,8 +2634,9 @@ function forecastDay(){
     demand += wanted;
 
     DUTY = serviceNameAt(h);
-    const seatsHere = plan ? Math.min(servableSeats(), plan.seats) * (60/(dwellFor(dp) + plan.walk))
-                           : servableSeats() * (60/dwellFor(dp));
+    // A table is held while they wait for the food as well as while they eat it.
+    const held = dwellFor(dp) + quietWait(dp, plan, 1);
+    const seatsHere = (plan ? Math.min(servableSeats(), plan.seats) : servableSeats()) * (60/held);
 
     const kitchenHere = kitchenThroughput(60, dp, plan) * PRACTICAL_CAPACITY;
     wages += wageBill();
@@ -2608,8 +2651,13 @@ function forecastDay(){
     // a seat ceiling of 80, while the autopsy underneath it said the pass could not keep up.
     // The trade you lose is wanted minus what you can actually do, and it belongs to the
     // tightest ceiling, not to the one that happened to be checked first.
-    const fits = wanted * (plan ? plan.fit : 1);     // a party no table can take is gone at the door
-    unseatable += wanted - fits;
+    const room = wanted * (plan ? plan.fitWith(wanted / AVG_PARTY * held / 60) : 1);     // a party no free table can take is gone at the door
+    unseatable += wanted - room;
+    const wait = withDuty(serviceNameAt(h), () => quietWait(dp, plan, kitchenHere > 0 ? room / kitchenHere : 1));
+    let stay = 0, all = 0;
+    for(const a of pool){ const w = G.onMenu.size ? menuAppealTo(a) : 1; stay += patientEnough(a, wait) * w; all += w; }
+    const fits = room * (all > 0 ? stay / all : 1);
+    impatient += room - fits; slowest = Math.max(slowest, wait);
     const served = Math.min(fits, seatsHere, kitchenHere);
     const missed = fits - served;
     if(missed > 0){
@@ -2629,19 +2677,22 @@ function forecastDay(){
   const gross = revenue - food - labor;
 
   let constraint = "demand";
-  if(lostSeats + unseatable > 0 || lostKitchen > 0) constraint = lostKitchen > lostSeats + unseatable ? "kitchen" : "seats";
+  lostKitchen += impatient;
+  if(lostSeats + unseatable > 0 || lostKitchen > demand * 0.02) constraint = lostKitchen > lostSeats + unseatable ? "kitchen" : lostSeats + unseatable > 0 ? "seats" : "demand";
 
   const because = constraint==="seats" && unseatable > lostSeats
       ? "the tables are the limit — no table or touching run of them takes the larger parties"
     : constraint==="seats"
       ? "the dining room is the limit — we could sell more than we can seat"
+    : constraint==="kitchen" && impatient > lostKitchen / 2
+      ? `the wait is the limit — a plate takes about ${Math.round(slowest)} minutes to reach a table${plan && slowest > 0 && plan.walk + carryWorst(plan) > slowest / 2 ? ", and most of that is walking" : ""}`
     : constraint==="kitchen"
       ? "the pass is the limit — we could seat more than we can cook"
       : "the street is the limit — we have room and hands to spare";
 
   return {
     covers, revenue, food, labor, gross, constraint, demand,
-    seatCeil: Math.floor(seatCeil), kitchenCeil: Math.floor(kitchenCeil),
+    seatCeil: Math.floor(seatCeil), kitchenCeil: Math.floor(kitchenCeil), wait: Math.round(slowest), lostToWait: Math.round(impatient),
     reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${formatMoney(Math.abs(gross))}. ${because}.`
   };
 }
@@ -2951,6 +3002,7 @@ function seatParty(S, m, forced){
     // A party that asked at the door has said they will wait.
     let patience = forced ? A.ph : A.pl + Math.floor(G.rand()*(A.ph-A.pl+1));
     if(who.patience) patience = who.patience;
+    patience += hard("patience");
     // Divided by the name, so one number carries it into every price judgement that follows:
     // whether they come at all, which dish they pick, and whether it felt worth it afterwards.
     const sens = (who.sensitivity || A.sens) * (0.9 + G.rand()*0.2) / nameTolerance();
@@ -3051,7 +3103,7 @@ function seatParty(S, m, forced){
 
     const server = serverFor(S);
     emit(S, fireAt, "seated", { party, size, tables: tables ? tables.map(t => t.id) : null, server });
-    seen.server = server == null ? null : G.servers[server].id;
+    seen.server = server;
     const plates = [];                        // what each of them was brought, for whatever happens next
     const ordered = [], revenueBefore = d.revenue;
     const want = known ? guestOrder(known, options) : null;
@@ -3198,7 +3250,7 @@ function seatParty(S, m, forced){
       // Each component is kept separately rather than summed inline, because a complaint has
       // to name WHICH one let the guest down. A bare score cannot tell you whether to fix the
       // kitchen, the pass, the price or the room, and those are four different bills.
-      const cFood  = judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(cooksOn())*0.8)*recipeFreshness(pick)*stationCraft(pick.station) + extrasLift(pick.id) + refineLift(pick.id)));
+      const cFood  = worthThePrice(judgedAgainstClaim("food",  clamp01(q*(0.6+avgSkill(cooksOn())*0.8)*recipeFreshness(pick)*stationCraft(pick.station) + extrasLift(pick.id) + refineLift(pick.id))), markup(pick));
       const cSpeed = judgedAgainstClaim("speed", scoreSpeed(wait, patience));
       const cValue = judgedAgainstClaim("value", scoreValue(markup(pick), sens, q, G.rep.standing));
       // HOW FULL THIS ROOM ACTUALLY GETS, not how full it was the second this party sat down.
@@ -3343,8 +3395,7 @@ function playMinutes(S, from, to){
 
     const dp = daypartAt(h);
     const now = passing(h), base = now + (passing(h+1) - now)*((m%60)/60);
-    const footfall = base * shareOfTheStreet() * rivalPressure() * trafficMultiplier()
-                          * menuDrawAt(dp) * doorAppeal() * (S.boost || 1);
+    const footfall = base * doorPull(dp) * (S.boost || 1) * dayRush();
     if(G.rand() >= footfall/60) continue;
 
     partyArrives(S, m);
@@ -3424,7 +3475,7 @@ function finishService(S){
   const bindNow = bindingConstraint(daypartAt(G.windows[0] ? G.windows[0].from : 19));
   G.metrics.push({
     day: G.day, site: G.active,
-    covers: d.covers, revenue: Math.round(d.revenue), food: Math.round(d.food), other: otherMoney(),
+    covers: d.covers, hands: Math.round(handsBill(d.covers, d.revenue)), revenue: Math.round(d.revenue), food: Math.round(d.food), other: otherMoney(),
     labor: Math.round(d.labor), profit: Math.round(d.revenue - d.food - d.labor),
     cash: Math.round(G.cash),
     sat: +(d.covers ? (d.satTotal||0)/d.covers : 0).toFixed(3), standing: +G.rep.standing.toFixed(3), known: +awareness().toFixed(3),
@@ -3469,6 +3520,7 @@ function finishService(S){
   G.soldToday = {};
   G.pulledTonight = [];      // tomorrow the full card is back on
   projectAfterService();
+  firstsAfterService();
   return d;
 }
 
@@ -3920,7 +3972,7 @@ function setDevelopment(dishId, perMonth){
  * So this walks the shape deliberately rather than stringifying the object.
  * ========================================================================================== */
 const SAVE_KEY = "thepass.save.v1";
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;                 // adding a field needs no new number; changing one does, and a step in MIGRATIONS
 
 /* A save from when things wore out slower keeps the condition it had, rather than waking up to a kitchen
    full of wrecks. */
@@ -3932,6 +3984,7 @@ function serialiseSite(s){
   const out = {};
   for(const k in s) if(Object.prototype.hasOwnProperty.call(s, k)) out[k] = s[k];
   out.onMenu = [...s.onMenu];                 // a Set becomes {} in JSON
+  out.interrupt = null;                       // its buttons are functions; words alone are kept as `news`
   return out;
 }
 function deserialiseSite(raw){
@@ -3948,6 +4001,7 @@ function deserialiseSite(raw){
   s.project = s.project || null;
   s.projectsTried = s.projectsTried || {};
   s.habits = s.habits || {};
+  s.touches = s.touches || {};
   s.eventsSeen = s.eventsSeen || {};
   return s;
 }
@@ -4180,6 +4234,7 @@ function resolveCompetition(){
   if(won){
     bankIt("prize", c.prize);
     if(!G.comps.won[e.tier]) G.comps.won[e.tier] = G.day;
+    else if(compTierIndex(e.tier) === COMPETITIONS.length - 1) G.comps.defended = (G.comps.defended || 0) + 1;
     // THE KITCHEN WAS THERE. Pride is morale, and a brigade that just won something walks taller for
     // months -- which also makes them harder to poach, through the machinery that already exists.
     for(const pp of [...G.cooks, ...G.servers])
@@ -4253,9 +4308,10 @@ function repayLoan(){
 }
 
 /* Called once a month at company level, because the debt is the company's and not a restaurant's. */
+function loanRate(){ return hard("loan") * (perk("entrepreneur") ? 0.5 : 1); }
 function chargeLoanInterest(){
   if(!G.loan) return;
-  const interest = G.loan.owed * LOAN.monthlyRate;
+  const interest = G.loan.owed * loanRate();
   G.loan.owed += interest; G.tax.base -= interest;
   say("money", `Interest on the loan — ${formatMoney(Math.round(interest))}. ${formatMoney(Math.round(G.loan.owed))} still owed, ` +
                `${Math.ceil(loanDaysLeft()/30)} month${Math.ceil(loanDaysLeft()/30)===1?"":"s"} left.`);
@@ -5187,7 +5243,7 @@ function advise(){
       body: `Day ${G.loan.dueOn} is the deadline and there is ${formatMoney(Math.round(G.cash))} in the account, ` +
             `so you are ${G.cash >= loanOwed() ? `able to clear it today` :
               `${formatMoney(Math.round(loanOwed() - G.cash))} short`}. ` +
-            `Interest adds ${(LOAN.monthlyRate*100).toFixed(1)}% a month to whatever is left. ` +
+            `Interest adds ${(loanRate()*100).toFixed(1)}% a month to whatever is left. ` +
             (safeToRepay
               ? `Pay it now and stop the interest.`
               : G.cash >= loanOwed()
@@ -5404,7 +5460,27 @@ function advise(){
   const perHour     = lim ? lim.allows : 0;
   const roomPerHour = servableSeats() * (60/dwellNow());
 
-  if(lim){
+  if(G.cooks.length === 0){
+    // Same emergency, other half of the building. Aaron finished a 691-day run with ZERO
+    // cooks and a pass of 0 covers an hour, and this rule -- which already existed for
+    // servers -- said nothing, because it only ever looked at the floor.
+    out.push({ rank:0, id:"shut",
+      head:"There is nobody in the kitchen — nothing can be cooked.",
+      body:`Every cook has gone. The stations are all still there and not one of them can ` +
+           `be worked, so the doors open onto a dining room that cannot be served. Rent, ` +
+           `the floor staff and whatever is in the walk-in are all still being paid for. ` +
+           `Hire a cook before anything else.`,
+      needsWage: true, role: "cook" });
+  } else if(G.servers.length === 0){
+    out.push({ rank:0, id:"shut",
+      head:"There is nobody to seat anyone — the restaurant is serving no one.",
+      body:`There are ${G.seats} seats and no floor staff at all, so not one of them can be ` +
+           `used. Every night open like this costs the rent, the wages of whoever is left in ` +
+           `the kitchen, and whatever is going off in the walk-in, and takes nothing at the ` +
+           `door. Hire a server before anything else.`,
+      needsWage: true, role: "server" });
+  }
+  else if(lim){
     if(perHour < roomPerHour * 0.8 && lim.kind === "brigade" && kitchenIsTheLimit()){
       // Costs a wage, so the runway brake will silence the ASK — but never the diagnosis.
       out.push({ rank:3, id:"brigade", head:"The kitchen has more equipment than hands.",
@@ -5483,26 +5559,7 @@ function advise(){
       // help", which is wording written for a room that is merely under-served. A business
       // that has stopped trading outranks everything, including the runway brake: hiring is
       // not discretionary spending when the alternative is taking no money at all.
-      if(G.cooks.length === 0){
-        // Same emergency, other half of the building. Aaron finished a 691-day run with ZERO
-        // cooks and a pass of 0 covers an hour, and this rule -- which already existed for
-        // servers -- said nothing, because it only ever looked at the floor.
-        out.push({ rank:0, id:"shut",
-          head:"There is nobody in the kitchen — nothing can be cooked.",
-          body:`Every cook has gone. The stations are all still there and not one of them can ` +
-               `be worked, so the doors open onto a dining room that cannot be served. Rent, ` +
-               `the floor staff and whatever is in the walk-in are all still being paid for. ` +
-               `Hire a cook before anything else.`,
-          needsWage: true, role: "cook" });
-      } else if(G.servers.length === 0){
-        out.push({ rank:0, id:"shut",
-          head:"There is nobody to seat anyone — the restaurant is serving no one.",
-          body:`There are ${G.seats} seats and no floor staff at all, so not one of them can be ` +
-               `used. Every night open like this costs the rent, the wages of whoever is left in ` +
-               `the kitchen, and whatever is going off in the walk-in, and takes nothing at the ` +
-               `door. Hire a server before anything else.`,
-          needsWage: true, role: "server" });
-      } else if(floorIsTheCap){
+      if(floorIsTheCap){
         const pay = anotherServerPays();
         out.push(pay.pays
           ? { rank:3, id:"floorstaff",
@@ -5788,9 +5845,9 @@ function advise(){
 
     // OR THE MONEY IS SITTING STILL. Waiting for the last square foot meant a restaurant with a million
     // dollars banked and nothing left worth buying was never told there was anywhere else to go. Three
-    // times what the next one costs, half a year in, profitable, and nothing here asking for money.
+    // times what the next one costs, four months in, profitable, and nothing here asking for money.
     // Said for ten days every two months: one good restaurant is a choice, and it should not be nagged.
-    const idle = options.length && G.day >= 180 && G.day % 60 < 10 && spare >= 3 * (siteKey(options[0]) + fitOutCost()) &&
+    const idle = options.length && G.day >= 120 && G.day % 60 < 10 && spare >= 3 * (siteKey(options[0]) + fitOutCost()) &&
                  trailingMonthlyProfit() > 0 &&
                  !out.some(a => a.rank <= 3 && (a.buy || a.seats || a.needsWage || a.extend || a.upgrade || a.repairAll));
 
@@ -5994,7 +6051,7 @@ function advise(){
   // is whatever the restaurant has lately been best at, so it is one that can be kept.
   const known = awareness(), lately = G.metrics.slice(-14).filter(x => x.axes);
   {
-    if(!campaign() && known < 0.6 && lately.length >= 14 && forecastDay().constraint === "demand"
+    if(!campaign() && known < 0.6 && lately.length >= 4 && forecastDay().constraint === "demand"
        && G.cash - 3*CHANNELS.local.cost >= cashReserve(1)){
       const best = Object.keys(CLAIMS)
         .map(k => ({ k, at: lately.reduce((a,x) => a + x.axes[CLAIMS[k].judges], 0) / lately.length }))
@@ -6061,7 +6118,7 @@ function monthlyCommitments(){
   const marketing = campaign() ? CHANNELS[G.campaign.channel].cost : 0;
   const development = (rndState().on && rndState().spend) ? rndState().spend : 0;
   const licence = G.licence ? LICENCE_RENEWAL : 0;
-  const interest = G.loan ? G.loan.owed * LOAN.monthlyRate : 0;
+  const interest = G.loan ? G.loan.owed * loanRate() : 0;
 
   // Running costs are not a choice but they are not fixed either -- read from what they have
   // actually been rather than re-derived, so this cannot disagree with the books.
@@ -6400,7 +6457,7 @@ function maybeARivalOpens(){
   if(recent.length < 30) return;
   if(recent.reduce((a,x)=>a+x.noTable, 0) / 30 < 6) return;
 
-  if(G.rand() < 0.18){
+  if(G.rand() < Math.min(0.5, 0.18 * hard("rivals"))){
     if(!G.rival){ rivalArrives("street"); return; }   // the first one down the road is a person
     G.rivals = (G.rivals || 0) + 1;
     say("bad", siteLabel() + "Somebody has opened up down the road. " +
@@ -6605,7 +6662,7 @@ function advance(days, stopOnInterrupt){
   if(isClosed()){ page.changed(); return; }
 
   let stoppedOn = null, stoppedOn_why = null;
-  if(G.stoppedFor === undefined){ G.stoppedFor = null; G.stoppedOnDay = -999; }
+  if(G.stoppedOnDay == null){ G.stoppedFor = null; G.stoppedOnDay = -999; }
   if(!G.toldOf) G.toldOf = {};
 
   for(let i=0;i<days;i++){
@@ -6631,7 +6688,7 @@ function advance(days, stopOnInterrupt){
     // doors opened: computing it now would be computing it AFTER the trading it is meant to predict,
     // which would make the autopsy compare the night against itself.
     const live = (LIVE_DONE && siteIndex === LIVE_DONE.S.site) ? LIVE_DONE : null;
-    const before = live ? live.before : ((i === 0 && G.forecast) ? G.forecast : forecastDay());
+    const before = live ? live.before : ((i === 0 && G.forecast) ? G.forecast : forecastDay(true));
         const d = live ? finishService(live.S) : runDay();
         if(live) LIVE_DONE = null;
         G.lastAutopsy = autopsy(before, d);
@@ -7170,7 +7227,7 @@ function fullTranscript(){
            `stock is paid for on delivery and earns its money back as it is served.`);
 
   rule("WHAT THE ADVISOR SAYS RIGHT NOW");
-  const now = advise();
+  const now = counsel();
   if(!now.length) L.push("(nothing — it is allowed to say nothing)");
   now.forEach(a=>{
     L.push(`[${a.id}] ${a.head}`);
@@ -7181,6 +7238,7 @@ function fullTranscript(){
     if(a.upgrade) offers.push("swap in a " + a.upgrade.to.name);
     if(a.extend) offers.push("extend the building");
     if(a.needsWage) offers.push("hire a " + (a.role||"cook"));
+    for(const o of a.options || []) offers.push(`${o.label} (${o.effect})`);
     L.push(`    offers: ${offers.length ? offers.join(", ") : "nothing"}`);
   });
 
@@ -7645,6 +7703,7 @@ function fitOutOpening(concept){
   const sittings = dwellNow() > 0 ? (openHours()*60)/dwellNow() : 2;
   // HOW KNOWN THIS RESTAURANT IS ON ITS FIRST NIGHT, set once, here. See openingBuzz().
   G.rep.floor = openingBuzz(LAUNCH_SPEND);
+  openInDebt();
   if(LAUNCH_SPEND > 0){
     bankIt("launch", -LAUNCH_SPEND);
   }

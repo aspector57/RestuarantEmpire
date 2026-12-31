@@ -78,7 +78,19 @@ if(typeof PART === "undefined" || PART === 0){
     if(/undefined|NaN/.test(G.projectNews.line)) check(`${k.id} ends properly`, false, G.projectNews.line);
   }
   check("every kind plays and ends in words", Object.keys(G.habits).length === PROJECTS.length);
-  check("the habits are read", habitMistakes() < 1 && habitDraw() > 1 && habitAdopt() > 1 && habitKeeps() > 1 && habitLeaves() < 1 && habitPull("margherita") > 1);
+  check("the habits are read", habitMistakes() < 1 && habitDraw() > 1 && habitAdopt() > 1 && habitKeeps() > 1 && habitLeaves() < 1 && habitPull("margherita") > 1 && habitLearn() > 1 && habitDip() < 1 && habitAlike() > 0);
+
+  // the harder ones are for a place that has earned them
+  settled(2, 5); const plain = projectOffers().map(o => o.id);
+  check("a new place is not offered the harder ones", !["quiet", "heir", "alike"].some(id => plain.includes(id)), plain.join(" "));
+  G.habits = { pace:1, waste:1 }; const more = projectOffers().map(o => o.id);
+  check("one with habits is", more.includes("heir"), more.join(" "));
+  const pupil = staffById(planProject(projectById("heir")).who), skillWas = pupil.skill; startProject("heir");
+  for(let d = 0; d < 22 && G.project; d++){ staffed(); advance(1, false); G.interrupt = null; }
+  check("teaching somebody makes them better, finished or not", !G.project && pupil.skill > skillWas + 0.02, `${skillWas.toFixed(2)} to ${pupil.skill.toFixed(2)}`);
+  G.habits = { pace:1 }; setDifficulty("realistic"); for(let d = 0; d < 24; d++){ staffed(); advance(1, false); G.interrupt = null; }
+  { const o = planProject(projectById("quiet")); check("slow nights can be worked on where there are any", o === null || (o.need >= 3 && o.need <= 12), o ? `${o.need} nights of ${o.bar}` : "none slow enough"); }
+  setDifficulty("standard");
   check("all numbers still finite", [G.cash, G.rep.standing, G.rep.word].every(Number.isFinite));
 
   // stakes
@@ -92,12 +104,10 @@ if(typeof PART === "undefined" || PART === 0){
   // watched and skipped nights agree while a project runs, through both of its questions. Left alone, a
   // question is settled at the same minute either way.
   const run = watch => {
-    settled(2, 5); startProject(projectOffers()[0].id); G.project.need = 50; G.project.left = 99; let qs = 0;
-    PROJECT.nights = 99;
+    settled(2, 5); startProject(projectOffers()[0].id); G.project.need = 50; G.project.left = G.project.nights = 99; let qs = 0;
     for(let d = 0; d < 18; d++){ staffed();
       if(watch && openNight()){ while(LIVE.S.m < LIVE.endM){ stepNight(LIVE.S.m + 20); } closeNight(); qs += G.lastNight.events.filter(e => /^project/.test(e.id)).length; } else advance(1, false);
       G.interrupt = null; }
-    PROJECT.nights = 21;
     return { state:JSON.stringify([G.cash, G.rep.standing, G.rep.word, G.project]), qs };
   };
   const seen = run(true), skipped = run(false);

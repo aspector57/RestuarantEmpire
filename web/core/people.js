@@ -55,7 +55,7 @@ function companyMorale(p){
 }
 function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
-  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
+  return (t ? t.leaves : 1) * styleOf().leaves * hard("leaves") * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
 }
 function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 
@@ -78,7 +78,7 @@ function peopleAfterService(S){
       p.potential = +Math.min(1, p.skill + PEOPLE.headroom * (((p.name.length * 7 + String(p.id).length * 13 + p.name.charCodeAt(0)) % 10) / 10)).toFixed(3);
     if(p.potential <= p.skill) continue;
     const was = Math.floor(p.skill * 5);
-    p.skill += (p.potential - p.skill) * PEOPLE.learn * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
+    p.skill += (p.potential - p.skill) * PEOPLE.learn * habitLearn() * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
                (teacher && t !== "mentor" ? 1.4 : 1);
     if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);
@@ -120,6 +120,13 @@ function personLeft(person){
       regard:(person.morale == null ? 0.8 : person.morale) >= 0.6 && !person.restless ? 15 : -25 });
     rivalRemember("they used to cook for you");
   }
+}
+/* Somebody who applied starts work. */
+function takeOn(cand){
+  (cand.role === "cook" ? G.cooks : G.servers).push(cand);
+  G.applicants = G.applicants.filter(x => x !== cand);
+  didThat(`Hired ${cand.name} — ${cand.role}, $${cand.wage}/hr, CV reads "${reads(cand.claim)}". ` +
+          `${G.cooks.length} cook(s) and ${G.servers.length} server(s) now.`);
 }
 /* Letting somebody go is remembered by the people who stay. */
 function letGo(person){

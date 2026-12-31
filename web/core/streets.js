@@ -1,11 +1,11 @@
-/* STREETS CHANGE -- slowly, for good reasons, and with warning. Offices empty, apartments go up, a station
+/* STREET_PACE CHANGE -- slowly, for good reasons, and with warning. Offices empty, apartments go up, a station
    opens. It is the crowd outside that changes: how many, at what hours, who they are and what they will
    pay. The answer is in the levers you already have: card, hours, prices, where to open next.
    A street belongs to nobody, so two restaurants on it see the same thing. Load after projects.js.
    No page code; chance is drawn from the seed, so nothing else reshuffles. */
 "use strict";
 
-const STREETS = { first:[400, 700], every:[480, 720], notice:45, ramp:90, fades:60 };
+const STREET_PACE = { first:[400, 700], every:[480, 720], notice:45, ramp:90, fades:60 };
 /* on: where it can happen · hours(h): footfall, against before · add, drop: who is out, by part of the day
    share: what it does to rent, as a share of sales · purse: how closely people look at prices
    lasts: days, or for good · works: footfall while it is being built */
@@ -52,13 +52,13 @@ const yearsBetween = ([a, b], what) => Math.round(a + (b - a) * fated(what));
 function streetOf(id){
   const all = G.streets || (G.streets = {});
   // A game from before streets changed starts counting from today.
-  return all[id] || (all[id] = { next:Math.max(yearsBetween(STREETS.first, "street" + id), G.day + 60 + Math.round(fated("late" + id) * 300)), had:[] });
+  return all[id] || (all[id] = { next:Math.max(yearsBetween(STREET_PACE.first, "street" + id), G.day + 60 + Math.round(fated("late" + id) * 300)), had:[] });
 }
 /* How far in it is, 0 to 1: it arrives over a season, and what does not last fades. */
 function settledIn(c){
   if(G.day < c.from) return 0;
-  const left = c.until == null ? 1 : Math.max(0, 1 - Math.max(0, G.day - c.until) / STREETS.fades);
-  return Math.min(1, (G.day - c.from) / STREETS.ramp, left);
+  const left = c.until == null ? 1 : Math.max(0, 1 - Math.max(0, G.day - c.until) / STREET_PACE.fades);
+  return Math.min(1, (G.day - c.from) / STREET_PACE.ramp, left);
 }
 const changesOn = id => ((G.streets || {})[id] || { had:[] }).had;
 
@@ -100,9 +100,9 @@ function streetsDay(){
     // Not what this street has had, and not what another street is having now.
     const can = STREET_NEWS.filter(k => k.on.includes(site.id) && !st.had.some(c => c.id === k.id)
                                      && !SITES.some(x => streetOf(x.id).had.some(c => c.id === k.id && G.day - c.told < 400)));
-    st.next = G.day + yearsBetween(STREETS.every, "again" + site.id + G.day);
+    st.next = G.day + yearsBetween(STREET_PACE.every, "again" + site.id + G.day);
     if(!can.length) continue;
-    const k = can[Math.floor(fated("which" + site.id + G.day) * can.length)], from = G.day + STREETS.notice;
+    const k = can[Math.floor(fated("which" + site.id + G.day) * can.length)], from = G.day + STREET_PACE.notice;
     st.had.push({ id:k.id, told:G.day, from, until:k.lasts ? from + k.lasts : null });
     if(mine >= 0) putOnDesk(mine, "street-news", { change:k.id, where:site.name, from }, 20);
   }

@@ -10,7 +10,9 @@ open(1); month(600, 40);
 check("a quiet restaurant pays the lease and no extra hands", rentNow() === G.site.rent && hands() === 0, rentNow());
 month(3000, 160);
 check("a busy one pays a tenth of its sales", near(rentNow(), 9000), rentNow());
-check("and for hands past sixty covers a night", near(hands(), 100 * 30 * RUNNING.handsPerCover), hands());
+check("and for hands past sixty covers a night, as a share of what they spend", near(hands(), 100 * 30 * (3000 / 160) * RUNNING.handsShare), hands());
+month(3000, 260); const crowd = hands(); check("a crowd needs more hands each than a full house", near(crowd, 30 * (3000 / 260) * (100 * RUNNING.handsShare + 100 * RUNNING.crowdShare)), crowd);
+month(1500, 260); check("a cheap crowd costs half what a dear one does", near(hands(), crowd / 2)); month(3000, 160);
 let had = G.cash; const rented = G.ledger.rent; billTheMonth();
 check("the month is billed that rent", near(G.ledger.rent - rented, 9000) && G.cash < had - 9000);
 

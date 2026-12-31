@@ -214,7 +214,7 @@ $100M takes about nine years of franchising with a $150,000-a-month flagship, si
 ### Judgment calls
 
 - Rent in the center is 15% of sales, 13% in business and nightlife, 10% suburban. A center restaurant clears about $60,000 a month, was $74,000-79,000.
-- Overtime and tips are not modeled. Wages cover the hours open.
+- Tips are not modeled. (Overtime is, since the integration sprint.)
 - **A raise**: refusing used to be free money. The ask is now 5%, once in 150 days a person; agreeing keeps them from looking elsewhere for nine
   months, refusing makes them three times as likely to go. Always agreeing costs about $5,000 a year against always refusing (16 seeds),
   with test players who replace leavers for nothing. A real one has to find somebody.
@@ -263,3 +263,47 @@ What a changed street does to one steady 40-seat restaurant (a month, one seed; 
 
 
 Not measured: whether the stories are any good. Only a person can say. After about year six they run out.
+
+## Integration sprint (2026-12-31)
+
+**Why sensible play earned so much less than the Advisor.** Three gaps, none of them in the Advisor's favor on purpose:
+
+1. The "sensible" player in the tests never grew: 26 seats and two cooks for a year while people were turned away. A player who knows
+   the trade (tables when full, hours that suit the street, a better oven, a second place once the first stands) does as well as the Advisor.
+2. **Opening hours were free money.** Two cooks and two servers could work 15 or 24 hours a day at full strength. All day earned up to nine
+   times what dinner did. Now nobody has more than nine good hours, and the best hours differ by street.
+3. **A good name could charge 2.3 times the usual price** for middling food, and stay liked. Now a dear plate has to be a good one.
+
+Profit a month after four months, two cooks and two servers, before and after the nine hours:
+
+| | Dinner | Lunch + dinner | Breakfast + lunch | All day | Round the clock |
+|---|---|---|---|---|---|
+| Suburb | 2,900 | 6,900 | -6,900 | 25,700 → 13,500 | 19,100 → -28,300 |
+| City center | 9,000 | 22,300 | 13,200 | 43,700 → 29,500 | 44,500 → -15,100 |
+| Nightlife | 12,400 | 18,800 | -8,100 | 30,000 → 17,700 | 36,700 → -20,300 |
+| Business | -6,500 | 3,800 | 17,100 | 27,800 → 10,500 | 29,500 → -31,100 |
+
+Price and ingredients, 26 seats with a full room, profit a month and the name it settles at:
+
+| | Usual price | 1.4 times | Double |
+|---|---|---|---|
+| Good ingredients | 2,100 (0.73) | 11,200 (0.69) | 9,100 (0.47) |
+| The best ingredients | | | 19,800 (0.87) |
+
+What a year is worth (cash, kit and goodwill gained; median of eight games):
+
+| | Before | After |
+|---|---|---|
+| Follows the Advisor every day | 181,000 | 380,000 |
+| Knows the trade, never opens the Advisor | not measured | 363,000, and one in four goes under |
+| Sensible, hands off | 77,000 | 73,000 |
+| Befriends the rival | 69,000 | 65,000 |
+| Does nothing | 51,000 | 54,000 |
+| Double prices on ordinary food | | ruin, 8 of 8 |
+
+The Advisor earns more than it did because its options are now tried before they are offered. Its promises were checked against the same
+restaurant without the change: over 35 days they came to about 100% of what was promised, and about four in five were better than doing nothing.
+**Still too generous:** a well-run place of 96 seats clears about $30,000 a month within half a year.
+
+**Forecast**, expected guests over served (25 nights): with long walks 3.2 and 4.5 before, 0.9 and 0.4 after; ordinary rooms 1.3 to 1.6 before,
+1.1 after. A one-cook opening with no floor plan is still about a third too hopeful.

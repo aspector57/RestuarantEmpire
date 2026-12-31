@@ -30,3 +30,5 @@ for(var s=0;s<shapes.length;s++) for(var seed=0;seed<3;seed++){
 errs.sort(function(a,b){return a-b;});
 console.log("");
 console.log("median "+Math.round(errs[Math.floor(errs.length/2)]*100)+"%   worst "+Math.round(errs[errs.length-1]*100)+"%");
+// One night is luck. Over many, the forecast has to be about right.
+for(const x of shapes.concat([[24,2,2,"small"],[80,5,5,"big"]])){ let e=0,a=0; for(let q=0;q<25;q++){ build(x[0],x[1],x[2],100+q*31); const f=forecastDay(),d=runDay(); e+=f.covers;a+=d.covers; } console.log((Math.abs(e/a-1)<0.25?"PASS ":"FAIL ")+pad(x[3],15)+"over 25 nights: expected "+(e/25).toFixed(1)+", served "+(a/25).toFixed(1)); }

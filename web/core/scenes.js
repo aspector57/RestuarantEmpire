@@ -356,7 +356,7 @@ HOUSE_EVENTS.push(
     choices: (S, f) => [
       { label:"Send somebody out for more", hint:`${formatMoney(f.cost)} at shop prices, here in half an hour. A server short until then.`, cost:f.cost, cue:"run_to_market",
         run(){ const s = onShift(S).filter(p => G.servers.includes(p)); if(s.length > 1) away(S, s[s.length - 1], 30);
-               S.coming = (S.coming || []).concat({ at:S.m + 30, run(){ for(const b of f.buy){ const paid = orderStock(b.id, b.qty); if(paid) spend(paid * 0.6, "food"); } } });
+               S.coming = (S.coming || []).concat({ at:S.m + 30, buy:f.buy });
                return `Sent out for more ${f.name}.`; } },
       { label:"Let it run out", hint:"When it is gone, it is gone.", run(){ return `The ${f.name} will run out tonight.`; } }
     ]

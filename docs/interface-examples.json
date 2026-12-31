@@ -1,0 +1,1012 @@
+{
+ "SIM.version": "1.0.0",
+ "SIM.do(setFloorPlan)": {
+  "ok": true,
+  "why": null,
+  "cash": 0
+ },
+ "SIM.restaurant()": {
+  "index": 0,
+  "id": "r0",
+  "name": "Nightlife Quarter",
+  "street": "nightlife-quarter",
+  "streetName": "Nightlife Quarter",
+  "concept": "neighborhood-standard",
+  "seats": 16,
+  "servable": 13,
+  "floorArea": 900,
+  "freeArea": 511,
+  "comfort": 0.55,
+  "fittings": [
+   {
+    "seats": 16,
+    "comfort": 0.55,
+    "installedOn": 0
+   }
+  ],
+  "machines": [
+   {
+    "id": "m1",
+    "station": "oven",
+    "index": 0,
+    "model": "oven-secondhand",
+    "name": "Second-hand Deck Oven",
+    "plates": 3,
+    "condition": 0.99,
+    "broken": false,
+    "size": 54
+   },
+   {
+    "id": "m2",
+    "station": "garde-manger",
+    "index": 0,
+    "model": "gm-basic",
+    "name": "Prep Bench",
+    "plates": 3,
+    "condition": 0.99,
+    "broken": false,
+    "size": 32
+   }
+  ],
+  "cooks": [
+   {
+    "id": "st1",
+    "name": "You",
+    "you": true
+   }
+  ],
+  "servers": [
+   {
+    "id": "st2",
+    "name": "Nell Pike",
+    "you": false
+   }
+  ],
+  "staff": [
+   {
+    "id": "st1",
+    "name": "You",
+    "role": "cook",
+    "you": true,
+    "skill": 0.5543380309004425,
+    "wage": 20.8,
+    "morale": null,
+    "trait": null,
+    "character": null,
+    "says": null,
+    "days": 7,
+    "manager": false,
+    "restless": false,
+    "story": [
+     {
+      "day": 0,
+      "what": "first day"
+     }
+    ],
+    "ownDish": null,
+    "bonds": []
+   },
+   {
+    "id": "st2",
+    "name": "Nell Pike",
+    "role": "server",
+    "you": false,
+    "skill": 0.5,
+    "wage": 13.5,
+    "morale": 0.8300000000000001,
+    "trait": null,
+    "character": null,
+    "says": null,
+    "days": 7,
+    "manager": false,
+    "restless": false,
+    "story": [
+     {
+      "day": 0,
+      "what": "first day"
+     }
+    ],
+    "ownDish": null,
+    "bonds": []
+   }
+  ],
+  "menu": [
+   {
+    "id": "caprese-salad",
+    "name": "Caprese Salad",
+    "course": "small plate",
+    "station": "garde-manger",
+    "price": 15.6,
+    "tags": [
+     "salad",
+     "vegetarian",
+     "light",
+     "refined"
+    ],
+    "featured": false,
+    "inStock": true
+   },
+   {
+    "id": "house-focaccia",
+    "name": "House Focaccia",
+    "course": "small plate",
+    "station": "oven",
+    "price": 10.4,
+    "tags": [
+     "bread",
+     "vegetarian",
+     "light",
+     "quick",
+     "sharing"
+    ],
+    "featured": false,
+    "inStock": true
+   }
+  ],
+  "hours": [
+   {
+    "name": "Dinner",
+    "from": 18,
+    "to": 23
+   }
+  ],
+  "supplier": "valley-produce",
+  "standing": 51,
+  "known": 0.07,
+  "regulars": 0,
+  "small": [
+   {
+    "id": "board",
+    "name": "A chalkboard on the sidewalk",
+    "cost": 90,
+    "does": "A few more people stop and come in.",
+    "have": false,
+    "can": true
+   },
+   {
+    "id": "labels",
+    "name": "A label gun for the fridge",
+    "cost": 120,
+    "does": "Everything dated, so food keeps a bit longer.",
+    "have": false,
+    "can": true
+   },
+   {
+    "id": "knives",
+    "name": "Good knives, properly sharp",
+    "cost": 180,
+    "does": "Fewer plates go wrong.",
+    "have": false,
+    "can": true
+   },
+   {
+    "id": "locker",
+    "name": "Lockers and a decent coffee pot",
+    "cost": 260,
+    "does": "Your crew are a little harder to tempt away.",
+    "have": false,
+    "can": true
+   },
+   {
+    "id": "lights",
+    "name": "Warm lights and some plants",
+    "cost": 340,
+    "does": "A nicer room to sit in.",
+    "have": false,
+    "can": true
+   },
+   {
+    "id": "plates",
+    "name": "Plates that match",
+    "cost": 420,
+    "does": "Strangers become regulars a little more often.",
+    "have": false,
+    "can": true
+   }
+  ],
+  "floorPlan": {
+   "version": 1,
+   "width": 9,
+   "depth": 9,
+   "entrance": [
+    4,
+    8
+   ],
+   "pass": [
+    4,
+    2
+   ],
+   "tables": [
+    {
+     "id": "t1",
+     "at": [
+      0,
+      4
+     ],
+     "seats": 2
+    },
+    {
+     "id": "t2",
+     "at": [
+      1,
+      4
+     ],
+     "seats": 2
+    },
+    {
+     "id": "t3",
+     "at": [
+      3,
+      4
+     ],
+     "seats": 2
+    },
+    {
+     "id": "t4",
+     "at": [
+      5,
+      4
+     ],
+     "seats": 2
+    },
+    {
+     "id": "t5",
+     "at": [
+      6,
+      4
+     ],
+     "seats": 2
+    },
+    {
+     "id": "t6",
+     "at": [
+      8,
+      4
+     ],
+     "seats": 2
+    }
+   ],
+   "stations": [
+    {
+     "station": "oven",
+     "id": "oven-1",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "station": "garde-manger",
+     "id": "garde-manger-1",
+     "at": [
+      1,
+      0
+     ]
+    },
+    {
+     "station": "grill",
+     "id": "grill-1",
+     "at": [
+      2,
+      0
+     ]
+    },
+    {
+     "station": "cold-storage",
+     "id": "cold-storage-1",
+     "at": [
+      3,
+      0
+     ]
+    },
+    {
+     "station": "dry-storage",
+     "id": "dry-storage-1",
+     "at": [
+      4,
+      0
+     ]
+    }
+   ]
+  },
+  "floorProblems": [],
+  "forecast": {
+   "covers": 8.174459176352796,
+   "revenue": 170.02875086813816,
+   "food": 33.27863202989105,
+   "labor": 67.5,
+   "gross": 69.25011883824712,
+   "constraint": "seats",
+   "demand": 18.67786297473911,
+   "seatCeil": 30,
+   "kitchenCeil": 68,
+   "wait": 21,
+   "lostToWait": 1,
+   "reads": "About 8 covers, clearing $69. the tables are the limit — no table or touching run of them takes the larger parties."
+  }
+ },
+ "SIM.room()": {
+  "night": "8/r0",
+  "day": 8,
+  "minute": 1182,
+  "opens": 1080,
+  "closes": 1380,
+  "site": "r0",
+  "restaurant": "Nightlife Quarter",
+  "lastEvent": "8/r0.28",
+  "waiting": false,
+  "parties": [
+   {
+    "party": 2,
+    "size": 4,
+    "guest": "RomanticCouple",
+    "known": null,
+    "occasion": "date_night",
+    "stage": "eating",
+    "since": 1175.26,
+    "mood": "content",
+    "why": null,
+    "tables": [
+     "t1",
+     "t2"
+    ],
+    "server": "st2",
+    "plates": [
+     {
+      "plate": "2.1",
+      "dish": "caprese-salad",
+      "state": "served",
+      "station": "garde-manger",
+      "unit": 0,
+      "machine": "m2",
+      "cook": "st1",
+      "since": 1155.76,
+      "ready": 1161
+     },
+     {
+      "plate": "2.2",
+      "dish": "caprese-salad",
+      "state": "served",
+      "station": "garde-manger",
+      "unit": 0,
+      "machine": "m2",
+      "cook": "st1",
+      "since": 1155.76,
+      "ready": 1161
+     },
+     {
+      "plate": "2.3",
+      "dish": "caprese-salad",
+      "state": "served",
+      "station": "garde-manger",
+      "unit": 0,
+      "machine": "m2",
+      "cook": "st1",
+      "since": 1161,
+      "ready": 1166.25
+     },
+     {
+      "plate": "2.4",
+      "dish": "sea-bass",
+      "state": "served",
+      "station": "grill",
+      "unit": 0,
+      "machine": "m3",
+      "cook": "st1",
+      "since": 1161,
+      "ready": 1174
+     }
+    ],
+    "drinks": 0,
+    "ordered": [
+     "caprese-salad",
+     "caprese-salad",
+     "caprese-salad",
+     "sea-bass"
+    ]
+   },
+   {
+    "party": 3,
+    "size": 2,
+    "guest": "Local",
+    "known": null,
+    "occasion": null,
+    "stage": "arriving",
+    "since": 1181,
+    "mood": "hopeful",
+    "why": null,
+    "tables": null,
+    "server": null,
+    "plates": [],
+    "drinks": 0
+   }
+  ],
+  "tables": [
+   {
+    "id": "t1",
+    "party": 2
+   },
+   {
+    "id": "t2",
+    "party": 2
+   }
+  ],
+  "tonight": {
+   "covers": 6,
+   "takings": 138,
+   "walkouts": 0,
+   "turnedAway": 1
+  },
+  "situations": [
+   {
+    "uid": "e11",
+    "id": "wrong-plate",
+    "category": "interactive",
+    "priority": 1,
+    "state": "open",
+    "area": "guests",
+    "site": "r0",
+    "restaurant": "",
+    "title": "The Caprese Salad came back.",
+    "body": "A table of four (t1, t2) sent it back and a fresh one has gone out. They are not rude about it, but the next table is listening.",
+    "why": "What the room sees you do matters as much as the plate.",
+    "party": 2,
+    "tables": [
+     "t1",
+     "t2"
+    ],
+    "guest": null,
+    "staff": [],
+    "unit": null,
+    "dish": "caprese-salad",
+    "place": "table",
+    "server": "st2",
+    "mood": "content",
+    "cue": "plate_returned",
+    "day": 8,
+    "opened": 1176,
+    "expires": 1201,
+    "until": null,
+    "routine": true,
+    "safe": 2,
+    "choices": [
+     {
+      "index": 0,
+      "label": "Take it off the bill",
+      "hint": "You lose $16. They will tell people you did.",
+      "cost": 15.6,
+      "affordable": true,
+      "cue": "apologize"
+     },
+     {
+      "index": 1,
+      "label": "Go out and say sorry yourself",
+      "hint": "Free, but it takes you off the pass for ten minutes.",
+      "cost": 0,
+      "affordable": true,
+      "cue": "chef_visits_table"
+     },
+     {
+      "index": 2,
+      "label": "Leave it at the fresh plate",
+      "hint": "They got what they ordered, late.",
+      "cost": 0,
+      "affordable": true,
+      "cue": null
+     }
+    ],
+    "result": null
+   }
+  ]
+ },
+ "SIM.eventsAfter(key)": [
+  {
+   "t": 1135,
+   "type": "arrived",
+   "n": 1,
+   "key": "8/r0.1",
+   "party": 1,
+   "size": 6,
+   "guest": "Influencer"
+  },
+  {
+   "t": 1135,
+   "type": "mood",
+   "n": 2,
+   "key": "8/r0.2",
+   "party": 1,
+   "mood": "hopeful",
+   "why": null
+  },
+  {
+   "t": 1135,
+   "type": "turned_away",
+   "n": 3,
+   "key": "8/r0.3",
+   "party": 1,
+   "reason": "no_table"
+  },
+  {
+   "t": 1155.76,
+   "type": "seated",
+   "n": 7,
+   "key": "8/r0.7",
+   "party": 2,
+   "size": 4,
+   "tables": [
+    "t1",
+    "t2"
+   ],
+   "server": "st2"
+  },
+  {
+   "t": 1155.76,
+   "type": "cook_started",
+   "n": 9,
+   "key": "8/r0.9",
+   "party": 2,
+   "plate": "2.1",
+   "dish": "caprese-salad",
+   "station": "garde-manger",
+   "unit": 0,
+   "machine": "m2",
+   "cook": "st1"
+  },
+  {
+   "t": 1155.76,
+   "type": "ordered",
+   "n": 22,
+   "key": "8/r0.22",
+   "party": 2,
+   "dishes": [
+    "caprese-salad",
+    "caprese-salad",
+    "caprese-salad",
+    "sea-bass"
+   ],
+   "server": "st2"
+  },
+  {
+   "t": 1161,
+   "type": "plate_remade",
+   "n": 8,
+   "key": "8/r0.8",
+   "party": 2,
+   "plate": "2.1",
+   "dish": "caprese-salad"
+  },
+  {
+   "t": 1161,
+   "type": "plate_ready",
+   "n": 10,
+   "key": "8/r0.10",
+   "party": 2,
+   "plate": "2.1",
+   "dish": "caprese-salad",
+   "station": "garde-manger",
+   "cook": "st1"
+  },
+  {
+   "t": 1162.26,
+   "type": "plate_served",
+   "n": 11,
+   "key": "8/r0.11",
+   "party": 2,
+   "plate": "2.1",
+   "dish": "caprese-salad",
+   "server": "st2"
+  },
+  {
+   "t": 1176,
+   "type": "house_event",
+   "n": 26,
+   "key": "8/r0.26",
+   "uid": "e11",
+   "id": "wrong-plate",
+   "category": "interactive",
+   "priority": 1,
+   "state": "open",
+   "area": "guests",
+   "site": "r0",
+   "restaurant": "",
+   "title": "The Caprese Salad came back.",
+   "body": "A table of four (t1, t2) sent it back and a fresh one has gone out. They are not rude about it, but the next table is listening.",
+   "why": "What the room sees you do matters as much as the plate.",
+   "party": 2,
+   "tables": [
+    "t1",
+    "t2"
+   ],
+   "guest": null,
+   "staff": [],
+   "unit": null,
+   "dish": "caprese-salad",
+   "place": "table",
+   "server": "st2",
+   "mood": "content",
+   "cue": "plate_returned",
+   "day": 8,
+   "opened": 1176,
+   "expires": 1201,
+   "until": null,
+   "routine": true,
+   "safe": 2,
+   "choices": [
+    {
+     "index": 0,
+     "label": "Take it off the bill",
+     "hint": "You lose $16. They will tell people you did.",
+     "cost": 15.6,
+     "affordable": true,
+     "cue": "apologize"
+    },
+    {
+     "index": 1,
+     "label": "Go out and say sorry yourself",
+     "hint": "Free, but it takes you off the pass for ten minutes.",
+     "cost": 0,
+     "affordable": true,
+     "cue": "chef_visits_table"
+    },
+    {
+     "index": 2,
+     "label": "Leave it at the fresh plate",
+     "hint": "They got what they ordered, late.",
+     "cost": 0,
+     "affordable": true,
+     "cue": null
+    }
+   ],
+   "result": null,
+   "asked": true
+  }
+ ],
+ "SIM.answer(uid, 0)": {
+  "ok": true,
+  "said": "The Caprese Salad came off the bill.",
+  "why": null,
+  "cash": -15.600000000000364
+ },
+ "SIM.do(buyMachine, ..., \"click-1\")": {
+  "ok": true,
+  "why": null,
+  "cash": -9000
+ },
+ "SIM.tick(500, 6)": {
+  "night": "8/r0",
+  "minute": 1185,
+  "events": [
+   {
+    "t": 1182,
+    "type": "mood",
+    "n": 44,
+    "key": "8/r0.44",
+    "party": 2,
+    "mood": "delighted",
+    "why": null
+   },
+   {
+    "t": 1182,
+    "type": "house_event_decided",
+    "n": 45,
+    "key": "8/r0.45",
+    "party": 2,
+    "uid": "e11",
+    "id": "wrong-plate",
+    "state": "resolved",
+    "choice": 0,
+    "auto": false,
+    "result": {
+     "by": "you",
+     "choice": 0,
+     "label": "Take it off the bill",
+     "cue": "apologize",
+     "said": "The Caprese Salad came off the bill.",
+     "cash": -15.6,
+     "standing": 0.0001,
+     "word": 16,
+     "seated": []
+    }
+   },
+   {
+    "t": 1182.26,
+    "type": "seated",
+    "n": 29,
+    "key": "8/r0.29",
+    "party": 3,
+    "size": 2,
+    "tables": [
+     "t3"
+    ],
+    "server": "st2"
+   },
+   {
+    "t": 1182.26,
+    "type": "cook_started",
+    "n": 31,
+    "key": "8/r0.31",
+    "party": 3,
+    "plate": "3.1",
+    "dish": "sea-bass",
+    "station": "grill",
+    "unit": 0,
+    "machine": "m3",
+    "cook": "st1"
+   },
+   {
+    "t": 1182.26,
+    "type": "cook_started",
+    "n": 34,
+    "key": "8/r0.34",
+    "party": 3,
+    "plate": "3.2",
+    "dish": "caprese-salad",
+    "station": "garde-manger",
+    "unit": 0,
+    "machine": "m2",
+    "cook": "st1"
+   },
+   {
+    "t": 1182.26,
+    "type": "ordered",
+    "n": 40,
+    "key": "8/r0.40",
+    "party": 3,
+    "dishes": [
+     "sea-bass",
+     "caprese-salad"
+    ],
+    "server": "st2"
+   },
+   {
+    "t": 1183,
+    "type": "arrived",
+    "n": 46,
+    "key": "8/r0.46",
+    "party": 4,
+    "size": 2,
+    "guest": "Local"
+   },
+   {
+    "t": 1183,
+    "type": "mood",
+    "n": 47,
+    "key": "8/r0.47",
+    "party": 4,
+    "mood": "hopeful",
+    "why": null
+   },
+   {
+    "t": 1183,
+    "type": "turned_away",
+    "n": 48,
+    "key": "8/r0.48",
+    "party": 4,
+    "reason": "price"
+   },
+   {
+    "t": 1183,
+    "type": "mood",
+    "n": 49,
+    "key": "8/r0.49",
+    "party": 4,
+    "mood": "disappointed",
+    "why": "price"
+   }
+  ],
+  "stopped": null,
+  "done": false
+ },
+ "SIM.close()": {
+  "night": "8/r0",
+  "events": [
+   {
+    "t": 1187.5,
+    "type": "plate_ready",
+    "n": 35,
+    "key": "8/r0.35",
+    "party": 3,
+    "plate": "3.2",
+    "dish": "caprese-salad",
+    "station": "garde-manger",
+    "cook": "st1"
+   },
+   {
+    "t": 1188.25,
+    "type": "plate_served",
+    "n": 36,
+    "key": "8/r0.36",
+    "party": 3,
+    "plate": "3.2",
+    "dish": "caprese-salad",
+    "server": "st2"
+   }
+  ],
+  "day": {
+   "day": 8,
+   "site": 0,
+   "covers": 8,
+   "hands": 0,
+   "revenue": 191,
+   "food": 60,
+   "other": -16,
+   "labor": 68,
+   "profit": 64,
+   "cash": 7026,
+   "sat": 0.754,
+   "standing": 0.51,
+   "known": 0.074,
+   "walkouts": 1,
+   "balkWait": 0,
+   "balkPrice": 5,
+   "noTable": 1,
+   "lostMenu": 0,
+   "remakes": 2,
+   "spoiled": 0,
+   "seats": 16,
+   "servable": 13,
+   "cooks": 1,
+   "servers": 1,
+   "pricePos": 1.3,
+   "menuFit": 1.216,
+   "roomHr": 9,
+   "passHr": 14,
+   "marketing": "-",
+   "supplier": "valley-produce",
+   "complaints": {
+    "room": {
+     "text": "the room is tired",
+     "count": 8,
+     "severity": 1
+    },
+    "wait": {
+     "text": "the food took too long",
+     "count": 1,
+     "severity": 2
+    }
+   },
+   "tables": [
+    {
+     "dish": "Caprese Salad",
+     "wait": 8,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Caprese Salad",
+     "wait": 8,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Caprese Salad",
+     "wait": 14,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Grilled Sea Bass",
+     "wait": 21,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Grilled Sea Bass",
+     "wait": 15,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Caprese Salad",
+     "wait": 7,
+     "said": [
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Grilled Sea Bass",
+     "wait": 16,
+     "said": [
+      "the food took too long",
+      "the room is tired"
+     ]
+    },
+    {
+     "dish": "Caprese Salad",
+     "wait": 8,
+     "said": [
+      "the room is tired"
+     ]
+    }
+   ],
+   "shifts": {
+    "Dinner": {
+     "covers": 8,
+     "lost": 2
+    }
+   },
+   "axes": {
+    "food": 0.626,
+    "speed": 0.844,
+    "service": 0.77,
+    "value": 0.684,
+    "room": 0.549
+   },
+   "moraleKitchen": 1,
+   "moraleFloor": 0.86,
+   "lookedFull": 0.375
+  },
+  "report": {
+   "day": 8,
+   "covers": 8,
+   "takings": 191,
+   "why": "5 read the prices and kept walking.",
+   "decisions": [
+    "The Caprese Salad came off the bill."
+   ],
+   "project": null,
+   "moments": [
+    "A proper machine in the kitchen, and a full night on it. The old one was slower than anybody admitted."
+   ],
+   "tomorrow": []
+  }
+ },
+ "SIM.company()": {
+  "version": "1.0.0",
+  "day": 9,
+  "season": "spring",
+  "cash": 7025.8,
+  "worth": 17565,
+  "closed": null,
+  "live": false,
+  "active": 0,
+  "difficulty": "standard",
+  "firsts": {
+   "full": 4,
+   "hundred": 7,
+   "machine": 8
+  },
+  "restaurants": [
+   {
+    "index": 0,
+    "id": "r0",
+    "name": "Nightlife Quarter",
+    "street": "nightlife-quarter",
+    "standing": 51,
+    "seats": 16
+   }
+  ],
+  "desk": [],
+  "careers": [
+   {
+    "id": "entrepreneur",
+    "name": "The Entrepreneur",
+    "goal": "Build a $100 million restaurant group.",
+    "now": 17565,
+    "money": true,
+    "unit": "",
+    "reached": [],
+    "next": {
+     "title": "Solvent",
+     "need": 100000,
+     "gives": "the crew are proud"
+    },
+    "share": 0.17565,
+    "finished": false,
+    "perk": "The bank takes your calls: loans cost you half as much.",
+    "hasPerk": false
+   }
+  ],
+  "project": null,
+  "streets": [],
+  "lasting": [],
+  "news": null,
+  "loan": null,
+  "franchises": null
+ }
+}

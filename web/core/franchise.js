@@ -114,7 +114,7 @@ const roomIn = (f, town) => Math.max(0, townOf(town).room - takenIn(f, town));
 function newApplicants(f, luck, n){
   const open = TOWNS.filter(t => roomIn(f, t.name) >= termOf(f.terms, "area"));
   for(let i = 0; i < n && open.length; i++){
-    const roll = () => clamp01(0.55 + (luck() + luck() - 1) * 0.5 + (termsAppeal(f.terms) - 1) * 0.12 + (franchisePull() - 0.7) * 0.15);
+    const roll = () => clamp01(0.55 + (luck() + luck() - 1) * 0.5 + (termsAppeal(f.terms) - 1) * 0.12 + (franchisePull() - 0.7) * 0.15 + (perk("franchise") ? 0.07 : 0));
     const p = { id:"a" + ++f.seq, name:FIRST[Math.floor(luck()*FIRST.length)] + " " + LAST[Math.floor(luck()*LAST.length)], town:open[Math.floor(luck()*open.length)].name };
     for(const k of BACKGROUND) p[k] = +roll().toFixed(2);
     p.reputation = +clamp01(p.reliability * 0.6 + luck() * 0.4).toFixed(2);

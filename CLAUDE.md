@@ -42,6 +42,10 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   (`years.js`: `tale({...})`, with what comes of it in `THEN`). Numbers: end of `docs/audit.md`.
 - **Guests** (`web/core/guests.js`), **shifts** (`web/core/shifts.js`) and **branches**: a new restaurant opens with your prices,
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.
+- **`web/core/sim.js` is the only door for a renderer** (`SIM`, documented in `docs/interface.md`, tested by `tools/probe-room.js`). Saves are
+  version 2 and work mid-service; a new save format adds a step to `MIGRATIONS`, never edits one.
+- **The Advisor**: `advise()` in rules.js finds problems, `web/core/advisor.js` (`counsel()`) decides what is said, once per subject, with
+  options it has tried on tomorrow. Everything the player sees goes through `counsel`.
 - **Costs grow with success** (rent as a share of sales, quarterly tax, extra hands): `docs/audit.md`.
 - **Check everything** with `python3 -B tools/check-all.py` and `dotnet test`.
 - **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only

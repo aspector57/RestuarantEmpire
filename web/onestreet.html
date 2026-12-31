@@ -155,6 +155,12 @@ button{font:inherit; color:inherit; cursor:pointer}
 .advbody{font-size:12.5px; color:var(--muted); line-height:1.55}
 .advquiet{font-size:13px; color:var(--muted); line-height:1.5}
 .advitem .btn{justify-self:start; margin-top:3px}
+.advitem .btn.quiet{border:none; background:none; padding:2px 0; color:var(--muted); text-decoration:underline; font-size:11.5px}
+.advgroup{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:10px 0 2px}
+.advteach{font-size:12.5px; line-height:1.55; border-left:2px solid var(--line); padding-left:9px}
+.advopt{display:flex; gap:12px; justify-content:space-between; align-items:center; font-size:12.5px; line-height:1.5; padding:7px 9px; border:1px solid var(--line); border-radius:4px}
+.advopt i{color:var(--muted)}
+.advopt .btn{flex:none; margin:0}
 .trendrow{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted)}
 .spark{width:96px; height:22px; flex:0 0 auto; overflow:visible}
 .sparkfill{fill:var(--line); opacity:.7}
@@ -657,6 +663,7 @@ body::before{
 </div>
 
 <script src="core/rules.js"></script>
+<script src="core/difficulty.js"></script>
 <script src="core/books.js"></script>
 <script src="core/rival.js"></script>
 <script src="core/guests.js"></script>
@@ -668,9 +675,12 @@ body::before{
 <script src="core/career.js"></script>
 <script src="core/franchise.js"></script>
 <script src="core/projects.js"></script>
+<script src="core/firsts.js"></script>
 <script src="core/streets.js"></script>
 <script src="core/years.js"></script>
+<script src="core/advisor.js"></script>
 <script src="core/floor.js"></script>
+<script src="core/sim.js"></script>
 <script>
 "use strict";
 
@@ -690,6 +700,8 @@ function saveGame(){
     return false;
   }
 }
+
+window.addEventListener("pagehide", () => { if(G && LIVE) saveGame(); });
 
 function hasSave(){
   try { return !!localStorage.getItem(SAVE_KEY); } catch(e){ return false; }
@@ -776,242 +788,52 @@ function paintScorecard(){
 }
 
 function renderAdvisor(){
-  const list = advise();
+  const list = counsel();
   const box = $("#advlist");
   $("#advcount").textContent = list.length ? list.length + (list.length === 1 ? " thing" : " things") : "";
 
   // ALLOWED TO SAY NOTHING. A healthy restaurant gets silence, not manufactured advice.
   if(!list.length){
-    box.innerHTML = `<div class="advquiet">Nothing needs you right now. Trade on.</div>`;
+    box.innerHTML = `<div class="advquiet">${adviceLevel() === "off" ? "You have asked not to be advised. You will still hear if the place is about to close." : "Nothing needs you right now. Trade on."}</div>`;
     return;
   }
 
   box.innerHTML = "";
+  let group = null;
   for(const a of list){
+    if(a.when !== group){ group = a.when; if(list.some(x => x.when !== a.when)){ const g = document.createElement("div"); g.className = "advgroup"; g.textContent = a.when === "now" ? "Now" : "When you are ready"; box.appendChild(g); } }
     const row = document.createElement("div");
     row.className = "advitem";
-    row.innerHTML = `<div class="advhead">${a.head}</div><div class="advbody">${a.body}</div>`;
+    row.innerHTML = `<div class="advhead">${a.head}</div><div class="advbody">${a.body}</div>` + (a.teach ? `<div class="advteach">${a.teach}</div>` : "");
+    for(const o of adviceButtons(a).filter(o => o.effect)){
+      const w = document.createElement("div");
+      w.className = "advopt";
+      w.innerHTML = `<span><b>${o.label}</b><br>${o.effect}<br><i>${o.but}</i></span>`;
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = o.cost ? formatMoney(o.cost) : "Do it";
+      b.setAttribute("aria-label", o.label + ": " + b.textContent);
+      b.onclick = ()=>{ o.act(); render(); };
+      w.appendChild(b);
+      row.appendChild(w);
+    }
+    if(a.leave){ const l = document.createElement("div"); l.className = "advbody"; l.textContent = a.leave; row.appendChild(l); }
 
-    // Where there is one obvious purchase, offer it here rather than making the player go
-    // and find it. The decision stays theirs; only the walking is removed.
-    if(a.buy){
+    // adviceButtons puts every kind of advice into the same shape, so nothing here can offer a button that does nothing.
+    for(const o of adviceButtons(a)){
+      if(o.effect) continue;                      // the options drawn above
       const b = document.createElement("button");
       b.className = "btn";
-      b.textContent = `Buy a ${a.buy.name} — $${a.buy.cost.toLocaleString()}`;
-      b.onclick = ()=>{ buyEquip(a.buy); render(); };
+      b.textContent = o.label + (o.cost ? `: ${formatMoney(o.cost)}` : "");
+      b.onclick = ()=>{ const go = ()=>{ o.act(); render(); }; o.sure ? pressTwice(b, o.sure, go) : go(); };
       row.appendChild(b);
     }
-    // Refitting the room is its own verb -- it replaces what is there rather than adding to it,
-    // which is the whole point of having it.
-    if(a.keep){
-      const m = document.createElement("button");
-      m.className = "btn";
-      m.textContent = `Match — $${a.keep.offer.wage.toFixed(2)}/hr (${Math.round(a.odds.match*100)}%)`;
-      m.onclick = ()=>{ matchOffer(a.keep); render(); };
-      row.appendChild(m);
-      const bt = document.createElement("button");
-      bt.className = "btn primary";
-      bt.textContent = `Beat it — $${a.odds.beatWage.toFixed(2)}/hr (${Math.round(a.odds.beat*100)}%)`;
-      bt.onclick = ()=>{ beatOffer(a.keep); render(); };
-      row.appendChild(bt);
-      const g = document.createElement("button");
-      g.className = "btn";
-      g.textContent = `Pass`;
-      g.onclick = ()=>{ letThemGo(a.keep); render(); };
-      row.appendChild(g);
-    }
-    if(a.acts){
-      for(const act of a.acts){
-        const b = document.createElement("button");
-        b.className = "btn";
-        b.textContent = act.label;
-        b.onclick = ()=>{ const go = ()=>{ act.fn(); render(); }; act.sure ? pressTwice(b, act.sure, go) : go(); };
-        row.appendChild(b);
-      }
-    }
-    if(a.enter){
+    if(!MUST_SAY.has(a.id) && !a.keep){
       const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Enter — $${a.enter.fee.toLocaleString()}`;
-      b.onclick = ()=>{ enterCompetition(a.enter.tier, a.enter.dishId); render(); };
-      row.appendChild(b);
-    }
-    if(a.feature){
-      const fr = RECIPES.filter(r => r.id === a.feature)[0];
-      if(fr){
-        const b = document.createElement("button");
-        b.className = "btn primary";
-        b.textContent = `Feature the ${fr.name}`;
-        b.onclick = ()=>{ G.featured = a.feature;
-                          noteDecision(a.feature, "featured on the card"); render(); };
-        row.appendChild(b);
-      }
-    }
-    if(a.repairAll){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Call the engineer — $${a.repairAll.toLocaleString()}`;
-      b.onclick = ()=>{ repairAll(); render(); };
-      row.appendChild(b);
-    }
-    if(a.priceAll){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Bring the card back to ${a.priceAll.toFixed(2)}×`;
-      b.onclick = ()=>{
-        for(const r of RECIPES) if(G.onMenu.has(r.id))
-          G.prices[r.id] = Math.round(r.base * a.priceAll * 100)/100;
-        noteDecision("__card", `whole card repriced to ${a.priceAll.toFixed(2)}×`);
-        render();
-      };
-      row.appendChild(b);
-    }
-    if(a.cut){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = a.cut === "marketing" ? "Stop the marketing" : "Stop the development budget";
-      b.onclick = ()=>{
-        if(a.cut === "marketing"){ G.campaign = null; didThat("Marketing stopped."); }
-        else setDevelopment(rndState().on, 0);
-        render();
-      };
-      row.appendChild(b);
-    }
-    if(a.drop){
-      const d0 = RECIPES.filter(r => r.id === a.drop)[0];
-      if(d0){
-        const b = document.createElement("button");
-        b.className = "btn primary";
-        b.textContent = `Take the ${d0.name} off the card`;
-        b.title = `Costs nothing. ${G.onMenu.size} dishes is ${G.onMenu.size - FREE_MENU_SIZE} past ` +
-                  `the ${FREE_MENU_SIZE} that are free, which adds ` +
-                  `${Math.round((complexityLoad()-1)*100)}% to every ticket.`;
-        b.onclick = ()=>{ G.onMenu.delete(a.drop);
-                          noteDecision(a.drop, "taken off the card to speed the kitchen up");
-                          render(); };
-        row.appendChild(b);
-      }
-    }
-    if(a.reprice){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Price it at $${a.reprice.to.toFixed(2)}`;
-      b.onclick = ()=>{ G.prices[a.reprice.id] = a.reprice.to;
-                        didThat(`${RECIPES.filter(r=>r.id===a.reprice.id)[0].name} — price set to $${a.reprice.to.toFixed(2)}.`);
-                        render(); };
-      row.appendChild(b);
-    }
-    if(a.addDish){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Put the ${dishOf(a.addDish).name} on the menu`;
-      b.onclick = ()=>{ putOnCard(a.addDish); render(); };
-      row.appendChild(b);
-    }
-    if(a.restock){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = "Restock now";
-      b.onclick = ()=>{ if(!restockNow()) say("warn", "There is no money, or no room, for a delivery."); render(); };
-      row.appendChild(b);
-    }
-    if(a.cardAt){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Price the card at ${a.cardAt.toFixed(2)}×`;
-      b.onclick = ()=>{ priceCardAt(a.cardAt); render(); };
-      row.appendChild(b);
-    }
-    if(a.repay){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Repay the loan — $${Math.round(loanOwed()).toLocaleString()}`;
-      b.onclick = ()=>{ repayLoan(); render(); };
-      row.appendChild(b);
-    }
-    if(a.refurbish){
-      const q = refurbishQuote(a.refurbish);
-      if(q){
-        const b = document.createElement("button");
-        b.className = "btn";
-        b.textContent = `Refit all ${q.seats} seats — $${Math.round(q.cost).toLocaleString()}`;
-        b.onclick = ()=>{ refurbish(a.refurbish); render(); };
-        row.appendChild(b);
-      }
-    }
-    // THE CHOICE, not the decision. Offering both is what keeps this a suggestion: the good
-    // one is recommended, the modest one is there if you would rather keep the cash.
-    if(a.alt && a.buy && a.alt.id !== a.buy.id){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = `or the cheap one — ${a.alt.name}, $${a.alt.cost.toLocaleString()}`;
-      b.title = `${a.alt.speed}x speed, holds ${a.alt.holds||1}, ${a.alt.foot} sq ft. ` +
-                `Against the ${a.buy.name} at ${a.buy.speed}x holding ${a.buy.holds||1} in ${a.buy.foot} sq ft.`;
-      b.onclick = ()=>{ buyEquip(a.alt); render(); };
-      row.appendChild(b);
-    }
-    if(a.upgrade){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = `Swap one for a ${a.upgrade.to.name} — $${a.upgrade.to.cost.toLocaleString()} less $${Math.round(a.upgrade.from.cost*RESALE_RATE).toLocaleString()} back`;
-      b.onclick = ()=>{
-        swapEquip(a.upgrade.from, a.upgrade.to);
-        render();
-      };
-      row.appendChild(b);
-    }
-    // FIVE PIECES OF ADVICE ASKED FOR A HIRE AND NONE OF THEM COULD BE ACTED ON. `needsWage`
-    // was set in five places and never rendered anything, so every "you need another server"
-    // was text the player had to act on by going and finding the Team tab themselves. Aaron
-    // ran 1,167 days on one server with $337,209 in the bank while the Advisor told him,
-    // correctly and uselessly, that another server was the only thing that would help.
-    if(a.needsWage){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = a.role === "server" ? "Go and hire a server" : "Go and hire a cook";
-      b.onclick = ()=>{ TAB = "team"; render(); };
-      row.appendChild(b);
-    }
-    if(a.hours){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Switch to ${a.hours.name.toLowerCase()}`;
-      b.onclick = ()=>{
-        G.windows = a.hours.w;
-        didThat(`Hours changed to ${a.hours.name.toLowerCase()} — ${a.hours.w.map(w=>`${w.name} ${w.from}:00-${w.to}:00`).join(", ")}.`);
-        render();
-      };
-      row.appendChild(b);
-    }
-    if(a.openSite){
-      const b = document.createElement("button");
-      b.className = "btn primary";
-      b.textContent = `Open on ${a.openSite.name} — $${siteKey(a.openSite).toLocaleString()}`;
-      b.onclick = ()=>{ if(openSite(a.openSite)) render(); };
-      row.appendChild(b);
-    }
-    if(a.extend){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = `Extend the building by ${EXTEND_BY} sq ft — $${extendCost().toLocaleString()}`;
-      b.onclick = ()=>{ extendBuilding(); render(); };
-      row.appendChild(b);
-    }
-    if(a.campaign || a.stopCampaign){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = a.campaign ? `Start ${CHANNELS[a.campaign.channel].name.toLowerCase()} — $${CHANNELS[a.campaign.channel].cost} a month`
-                                 : "Stop the advertising";
-      b.onclick = ()=>{ G.campaign = a.campaign || null;
-                        didThat(a.campaign ? `Started ${CHANNELS[a.campaign.channel].name.toLowerCase()}.` : "Stopped advertising.");
-                        render(); };
-      row.appendChild(b);
-    }
-    if(a.seats){
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = `Add 10 seats — ${a.seats.name.toLowerCase()}, $${(a.seats.perSeat*10).toLocaleString()}`;
-      b.onclick = ()=>{ buySeats(a.seats); render(); };
+      b.className = "btn quiet";
+      b.textContent = "Not now";
+      b.title = "You will not hear about this for a month, unless it gets much worse.";
+      b.onclick = ()=>{ declineAdvice(a.id); render(); };
       row.appendChild(b);
     }
     box.appendChild(row);
@@ -1021,7 +843,7 @@ function renderAdvisor(){
 /* The forecast is only worth anything if it is in front of the player BEFORE they commit —
    otherwise it is a report, and reports are what this already had too many of. */
 function renderForecast(){
-  const f = forecastDay();
+  const f = forecastDay(true);
   G.forecast = f;
 
   $("#fcreads").textContent = f.reads;
@@ -1352,6 +1174,12 @@ function interruptionsCard(){
     b.setAttribute("aria-pressed", String(on)); b.onclick = ()=>{ fn(); render(); }; to.appendChild(b); };
   const row = seg();
   for(const [k, label] of [["critical","Only for the big things"],["all","For everything"],["never","Never"]]) add(row, label, p.pause === k, () => setPrefs({ pause:k }));
+  const say2 = document.createElement("p"); say2.className = "hint"; say2.textContent = "How much advice you want:"; c.appendChild(say2);
+  const row3 = seg();
+  for(const [k, label] of [["guide","Explain things to me"],["brief","Only the headlines"],["off","None"]]) add(row3, label, adviceLevel() === k, () => setAdviceLevel(k));
+  const say4 = document.createElement("p"); say4.className = "hint"; say4.textContent = "How hard the world is on you. You can change it at any time:"; c.appendChild(say4);
+  const row4 = seg();
+  for(const d of DIFFICULTIES) add(row4, d.name, G.difficulty === d.id, () => setDifficulty(d.id));
   const boss = managerOf(), h = document.createElement("p");
   h.className = "hint";
   h.textContent = boss ? `${boss.name} settles the routine things already. Let them settle all of these too:` : "With a manager, you can hand whole areas over to them.";
@@ -1388,8 +1216,14 @@ function panelCareer(){
     const row = document.createElement("div");
     row.className = "item";
     row.innerHTML = `<span class="nm">${p.name}<br><span class="meta">${p.goal}</span></span>` +
-      `<span class="meta">${p.finished ? "Done." : `Next: “${p.next.title}”<br>${amount(p.now, p.money, "")} of ${amount(p.next.need, p.money, p.unit)}`}</span>`;
-    row.title = (p.reached.length ? `So far: ${p.reached.join(", ")}. ` : "") + (p.next ? `Reward: ${p.next.gives}.` : "");
+      `<span class="meta">${!p.next ? "Done." : `${p.finished ? "Done. " : ""}Next: “${p.next.title}”<br>${amount(p.now, p.money, "")} of ${amount(p.next.need, p.money, p.unit)}`}</span>`;
+    row.title = (p.reached.length ? `So far: ${p.reached.join(", ")}. ` : "") + (p.next ? `Reward: ${p.next.gives}. ` : "") + `${p.hasPerk ? "Yours for good" : "At the third step"}: ${p.perk}`;
+    const aim = document.createElement("button");
+    aim.className = "btn"; aim.textContent = G.ambition === p.id ? "This is the plan" : "Aim for this";
+    aim.setAttribute("aria-pressed", String(G.ambition === p.id));
+    aim.title = "The Advisor keeps it in mind. You can still do anything, and change your mind.";
+    aim.onclick = () => { setAmbition(G.ambition === p.id ? null : p.id); render(); };
+    row.appendChild(aim);
     c.appendChild(row);
   }
   panelYears();
@@ -1516,7 +1350,7 @@ function projectCard(){
     words(c, `If you manage it: ${now.habit}` + (now.loud ? " The paper is watching." : ""));
     c.appendChild(button("Let it go", false, dropProject));
   } else if(offers.length){
-    const c = card("Something to work on", "Pick one, or none. Three weeks, measured against your own last three.");
+    const c = card("Something to work on", G.day < PROJECT.early.until ? "Pick one, or none. Eight nights, measured against the ones so far." : "Pick one, or none. Three weeks, measured against your own last three.");
     for(const o of offers){
       const row = document.createElement("div");
       row.className = "item";
@@ -2365,8 +2199,25 @@ function panelIdentity(){
   c.appendChild(sell);
 }
 
+/* What a few hundred dollars will do, for the weeks before an oven is affordable. */
+function smallThingsCard(){
+  const left = touchBook().filter(t => !t.have);
+  if(!left.length) return;
+  const c = card("Small things", "Bought once. Each helps a little, for good.");
+  for(const t of left){
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = `<span class="nm">${t.name}<br><span class="meta">${t.does}</span></span>`;
+    const b = document.createElement("button");
+    b.className = "btn"; b.textContent = `Buy — $${t.cost}`; b.disabled = !t.can;
+    b.onclick = ()=>{ buyTouch(t.id); render(); };
+    row.appendChild(b);
+    c.appendChild(row);
+  }
+}
 function panelBuild(){
   panelIdentity();
+  smallThingsCard();
 
   // THE MAINTENANCE BUDGET. The upkeep line was always being charged -- invisibly, at a rate the
   // player could not touch. Now it is the other half of the decision made in the shop: cheap kit on
@@ -2776,10 +2627,7 @@ function panelTeam(){
     b.className = "btn";
     b.textContent = "Take them on";
     b.onclick = ()=>{
-      (cand.role==="cook" ? G.cooks : G.servers).push(cand);
-      G.applicants = G.applicants.filter(x=>x!==cand);
-      didThat(`Hired ${cand.name} — ${cand.role}, $${cand.wage}/hr, CV reads "${reads(cand.claim)}". ` +
-              `${G.cooks.length} cook(s) and ${G.servers.length} server(s) now.`);
+      takeOn(cand);
       render();
     };
     row.appendChild(b);
@@ -2901,7 +2749,23 @@ function buildSetup(){
 
 /* Who you are comes first, because the first cook on the payroll is you and your ability IS
    the kitchen until you can afford somebody better. */
+function buildLevelPicker(){
+  const box = $("#levels");
+  if(!box) return;
+  for(const d of DIFFICULTIES){
+    const b = document.createElement("button");
+    b.className = "site" + (d.id === chosenDifficulty ? " picked" : "");
+    b.innerHTML = `<span><h3>${d.name}</h3><p>${d.says}</p><p>${d.means.join(" ")}</p></span>`;
+    b.onclick = ()=>{
+      chosenDifficulty = d.id;
+      for(const other of box.children) other.classList.remove("picked");
+      b.classList.add("picked");
+    };
+    box.appendChild(b);
+  }
+}
 function buildChefPicker(){
+  buildLevelPicker();
   const box = $("#chefs");
   if(!box) return;
 
@@ -2960,12 +2824,14 @@ function buildContinue(near){
     ? `Look at how it ended — closed on day ${ended.day}`
     : "Carry on" + (when ? " — " + when : "");
   go.onclick = ()=>{
-    if(!loadGame()){ say("warn", "That save could not be read. Starting fresh."); wipeSave(); return; }
+    if(!loadGame()){ go.disabled = true; go.textContent = LOAD_NOTES[0] || "That save could not be read. It has been left as it was."; return; }
     $("#setup").hidden = true;
     $("#game").hidden = false;
     $("#brand").textContent = "The Pass";
     $("#brandsub").textContent = G.site.name + (G.concept ? " · " + G.concept : " · dinner service");
     $("#seedline").textContent = "seed " + (G.seed>>>0).toString(16);
+    for(const note of LOAD_NOTES) say("warn", note);
+    if(LIVE){ G.interrupt = LIVE.S.ask || G.interrupt; showTheNight(); if(LIVE.S.ask){ LIVE.resumeTo = 1; setLiveSpeed(0); } }
     render();
   };
   wrap.appendChild(go);
@@ -3120,13 +2986,18 @@ function openTheDoors(){
   if(!span){ say("warn", "The restaurant is not open at any hour — set some hours first."); render(); return; }
 
   openNight({ record:false });               // this page draws from the totals, not from events
-  Object.assign(LIVE, { speed:1, acc:0, last: performance.now() });
+  showTheNight();
+  pushFeed("The doors are open.");
+}
+
+/* The clock and its buttons, for a night just opened or one picked up from a save. */
+function showTheNight(){
+  Object.assign(LIVE, { acc:0, last: performance.now() });
   $("#doorsBtn").hidden = true;
   $("#livespeeds").hidden = false;
   $("#closeBtn").hidden = false;
   $("#liveface").classList.add("on");
-  pushFeed("The doors are open.");
-  requestAnimationFrame(liveTick);
+  setLiveSpeed(prefs().speed || 3);          // a dinner in under two minutes; the player's own choice is kept
 }
 
 function setLiveSpeed(n){
@@ -3135,7 +3006,8 @@ function setLiveSpeed(n){
   LIVE.last = performance.now();
   for(const b of document.querySelectorAll("#livespeeds .btn"))
     b.setAttribute("aria-pressed", String(+b.dataset.speed === n));
-  if(n > 0) requestAnimationFrame(liveTick);
+  cancelAnimationFrame(LIVE.frame);
+  if(n > 0) LIVE.frame = requestAnimationFrame(liveTick);
 }
 
 /* Paused BY an interrupt, so it knows to start again afterwards. A service that silently stayed
@@ -3160,6 +3032,7 @@ function liveTick(now){
     // merely overlaying: a decision taken while the clock carries on is a decision about a night
     // that has already moved past it.
     const pop = stepNight(LIVE.S.m + steps).decision;
+    if(LIVE.S.m - (LIVE.kept || LIVE.startM) >= 20){ LIVE.kept = LIVE.S.m; saveGame(); }
     paintLive();
     paintSituations();
     if(pop){
@@ -3171,7 +3044,7 @@ function liveTick(now){
     }
   }
   if(LIVE.S.m >= LIVE.endM){ closeTheDoors(); return; }
-  requestAnimationFrame(liveTick);
+  LIVE.frame = requestAnimationFrame(liveTick);
 }
 
 function skipToClose(){ closeTheDoors(); }
@@ -3222,7 +3095,7 @@ $("#doorsBtn").addEventListener("click", openTheDoors);
 $("#closeBtn").addEventListener("click", skipToClose);
 $("#livespeeds").addEventListener("click", ev=>{
   const b = ev.target.closest("[data-speed]");
-  if(b) setLiveSpeed(parseInt(b.dataset.speed, 10));
+  if(b){ const n = parseInt(b.dataset.speed, 10); if(n > 0) setPrefs({ speed:n }); setLiveSpeed(n); }
 });
 
 document.addEventListener("click", ev=>{
