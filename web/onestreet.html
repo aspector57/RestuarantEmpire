@@ -893,6 +893,13 @@ function renderAdvisor(){
                         render(); };
       row.appendChild(b);
     }
+    if(a.cardAt){
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = `Price the card at ${a.cardAt.toFixed(2)}×`;
+      b.onclick = ()=>{ priceCardAt(a.cardAt); render(); };
+      row.appendChild(b);
+    }
     if(a.repay){
       const b = document.createElement("button");
       b.className = "btn primary";
@@ -1072,7 +1079,7 @@ function renderSiteStrip(){
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
-                            `$${site.rent.toLocaleString()}/mo rent, ${site.maxArea} sq ft ceiling.`
+                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(RENT_SHARE*100)}% of sales, ${site.maxArea} sq ft ceiling.`
                     : !starred ? `The landlords here want a name they have heard of — ` +
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
@@ -1960,10 +1967,7 @@ function panelMenu(){
     // day" of which most were this. Worse, it poisons the only tool that measures what a decision
     // DID: the fourteen-day comparison saw four separate same-day decisions and gave up with "these
     // cannot be told apart".
-    for(const r of RECIPES) if(G.onMenu.has(r.id))
-      G.prices[r.id] = Math.round(r.base * sug.position * 100)/100;
-    noteDecision("__card", `whole card repriced to ${sug.position.toFixed(2)}×`);
-    G.suggest = null; render();
+    priceCardAt(sug.position); render();
   };
   prow.appendChild(applyAll);
 
@@ -2143,7 +2147,7 @@ function panelIdentity(){
       <button class="btn" id="renameBtn">Rename</button>
     </div>
     <table><tbody>
-      <tr><td>On ${G.site.name}</td><td class="num">$${G.site.rent.toLocaleString()}/mo rent</td></tr>
+      <tr><td>On ${G.site.name}</td><td class="num">$${rentNow().toLocaleString()}/mo rent</td></tr>
       <tr><td>Currently</td><td class="num">${earns}</td></tr>
       <tr><td>Fit-out, second hand</td><td class="num">${formatMoney(v.fitOut)}</td></tr>
       <tr><td title="Four months of what it currently earns. Enough that building a good one is worth something when you leave, and not so much that selling and rebuilding beats simply running it.">Goodwill</td><td class="num">${v.goodwill ? formatMoney(v.goodwill) : "—"}</td></tr>
@@ -2638,13 +2642,19 @@ function panelBooks(){
       <tr><td>Food</td><td class="num">${formatMoney(L.food)}</td><td class="num">${L.revenue?Math.round(L.food/L.revenue*100):0}%</td></tr>
       <tr><td>Labor</td><td class="num">${formatMoney(L.labor)}</td><td class="num">${L.revenue?Math.round(L.labor/L.revenue*100):0}%</td></tr>
       <tr><td>Rent</td><td class="num">${formatMoney(L.rent)}</td><td class="num">${L.revenue?Math.round(L.rent/L.revenue*100):0}%</td></tr>
-      <tr><td>Running costs<br><span class="muted">card fees, utilities, supplies, insurance, payroll tax, upkeep</span></td><td class="num">${formatMoney(L.running||0)}</td><td class="num">${L.revenue?Math.round((L.running||0)/L.revenue*100):0}%</td></tr>
+      <tr><td>Running costs<br><span class="muted">card fees, utilities, supplies, insurance, payroll tax, upkeep, and extra hands on busy nights</span></td><td class="num">${formatMoney(L.running||0)}</td><td class="num">${L.revenue?Math.round((L.running||0)/L.revenue*100):0}%</td></tr>
       <tr><td><b>Prime cost</b></td><td class="num"><b>${formatMoney(L.food+L.labor)}</b></td><td class="num"><b>${Math.round(prime*100)}% ${band}</b></td></tr>
       <tr><td><b>Net</b></td><td class="num"><b style="color:${net<0?"var(--bad)":"var(--good)"}">${formatMoney(net)}</b></td><td class="num">—</td></tr>
       <tr><td>Spent on the building</td><td class="num">${formatMoney(L.capex)}</td><td class="num">—</td></tr>
       <tr><td>Thrown away (spoiled)</td><td class="num" style="color:${G.spoiled>0?"var(--bad)":"inherit"}">${formatMoney(G.spoiled)}</td><td class="num">${L.revenue?Math.round(G.spoiled/L.revenue*100):0}%</td></tr>
     </tbody></table>`;
   c.appendChild(t);
+  const due = taxOwed(), tax = document.createElement("p");
+  tax.className = "hint";
+  tax.textContent = (due > 0 ? `Tax so far this quarter: ${formatMoney(due)}, due day ${taxDay()}. ` : `No tax building up: you have not cleared a profit yet this quarter. `) +
+    `It is ${Math.round(TAX.rate*100)}% of what the whole company keeps, and money you put into a building comes off it. Paid so far: ${formatMoney(G.tax.paid)}. ` +
+    `Rent is the lease, or ${Math.round(RENT_SHARE*100)}% of sales if that is more.`;
+  c.appendChild(tax);
 
   if(G.history.length>1){
     const h = card("Cash, and your name", "Two lines that rarely move together. Cutting corners lifts the first and lowers the second, and the second takes months to come back.");

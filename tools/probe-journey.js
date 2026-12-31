@@ -4,7 +4,7 @@
 const STYLE = {
   "steady hand":  { advice:true,  answer:d => d.safe ?? 0 },
   "cheap":        { advice:true,  answer:d => d.acts.length - 1, supplier:"budget-wholesale", price:0.95, run:"exacting" },
-  "craftsman":    { advice:true,  answer:() => 0, best:true, run:"teaching" },
+  "craftsman":    { advice:true,  answer:() => 0, best:true, price:1.6, run:"teaching" },
   "empire":       { advice:true,  answer:d => d.safe ?? 0, expand:true, run:"warm" },
   "hands off":    { advice:false, answer:d => d.safe ?? 0 }
 };
@@ -18,6 +18,7 @@ function follow(top){
   else if(top.refurbish) refurbish(top.refurbish);
   else if(top.repay) repayLoan();
   else if(top.reprice) G.prices[top.reprice.id] = top.reprice.to;
+  else if(top.cardAt) priceCardAt(top.cardAt);
   else if(top.keep) matchOffer(top.keep);
   else if(top.campaign) G.campaign = top.campaign;
   else if(top.stopCampaign) G.campaign = null;

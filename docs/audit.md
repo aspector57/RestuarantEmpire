@@ -77,9 +77,49 @@ Whether that is enough needs a person to play it.
 - **Regulars:** 8-17 by day 90 for a decent restaurant, none for a cheap one, 35-40 by the end of year one.
 - **Styles differ:** the craftsman ends with the best name and less money, the empire with the most money, the
   cheap operator slowest. Two of 20 runs went bust (cheap in the suburbs; a craftsman with four restaurants).
-- **Open problem: money stops mattering after about a year.** One well-run nightlife restaurant grows to 96
-  seats and holds $655k at day 365. Labor is 16-26% of sales and food about 20%; the trade runs near 30% each.
-  Turning off staff learning, or regulars, does not change it. Not adjusted: it needs a decision.
-- **Open problem: neglect is not fatal.** A player who only replaces leavers still ends two years with
-  $88k-$256k.
+- **Neglect is not fatal.** A player who only replaces leavers still ends two years with $66k-$175k.
 
+## Done since: money after the first year
+
+An established restaurant kept 30-54% of its sales, so money stopped mattering. Three costs now grow
+with success, and none touches a quiet restaurant (`tools/probe-money.js`):
+
+- **Rent** is the lease or 10% of the last 30 days' sales, whichever is more.
+- **Tax** is 25% of what the company clears, every 90 days. Losses carry forward and money put into a
+  building comes off it, so spending competes with saving. Old saves start from the day they load.
+- **Extra hands** (washing up, door, prep) cost $2 a cover past 60 a night.
+
+Well-run single restaurants, one seed per street, before the Advisor fix below:
+
+| | kept before tax, was | now | cash after two years, was | now |
+|---|---:|---:|---:|---:|
+| City | 47% | 42% | $873k | $583k |
+| Business | 46% | 27% | $965k | $380k |
+| Suburban | 30% | 25% | $403k | $258k |
+| Nightlife | 46% | 35% | $1,564k | $827k |
+
+Cash at days 30 and 90 is within a few thousand of what it was. **It is tighter, not tight:** a very good
+restaurant is still rich by year two, because food runs about 20% of sales where the trade pays 30%.
+
+- **Charging too little was sinking the craftsman.** On premium food at 1.3x list they were bust or broke on
+  three streets; at 1.6x they do well on three of four. The Advisor already said so; it now has a button.
+- **Buying a failing restaurant now says what it leaves you**, in weeks of bills.
+
+## Done since: the Advisor went quiet on a full restaurant
+
+It judged a kitchen by its average hour. An all-day city restaurant averaged 60% busy while turning away
+235 people a night, so it sat on 16 seats for two years. People leaving now counts as evidence
+(`kitchenIsTheLimit`, `tools/probe-growth.js`); the same game grows to 66 seats and about 560 covers a night,
+and ends two years on $1.2M, so the city is now the richest street again.
+
+## Done since: the question that nagged for two years
+
+"This dish will not see the night out" was asked up to 29 times a quarter, about every third night, and 46 of
+49 warnings were wrong. It stretched the first 45 minutes over the whole night, and a breakfast dish over the
+whole day. It now weighs tonight against the dish's usual sales and counts only the hours it is served: 9 warnings
+in the same games, 5 of which came true. Celebrities, critics, big parties and influencers now turn up at most every
+three weeks across the whole company, not per restaurant.
+
+Two-year games, each quarter: 17-27 different decisions, 0.3-0.8 a night, repeats inside a week down from as
+many as 34 to 0-5, longest wait between decisions 5-13 days. Past day 90 it is quieter than the opening; not yet
+known whether that feels calm or empty, which only playing will settle.

@@ -20,6 +20,13 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 Scripts run with `python3 tools/headless.py tools/<name>.js` (needs JavaScriptCore; elsewhere,
 prepend `DOM_STUB` and `script_of('web/pass.html')` from that file and run with Node).
 
+## Money that grows with success (2026-12-31)
+
+Rent can now exceed `site.rent`: **show `rentNow()`**, not `G.site.rent`. `taxOwed()` and `taxDay()` give the
+next tax bill; `dayReport().tomorrow` warns in the last five days. `leavesYou(price)` is a ready sentence for any
+button that buys a restaurant. Advice can carry `cardAt`: call `priceCardAt(a.cardAt)`. Checks:
+`probe-money.js`, `probe-growth.js`. Why, and what it did: `audit.md`.
+
 ## Doubt these most
 
 - **Never run against your room.** The events and floor interface have only met my test plans.

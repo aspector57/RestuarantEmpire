@@ -484,6 +484,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
+    taxedTo: 0,              // the profit already counted for tax
     concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0,
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
@@ -541,7 +542,7 @@ function bindActiveSite(G){
 function newGame(site, seed){
   const G = {
     seed, rand: rng(seed),
-    career: { done:{}, rescued:{}, news:null }, franchise: null,       // web/core/career.js
+    career: { done:{}, rescued:{}, news:null }, franchise: null, tax: { base:0, paid:0 },       // web/core/career.js
     // A SECOND STREAM, AND THE FIRST ONE IN THIS BUILD. Everything here has always drawn from
     // `rand`, so a draw added anywhere shifts every arrival, party size and dish choice after it --
     // which would silently rewrite the output of every seeded probe in the project. The guest asks
@@ -1888,7 +1889,13 @@ const RUNNING = {
   // sits in it, and the empty half costs the same as the full half. Sized so that the 94
   // unusable seats in his run cost real money every month instead of nothing.
   floorPerSqFt:   0.42,    // heat, light, cleaning, per sq ft per month
-  seatUpkeep:     3.10     // linen, breakage, wear, per seat per month
+  seatUpkeep:     3.10,    // linen, breakage, wear, per seat per month
+
+  // A BUSY ROOM NEEDS MORE THAN COOKS AND SERVERS. 275 covers a night ran on 17% labor because
+  // nobody washed up, stood at the door or peeled anything. Hired in by the hour, past a night
+  // your own people can manage; not staff to look after, only a bill that follows the crowd.
+  handsAfter:     60,      // covers a night before you need them
+  handsPerCover:  2
 };
 
 /* Itemised on purpose. A single "overheads" line is a number the player cannot act on, and
@@ -1915,10 +1922,37 @@ function runningCosts(){
     ["the room",    G.seats * RUNNING.seatUpkeep],
     ["supplies",    covers * RUNNING.suppliesPerCover],
     ["admin and insurance", RUNNING.adminBase + (G.cooks.length + G.servers.length) * RUNNING.adminPerHead],
+    ["dishwashers, hosts and prep", Math.max(0, covers - RUNNING.handsAfter * m.length) * RUNNING.handsPerCover],
     ["payroll tax", labour * RUNNING.payrollTaxShare],
     ["upkeep",      kitchenWorth * upkeepTier().share]
   ];
   return { lines: lines, total: lines.reduce((a, l) => a + l[1], 0) };
+}
+
+/* WHAT GROWS WITH SUCCESS. An established restaurant kept 30-54% of its takings, so money stopped
+   mattering after a year. Neither of these touches a restaurant that is struggling: rent is the
+   lease or a share of sales, whichever is more, and tax is only ever owed on a profit. */
+const RENT_SHARE = 0.10;               // of the last 30 days' sales, as percentage leases run
+const TAX = { rate:0.25, every:90 };   // money spent on the building comes off it; losses carry forward
+
+function monthSales(){ return G.metrics.slice(-30).reduce((a, x) => a + (x.revenue || 0), 0); }
+function rentNow(){ return Math.max(G.site.rent, Math.round(monthSales() * RENT_SHARE)); }
+
+/* What a site has made since the taxman last looked. A site with no mark yet is an older save's:
+   it starts from today, so nobody is billed for years they already spent. */
+function siteNet(s){ const l = s.ledger; return l.revenue - l.food - l.labor - l.rent - (l.running || 0) - (l.capex || 0); }
+function untaxed(s){ return s.taxedTo == null ? 0 : siteNet(s) - s.taxedTo; }
+function countForTax(s){ G.tax.base += untaxed(s); s.taxedTo = siteNet(s); }
+/* What would be due if the quarter ended tonight. */
+function taxOwed(){ return Math.round(Math.max(0, G.tax.base + G.sites.reduce((a, s) => a + untaxed(s), 0)) * TAX.rate); }
+function taxDay(){ return (Math.floor(G.day / TAX.every) + 1) * TAX.every; }
+function payTax(){
+  for(const s of G.sites) countForTax(s);
+  const due = taxOwed();
+  if(due <= 0) return;                 // a loss stays in the base and comes off the next one
+  G.tax.base = 0;
+  G.cash -= due; G.tax.paid += due;
+  say("money", `Tax for the quarter — ${formatMoney(due)} out, ${Math.round(TAX.rate*100)}% of what you cleared. Cash now ${formatMoney(G.cash)}.`);
 }
 
 function howFullWeLooked(){
@@ -3547,7 +3581,13 @@ function kitchenIsTheLimit(dp){
   const recent = G.metrics.slice(-14).filter(x => x.covers > 0);
   if(recent.length < 7) return true;                 // too new to tell; do not block the advice
   const perHour = recent.reduce((a,x) => a + x.covers, 0) / recent.length / Math.max(1, openHours());
-  return perHour >= lim.allows * 0.75;
+  if(perHour >= lim.allows * 0.75) return true;
+  // AN AVERAGE HIDES THE RUSH. A city kitchen open all day looked 60% used while 235 people a night
+  // left at the peak, so nothing was said for two years with $900k in the bank. People leaving is
+  // the evidence -- unless the room is plainly the tighter half, when no cook would seat them.
+  const left = recent.reduce((a,x) => a + (x.noTable||0) + (x.balkWait||0), 0) / recent.length;
+  const bind = bindingConstraint(dp || daypartAt(G.windows[0] ? G.windows[0].from : 19));
+  return left >= perHour * openHours() * 0.25 && bind.pass <= bind.room * 1.15;
 }
 
 /* Would one more cook put a single extra plate up? */
@@ -4921,7 +4961,7 @@ function advise(){
   // Advice is about the restaurant you are looking at, so one losing money elsewhere needs naming here.
   G.sites.forEach((s, i) => {
     if(i === G.active || s.metrics.length < 30) return;
-    const month = s.metrics.slice(-30).reduce((a, row) => a + row.profit, 0) - s.site.rent;
+    const month = s.metrics.slice(-30).reduce((a, row) => a + row.profit, 0) - withSite(G.sites.indexOf(s), rentNow);
     if(month >= 0) return;
     out.push({ rank:4, id:"branch" + s.id, head:`${s.name} is losing money.`,
                body:`About ${formatMoney(Math.round(-month))} over the last 30 days, after rent. It seats ${s.seats} ` +
@@ -5626,7 +5666,8 @@ function advise(){
   const sp = G.suggest || (G.suggest = suggestedPosition());
   if(sp.gain > 0.08)
     out.push({ rank:4, id:"price", head:"The prices are leaving money on the table.",
-      body:`The card sits at ${sp.now.toFixed(2)}× what these dishes are designed to sell for. Around ${sp.position.toFixed(2)}× suits this crowd better — roughly ${Math.round(sp.gain*100)}% more from the same covers.` });
+      body:`The card sits at ${sp.now.toFixed(2)}× what these dishes are designed to sell for. Around ${sp.position.toFixed(2)}× suits this crowd better — roughly ${Math.round(sp.gain*100)}% more from the same covers.`,
+      cardAt: +sp.position.toFixed(2) });
 
   // --- 5. Binning too much of what we buy. ---
   // Guarded on both ends. A probe once reported "669% of the food bill has gone in the bin"
@@ -5842,7 +5883,7 @@ function monthlyCommitments(){
   const running = (G.ledger.running || 0) / months;
 
   const fixed = [
-    ["rent", G.site.rent],
+    ["rent", rentNow()],
     ["wages", wages],
     ["running costs", running],
     ["licence", licence],
@@ -5869,7 +5910,22 @@ function monthlyCommitments(){
 /* What has to stay in the account after a purchase nobody is forced to make: so many months of
    wages and rent, the two bills that arrive whether or not anybody comes in. */
 function cashReserve(months){
-  return months * (dailyWages() * 30 + G.site.rent);
+  return months * (dailyWages() * 30 + rentNow()) + taxOwed();
+}
+
+/* What buying a trading restaurant leaves in the bank, in the only unit that matters. */
+function leavesYou(price){
+  const left = G.cash - price;
+  const bills = G.sites.reduce((a, s, i) => a + withSite(i, () => dailyWages() * 30 + rentNow()), 0);
+  const weeks = Math.floor(left / (bills / 30 * 7));
+  return `Leaves you ${formatMoney(left)}, about ${weeks} week${weeks === 1 ? "" : "s"} of the wages and rent you already pay.`;
+}
+
+/* The whole card at one position: one decision, one line in the log. */
+function priceCardAt(position){
+  for(const r of RECIPES) if(G.onMenu.has(r.id)) G.prices[r.id] = Math.round(r.base * position * 100) / 100;
+  noteDecision("__card", `whole card repriced to ${position.toFixed(2)}×`);
+  G.suggest = null;
 }
 
 function monthlyBurn(){
@@ -5880,7 +5936,7 @@ function monthlyBurn(){
   // estimate was wrong, which is the same shape as every other divergence this session: one
   // question, two answers.
   const openHours = G.windows.reduce((a,w)=>a + (w.to > w.from ? w.to-w.from : (24-w.from)+w.to), 0);
-  const outgoing = dailyWages() * 30 + G.site.rent + (G.licence ? LICENCE_RENEWAL : 0);
+  const outgoing = dailyWages() * 30 + rentNow() + (G.licence ? LICENCE_RENEWAL : 0);
 
   // Measured from what it has actually been taking lately, not from hope.
   const days = Math.min(14, G.recent.length);
@@ -5896,7 +5952,7 @@ function monthlyBurn(){
 function checkInterrupts(d){
   if(G.cash < 0){
     return { kind:"cash", title:"You have run out of money.",
-      body:`Cash is ${formatMoney(G.cash)}. Rent is $${G.site.rent.toLocaleString()} a month and payroll is about $${Math.round(d.labor*30).toLocaleString()}.`,
+      body:`Cash is ${formatMoney(G.cash)}. Rent is $${rentNow().toLocaleString()} a month and payroll is about $${Math.round(d.labor*30).toLocaleString()}.`,
       why:"Nothing stops you carrying on, but the hole gets deeper every day you trade at a loss.",
       acts:[] };
   }
@@ -6297,8 +6353,9 @@ function billTheMonth(){
   // overnight and a bad month does not undo one either.
   tickMorale();
 
-  G.cash -= G.site.rent;
-  G.ledger.rent += G.site.rent;
+  const rent = rentNow();
+  G.cash -= rent;
+  G.ledger.rent += rent;
 
   // The bills that are not rent, food or wages — the ones that were simply missing.
   const run = runningCosts();
@@ -6309,7 +6366,7 @@ function billTheMonth(){
     say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
 
-  say("money", `${siteLabel()}Rent day — $${G.site.rent.toLocaleString()} out. Cash now ${formatMoney(G.cash)}.`);
+  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent > G.site.rent ? `, ${Math.round(RENT_SHARE*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
 
   maybeTheRentGoesUp();
   maybeARivalOpens();
@@ -6470,6 +6527,7 @@ function advance(days, stopOnInterrupt){
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
     if(G.day % 30 === 0){ rivalMonth(); franchiseMonth(); }
+    if(G.day % TAX.every === 0) payTax();
     rivalDay();
 
     // AFTER every restaurant has traded and the month has been billed, so an objective about the
@@ -6610,7 +6668,7 @@ function trailingMonthlyProfit(){
 
   let net = 0;
   for(const d of days) net += d.revenue - d.food - (d.labor || 0);
-  net -= G.site.rent * (days.length / 30);
+  net -= rentNow() * (days.length / 30);
   return net * (30 / days.length);
 }
 
@@ -6644,6 +6702,7 @@ function sellSite(i){
 
   const s = G.sites[i];
   const v = restaurantValue(i);
+  countForTax(s);
 
   G.cash += v.total;
   G.sites.splice(i, 1);
@@ -7472,10 +7531,12 @@ const SERVICE_POPS = {
   // genuinely terrible service cannot turn into a wall of dialogs.
   maxPerNight: 2,
   repeatDays: 6,
+  rareDays: 21,                // the same opportunity, anywhere in the company
   minGapMinutes: 60,
   serviceLeftToCare: 0.30,     // past this point in the night, intervening saves nobody anything
 
   // --- fires ------------------------------------------------------------------------------------
+  usualCounts: 8,              // how many plates of tonight it takes to argue with the usual
   minSoldToJudge: 3,           // below this there is no rate to extrapolate from, only noise
   minMinutesToJudge: 45,
   gaveUpToCare: 6,             // tables that read the wait and left, or left before the food came
@@ -7513,6 +7574,28 @@ const SERVICE_POPS = {
  * him leaving and posting about how classless that was." A choice where the right answer is obvious
  * is not a choice, so the tempting option and the correct option are deliberately different ones.
  * ========================================================================================== */
+/* What a dish sells on an ordinary night, or null before there have been five of them. */
+function usualSales(id){
+  const line = (G.dishHistory[id] || []).slice(-14);
+  return line.length < 5 ? null : line.reduce((a, b) => a + b, 0) / line.length;
+}
+/* Minutes between two times when this dish can be ordered: a breakfast dish has no evening. */
+function minutesOnOffer(r, from, to){
+  if(!r.dayparts.length) return to - from;
+  let n = 0;
+  for(let m = from; m < to; m += 15) if(r.dayparts.includes(daypartAt(Math.floor(m / 60) % 24))) n += Math.min(15, to - m);
+  return n;
+}
+/* How many more of a dish tonight will ask for. Three sold in the first 45 minutes, stretched over the
+   night, cried wolf 46 times out of 49. So tonight's pace is weighed against what the dish usually
+   sells, and only a genuinely unusual night moves it far. A dish with no history goes on pace alone. */
+function willWantOf(r, sold, elapsed, minutesLeft){
+  const usual = usualSales(r.id);
+  if(!usual) return Math.ceil(sold / elapsed * minutesLeft);
+  const gone = elapsed / (elapsed + minutesLeft);
+  const pace = (sold + SERVICE_POPS.usualCounts) / (usual * gone + SERVICE_POPS.usualCounts);
+  return Math.ceil(usual * pace * (1 - gone));
+}
 function platesLeftOf(r){
   let worst = Infinity;
   for(const k in r.ing){
@@ -7563,7 +7646,7 @@ const POPS = [
         if(sold < SERVICE_POPS.minSoldToJudge) continue;
         const plates = platesLeftOf(r);
         // The only question worth asking: at the rate it is going, will it see the night out?
-        const willWant = Math.ceil((sold/c.elapsed) * c.minutesLeft);
+        const willWant = willWantOf(r, sold, Math.max(1, minutesOnOffer(r, LIVE.startM, S.m)), minutesOnOffer(r, S.m, LIVE.endM));
         if(plates >= willWant) continue;
         return { r, plates, willWant, sold };
       }
@@ -7576,7 +7659,8 @@ const POPS = [
         body: `About ${f.plates} portion${f.plates===1?"":"s"} left, and at tonight's rate you will be ` +
               `asked for roughly ${f.willWant} more before close. Keep selling it and whoever orders it ` +
               `late gets told no at the table, which is a worse evening than never being offered it.`,
-        why: `${f.sold} sold in the first ${c.elapsed} minutes — about ${(f.sold/c.elapsed*60).toFixed(1)} an hour.`,
+        why: `${f.sold} sold in the first ${c.elapsed} minutes — about ${(f.sold/c.elapsed*60).toFixed(1)} an hour.` +
+             (usualSales(f.r.id) ? ` It usually sells ${Math.round(usualSales(f.r.id))} a night.` : ""),
         acts: [
           act(`Take it off the board now`,
               { pull:f.r.id, say:`${f.r.name} is 86'd — nobody will be disappointed at the table.` }),
@@ -7780,7 +7864,9 @@ function rollTonightsOpportunity(){
                     (SERVICE_POPS.opportunityAt - SERVICE_POPS.opportunityFrom));
   if(G.randPops() > t * SERVICE_POPS.opportunityChanceMax) return null;
 
-  const pool = POPS.filter(p => p.tier === "opportunity");
+  // Once in a while for the whole company: a celebrity every nine days is not a celebrity.
+  const last = id => Math.max(...G.sites.map(s => (s.eventsSeen || {})["pop:" + id] ?? -999));
+  const pool = POPS.filter(p => p.tier === "opportunity" && G.day - last(p.id) >= SERVICE_POPS.rareDays);
   if(!pool.length) return null;
   return {
     id: pool[Math.floor(G.randPops()*pool.length)].id,

@@ -288,7 +288,7 @@ function saveState(){
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
     staffSeq: G.staffSeq,
-    guestSeq: G.guestSeq, policies: G.policies, career: G.career, franchise: G.franchise,
+    guestSeq: G.guestSeq, policies: G.policies, career: G.career, franchise: G.franchise, tax: G.tax,
     rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
@@ -345,6 +345,7 @@ function loadState(save){
   G.policies = save.policies || {};
   G.career = save.career || G.career;
   G.franchise = save.franchise || null;
+  G.tax = save.tax || G.tax;
   if(G.rival){
     const byId = x => { if(x && typeof x.site === "number") x.site = (G.sites[x.site] || G.sites[0]).id; };
     byId(G.rival.lent); byId(G.rival.cover);

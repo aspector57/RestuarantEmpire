@@ -36,6 +36,7 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   have characters** (`people.js`); **six career paths, franchising, takeovers** (`career.js`).
 - **Guests** (`web/core/guests.js`), **shifts** (`web/core/shifts.js`) and **branches**: a new restaurant opens with your prices,
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.
+- **Costs grow with success** (rent as a share of sales, quarterly tax, extra hands): `docs/audit.md`.
 - **Check everything** with `python3 -B tools/check-all.py` and `dotnet test`.
 - **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only
   the browser uses. The engine does run a service (`SimulationRunner.Advance`), but lacks the

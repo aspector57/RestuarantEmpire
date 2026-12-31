@@ -336,7 +336,8 @@ function rivalMove(){
       acts.unshift({ label: `Lend $${RIVAL.loan.toLocaleString()}`, fn: () => lendMoney() });
     return { kind: "trouble", title: `${r.name} is running out of money.`,
       body: `Lend, and they pay back ${Math.round((RIVAL.loanRepay - 1) * 100)}% more in ${RIVAL.loanDays} days ` +
-            `if they are still open. Buy them out for ${formatMoney(buyoutPrice())}, and their place and staff are yours.`,
+            `if they are still open. Buy them out for ${formatMoney(buyoutPrice())}, and their place and staff are yours.` +
+            (G.cash >= buyoutPrice() ? ` ${leavesYou(buyoutPrice())}` : ""),
       why: `Left alone they may close, and the guests they take come back to the street.`, acts };
   }
   return null;

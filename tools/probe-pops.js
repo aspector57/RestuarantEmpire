@@ -127,6 +127,13 @@ check("offers three options", !!d1 && d1.pop.acts.length === 3,
       d1 ? d1.pop.acts.length + " options" : "");
 if(d1) show(d1.pop);
 
+// Three early sales used to be stretched over the whole night: 46 of 49 warnings were wrong.
+var fish = RECIPES.filter(function(r){return r.id==="sea-bass";})[0], eggs = RECIPES.filter(function(r){return r.id==="eggs-benedict";})[0];
+G.dishHistory["sea-bass"] = [8,8,8,8,8,8];
+check("a quick start is weighed against the usual", willWantOf(fish, 4, 45, 255) <= 10, willWantOf(fish, 4, 45, 255) + " more, usually 8 a night");
+check("a truly mad night still counts", willWantOf(fish, 20, 120, 180) >= 10, willWantOf(fish, 20, 120, 180) + " more after 20 sold");
+check("a breakfast dish has no evening", minutesOnOffer(eggs, 17*60, 23*60) === 0 && minutesOnOffer(eggs, 8*60, 23*60) < 6*60, minutesOnOffer(eggs, 8*60, 23*60) + " minutes on offer all day");
+
 // ----------------------------------------------------- 3. the decision has to change the night
 console.log("86ING IT MUST ACTUALLY DO SOMETHING");
 build();

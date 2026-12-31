@@ -632,6 +632,8 @@ function dayReport(){
                    "festival-day":"The street festival." }[t.id];
     if(what) tomorrow.unshift(what);
   }
+  const due = taxOwed(), left = taxDay() - G.day;
+  if(due > 0 && left <= 5) tomorrow.unshift(`Tax of ${formatMoney(due)} is due in ${left} day${left === 1 ? "" : "s"}.`);
   return {
     day:last.day, covers:last.covers, takings:last.takings,
     why: lost && lost[1] >= 4 ? LOST_BECAUSE[lost[0]](lost[1]) : null,

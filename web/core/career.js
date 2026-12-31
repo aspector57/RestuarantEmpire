@@ -5,7 +5,7 @@
 
 /* ---------- what the whole group is worth ---------- */
 function groupWorth(){
-  let n = G.cash - (G.loan ? G.loan.owed : 0);
+  let n = G.cash - (G.loan ? G.loan.owed : 0) - taxOwed();
   for(let i = 0; i < G.sites.length; i++) n += restaurantValue(i).total;
   return Math.round(n + franchiseWorth());
 }
@@ -105,7 +105,7 @@ function franchiseMonth(){
   const luck = rng((G.seed ^ Math.imul(G.day + 1, 0x9E3779B1)) >>> 0);
   const month = flagshipMonth(), standard = bestStanding();
   f.last = f.units.reduce((a, u) => a + unitEarns(u, month), 0);
-  G.cash += f.last;
+  G.cash += f.last; G.tax.base += f.last;
   const shut = [];
   for(const u of f.units){
     u.quality = clamp01(u.quality + (standard * u.operator - u.quality) * FRANCHISE.drift + (luck() - 0.5) * 0.08);
@@ -223,7 +223,7 @@ HOUSE_EVENTS.push({
     body:`${/^[aeiou]/.test(f.kind) ? "An" : "A"} ${f.kind} place, still trading, badly run and poorly thought of. ${formatMoney(f.price)} for all of it, staff included.`,
     why:"You would be buying a trading room cheaply, along with whatever is wrong with it." }),
   choices: (S, f) => [
-    { label:`Buy it for ${formatMoney(f.price)}`, hint:"Yours at once. It needs turning around.",
+    { label:`Buy it for ${formatMoney(f.price)}`, hint:leavesYou(f.price),
       run(){ if(G.cash < f.price) return "The money is not there.";
              takeOver(SITES.find(x => x.id === f.site), CONCEPTS.find(c => c.id === f.concept), f.price, `The old place on ${f.where}`, 0.35);
              return `You own a failing restaurant on ${f.where}.`; } },

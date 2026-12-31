@@ -169,3 +169,9 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 - `takeOver(site, concept, price, name, standing)` adds a trading but unloved restaurant.
 - Franchises: `franchiseBar()` (why not yet, or `null`), `startFranchising(pace)`, `setPace(id | "stop")`,
   `G.franchise {units[{id, town, quality, since}], closed, last}`. They have no room to draw.
+
+## Rent and tax
+
+- `rentNow()` is this month's rent: the lease, or `RENT_SHARE` of sales if that is more.
+- `taxOwed()` is what would be due today, `taxDay()` the day it is collected, `G.tax.paid` the total so far.
+- New save fields: company `tax: {base, paid}`, per restaurant `taxedTo`. Both may be missing in older saves.
