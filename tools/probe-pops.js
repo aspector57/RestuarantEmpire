@@ -19,6 +19,7 @@ function check(label, cond, detail){
 function build(opts){
   opts = opts || {};
   G = newGame(sub, opts.seed || 0x4a95a6e2);
+  G.day = 3;      // an ordinary night, not the quietest of the week
   G.cash=200000; G.seats=16; G.fittings=[{id:"t",name:"T",seats:16,comfort:1.0}]; G.seatSpend=320; G.floorArea=1400;
   G.chefIsYou=true;
   G.cooks=[{id:"c0",name:"You",role:"cook",wage:0,skill:opts.badCook?0.08:0.55,claim:0.55,potential:0.7}];

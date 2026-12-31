@@ -47,7 +47,7 @@ def run(path, folder, part=None):
 
 
 def main():
-    paths = [p for p in sorted((ROOT / "tools").glob("*.js")) if p.name not in SLOW]
+    paths = [p for p in sorted((ROOT / "tools").glob("[!.]*.js")) if p.name not in SLOW]
     failed, took = 0, []
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, os.cpu_count() or 4)) as pool:
         # The long ones first, so nothing is left running alone at the end.
