@@ -1,10 +1,10 @@
 """Independent offline playtest against a pinned management engine."""
 from pathlib import Path
-import subprocess,re
+import re
 web=Path(__file__).resolve().parents[1]/'web'
-rev='408871b2a9d86717203f024b870801b65ac0055f'
-core='\n'.join(subprocess.check_output(['git','show',rev+':web/core/'+k+'.js'],cwd=web,text=True)
-               for k in 'rules rival guests shifts events people career floor'.split())
+# Vendored, byte-for-byte snapshot from Claude's branch. See docs/claude-snapshot.
+files="rules difficulty books rival guests shifts events scenes openings people career franchise projects firsts streets years advisor floor sim".split()
+core='\n'.join((web/'core'/f'{k}.js').read_text() for k in files)
 html=(web/'Dinner3D.html').read_text()
 html=html.replace('</style>',"""
 #tools[hidden],#start[hidden],#familyButton[hidden]{display:none}
