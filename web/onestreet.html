@@ -1085,7 +1085,7 @@ function renderSiteStrip(){
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
-                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(RENT_SHARE*100)}% of sales, ${site.maxArea} sq ft ceiling.`
+                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(rentShare(site)*100)}% of sales, ${site.maxArea} sq ft ceiling.`
                     : !starred ? `The landlords here want a name they have heard of — ` +
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
@@ -2668,7 +2668,7 @@ function aboutStaff(p){
   if(!s || s.you) return "";
   const bits = [s.manager ? "manager" : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
                 ...s.bonds.map(b => b.kind === "feud" ? `not speaking to ${b.name}` : `close to ${b.name}`), s.restless ? "looking around" : null];
-  return `<br><span class="muted" style="font-size:11px" title="${s.says || ""}">${bits.filter(Boolean).join(" · ")}</span>`;
+  return `<br><span class="muted" style="font-size:11px" title="${[s.says, ...s.story.map(x => `Day ${x.day + 1}: ${x.what}.`)].filter(Boolean).join(" ").replace(/"/g, "&quot;")}">${bits.filter(Boolean).join(" · ")}</span>`;
 }
 
 function panelStyle(){
@@ -2811,7 +2811,7 @@ function panelBooks(){
   tax.className = "hint";
   tax.textContent = (due > 0 ? `Tax so far this quarter: ${formatMoney(due)}, due day ${taxDay()}. ` : `No tax building up: you have not cleared a profit yet this quarter. `) +
     `It is ${Math.round(TAX.rate*100)}% of what the whole company keeps, and money you put into a building comes off it. Paid so far: ${formatMoney(G.tax.paid)}. ` +
-    `Rent is the lease, or ${Math.round(RENT_SHARE*100)}% of sales if that is more.`;
+    `Rent is the lease, or ${Math.round(rentShare()*100)}% of sales if that is more.`;
   c.appendChild(tax);
 
   if(G.history.length>1){

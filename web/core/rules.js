@@ -272,16 +272,16 @@ const GLOSSARY = {
 const MENU_AT_DOOR = { "city-center":1.0, "nightlife-quarter":0.75, "business-district":0.5, "suburban-high-street":0.2 };
 
 const SITES = [
-  { id:"city-center", name:"City Center", key:12000, rent:7800, maxArea:1400, landPer:88,
+  { id:"city-center", name:"City Center", key:12000, rent:7800, share:0.15, maxArea:1400, landPer:88,
     blurb:"The most footfall in the game, and the least room to ever grow into. Rent is brutal.",
     traffic:[2,1,0,0,0,1,4,10,16,10,7,12,24,26,16,8,7,12,20,26,24,18,11,5] },
-  { id:"business-district", name:"Business District", key:8000, rent:6400, maxArea:1650, landPer:67,
+  { id:"business-district", name:"Business District", key:8000, rent:6400, share:0.13, maxArea:1650, landPer:67,
     blurb:"Enormous breakfast and lunch. After six o'clock the street is empty.",
     traffic:[0,0,0,0,0,0,5,16,22,12,6,14,30,32,14,5,4,6,8,5,2,1,0,0] },
   { id:"suburban-high-street", name:"Suburban High Street", key:3000, rent:3600, maxArea:3000, landPer:32,
     blurb:"Quiet by day, a real dinner trade, dead by ten. Cheap, and the most room to build.",
     traffic:[0,0,0,0,0,0,1,3,5,4,5,8,13,12,7,5,6,10,19,23,20,12,3,1] },
-  { id:"nightlife-quarter", name:"Nightlife Quarter", key:7000, rent:7200, maxArea:1550, landPer:61,
+  { id:"nightlife-quarter", name:"Nightlife Quarter", key:7000, rent:7200, share:0.13, maxArea:1550, landPer:61,
     blurb:"Nothing before noon. Busiest when every other street is asleep.",
     traffic:[22,20,14,6,2,1,0,0,0,1,2,4,9,11,8,6,7,11,17,22,26,28,27,25] }
 ];
@@ -485,7 +485,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -524,7 +524,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
 ];
 
 function bindActiveSite(G){
@@ -1934,10 +1934,12 @@ function runningCosts(){
    mattering after a year. Neither of these touches a restaurant that is struggling: rent is the
    lease or a share of sales, whichever is more, and tax is only ever owed on a profit. */
 const RENT_SHARE = 0.10;               // of the last 30 days' sales, as percentage leases run
+/* A busy street's landlord knows what the street is worth. */
+const rentShare = (site = G.site) => (SITES.find(x => x.id === site.id) || site).share || RENT_SHARE;
 const TAX = { rate:0.25, every:90 };   // money spent on the building comes off it; losses carry forward
 
 function monthSales(){ return G.metrics.slice(-30).reduce((a, x) => a + (x.revenue || 0), 0); }
-function rentNow(){ return Math.max(G.site.rent, Math.round(monthSales() * RENT_SHARE)); }
+function rentNow(){ return Math.max(G.site.rent, Math.round(monthSales() * rentShare())); }
 
 /* What a site has made since the taxman last looked. A site with no mark yet is an older save's:
    it starts from today, so nobody is billed for years they already spent. */
@@ -3898,7 +3900,7 @@ function deserialiseSite(raw){
   s.threads = s.threads || [];
   s.diary = s.diary || [];
   if(s.warned === undefined) s.warned = null;
-  s.earned = s.earned || [];
+  s.earned = s.earned || []; s.past = s.past || [];
   s.bonds = s.bonds || [];
   s.style = s.style || "even";
   s.project = s.project || null;
@@ -6462,7 +6464,7 @@ function billTheMonth(){
     say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
 
-  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent > G.site.rent ? `, ${Math.round(RENT_SHARE*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
+  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent > G.site.rent ? `, ${Math.round(rentShare()*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
 
   maybeTheRentGoesUp();
   maybeARivalOpens();

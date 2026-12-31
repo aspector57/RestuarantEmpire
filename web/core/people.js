@@ -60,10 +60,17 @@ function leaveFactor(p){
 function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 
 /* Close of business: people learn from the night they worked, and from each other. */
+const workTogether = (a, b) => (G.windows || []).some(w => ![a, b].some(p => p.off && p.off.includes(w.name)));
+/* What has happened to somebody here. It is theirs, and goes where they go. */
+function staffMoment(p, what){
+  if(!p) return;
+  p.story = (p.story || []).concat({ day:G.day, what });
+  if(p.story.length > 10) p.story.splice(1, 1);                  // the first day is kept
+}
 function peopleAfterService(S){
   const busy = Math.min(1, S.d.covers / 40), teacher = everyone().some(p => traitOf(p) === "mentor");
   for(const p of everyone()){
-    if(p.since == null) p.since = G.day;
+    if(p.since == null){ p.since = G.day; staffMoment(p, "first day"); }
     const t = traitOf(p);
     if(p.potential == null)                             // what they could become, fixed by who they are
       p.potential = +Math.min(1, p.skill + PEOPLE.headroom * (((p.name.length * 7 + String(p.id).length * 13 + p.name.charCodeAt(0)) % 10) / 10)).toFixed(3);
@@ -71,6 +78,7 @@ function peopleAfterService(S){
     const was = Math.floor(p.skill * 5);
     p.skill += (p.potential - p.skill) * PEOPLE.learn * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
                (teacher && t !== "mentor" ? 1.4 : 1);
+    if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);
   }
   const team = hired(), luck = S.eventLuck;
@@ -81,11 +89,12 @@ function peopleAfterService(S){
     say("", `${siteLabel()}${everyone().find(p => p.id === old.a).name} and ${everyone().find(p => p.id === old.b).name} are speaking again.`);
   }
   if(team.length < 2 || G.bonds.length >= 2 || luck() >= PEOPLE.bond) return;
-  const a = team[Math.floor(luck() * team.length)], rest = team.filter(p => p !== a && !bondsOf(a).some(b => otherIn(b, a) === p));
+  const a = team[Math.floor(luck() * team.length)], rest = team.filter(p => p !== a && workTogether(a, p) && !bondsOf(a).some(b => otherIn(b, a) === p));
   if(!rest.length) return;
   const b = rest[Math.floor(luck() * rest.length)];
   const feud = luck() < (traitOf(a) === "hothead" || traitOf(b) === "hothead" ? 0.7 : 0.25);
   G.bonds.push({ a:a.id, b:b.id, kind:feud ? "feud" : "friends", since:G.day });
+  staffMoment(a, `${feud ? "fell out with" : "became close to"} ${b.name}`); staffMoment(b, `${feud ? "fell out with" : "became close to"} ${a.name}`);
   say(feud ? "warn" : "good", siteLabel() + (feud ? `${a.name} and ${b.name} have fallen out.` : `${a.name} and ${b.name} have become close.`));
 }
 
@@ -94,7 +103,7 @@ function personLeft(person){
   for(const b of bondsOf(person)){
     const other = otherIn(b, person);
     if(other && b.kind === "friends"){
-      cheer([other], -PEOPLE.grief); other.restless = true;
+      cheer([other], -PEOPLE.grief); other.restless = true; staffMoment(other, `lost a friend when ${person.name} left`);
       say("warn", `${siteLabel()}${other.name} has taken ${person.name} leaving badly.`);
     }
   }
@@ -128,7 +137,7 @@ function staffBook(){
     return { id:p.id, name:p.name, role:p.role, you:!t, skill:p.skill, wage:p.wage, morale:p.morale == null ? null : p.morale,
              trait:known ? t : null, character:known ? TRAITS[t].label : null, says:known ? TRAITS[t].says : null,
              days:workedDays(p), manager:p.id === G.managerId, restless:!!p.restless,
-             ownDish:p.ownDish ? (dishOf(p.ownDish) || {}).name : null,
+             story:p.story || [], ownDish:p.ownDish ? (dishOf(p.ownDish) || {}).name : null,
              bonds:bondsOf(p).map(b => ({ kind:b.kind, id:(otherIn(b, p) || {}).id, name:(otherIn(b, p) || {}).name })).filter(b => b.name) };
   });
 }
@@ -176,7 +185,7 @@ HOUSE_EVENTS.push(
     choices: (S, f) => [
       { label:"Put it on, with their name", hint:f.fresh ? "Another dish to stock and cook. They will stay for it." : "$80 of trials and reprinted menus. They will stay for it.",
         run(){ if(f.fresh){ G.onMenu.add(f.dish); for(const k in dishOf(f.dish).ing) orderStock(k, 10); } else spend(80, "development");
-               const p = personIn(f); if(p){ p.ownDish = f.dish; p.restless = false; cheer([p], 0.25); }
+               const p = personIn(f); if(p){ p.ownDish = f.dish; p.restless = false; staffMoment(p, `put the ${f.name} on the card`); cheer([p], 0.25); }
                return `${f.name}, by ${f.who}, is on the card.`; } },
       { label:"Tell them to earn it", hint:"They might take it as a challenge.",
         run(){ const p = personIn(f); if(p && S.eventLuck() < 0.5){ p.potential = Math.min(1, p.potential + 0.05); return `${f.who} has something to prove now.`; }
@@ -213,7 +222,7 @@ HOUSE_EVENTS.push(
       body:"They already open up, close up, and know every supplier by name.", why:"A manager answers the routine questions, the way a careful manager would." }),
     choices: (S, f) => [
       { label:"Make them manager", hint:`$${f.to.toFixed(2)} an hour. Routine questions stop reaching you.`,
-        run(){ const p = personIn(f); if(!p) return "They have gone."; G.managerId = p.id; p.wage = f.to; cheer([p], 0.3); return `${f.who} is your manager.`; } },
+        run(){ const p = personIn(f); if(!p) return "They have gone."; G.managerId = p.id; p.wage = f.to; staffMoment(p, "was made manager"); cheer([p], 0.3); return `${f.who} is your manager.`; } },
       { label:"A bonus and your thanks", hint:"$150.", run(){ spend(150, "wages"); cheer(everyone().filter(p => p.id === f.id), 0.12); return `${f.who} got a bonus.`; } },
       { label:"Keep things as they are", hint:"No cost.", run(){ return "You will keep running it yourself."; } }
     ]

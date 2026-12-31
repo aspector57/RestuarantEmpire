@@ -24,6 +24,10 @@ function setUp(id, seed, concept){
     const g = newGuest({ kind:"Local", size:2, taste:null, patience:30, dish:"margherita", mood:"delighted" }, G.rand);
     Object.assign(g, { persona:Object.keys(PERSONAS).find(k => PERSONAS[k].brings === (known[id] || "party")), loyalty:0.9, visits:6, next:G.day }); pid = g.id;
   }
+  if(id === "franchise-trouble"){
+    G.franchise = newFranchise(); newApplicants(G.franchise, franchiseLuck(seed), 1); const p = G.franchise.people[0]; p.capital = 200000; p.asks = null; signFranchise(p.id, false); franchiseMonth();
+    return { unitId:G.franchise.units[0].id, trouble:["broke", "standard", "renewal", "dispute"][seed % 4], town:"", who:"" };
+  }
   const e = eventById(id);
   if(!e.follow) return undefined;
   return { pid, from:45, fee:500, warmth:2, reach:2, score:0.7, stall:seed % 2 === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:crew[0].id, seats:4, deposit:0, comes:true,

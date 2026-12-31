@@ -68,7 +68,7 @@ function incomeStatement(){
   const grows = new Set(["card fees", "supplies", "dishwashers, hosts and prep", "payroll tax"]);
   const running = runningCosts().lines.reduce((a, [what, cost]) => a + cost * (grows.has(what) ? 30 / n : 1), 0);
   const out = { days:n, sales:sum("revenue"), food:sum("food"), spoiled:sum("spoiled"), wages:sum("labor"),
-                rent:Math.max(G.site.rent, sum("revenue") * RENT_SHARE), running,
+                rent:Math.max(G.site.rent, sum("revenue") * rentShare()), running,
                 other:sum("other"), licence:G.licence ? LICENCE_RENEWAL : 0, marketing:marketingSpend() };
   out.profit = out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing;
   return out;

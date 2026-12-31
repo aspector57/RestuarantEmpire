@@ -45,12 +45,12 @@ HOUSE_EVENTS.push(
       why: guestOf(f.party) ? "Somebody who has been coming here. They will remember this one." : "They have not left yet. That is the only good thing about it." }),
     choices: (S, f) => [
       { label:"A quarter off, and an apology", hint:`${formatMoney(f.cost)}. Mends most of it.`, cost:f.cost, cue:"apologize",
-        run(){ spend(f.cost, "goodwill"); please(S, f.party, 0.15); const g = guestOf(f.party); if(g) guestMoment(g, "had a bad evening put right");
+        run(){ spend(f.cost, "goodwill"); please(S, f.party, 0.15); talk(30); const g = guestOf(f.party); if(g) guestMoment(g, "had a bad evening put right");
                return `Took ${formatMoney(f.cost)} off and said sorry. They left on better terms.`; } },
       { label:"Dessert on the house", hint:`${formatMoney(f.party.size * GUESTS.treatCost)}. Helps, if dessert is what was missing.`, cost:f.party.size * GUESTS.treatCost, cue:"serve_dessert",
         run(){ spend(f.party.size * GUESTS.treatCost, "goodwill"); please(S, f.party, /too long|waited/.test(f.said) ? 0.04 : 0.09); return "Sent out dessert. It helped a little."; } },
-      { label:"Let them finish in peace", hint:"Costs nothing tonight.",
-        run(){ if(f.party.seen.mood === "upset" && S.eventLuck() < 0.35) later("bad-review", 4, { said:f.said }); return "They finished, paid, and did not look back."; } }
+      { label:"Let them finish in peace", hint:"Costs nothing tonight. They will tell somebody.",
+        run(){ talk(-60); if(f.party.seen.mood === "upset" && S.eventLuck() < 0.35) later("bad-review", 4, { said:f.said }); return "They finished, paid, and did not look back."; } }
     ]
   },
   {
@@ -116,14 +116,14 @@ HOUSE_EVENTS.push(
   {
     id:"post", follow:true, quiet:true, keeps:30,
     when: () => ({}), tell: () => ({ title:"", body:"", why:"" }),
-    ahead: (d, n) => n <= 1 ? "The food blogger's post is due." : null,
+    ahead: (d, n) => n <= 1 ? (d.paper ? "The local paper comes out." : "The food blogger's post is due.") : null,
     choices: (S, f) => [ { label:"Read it", run(){
         // Saves from before kept no score: they are judged as an ordinary evening.
         const score = f.score == null ? 0.6 : f.score, good = score >= 0.66, bad = score < 0.54;
         nudge((good ? 0.008 : bad ? -0.008 : 0) * f.reach); talk((good ? 300 : bad ? 0 : 80) * f.reach);
-        const dish = f.name ? `the ${f.name}` : "the food";
-        return good ? `The blogger's post is up: "Worth crossing town for ${dish}."` : bad ? `The blogger's post is up: "Nice room. ${capital(dish)} is not there yet."`
-             : `The blogger's post is up: "Pleasant enough. ${capital(dish)} was fine."`;
+        const dish = f.name ? `the ${f.name}` : "the food", whose = f.paper ? "The local paper has you in it" : "The blogger's post is up";
+        return good ? `${whose}: "Worth crossing town for ${dish}."` : bad ? `${whose}: "Nice room. ${capital(dish)} is not there yet."`
+             : `${whose}: "Pleasant enough. ${capital(dish)} was fine."`;
       } } ]
   },
   {
@@ -136,10 +136,11 @@ HOUSE_EVENTS.push(
       why:"If it is a critic, tonight is the review." }),
     choices: (S, f) => [
       { label:"Send something extra out", hint:`${formatMoney(f.cost)}. A good kitchen shows off. A weak one shows itself up.`, cost:f.cost, cue:"serve_extra",
-        run(){ spend(f.cost, "goodwill"); const ok = S.eventLuck() < 0.25 + kitchenSkill() * 0.8; please(S, f.party, ok ? 0.07 : -0.07);
+        run(){ spend(f.cost, "goodwill"); const ok = S.eventLuck() < 0.25 + kitchenSkill() * 0.8; please(S, f.party, ok ? 0.07 : -0.07); if(ok) befriend(S, f.party, 0.1, "was sent something they had not ordered");
                return ok ? "They looked up, tasted it, and wrote for a while." : "They pushed it to one side and wrote something short."; } },
       { label:"Ask what they are writing", hint:"You would know. So would they.", cue:"chef_visits_table",
-        run(){ please(S, f.party, -0.08); return f.party.critic ? "\"Just notes,\" they said, and closed the book. That was not nobody." : "They were doing their accounts, and would like to get on."; } },
+        run(){ if(f.party.critic){ please(S, f.party, -0.08); return "\"Just notes,\" they said, and closed the book. That was not nobody."; }
+               const g = befriend(S, f.party, 0.12, "was asked about the notebook"); return g ? `It was a novel. ${g.name} would like to finish it here.` : "They were doing their accounts, and glad of the company."; } },
       { label:"Leave them be", hint:"The dinner speaks for itself.", run(){ return "Nobody bothered them."; } }
     ]
   },
@@ -241,8 +242,8 @@ HOUSE_EVENTS.push(
     tell: () => ({ title:"Somebody wants to book a table for eight.",
       body:"Three nights from now, for a leaving party.", why:"You will be turning walk-ins away from those seats." }),
     choices: S => [
-      { label:"Take it, with a $60 deposit", hint:"It comes off their bill. One in four will not pay one.", cue:"write_booking",
-        run(){ if(S.eventLuck() < 0.25) return "They would not leave a deposit, and went elsewhere."; takeBooking(S, 3, 8, 60, "the leaving party"); return "Booked, and the deposit is in."; } },
+      { label:"Take it, with a $60 deposit", hint:"It comes off their bill. One in three will not pay one.", cue:"write_booking",
+        run(){ if(S.eventLuck() < 0.33) return "They would not leave a deposit, and went elsewhere."; takeBooking(S, 3, 8, 60, "the leaving party"); return "Booked, and the deposit is in."; } },
       { label:"Take it on trust", hint:"One in four do not turn up.", cue:"write_booking", run(){ takeBooking(S, 3, 8, 0, "the leaving party"); return "Booked."; } },
       { label:"Keep the tables for walk-ins", hint:"No risk.", run(){ return "Turned the booking down."; } }
     ]
@@ -264,6 +265,7 @@ HOUSE_EVENTS.push(
         const t = seatExtra(S, size + (f.extra || 0), 0, { guest:theOne(f) });
         if(f.deposit) bankIt("deposits", -f.deposit);                     // already paid, so it comes off what they owe
         if(f.extra) sour(S, 0.95, 60);
+        if(f.menu && t.party && t.party.served){ earn(f.menu * t.party.served); t.bill += f.menu * t.party.served; }
         if(t.party && t.party.seen.mood === "delighted") befriend(S, t.party, 0.05, "held a party here");
         return `${capital(who)} came${f.extra ? `, with ${wordFor(f.extra)} more than they said` : ""}: ${formatMoney(t.bill)}${f.deposit ? `, ${formatMoney(f.deposit)} of it already paid` : ""}.`;
       } } ]
@@ -272,16 +274,17 @@ HOUSE_EVENTS.push(
   /* ---------- supplies and machines ---------- */
   {
     id:"supplier-deal", minDay:2, cooldown:30, routine:true, safe:2, area:"supplies", cue:"supplier_calls", place:"phone",
-    best(){ return monthlyFood() * 0.7 * 0.15 > 220 * 1.2 ? 0 : 2; },
-    when: () => G.deal && G.deal.until >= G.day ? null : { supplier:supplierOf().name, weekly:Math.round(monthlyFood() / 30 * 7) },
+    best(S, f){ return f && monthlyFood() * 0.7 * 0.15 > f.fee * 1.1 ? 0 : 2; },
+    // Priced on what you have been buying: a bargain or not, depending on the month you are about to have.
+    when: S => G.deal && G.deal.until >= G.day ? null : { supplier:supplierOf().name, weekly:Math.round(monthlyFood() / 30 * 7), fee:Math.max(90, Math.round(monthlyFood() * 0.105 * (0.7 + S.eventLuck() * 0.7) / 10) * 10) },
     tell: f => ({ title:`${f.supplier} is offering you a deal.`,
-      body:`Pay $220 now and everything you order is 15% cheaper for three weeks. Or take a crate of what you use, today, at half price.${f.weekly ? ` You have been spending about ${formatMoney(f.weekly)} a week with them.` : ""}`,
+      body:`Pay ${formatMoney(f.fee)} now and everything you order is 15% cheaper for three weeks. Or take a crate of what you use, today, at half price.${f.weekly ? ` You have been spending about ${formatMoney(f.weekly)} a week with them.` : ""}`,
       why:"The discount only pays if you are busy enough. The crate only pays if you use it before it turns." }),
-    choices: S => [
-      { label:"Buy the three-week discount", hint:"$220 up front.", cost:220,
-        run(){ spend(220, "food"); G.deal = { until:G.day + 21, factor:0.85 }; return "Three weeks at 15% off."; } },
+    choices: (S, f) => [
+      { label:"Buy the three-week discount", hint:`${formatMoney(f.fee)} up front. It pays if you will buy more than ${formatMoney(f.fee / 0.15)} in that time.`, cost:f.fee,
+        run(){ spend(f.fee, "food"); G.deal = { until:G.day + 21, factor:0.85 }; return "Three weeks at 15% off."; } },
       { label:"Take the half-price crate", hint:"More stock now; some may spoil.", cue:"crate_delivered",
-        run(){ let cost = 0; for(const id of menuIngredients()){ const paid = orderStock(id, 15); bankIt("food", paid / 2); cost += paid / 2; }
+        run(){ let cost = 0; for(const id of menuIngredients()){ const paid = orderStock(id, 7); bankIt("food", paid / 2); cost += paid / 2; }
                return cost ? `Took the crate for ${formatMoney(cost)}.` : "There was nowhere to put it."; } },
       { label:"No, thank you", hint:"Order as usual.", run(){ return "Passed on the offer."; } }
     ]
@@ -292,16 +295,13 @@ HOUSE_EVENTS.push(
       const r = pickFrom(S, menuFor(daypartAt(Math.floor(S.m / 60))).filter(r => r.cat !== "drink"));
       const id = r && Object.keys(r.ing).sort((a, b) => stockOf(b) * unitPrice(b) - stockOf(a) * unitPrice(a))[0];
       const qty = id ? Math.floor(stockOf(id) * 0.7) : 0;
-      return qty >= 5 ? { dish:r.id, name:r.name, id2:id, what:id.replace(/-/g, " "), qty, premium:Math.ceil(unitPrice(id) * qty * 1.6),
-                          left:Math.floor(stockOf(id) * 0.3 / Math.max(0.01, r.ing[id])) } : null;
+      return qty >= 5 ? { dish:r.id, name:r.name, id2:id, what:id.replace(/-/g, " "), qty, left:Math.floor(stockOf(id) * 0.3 / Math.max(0.01, r.ing[id])) } : null;
     },
     tell: f => ({ title:`Most of the ${f.what} on today's delivery was not fit to use.`,
-      body:`Your supplier has taken it back and will refund you. That leaves enough for about ${f.left} of the ${f.name}.`, why:"Every option costs something different." }),
+      body:`Your supplier has taken it back and will refund you. That leaves enough for about ${f.left} of the ${f.name}.`, why:"Run out in front of people, or never offer it." }),
     choices(S, f){
       const back = () => { let q = f.qty; bankIt("food", unitPrice(f.id2) * q); takeStock(f.id2, q); };
       return [
-        { label:"Buy more from the market", hint:`${formatMoney(f.premium)}, well over the usual price. Here in half an hour.`, cost:f.premium, cue:"run_to_market",
-          run(){ back(); S.coming = (S.coming || []).concat({ at:S.m + 30, run(){ const paid = orderStock(f.id2, f.qty); if(paid) spend(paid * 0.6, "food"); } }); return `Somebody has gone to the market for ${f.what}.`; } },
         { label:"Take the dish off tonight", hint:"Lose its sales, and nobody is told no at the table.", cue:"wipe_board",
           run(){ back(); G.pulledTonight = (G.pulledTonight || []).concat([f.dish]); return `No ${f.name} tonight.`; } },
         { label:"Sell what there is", hint:`About ${f.left} plates, then it is gone.`, run(){ back(); return `Carried on with what was left of the ${f.what}.`; } }
@@ -452,8 +452,8 @@ HOUSE_EVENTS.push(
     tell: () => ({ title:"The offices nearby are booking their holiday parties.",
       body:"Big tables, set budgets, and everybody wants the same week.", why:"Groups fill the room. They also fill the kitchen all at once." }),
     choices: S => [
-      { label:"Offer a set menu for groups", hint:"$90 for menus. Two tables of eight, and those seats held for them.", cost:90,
-        run(){ spend(90); takeBooking(S, 4, 8, 60, "an office party"); takeBooking(S, 9, 8, 60, "an office party"); return "Two office parties are booked in, deposits paid."; } },
+      { label:"Offer a set menu for groups", hint:"$90 for menus. Two tables of eight, who pay $12 a head more than usual, and those seats held for them.", cost:90,
+        run(){ spend(90); takeBooking(S, 4, 8, 60, "an office party", { menu:12 }); takeBooking(S, 9, 8, 60, "an office party", { menu:12 }); return "Two office parties are booked in, deposits paid."; } },
       { label:"Keep the room for your regulars", hint:"No parties. The regulars notice.",
         run(){ const r = G.guests.filter(isRegular); for(const p of r) p.loyalty = clamp01(p.loyalty + 0.04); if(r.length) nudge(0.004);
                return r.length ? "The regulars had somewhere quiet to go." : "No office parties this year."; } }
@@ -518,9 +518,9 @@ HOUSE_EVENTS.push(
       const one = () => everyone().filter(p => p.id === f.id);
       return [
         { label:"Agree", hint:`8% more, from tonight. About ${formatMoney((f.to - (f.wage || f.to / 1.08)) * hoursFor(one()[0] || {}) * 30)} a month.`,
-          run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.25); } return `${f.who} is on $${f.to.toFixed(2)} and visibly pleased.`; } },
-        { label:"Promise to look at it next month", hint:"Buys time. You will be asked.", run(){ later("raise-due", 30, f); return `Told ${f.who} you would look at it in a month.`; } },
-        { label:"Say no", hint:"Saves the money.", run(){ cheer(one(), -0.25); return `${f.who} went back to work without saying much.`; } }
+          run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.25); staffMoment(p, "asked for a raise, and got it"); } return `${f.who} is on $${f.to.toFixed(2)} and visibly pleased.`; } },
+        { label:"Promise to look at it next month", hint: one().some(p => p.strung) ? "They have heard that before." : "Buys a month. They will be hoping for a little more by then.", run(){ if(one().some(p => p.strung)) cheer(one(), -0.15); later("raise-due", 30, Object.assign({}, f, { to:+(f.to * 1.03).toFixed(2) })); return `Told ${f.who} you would look at it in a month.`; } },
+        { label:"Say no", hint:"Saves the money. The good ones start looking.", run(){ cheer(one(), -0.25); for(const p of one()) if(p.skill > 0.6 || S.eventLuck() < 0.4) p.restless = true; return `${f.who} went back to work without saying much.`; } }
       ];
     }
   },
@@ -534,8 +534,8 @@ HOUSE_EVENTS.push(
     choices(S, f){
       const one = () => everyone().filter(p => p.id === f.id);
       return [
-        { label:"Keep your word", hint:`$${f.to.toFixed(2)} an hour.`, run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.3); } return `${f.who} got the raise you promised.`; } },
-        { label:"Not yet", hint:"They will take it personally, and tell the others.", run(){ cheer(one(), -0.4); cheer(hired(), -0.05); return `${f.who} feels strung along, and has told the others.`; } }
+        { label:"Keep your word", hint:`$${f.to.toFixed(2)} an hour.`, run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.3); staffMoment(p, "was promised a raise, and got it"); } return `${f.who} got the raise you promised.`; } },
+        { label:"Not yet", hint:"They will take it personally, and tell the others.", run(){ cheer(one(), -0.4); for(const p of one()){ p.restless = true; p.strung = true; staffMoment(p, "was promised a raise that never came"); } cheer(hired(), -0.05); return `${f.who} feels strung along, and has told the others.`; } }
       ];
     }
   },

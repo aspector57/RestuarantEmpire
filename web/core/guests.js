@@ -85,9 +85,8 @@ function newGuest(seen, luck){
   const every = Math.round(between(luck, GUESTS.every) * sort.every);
   // A vegetarian's favorite is never a steak: the diet has to fit what they just enjoyed.
   const diet = luck() < 0.18 ? roll(Object.keys(DIETS).filter(k => !fav || !DIETS[k].avoids(fav))) || null : null;
-  const server = seen.server || null;                     // whoever looked after them
   const p = {
-    persona, job:roll(sort.jobs), diet, server,
+    persona, job:roll(sort.jobs), diet, server:null, servedBy: seen.server ? { [seen.server]:1 } : {},
     moments:[{ day:G.day, what: seen.occasion ? `first came for a ${seen.occasion.replace("_", " ")}` : "first came in" }],
     id: "g" + (G.guestSeq = (G.guestSeq || 0) + 1), name, kind: seen.kind, size: seen.size,
     taste: seen.taste || roll(TASTES), patience: seen.patience,
@@ -203,6 +202,16 @@ function guestsAfterService(S){
   }
   criticPublishes();
   announceOccasions();
+  secondChance();
+}
+/* People who gave up on you hear when you get better. Once. */
+function secondChance(){
+  const p = (G.past || []).find(p => G.day - p.left.day >= 60 && G.rep.standing >= p.left.standing + 0.08);
+  if(!p || G.guests.length >= GUESTS.most) return;
+  G.past = G.past.filter(x => x !== p);
+  p.loyalty = 0.35; p.next = G.day + 2; delete p.left;
+  G.guests.push(p); guestMoment(p, "stopped coming, and gave you another chance");
+  say("good", `${siteLabel()}${p.name} has heard things are better, and is giving you another chance.`);
 }
 
 function rememberVisit(seen, luck){
@@ -218,7 +227,7 @@ function rememberVisit(seen, luck){
   const theirs = p.server && G.servers.find(x => x.id === p.server);
   if(p.server && !theirs){
     if(isRegular(p)){ shift -= 0.06; guestMoment(p, "missed the server who used to look after them"); }
-    p.server = seen.server || null;
+    p.server = null;
   } else if(theirs && mood === "delighted"){
     theirs.morale = clamp01((theirs.morale == null ? 0.8 : theirs.morale) + 0.01 + 0.03 * personaOf(p).generosity);
   }
@@ -226,11 +235,16 @@ function rememberVisit(seen, luck){
   p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
-  if(!p.server) p.server = seen.server || null;
   p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty)));
 
   if(mood !== "turned_away"){
     p.visits++;
+    // Whoever has looked after them well most often is the one they ask for.
+    if(seen.server && (mood === "delighted" || mood === "content")){
+      p.servedBy = p.servedBy || {}; p.servedBy[seen.server] = (p.servedBy[seen.server] || 0) + 1;
+      const best = Object.keys(p.servedBy).filter(id => G.servers.some(x => x.id === id)).sort((a, b) => p.servedBy[b] - p.servedBy[a])[0];
+      if(best && p.servedBy[best] >= 2 && p.servedBy[best] > ((p.server && p.servedBy[p.server]) || 0)) p.server = best;
+    }
     if(seen.dish && (mood === "delighted" || mood === "content")){
       p.tally[seen.dish] = (p.tally[seen.dish] || 0) + 1;
       const best = Object.keys(p.tally).sort((a, b) => p.tally[b] - p.tally[a])[0];
@@ -245,6 +259,8 @@ function rememberVisit(seen, luck){
   if(p.loyalty < GUESTS.gone){
     G.guests.splice(G.guests.indexOf(p), 1);
     if(p.visits >= GUESTS.regularVisits){
+      p.left = { day:G.day, standing:G.rep.standing, why:seen.gripe || why };
+      G.past = [p].concat(G.past || []).slice(0, 8);
       G.rep.standing = Math.max(0, G.rep.standing - GUESTS.lost);
       say("bad", `${siteLabel()}${p.name} has stopped coming, and is telling people why: ${seen.gripe || why || '"It is not worth it."'}`);
     }

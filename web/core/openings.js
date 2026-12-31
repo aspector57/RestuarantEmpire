@@ -38,14 +38,14 @@ HOUSE_EVENTS.push(
     tell: f => ({ title:"Your old kitchen friends are at the door.",
       body:`${capital(wordFor(f.n))} people you cooked beside for years, come to see your first night.`, why:"They eat out constantly, they know everybody, and they know what this cost you." }),
     choices: (S, f) => [
-      { label:"Feed them on the house", hint:"No takings from their seats. They tell everybody, and come back with more.", cue:"seat_party",
-        run(){ const t = seatExtra(S, f.n, 1); talk(300); takeBooking(S, 8, Math.min(8, f.n + 2), 0, "your old friends", { comes:true });
+      { label:"Feed them on the house", hint:"No takings from their seats. They tell everybody, and some of them come back and pay.", cue:"seat_party",
+        run(){ const t = seatExtra(S, f.n, 1); talk(170); takeBooking(S, 8, Math.min(4, f.n), 0, "your old friends", { comes:true });
                return `Your friends ate for nothing: ${formatMoney(t.bill)} you will not see. They have already booked again.`; } },
       { label:"Half price, and ask who is looking for work", hint:"Somebody good always is.", cue:"seat_party",
-        run(){ const t = seatExtra(S, f.n, 0.5), p = knownHand("cook", 0.6 + S.eventLuck() * 0.15, "an old friend vouches for them"); talk(120);
+        run(){ const t = seatExtra(S, f.n, 0.5), p = knownHand("cook", 0.6 + S.eventLuck() * 0.15, "an old friend vouches for them"); talk(160);
                return `They paid half: ${formatMoney(t.paid)}. ${p.name} would like to cook for you, and one of them vouches for it (Team tab).`; } },
-      { label:"Let them pay their way", hint:"Full takings. They insist, in fact.", cue:"seat_party",
-        run(){ const t = seatExtra(S, f.n, 0), tip = 5 * f.n; earn(tip); return `They paid the full ${formatMoney(t.bill)} and left ${formatMoney(tip)} on top. "You will need it."`; } }
+      { label:"Let them pay their way", hint:"Full takings, and a little talk. They insist, in fact.", cue:"seat_party",
+        run(){ const t = seatExtra(S, f.n, 0), tip = 5 * f.n; earn(tip); talk(90); return `They paid the full ${formatMoney(t.bill)} and left ${formatMoney(tip)} on top. "You will need it."`; } }
     ]
   },
   {
@@ -88,8 +88,8 @@ HOUSE_EVENTS.push(
     choices: S => [
       { label:"Sit them down to dinner", hint:"On you. They write about the meal they get, on your very first night.", cue:"seat_party",
         run(){ const t = seatExtra(S, 1, 1), p = t.party; if(!p || !p.plates.length) return "There was nothing ready to give them. They will come back.";
-               const x = oneMain(p); later("post", 4, { dish:x.dish, name:dishOf(x.dish).name, reach:2, score:p.seen.score }); return "They ate alone, wrote a good deal, and said thank you."; } },
-      { label:"Ask them back in three weeks", hint:"A review of the restaurant you mean to be. If they come.",
+               const x = oneMain(p); later("post", 4, { dish:x.dish, name:dishOf(x.dish).name, reach:1.2, score:p.seen.score, paper:true }); return "They ate alone, wrote a good deal, and said thank you."; } },
+      { label:"Ask them back in three weeks", hint:"A whole page, about the restaurant you mean to be by then.",
         run(){ later("paper-returns", 21, {}); return "They have put a date in the notebook."; } },
       { label:"Give them a photograph and a quote", hint:"A small, safe piece.", cue:"photo_with_guest", run(){ talk(220); return "Page nine, a good photograph, your name spelled right."; } }
     ]
@@ -99,7 +99,7 @@ HOUSE_EVENTS.push(
     ahead: (d, n) => `The reporter from the local paper is due ${whenIs(n)}.`,
     when: S => menuFor(daypartAt(Math.floor(S.m / 60))).length ? {} : null, tell: () => ({ title:"The reporter is back.", body:"", why:"" }),
     choices: S => [ { label:"Seat them", run(){ const p = seatExtra(S, 1, 0).party; if(!p || !p.plates.length) return "The reporter came back and found nothing to eat.";
-        const x = oneMain(p); later("post", 3, { dish:x.dish, name:dishOf(x.dish).name, reach:2, score:p.seen.score }); return "The reporter from the local paper came back, and ordered for themselves."; } } ]
+        const x = oneMain(p); later("post", 3, { dish:x.dish, name:dishOf(x.dish).name, reach:3, score:p.seen.score, paper:true }); return "The reporter from the local paper came back, and ordered for themselves."; } } ]
   },
   {
     id:"refused-crate", opening:true, safe:2, area:"supplies", cue:"crate_delivered",
@@ -107,7 +107,7 @@ HOUSE_EVENTS.push(
     when(S){
       const id = pickFrom(S, menuIngredients().filter(id => wantedByACookableDish(id) && unitPrice(id) > 0 && roomFor(id) >= 10));
       if(!id) return null;
-      const qty = Math.min(20, Math.floor(roomFor(id))), usual = unitPrice(id) * qty;
+      const qty = Math.min(12, Math.floor(roomFor(id))), usual = unitPrice(id) * qty;
       return { id2:id, what:id.replace(/-/g, " "), qty, cheap:Math.max(1, Math.round(usual * 0.4)), usual:Math.round(usual), keeps:keepsFor(id) };
     },
     tell: f => ({ title:`A driver has a crate of ${f.what} that the place up the road turned away.`,
@@ -118,7 +118,7 @@ HOUSE_EVENTS.push(
       return [
         { label:"Take the crate", hint:`${formatMoney(f.cheap)}. A bargain if you use it.`, cost:f.cheap, run(){ take(f.cheap); return `The ${f.what} is in the pantry, at less than half price.`; } },
         { label:"Pay the proper price, and ask their name", hint:`${formatMoney(f.usual)}. A driver who likes you is worth having.`, cost:f.usual,
-          run(){ take(f.usual); G.deal = { until:G.day + 14, factor:0.9 }; return "They have you down for a tenth off everything for a fortnight."; } },
+          run(){ take(f.usual); G.deal = { until:G.day + 21, factor:0.88 }; return "They have you down for 12% off everything for three weeks."; } },
         { label:"Not tonight", hint:"Nothing spent, nothing to use up.", run(){ return "They shrugged and tried next door."; } }
       ];
     }
@@ -181,10 +181,10 @@ HOUSE_EVENTS.push(
       why:"People who are looked after over this come back, and bring everybody else like them." }),
     choices: (S, f) => [
       { label:"Make them something of their own", hint:"$9, and ten minutes of a cook.", cost:9, cue:"cook_special",
-        run(){ spend(9, "goodwill"); const c = cooksOn()[0]; if(c) away(S, c, 10); please(S, f.party, 0.12); const g = befriend(S, f.party, 0.15, "you cooked around what they cannot eat"); if(g) g.diet = f.diet;
+        run(){ spend(9, "goodwill"); talk(40); const c = cooksOn()[0]; if(c) away(S, c, 10); please(S, f.party, 0.12); const g = befriend(S, f.party, 0.15, "you cooked around what they cannot eat"); if(g) g.diet = f.diet;
                return `They had something nobody else in the room could order.${g ? ` ${g.name} asked when you are open.` : ""}`; } },
       { label: f.other ? `Swap it for the ${f.other}` : "Send bread and a plate of vegetables", hint:"$4. Perfectly all right.", cost:4, run(){ spend(4, "goodwill"); please(S, f.party, 0.02); return "Swapped it, with no fuss."; } },
-      { label:"Say the kitchen cannot change it", hint:"Honest. The whole table will feel it.", run(){ please(S, f.party, -0.14); return "They picked at it and asked for the bill."; } }
+      { label:"Say the kitchen cannot change it", hint:"Honest. The whole table will feel it.", run(){ please(S, f.party, -0.14); talk(-60); return "They picked at it and asked for the bill."; } }
     ]
   },
   {
@@ -194,8 +194,8 @@ HOUSE_EVENTS.push(
     tell: () => ({ title:"The school down the road is asking for raffle prizes.", body:"Two parents and a clipboard. They have a voucher from the car wash and a very old bottle of sherry.",
       why:"Three hundred families will read the list of who gave what." }),
     choices: S => [
-      { label:"Dinner for two", hint:"One comped table, some evening soon. Your name on the big prize.", run(){ talk(320); later("raffle-winners", 9, {}); return "Dinner for two is the star prize."; } },
-      { label:"$40 toward it", hint:"Your name on the list.", cost:40, run(){ spend(40); talk(180); return "They have written you down, and spelled it right."; } },
+      { label:"Dinner for two", hint:"One comped table, some evening soon. Your name on the big prize.", run(){ talk(190); later("raffle-winners", 9, {}); return "Dinner for two is the star prize."; } },
+      { label:"$40 toward it", hint:"Your name on the list.", cost:40, run(){ spend(40); talk(170); return "They have written you down, and spelled it right."; } },
       { label:"Not this year", hint: G.day ? "Costs nothing." : "You have been open for half an hour.", run(){ return "They understood. They wrote something down anyway."; } }
     ]
   },
