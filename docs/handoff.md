@@ -18,6 +18,7 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 | Each career gives something lasting at its third step (`careers[].perk`, `hasPerk`) and goes on after the last | Nothing |
 | A failing restaurant for sale has one real fault: worn kit, beaten staff, silly prices or a bad name. $300 buys an evening there to find out which | Worn machines have a low `condition`; miserable staff have low morale. Both are worth showing |
 | The forecast knows a big party needs tables free together | Nothing |
+| A manager can be given projects (`setPrefs{hand:{plans:true}}`); the bank lends against what you own | Nothing |
 
 ## Integration sprint: one interface, whole saves, a new Advisor (2026-12-31)
 

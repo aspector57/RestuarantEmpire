@@ -1152,7 +1152,7 @@ function rememberOpening(){
 const ORDER_NAMES = { "off-menu":"Off-menu requests", "birthday-table":"Birthdays", "wrong-plate":"Plates sent back", "unhappy-table":"Unhappy tables",
   "supplier-deal":"Supplier deals", "late-table":"Late tables", "running-out":"Dishes running out", "gave-up":"People giving up on the wait",
   "regular-friend":"Regulars bringing friends", "cannot-eat":"Diets" };
-const HAND_NAMES = { guests:"Guests", kitchen:"The kitchen", supplies:"Supplies", staff:"The crew", money:"Offers and events" };
+const HAND_NAMES = { guests:"Guests", kitchen:"The kitchen", supplies:"Supplies", staff:"The crew", money:"Offers and events", plans:"Projects" };
 function interruptionsCard(){
   const c = card("When to stop you", "Everything else waits on this page while the evening carries on. If you do not answer, the staff do the careful thing.");
   const p = prefs(), seg = () => { const d = document.createElement("div"); d.className = "seg"; c.appendChild(d); return d; };

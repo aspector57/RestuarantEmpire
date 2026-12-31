@@ -44,6 +44,9 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.
 - **`web/core/sim.js` is the only door for a renderer** (`SIM`, documented in `docs/interface.md`, tested by `tools/probe-room.js`). Saves are
   version 2 and work mid-service; a new save format adds a step to `MIGRATIONS`, never edits one.
+- **Difficulty** (`web/core/difficulty.js`, read with `hard("knob")`): Relaxed, Standard, Realistic. Same prices; the world is more or less patient.
+  **The first month** (`web/core/firsts.js`): six small purchases and first times. Real-time pacing table and difficulty numbers: end of `docs/audit.md`.
+- **People have not played it since these sprints.** `docs/playtesting.md` is the next step; do not add systems before it is done.
 - **The Advisor**: `advise()` in rules.js finds problems, `web/core/advisor.js` (`counsel()`) decides what is said, once per subject, with
   options it has tried on tomorrow. Everything the player sees goes through `counsel`.
 - **Costs grow with success** (rent as a share of sales, quarterly tax, extra hands): `docs/audit.md`.

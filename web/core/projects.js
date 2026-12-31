@@ -296,7 +296,7 @@ function endProject(won){
 
 const thisProject = f => G.project && G.project.from === f.from ? G.project : null;
 HOUSE_EVENTS.push(
-  { id:"project-next", follow:true, waits:true, safe:0, area:"plans", place:"pass",
+  { id:"project-next", follow:true, waits:true, safe:0, best:0, area:"plans", place:"pass",
     lapse(){ askAgain(); return null; },
     when(S, d){
       if(projectAnywhere()) return { over:true };
@@ -322,7 +322,7 @@ HOUSE_EVENTS.push(
         run(){ const p = thisProject(f); if(p) p.loud = true; return "It is in the paper. Everybody knows now."; } },
       { label:"Keep it in the kitchen", hint:"No more to win, nothing to lose.", run(){ return "Kept it quiet."; } },
       { label:"Call it off", hint:"No harm done. Nothing gained.", run(){ dropProject(); return "Let it go for now."; } } ] },
-  { id:"project-tempt", follow:true, safe:2, area:"plans",
+  { id:"project-tempt", follow:true, safe:2, best:1, area:"plans",
     when(S, f){ const p = thisProject(f); return p ? { pid2:p.id, line:projectLine(projectById(p.id), p) } : { over:true }; },
     tell(f){ const t = projectById(f.pid2).tempt; return { title:t.title, body:t.body, why:`${projectById(f.pid2).name}: ${f.line}` }; },
     choices(S, f){ const t = projectById(f.pid2).tempt;

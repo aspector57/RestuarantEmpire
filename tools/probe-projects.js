@@ -91,6 +91,10 @@ if(typeof PART === "undefined" || PART === 0){
   G.habits = { pace:1 }; setDifficulty("realistic"); for(let d = 0; d < 24; d++){ staffed(); advance(1, false); G.interrupt = null; }
   { const o = planProject(projectById("quiet")); check("slow nights can be worked on where there are any", o === null || (o.need >= 3 && o.need <= 12), o ? `${o.need} nights of ${o.bar}` : "none slow enough"); }
   setDifficulty("standard");
+  // handed over: the manager picks one, sees it through and asks nothing
+  settled(2, 6); G.managerId = G.cooks[0].id; G.cooks[0].skill = 0.9; setPrefs({ hand:{ plans:true } }); G.habits = {}; let ran = 0, askedOf = 0;
+  for(let d = 0; d < 60; d++){ staffed(); if(!managerOf()) G.managerId = G.cooks[0].id; advance(1, false); G.interrupt = null; if(G.project) ran++; askedOf += situations().filter(x => String(x.id || x.kind).startsWith("project")).length; }
+  check("a manager can be given the projects", ran > 8 && askedOf === 0, `${ran} nights on a project, ${askedOf} questions`); setPrefs({ hand:{} });
   check("all numbers still finite", [G.cash, G.rep.standing, G.rep.word].every(Number.isFinite));
 
   // stakes

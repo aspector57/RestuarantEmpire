@@ -307,3 +307,76 @@ restaurant without the change: over 35 days they came to about 100% of what was 
 
 **Forecast**, expected guests over served (25 nights): with long walks 3.2 and 4.5 before, 0.9 and 0.4 after; ordinary rooms 1.3 to 1.6 before,
 1.1 after. A one-cook opening with no floor plan is still about a third too hopeful.
+
+## The first months, difficulty, projects and the bank (2026-12-31)
+
+**How soon things happen.** Before is the sprint brief; after is six games of a new, attentive player over 200 days (`tools/pacing.js`), Standard.
+
+| | Before | After | Target |
+|---|---|---|---|
+| First question | day 1 | day 1 | first minutes |
+| First small improvement | none existed | day 2 (one game day 8) | days 1-3 |
+| First project | about day 20 | day 8 | |
+| First real upgrade | day 34 | day 1 to 57, middle 17 | days 7-14 |
+| First profitable month | day 60 | day 30 in five of six | days 30-60 |
+| A second restaurant that can be paid for with two months' costs to spare | day 330 | day 89 to 168 in five of six | days 90-180 |
+| Small wins in the first month | none | 5 to 7 | |
+
+The sixth game was a poor fit for its street (offices) and was still scraping by at day 200. That is allowed to happen.
+
+**In real time.** Worked out, not played: a dinner is five game hours, so 100 seconds at 3 times, 50 at 6, 25 at 12. Add about half a
+minute a night to read and decide at first, less later. `docs/playtesting.md` is how to find out if it is true.
+
+| Played for | Watches most nights | Watches the important ones (weekends, openings) | Strategic, mostly skips |
+|---|---|---|---|
+| 5 minutes | Night 2: first question, first small thing bought | Night 2 | Week 1 |
+| 15 minutes | Day 7, first good night | Day 7 | Day 30, first month's books |
+| 30 minutes | Day 13, first project under way | Day 40: first habit, first regulars | Day 100 |
+| 1 hour | Day 26 | Day 85 | Day 200: second restaurant |
+| 3 hours | Day 110 | Day 260: second restaurant | Year 2, a group |
+| 5 to 10 hours | Day 200 to 420: second restaurant | Years 1 to 2.5: first long stories | Years 3 to 5, a career well on |
+| 20 hours | Year 2.5 | Year 5: most careers finished | Year 10 |
+| 50 hours and more | Year 6: long stories run out | past the written stories | past the written stories |
+
+Tedious in the first version and changed: watching at 1 times (it now starts at 3 and remembers), three weeks before anything to aim for, and
+projects nobody could hand over. **Weakest stretch:** somebody who watches every night waits until about hour five for a second restaurant.
+They should be nudged toward 6 times after the first month, not given money.
+
+**Difficulty.** One year, matched seeds, gain in worth, and how many went under:
+
+| | Relaxed | Standard | Realistic |
+|---|---|---|---|
+| Does nothing | 73,000 (0 of 4) | 58,000 (0 of 4) | 24,000 (2 of 4) |
+| Doubles the staff on day one and never looks again | 89,000 (0 of 4) | 77,000 (0 of 4) | **-19,000 (4 of 4)** |
+| Hires only when guests are being lost | 115,000 (0 of 8) | 95,000 (0 of 8) | 57,000 (2 of 8) |
+| Knows the trade | 474,000 (0 of 4) | 393,000 (1 of 4) | 214,000 (1 of 4) |
+| Follows the Advisor | 350,000 (0 of 4) | 360,000 (0 of 4) | 294,000 (0 of 4) |
+
+Realistic punishes paying for hands before there are guests, and says so. **Weakness:** Standard forgives almost everything, and the Advisor
+is still the safest way to play on every level. On Relaxed and Standard somebody who knows the trade beats it; on Realistic they do not yet.
+
+**The economy, by restaurant and street.** Built up to about 60 seats, well staffed, known, at 1.35 times the usual price, lunch and dinner
+(coffee and offices: breakfast and lunch). Profit a month, and margin:
+
+| | City center | Business | Suburb | Nightlife |
+|---|---|---|---|---|
+| Fine dining | 53,000 (27%) | 26,000 (22%) | 46,000 (29%) | 51,000 (27%) |
+| Neighborhood standard | 36,000 (20%) | 29,000 (20%) | 20,000 (17%) | 33,000 (20%) |
+| Pizzeria | 24,000 (17%) | 21,000 (19%) | 14,000 (14%) | 19,000 (16%) |
+| Broad card (36 seats) | 5,000 | 2,000 | 1,000 | 7,000 |
+| Wine bar (34 seats) | 7,000 (6%) | -8,000 | 4,000 | 10,000 (9%) |
+| Coffee and counter | 0 | 15,000 (12%) | -13,000 | -12,000 |
+| Cheap and cheerful | 3,000 | 7,000 | -4,000 | -3,000 |
+
+- The nightlife wine bar that cleared $80,000 a month now clears about $10,000 at 34 seats.
+- Food is 13 to 25% of sales against 28 to 35 in the trade. Wages, rent, extra hands and running costs make up for it: margins are 14 to 29%
+  where the trade sees 3 to 15. **Still generous at the top, deliberately not tightened again** until people have played.
+- Coffee and cheap food lose on three streets of four. At 1.35 times the usual price that is partly the test: they are meant to be cheap.
+
+**The bank** lent four months of whatever you were losing, so the worse a place did the more it was given: $444,000 to one losing $99,000
+a month. It now lends against half of what your restaurants are worth, and never less than $30,000.
+
+**Projects** past the first few: dead nights, bringing somebody on, and one standard everywhere, offered only to a place that has finished others.
+A manager can be given projects altogether (Service tab), and then asks nothing.
+
+**A failing restaurant** has one real fault. The offer shows a sign of it, an evening there names it, and each is put right with ordinary tools.

@@ -4282,7 +4282,7 @@ function resolveCompetition(){
 // underwater again before anything could be turned around -- measured: covered on day 150, back under
 // by day 271, and -$38,569 by the time the year was up. A grace period you cannot survive is not a
 // grace period, so the loan has to be a genuine runway.
-const LOAN = { months:12, monthlyRate:0.015, floatMonths:4 };
+const LOAN = { months:12, monthlyRate:0.015, floatMonths:4, least:30000, against:0.5 };
 
 function loanOwed(){ return G.loan ? G.loan.owed : 0; }
 function loanDaysLeft(){ return G.loan ? Math.max(0, G.loan.dueOn - G.day) : 0; }
@@ -4290,7 +4290,9 @@ function loanDaysLeft(){ return G.loan ? Math.max(0, G.loan.dueOn - G.day) : 0; 
 function takeLoan(){
   if(G.loan) return;
   // Clear the hole and leave a month of working capital, or the loan buys one night and ends.
-  const need = Math.max(0, -G.cash) + monthlyBurn()*LOAN.floatMonths;
+  // Against what you own, not in proportion to what you are losing: a bank does not back a hole because it is deep.
+  const backs = Math.max(LOAN.least, G.sites.reduce((a, s, i) => a + restaurantValue(i).total, 0) * LOAN.against);
+  const need = Math.max(0, -G.cash) + Math.min(monthlyBurn()*LOAN.floatMonths, backs);
   const amount = Math.max(10000, Math.ceil(need/1000)*1000);
   G.loan = { amount, owed: amount, takenOn: G.day, dueOn: G.day + LOAN.months*30 };
   bankIt("loan", amount);

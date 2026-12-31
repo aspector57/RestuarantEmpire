@@ -1,16 +1,8 @@
 // Five years played for each ambition: when is each step reached, by somebody trying for it and by
 // somebody who is not? A report. `PART` picks one player; `YEARS` sets the length.
 const span = typeof YEARS === "undefined" ? 5 : YEARS, seeds = typeof SEEDS === "undefined" ? [1, 2] : SEEDS;
-function follow(top){
-  if(!top) return;
-  if(top.enter) enterCompetition(top.enter.tier, top.enter.dishId); else if(top.buy) buyEquip(top.buy); else if(top.repairAll) repairAll(); else if(top.upgrade) swapEquip(top.upgrade.from, top.upgrade.to);
-  else if(top.refurbish) refurbish(top.refurbish); else if(top.repay) repayLoan(); else if(top.reprice) G.prices[top.reprice.id] = top.reprice.to; else if(top.addDish) putOnCard(top.addDish); else if(top.restock) restockNow();
-  else if(top.cardAt) priceCardAt(top.cardAt); else if(top.keep) matchOffer(top.keep); else if(top.campaign) G.campaign = top.campaign; else if(top.stopCampaign) G.campaign = null; else if(top.hours) G.windows = top.hours.w;
-  else if(top.id === "losing" && top.acts) top.acts[0].fn();
-  else if(top.seats) buySeats(top.seats); else if(top.extend) extendBuilding();
-  else if(top.needsWage && G.cash > 6000){ const role = top.role === "server" ? "server" : "cook", p = G.applicants.filter(p => p.role === role).sort((a, b) => b.claim / b.wage - a.claim / a.wage)[0] || makeStaff(role, 0.5);
-    G.applicants = G.applicants.filter(x => x !== p); (role === "server" ? G.servers : G.cooks).push(p); }
-}
+// The first thing the Advisor offers that can be paid for, as its button would do it. A loan or a sale is the player's own business.
+function follow(){ for(const a of counsel()){ const b = adviceButtons(a).find(b => b.cost <= G.cash * 0.7 && b.id !== "hire"); if(b && !(G.sites.length < 2 && a.id === "expand")){ b.act(); return; } } }
 const branch = different => { const c = different ? CONCEPTS.filter(c => !G.sites.some(s => kindOf(s) === c.id))[0] : CONCEPTS.find(c => c.id === "neighborhood-standard");
   const site = SITES.filter(s => canOpenSite(s, c) && !G.sites.some(x => x.site.id === s.id)).concat(SITES.filter(s => canOpenSite(s, c)))[0];
   if(site && G.cash > 90000 + 60000 * G.sites.length + siteKey(site)) openSite(site, c); };
@@ -34,7 +26,7 @@ for(const name of who) for(const seed of seeds){
   for(let d = 1; d <= span * 365 && !isClosed(); d++){
     G.active = (d - 1) % G.sites.length;
     while(G.cooks.length < 1) G.cooks.push(makeStaff("cook", 0.5)); while(G.servers.length < 1) G.servers.push(makeStaff("server", 0.5));
-    if(!how.idle){ for(const p of staffWithOffers()) if(G.cash > 3000) matchOffer(p); follow(advise()[0]); }
+    if(!how.idle){ for(const p of staffWithOffers()) if(G.cash > 3000) matchOffer(p); if(d % 3 === 0) follow(); }
     if(how.best){ for(const s of SUPPLIERS) if(supplierUnlocked(s) && s.tier > (SUPPLIERS.find(x => x.id === G.supplier) || {}).tier) switchSupplier(s.id); if(d % 30 === 1) priceCardAt(1.5); }
     if(how.best && d > 60){
       const dish = [...G.onMenu].map(dishOf).filter(r => r.cat !== "drink").sort((a, b) => compScore(b.id).total - compScore(a.id).total)[0];
