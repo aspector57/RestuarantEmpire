@@ -8,7 +8,7 @@ const FRANCHISE = {
   setUp:50000, standing:0.7, sites:2,              // the manual, and proof it works twice
   opens:120000,                                    // what a franchisee has to find before opening the doors
   size:0.75,                                       // takings in an ordinary town, against your best restaurant
-  travels:120000, office:0.2,                     // the lawyers, trainers and accountants a chain cannot do without, from the royalties
+  travels:90000, office:0.2, officeMost:0.3, officeAt:120,   // lawyers, trainers, accountants: a share of the royalties that grows with the chain
   support:450, inspect:600, manager:6000, looksAfter:15,   // a month each; a visit; a regional manager
   term:1800, ramp:[0.55, 0.75, 0.9],               // five years; the first months are slow
   food:0.30, labor:0.29, rent:0.09, running:0.13,  // shares of takings in an ordinary, well-run one
@@ -199,7 +199,7 @@ function townTakes(f, name, fl, t){
 }
 function unitMonth(f, u, fl, luck){
   const town = townOf(u.town), p = u.person, age = u.months.length ? u.total.months || u.months.length : 0;
-  const watchedShare = minded(f), aim = aimFor(u) * (0.84 + 0.16 * watchedShare) + (u.plan > 0 ? 0.08 : 0);
+  const watchedShare = minded(f), aim = aimFor(u) * (0.74 + 0.26 * watchedShare) + (u.plan > 0 ? 0.08 : 0);
   u.quality = clamp01(u.quality + (aim - u.quality) * 0.2 + (luck() - 0.5) * 0.05);
   u.name = clamp01(u.name + (u.quality - u.name) * 0.12);                 // what the town thinks follows what it is served
   const season = 1 + 0.06 * Math.sin((G.day / 365 + 0.2) * 2 * Math.PI) * (1 + town.visitors * 2);
@@ -235,17 +235,18 @@ function franchiseWorth(){
   const year = f.months.slice(-12), a = year.reduce((n, m) => n + m.net, 0);        // a year it has had, not one good month times twelve
   if(a <= 0) return 0;
   const sound = f.units.length ? profitableUnits() / f.units.length : 0;
-  return a * (3 + 4 * sound + Math.min(3, f.units.length / 60));
+  return a * (2 + 2.5 * sound);
 }
 
 /* ---------- the first of the month ---------- */
+const officeShare = f => FRANCHISE.office + (FRANCHISE.officeMost - FRANCHISE.office) * Math.min(1, f.units.length / FRANCHISE.officeAt);
 function franchiseMonth(){
   const f = G.franchise;
   if(!f) return;
   const luck = franchiseLuck("month"), fl = flagship();
   let royalty = 0, ads = 0, own = 0;
   for(const u of f.units){ const m = unitMonth(f, u, fl, luck); royalty += m.royalty; ads += m.ads; if(u.mine) own += m.profit; }
-  const cost = Math.round(f.units.length * FRANCHISE.support + f.managers * FRANCHISE.manager + royalty * FRANCHISE.office);
+  const cost = Math.round(f.units.length * FRANCHISE.support + f.managers * FRANCHISE.manager + royalty * officeShare(f));
   bankIt("royalties", royalty + own); bankIt("franchise", -cost);
   f.known = clamp01(f.known + (Math.min(1, ads / 60000) - f.known) * 0.15);     // their advertising money is spent on advertising: none of it is yours
   if(ads) for(let i = 0; i < G.sites.length; i++) withSite(i, () => talk(Math.min(400, ads / 40)));
@@ -267,7 +268,7 @@ function newPeople(f, luck){
   f.people = f.people.filter(p => p.until > G.day);
   if(f.pace === "stop") return;
   const good = f.units.length ? profitableUnits() / f.units.length : 0.6;       // people ask the ones who already did it
-  f.due = Math.min(12, (f.due || 0) + (0.8 + Math.min(4, f.units.length / 16)) * franchisePull() * termsAppeal(f.terms) * (0.5 + 0.8 * good) * (1 + f.known * 0.5));
+  f.due = Math.min(12, (f.due || 0) + (0.8 + Math.min(2.5, f.units.length / 16)) * franchisePull() * termsAppeal(f.terms) * (0.5 + 0.8 * good) * (1 + f.known * 0.5));
   const n = Math.floor(f.due); f.due -= n;
   newApplicants(f, luck, n);
   // Somebody doing well asks for a second one.
@@ -411,7 +412,7 @@ function unitView(u){
 function franchiseBook(){
   const f = G.franchise;
   if(!f) return { open:false, bar:franchiseBar(), setUp:FRANCHISE.setUp };
-  return { open:true, since:f.since, pace:f.pace, managers:f.managers, openings:openingsLeft(f), watched:+minded(f).toFixed(2), profitable:profitableUnits(), closed:f.closed, last:Math.round(f.last), worth:Math.round(franchiseWorth()),
+  return { open:true, since:f.since, pace:f.pace, managers:f.managers, openings:openingsLeft(f), watched:+minded(f).toFixed(2), office:+officeShare(f).toFixed(2), profitable:profitableUnits(), closed:f.closed, last:Math.round(f.last), worth:Math.round(franchiseWorth()),
            terms:Object.assign({}, f.terms), appeal:+termsAppeal(f.terms).toFixed(2), months:f.months.slice(-12), units:f.units.map(unitView),
            applicants:f.people.map(p => ({ id:p.id, name:p.name, town:p.town, capital:p.capital, strength:p.seen, checked:!!p.checked, asks:p.asks ? ASKS[p.asks] : null, again:p.again || null, until:p.until,
              traits:p.checked ? Object.fromEntries([...BACKGROUND, "reputation"].map(k => [k, p[k]])) : null })),

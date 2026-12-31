@@ -1265,7 +1265,7 @@ function panelFranchise(){
     return;
   }
   const b = franchiseBook();
-  const k = card("Franchising", `${b.units.length} open, ${b.profitable} profitable, ${b.closed} closed. ${formatMoney(b.last)} to you last month.`);
+  const k = card("Franchising", `${b.units.length} open, ${b.profitable} profitable, ${b.closed} closed. ${formatMoney(b.last)} to you last month.${b.units.length ? ` Head office takes ${Math.round(b.office * 100)}% of your share, and more as the chain grows.` : ""}`);
   const seg = document.createElement("div"); seg.className = "seg";
   for(const id in PACES) seg.appendChild(act(PACES[id].label, PACES[id].says, () => setPace(id), PACES[id].bar < 9 && !f.managers, f.pace === id));
   k.appendChild(seg);

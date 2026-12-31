@@ -393,8 +393,8 @@ Four matched games each, following the Advisor and one ambition (three for the l
 | Neighborhood Legend: one restaurant, run warmly | first at 9 or 10, done at 15 to 25. 4 of 4 | $2.0 to 2.7 million |
 | Restaurateur: five kinds | done at 17 to 26 in three, four kinds in the fourth | $1.8 to 3.2 million |
 | Investor: buying failing places | first rescue at 20 to 36; done at 43 in one, two or three rescues in the others | $2.5 to 5.7 million |
-| Franchise King | 10 to 12, 24 to 29, 39 to 44, 46 to 52, done at 51 to 57. 4 of 4 | $27 to 49 million |
-| Entrepreneur: a group and a franchise | four of five steps by 43 to 52; $100 million not reached | $31 to 62 million |
+| Franchise King | 10 to 12, 24 to 29, 39 to 44, 46 to 52, done at 51 to 57. 4 of 4 | $13 to 21 million |
+| Entrepreneur: a group and a franchise | four of five steps by 54 to 59; $100 million not reached | $16 to 20 million |
 
 Nobody closed. Left alone for five years, one restaurant is worth $27,000 to $256,000 and finishes nothing (0 of 10).
 
@@ -403,7 +403,13 @@ Nobody closed. Left alone for five years, one restaurant is worth $27,000 to $25
   Running a place warmly brings known guests back sooner; before, it did nothing for guests.
 - **Changed:** making Investor your plan brings failing restaurants up twice as often.
 - **Each now leaves something for good at its third step, and has a step after the last** (except Legend).
-- **Open: franchising is worth 10 to 25 times anything else.** The Entrepreneur's $100 million cannot be reached in reasonable time without it.
+- **Changed: franchising paid 10 to 25 times anything else; now 3 to 5 times the next best.** Same seven games before and after: $27 to 62 million
+  became $13 to 21 million, with the Franchise King's steps in the same months. A chain sold for nine years of its income, and now sells for up to
+  four and a half. Growth tops out sooner. Head office takes 20% of your share, rising to 30% at 120 restaurants. A huge flagship travels less well
+  (sales past $90,000 a month count a quarter). A chain nobody visits is run worse, so managers pay for themselves.
+- **Open: $100 million is now a very long game.** About 22 years of franchising from one very busy restaurant (`probe-career.js`), against
+  five steps in under five years for every other career. Either the goal or its last step is the wrong size.
+- **Open: owning eight restaurants as well as a franchise adds nothing** over owning two or three ($16 to 20 million against $13 to 21).
 - **Open: Legend comes to everybody.** Any good restaurant kept for two years finishes it, whatever the player was after.
 - **Open: Chef gives four titles in ten months, then waits a year for the fifth.** The first four are too close together.
 - **Open: one good restaurant has long quiet stretches.** Half of its days are more than six months after the last career step.

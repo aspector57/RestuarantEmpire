@@ -250,7 +250,7 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 `core/franchise.js`. Other people's restaurants, in other towns. **No room to draw**: they belong on a map or a desk.
 
 - `franchiseBar()` is why not yet, or `null`. `startFranchising()` costs $50,000.
-- `franchiseBook()` has it all as plain data: `pace, managers, openings, watched (0-1), profitable, closed, last, worth, terms, appeal,
+- `franchiseBook()` has it all as plain data: `pace, managers, openings, watched (0-1), office (0-1, what head office takes of your share), profitable, closed, last, worth, terms, appeal,
   months[], units[], applicants[], towns[]`.
 - `units[]`: `id, town, region, operator, yours, since, ends, open, months[], total{sales, profit, paidToYou}, profitable, quality,
   meetsStandard, reputation, mood, cash, owes, terms, concept, buyBack`. `quality` is as last seen, `null` if nobody has looked.

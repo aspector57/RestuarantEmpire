@@ -8,6 +8,7 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
 | Change | What to do in 3D |
 |---|---|
+| **Franchising pays less** (five years: $13 to 21 million, was 27 to 49). `franchiseBook().office` is new | Nothing to change. Show `office` if you draw the franchise desk |
 | **New files `core/difficulty.js`** (after `rules`) **and `core/firsts.js`** (after `projects`) | Load them; order in `SIM.files` |
 | **Three difficulties**: `SIM.start({difficulty})`, `setDifficulty{id}`; `SIM.company().difficulty` | A choice on the title page. `DIFFICULTIES[].says` has the words |
 | **Weeks have a shape.** On Standard and Realistic, Fridays are full and Mondays are not (offices the other way round) | `restaurant().forecast` is for tonight. A fuller street on a Friday would sell it |
@@ -241,8 +242,7 @@ Older multi-restaurant figures are out of date.
   better kitchen than older figures assumed.
 - Buying a restaurant now costs two months of what its kind takes. Before, a wine bar cost the same as a
   sandwich counter and earned ten times as much.
-- Doubt: franchise figures are guesses checked only for reach. $100 million takes about 6 years of steady
-  franchising after it starts. The six reward sizes are guesses too.
+- Doubt: franchise figures are guesses checked only for reach. Reined in on 2026-12-31: see `audit.md`. The six reward sizes are guesses too.
 - Probes: `probe-people.js`, `probe-career.js`.
 
 ## Wear, idle money and late hours (2026-12-31)
