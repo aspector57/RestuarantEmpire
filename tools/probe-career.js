@@ -33,7 +33,7 @@ thriving(0, 0.8, 1800);
 check("and then it can start", startFranchising());
 /* A big spender with one very good restaurant to copy, for as long as it takes. */
 let months = 0, fifty = null;
-const flag = 2500;                                 // $75,000 a month: a very good single restaurant
+const flag = 5000;                                 // $150,000 a month: a busy room downtown. One taking half that needs 25 years
 while(groupWorth() < 100e6 && months < 300){
   months++; G.day += 30; thriving(0, 0.88, flag); thriving(1, 0.8, 1800);
   const f = G.franchise, need = Math.max(1, Math.ceil((f.units.length - 4) / FRANCHISE.looksAfter)); if(need !== f.managers) setManagers(need); if(f.pace !== "steady") setPace("steady");

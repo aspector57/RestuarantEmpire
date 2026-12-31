@@ -8,6 +8,7 @@ const FRANCHISE = {
   setUp:50000, standing:0.7, sites:2,              // the manual, and proof it works twice
   opens:120000,                                    // what a franchisee has to find before opening the doors
   size:0.75,                                       // takings in an ordinary town, against your best restaurant
+  travels:120000, office:0.2,                     // the lawyers, trainers and accountants a chain cannot do without, from the royalties
   support:450, inspect:600, manager:6000, looksAfter:15,   // a month each; a visit; a regional manager
   term:1800, ramp:[0.55, 0.75, 0.9],               // five years; the first months are slow
   food:0.30, labor:0.29, rent:0.09, running:0.13,  // shares of takings in an ordinary, well-run one
@@ -179,6 +180,11 @@ function flagship(){
   for(const s of G.sites){ const m = s.recent.slice(-30).reduce((a, d) => a + d.revenue, 0); if(m > best){ best = m; site = s; } }
   return { month:best, kind:kindOf(site), standing:bestStanding() };
 }
+/* A copy in an ordinary town does ordinary trade. What a packed room in the center takes does not travel,
+   so sales past `travels` count for a quarter. */
+function ordinaryMonth(fl){
+  return (Math.min(fl.month, FRANCHISE.travels) + Math.max(0, fl.month - FRANCHISE.travels) * 0.25) * FRANCHISE.size;
+}
 /* How well it is run once it settles. */
 function aimFor(u){
   const p = u.person, t = u.terms, train = [0.88, 1, 1.1][t.training];
@@ -189,7 +195,7 @@ function aimFor(u){
 function townTakes(f, name, fl, t){
   const town = townOf(name), likes = town.likes.includes(fl.kind), crowd = f.units.filter(u => u.town === name).length;
   const fits = likes ? 1.12 : t && t.menu ? 1.03 : 0.94;
-  return fl.month * FRANCHISE.size * (0.55 + 0.45 * town.income) * fits * (1 + town.visitors * 0.12) * (1 - town.rivals * 0.12) * (1 - 0.35 * Math.min(1.2, Math.max(0, crowd - 1) / town.room));
+  return ordinaryMonth(fl) * (0.55 + 0.45 * town.income) * fits * (1 + town.visitors * 0.12) * (1 - town.rivals * 0.12) * (1 - 0.35 * Math.min(1.2, Math.max(0, crowd - 1) / town.room));
 }
 function unitMonth(f, u, fl, luck){
   const town = townOf(u.town), p = u.person, age = u.months.length ? u.total.months || u.months.length : 0;
@@ -197,7 +203,7 @@ function unitMonth(f, u, fl, luck){
   u.quality = clamp01(u.quality + (aim - u.quality) * 0.2 + (luck() - 0.5) * 0.05);
   u.name = clamp01(u.name + (u.quality - u.name) * 0.12);                 // what the town thinks follows what it is served
   const season = 1 + 0.06 * Math.sin((G.day / 365 + 0.2) * 2 * Math.PI) * (1 + town.visitors * 2);
-  const base = townTakes(f, u.town, fl, u.terms), ordinary = fl.month * FRANCHISE.size;
+  const base = townTakes(f, u.town, fl, u.terms), ordinary = ordinaryMonth(fl);
   const sales = base * (FRANCHISE.ramp[age] || 1) * (0.55 + 0.7 * u.name) * season * (1 + f.known * 0.15) * (0.94 + luck() * 0.12);
   const careless = 1.07 - 0.13 * p.discipline;                             // the same kitchen, minded or not
   const food = sales * FRANCHISE.food * careless * (1 + (u.terms.standard - 1) * 0.04);
@@ -226,10 +232,10 @@ const profitableUnits = () => G.franchise ? G.franchise.units.filter(unitProfita
 function franchiseWorth(){
   const f = G.franchise;
   if(!f || !f.months.length) return 0;
-  const year = f.months.slice(-12), a = year.reduce((n, m) => n + m.net, 0) / year.length * 12;
+  const year = f.months.slice(-12), a = year.reduce((n, m) => n + m.net, 0);        // a year it has had, not one good month times twelve
   if(a <= 0) return 0;
   const sound = f.units.length ? profitableUnits() / f.units.length : 0;
-  return a * (3 + 5 * sound + Math.min(3, f.units.length / 50));
+  return a * (3 + 4 * sound + Math.min(3, f.units.length / 60));
 }
 
 /* ---------- the first of the month ---------- */
@@ -239,7 +245,7 @@ function franchiseMonth(){
   const luck = franchiseLuck("month"), fl = flagship();
   let royalty = 0, ads = 0, own = 0;
   for(const u of f.units){ const m = unitMonth(f, u, fl, luck); royalty += m.royalty; ads += m.ads; if(u.mine) own += m.profit; }
-  const cost = f.units.length * FRANCHISE.support + f.managers * FRANCHISE.manager;
+  const cost = Math.round(f.units.length * FRANCHISE.support + f.managers * FRANCHISE.manager + royalty * FRANCHISE.office);
   bankIt("royalties", royalty + own); bankIt("franchise", -cost);
   f.known = clamp01(f.known + (Math.min(1, ads / 60000) - f.known) * 0.15);     // their advertising money is spent on advertising: none of it is yours
   if(ads) for(let i = 0; i < G.sites.length; i++) withSite(i, () => talk(Math.min(400, ads / 40)));

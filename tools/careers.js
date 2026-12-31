@@ -11,7 +11,7 @@ function follow(top){
   else if(top.needsWage && G.cash > 6000){ const role = top.role === "server" ? "server" : "cook", p = G.applicants.filter(p => p.role === role).sort((a, b) => b.claim / b.wage - a.claim / a.wage)[0] || makeStaff(role, 0.5);
     G.applicants = G.applicants.filter(x => x !== p); (role === "server" ? G.servers : G.cooks).push(p); }
 }
-const branch = different => { const c = CONCEPTS.filter(c => !different || !G.sites.some(s => kindOf(s) === c.id))[0];
+const branch = different => { const c = different ? CONCEPTS.filter(c => !G.sites.some(s => kindOf(s) === c.id))[0] : CONCEPTS.find(c => c.id === "neighborhood-standard");
   const site = SITES.filter(s => canOpenSite(s, c) && !G.sites.some(x => x.site.id === s.id)).concat(SITES.filter(s => canOpenSite(s, c)))[0];
   if(site && G.cash > 90000 + 60000 * G.sites.length + siteKey(site)) openSite(site, c); };
 const PLAY = {
@@ -21,6 +21,7 @@ const PLAY = {
   "five kinds": { grow:d => d % 30 === 0 && G.sites.length < 6 && branch(true) },
   "rescuer": { grow(d){ setPolicy("for-sale", G.cash > 250000 ? 0 : 1); } },
   "franchise": { grow(d){ if(d % 10) return; if(G.sites.length < 2) branch(false); if(!franchiseBar() && !G.franchise) startFranchising(); const f = G.franchise; if(!f) return;
+      if(f.pace === "me") for(const p of f.people.slice()) if(p.seen >= 0.55 && wouldSign(p, false)) signFranchise(p.id, false);
       if(f.units.length > 3 && !f.managers){ setManagers(1); setPace("steady"); } while(f.managers && f.managers * 15 + 4 < f.units.length) setManagers(f.managers + 1); } },
   "group and franchise": { grow(d){ PLAY["franchise"].grow(d); if(d % 30 === 0 && G.sites.length < 8) branch(false); } }
 };
