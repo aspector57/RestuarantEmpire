@@ -3298,7 +3298,9 @@ function finishService(S){
   // `advance`, which runs once whatever the size of the group.
 
   guestsAfterService(S);
-  G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers, lost:d.walkouts + d.balkedWait + d.noTable };
+  G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
+                  lost:{ walked:d.walkouts, wait:d.balkedWait, price:d.balkedPrice, full:d.noTable },
+                  takings:Math.round(d.revenue) };
 
   G.recent.push({ covers:d.covers, walkouts:d.walkouts, revenue:d.revenue, food:d.food, labor:d.labor });
   if(G.recent.length > 30) G.recent.shift();

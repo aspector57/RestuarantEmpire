@@ -13,6 +13,12 @@ const RIVAL = {
   bite: 0.10, biteShared: 0.12,             // footfall they take, more when your cards overlap
   favor: 0.25, favorDays: 14, lentRegard: 15, refusedRegard: -8,
   cut: { hostile: 0.20, wary: 0.15, neutral: 0.08 }, cutDays: 14,
+  orphans: 0.10,          // footfall you gain on their street once they are gone
+  referRegard: 25,        // how friendly before they send business your way
+  growEvery: 360,         // an ambitious one left alone opens again
+  boughtSeats: 32,
+  goodwill: 30000,
+  spoils: 700,            // a month of their function business, once they are gone
   cutBite: 0.10,          // extra footfall they take while you hold your prices
   match: 0.90, matchRegard: -5, coverDays: 14,
   // Money, 0 to 1. Below `trouble` they ask for help; at nothing they close.
@@ -23,6 +29,32 @@ const RIVAL = {
   poachWage: 1.15, poachEvery: 90, poachRegard: -25, poachStanding: 0.06, poachHealth: 0.08,
   lentStanding: 0.03
 };
+
+/* WHO THEY ARE. No answer suits all four.
+   bite: footfall taken · cutMood: price cuts whatever they think of you · cutHurts: what a matched cut
+   costs them · court: monthly chance they come for your cook even when not hostile · refers: private
+   parties a friend passes on, a month · poachHurts: how much losing a cook costs them · grows: they
+   open another place if nobody gets in their way. */
+const RIVAL_TYPES = {
+  neighbor:    { label:"the old neighbor", bite:0.6, cutMood:0,    cutHurts:0.06, court:0,    refers:1100, poachHurts:1,   grows:false,
+    ambition:"wants a quiet street and somebody to share it with", weakness:"cannot bring themselves to fight",
+    says:"They have run places for thirty years and would rather swap favors than customers." },
+  undercutter: { label:"the discounter",   bite:1.6, cutMood:0.18, cutHurts:0.30, court:0.05, refers:200,  poachHurts:1,   grows:true,
+    ambition:"wants the whole street", weakness:"lives month to month",
+    says:"They price below everyone. People who have seen their books say there is not much in them." },
+  showman:     { label:"the showman",      bite:1.2, cutMood:0,    cutHurts:0.08, court:0.14, refers:250,  poachHurts:3,   grows:true,
+    ambition:"wants three places with their name on", weakness:"cannot keep a kitchen together",
+    says:"All launch parties and photographers. Their cooks do not stay long." },
+  artisan:     { label:"the perfectionist",bite:0.8, cutMood:0,    cutHurts:0.12, court:0.03, refers:800,  poachHurts:1.5, grows:false,
+    ambition:"wants the highest honor in the city", weakness:"spends more than the food brings in",
+    says:"They buy the best of everything and worry about the bills later." }
+};
+function rivalType(){ return RIVAL_TYPES[G.rival && G.rival.type] || RIVAL_TYPES.neighbor; }
+/* What they will remember, newest last. */
+function rivalRemember(what){
+  (G.rival.memory || (G.rival.memory = [])).push({ day:G.day, what });
+  if(G.rival.memory.length > 20) G.rival.memory.shift();
+}
 
 function regardWord(v){
   return v <= -40 ? "hostile" : v < -10 ? "wary" : v <= 10 ? "neutral" : v < 40 ? "friendly" : "close";
@@ -49,11 +81,12 @@ function rivalArrives(why){
   if(G.rival) return;
   const pick = list => list[Math.floor(G.randRival() * list.length)];
   const concept = pick(CONCEPTS);
-  G.rival = { name: pick(COMP_RIVAL_NAMES), site: G.site.id, concept: concept.id,
+  G.rival = { type: pick(Object.keys(RIVAL_TYPES)), memory: [], grown: 0, name: pick(COMP_RIVAL_NAMES), site: G.site.id, concept: concept.id,
               standing: 0.45 + G.randRival() * 0.2, health: RIVAL.health, regard: 0, since: G.day,
               hello: G.day + RIVAL.answer, told: null,
               ask: null, askBy: 0, cut: null, lent: null, cover: null, owes: false };
   say("warn", `${G.rival.name} has opened a ${concept.name.toLowerCase()} place on ${G.site.name}. ` +
+      `${rivalType().says} ` +
       (why === "street" ? "They came because you have been turning people away."
        : why === "competition" ? "They are on the same competition circuit as you."
        : "The street has been noticed."));
@@ -61,12 +94,14 @@ function rivalArrives(why){
 
 /* Their share of the footfall on their street. Your standing defends it; a shared card costs more. */
 function namedRivalShare(){
+  // Gone of their own accord or driven out: their crowd needs somewhere to eat.
+  if(G.rival && G.rival.closed != null && !G.rival.bought && G.site.id === G.rival.site) return 1 + RIVAL.orphans;
   if(!rivalOpen() || G.site.id !== G.rival.site) return 1;
   const theirs = rivalConcept().card;
   // Ordering together, the two cards drift alike whatever is printed on them.
   const shared = orderingTogether() ? 1 : theirs.filter(id => G.onMenu.has(id)).length / theirs.length;
   const defence = 0.55 + G.rep.standing * 0.45;
-  const share = 1 - (RIVAL.bite + RIVAL.biteShared * shared) * (1 - defence * 0.75) * (0.6 + G.rival.standing * 0.8);
+  const share = 1 - (RIVAL.bite + RIVAL.biteShared * shared) * rivalType().bite * (1 - defence * 0.75) * (0.6 + G.rival.standing * 0.8);
   const cut = G.rival.cut;
   return cut && !cut.matched && G.day < cut.until ? share * (1 - RIVAL.cutBite) : share;
 }
@@ -80,6 +115,7 @@ function visitRival(){
   G.rival.hello = null;
   didThat(`Ate at ${rivalFirst()}'s place and said hello — $${RIVAL.hello}.`);
   moveRegard(RIVAL.helloRegard);
+  rivalRemember("you came to say hello");
   return true;
 }
 function ignoreRival(){
@@ -107,6 +143,7 @@ function lendCook(){
   r.ask = null; r.owes = true;
   didThat(`Lent ${r.lent.person.name} to ${rivalFirst()} until day ${r.lent.back}.`);
   moveRegard(RIVAL.lentRegard);
+  rivalRemember("you lent them a cook");
   return true;
 }
 function refuseFavor(){
@@ -114,6 +151,7 @@ function refuseFavor(){
   G.rival.ask = null;
   didThat(`Told ${rivalFirst()} you cannot spare anyone.`);
   moveRegard(RIVAL.refusedRegard);
+  rivalRemember("you would not lend them a cook");
   return true;
 }
 
@@ -121,7 +159,7 @@ function refuseFavor(){
 function matchCut(){
   const r = G.rival;
   if(!r || !r.cut || r.cut.matched || G.day >= r.cut.until) return false;
-  r.cut.matched = true; r.ask = null;
+  r.cut.matched = true; r.ask = null; r.beaten = true;
   r.cut.prices = [];
   G.sites.forEach((s, i) => {
     if(s.site.id !== r.site) return;
@@ -134,6 +172,7 @@ function matchCut(){
   G.suggest = null;
   didThat(`Cut your prices ${Math.round((1 - RIVAL.match) * 100)}% to match ${rivalFirst()}, until day ${r.cut.until}.`);
   moveRegard(RIVAL.matchRegard);
+  rivalRemember("you matched their prices");
   return true;
 }
 function holdPrices(){
@@ -150,6 +189,7 @@ function joinOrder(){
   r.ask = null; r.together = { until: G.day + RIVAL.orderDays };
   didThat(`Started ordering with ${rivalFirst()} until day ${r.together.until}.`);
   moveRegard(5);
+  rivalRemember("you ordered together");
   return true;
 }
 function declineOrder(){
@@ -170,6 +210,7 @@ function signNow(){
   G.cash -= extra; G.ledger.capex += extra;
   openSite(site);
   moveRegard(-10);
+  rivalRemember("you beat them to a pitch");
   return true;
 }
 function letBidGo(){
@@ -190,28 +231,36 @@ function lendMoney(){
   r.health = Math.min(1, r.health + RIVAL.loanLift); r.owes = true;
   didThat(`Lent ${rivalFirst()} $${RIVAL.loan.toLocaleString()}, due back on day ${r.loan.due}.`);
   moveRegard(RIVAL.loanRegard);
+  rivalRemember("you lent them money");
   return true;
 }
-/* Half the key money, and their fit-out at what it cost. */
+/* The pitch, their fit-out, the rest of their room, and something for the trade that comes with it. */
 function buyoutPrice(){
   const c = rivalConcept();
   const kit = c.kit.reduce((a, id) => a + EQUIPMENT.find(e => e.id === id).cost, 0);
   const tables = Math.round(FIT_OUT_TABLES * (c.seats/12) * (0.7 + c.comfort*0.6));
   const licence = c.card.some(id => (RECIPES.find(x => x.id === id) || {}).licence) ? LICENCE_FEE : 0;
-  return Math.round(rivalSite().key * 0.5) + kit + tables + licence;
+  const more = RIVAL.boughtSeats - c.seats;
+  const goodwill = Math.round(RIVAL.goodwill * (0.4 + G.rival.standing));
+  return Math.round(rivalSite().key) + kit + tables + licence + (more > 0 ? Math.round(tables * more / c.seats) : 0) + goodwill;
 }
 function buyOutRival(){
   const r = G.rival;
   if(!rivalOpen() || r.ask !== "trouble" || G.cash < buyoutPrice()) return false;
-  const site = rivalSite(), c = rivalConcept(), key = Math.round(site.key * 0.5);
+  const site = rivalSite(), c = rivalConcept(), key = Math.round(site.key);
   const s = newSite(site, nextSiteId(), `${rivalFirst()}'s old place`);
   G.cash -= key; s.ledger.capex += key;
   G.sites.push(s);
   r.closed = G.day; r.ask = null; r.bought = true;
   withSite(G.sites.length - 1, () => {
     fitOutBranch(c);
-    G.cooks.push(makeStaff("cook", 0.45));          // their brigade stays
-    G.rep.standing = r.standing;                    // and so does the name they had
+    const more = RIVAL.boughtSeats - c.seats;       // their room, their kit, their people
+    if(more > 0){ G.seats += more; G.fittings.push({ seats:more, comfort:c.comfort, installedOn:G.day }); }
+    for(const id of c.kit) if(!STORAGE_STATIONS_JS[EQUIPMENT.find(e => e.id === id).station]) buyEquipSilent(id);
+    G.cooks.push(makeStaff("cook", 0.45));
+    G.servers.push(makeStaff("server", 0.45));
+    G.rep.standing = Math.min(r.standing, 0.45);    // and the name of somewhere that was failing
+    for(const p of [...G.cooks, ...G.servers]) p.morale = 0.55;
     G.rep.floor = Math.max(G.rep.floor || 0, 0.6);
   });
   didThat(`Bought out ${r.name}. Their place on ${site.name} is yours.`);
@@ -246,11 +295,12 @@ function hireFromRival(){
   const person = makeStaff("cook", Math.min(0.9, 0.45 + r.standing * 0.35));
   person.wage = wage;
   G.cooks.push(person);
-  r.poached = G.day;
-  r.standing = Math.max(0.2, r.standing - RIVAL.poachStanding);
-  r.health = Math.max(0, r.health - RIVAL.poachHealth);
+  r.poached = G.day; r.beaten = true;
+  r.standing = Math.max(0.2, r.standing - RIVAL.poachStanding * rivalType().poachHurts);
+  r.health = Math.max(0, r.health - RIVAL.poachHealth * rivalType().poachHurts);
   didThat(`Hired ${person.name} from ${rivalFirst()}'s kitchen at $${wage.toFixed(2)}/hr.`);
   moveRegard(RIVAL.poachRegard);
+  rivalRemember("you hired their cook");
   return true;
 }
 
@@ -371,15 +421,36 @@ function rivalMonth(){
     return;
   }
   const r = G.rival;
-  if(r.closed != null) return;
+  if(r.closed != null){
+    // Their private parties have to go somewhere, more of them if it was you who saw them off.
+    if(!r.bought){
+      const gift = Math.round((r.beaten ? RIVAL.spoils : RIVAL.spoils / 2) * (0.6 + Math.max(...G.sites.map(x => x.rep.standing))));
+      G.cash += gift; G.ledger.revenue += gift;
+    }
+    return;
+  }
   r.standing = Math.max(0.2, Math.min(1, r.standing + (G.randRival() - 0.47) * 0.04));
   if(r.health == null) r.health = RIVAL.health;                   // saves from before they had money
   // A better restaurant of yours on their street takes their trade, and it shows in their money.
   const yours = Math.max(0, ...G.sites.filter(s => s.site.id === r.site).map(s => s.rep.standing));
   r.health = Math.max(0, Math.min(1, r.health + (r.standing - 0.55) * 0.12 - Math.max(0, yours - r.standing) * RIVAL.outshone + (G.randRival() - 0.5) * 0.10 -
-             (r.cut ? (r.cut.matched ? RIVAL.matchHurts : 0.02) : 0)));
+             (r.cut ? (r.cut.matched ? rivalType().cutHurts : -0.03) : 0)));
   if(r.health <= 0){ rivalCloses(); return; }
-  if(r.regard) moveRegard(r.regard > 0 ? -Math.min(RIVAL.drift, r.regard) : Math.min(RIVAL.drift, -r.regard));
+  const type = rivalType();
+  // A friend passes on the parties and functions they cannot take themselves.
+  if(r.regard >= RIVAL.referRegard && type.refers){
+    const gift = Math.round(type.refers * (0.6 + r.standing * 0.6));
+    G.cash += gift; G.ledger.revenue += gift;
+    say("good", `${r.name} passed a private party your way: $${gift.toLocaleString()}.`);
+  }
+  // Ambition: doing well and unbothered, they open again.
+  if(type.grows && r.health > 0.55 && r.regard > -10 && r.regard < RIVAL.referRegard &&
+     G.day - (r.grewOn ?? r.since) >= RIVAL.growEvery && (G.rivals || 0) < 3){
+    r.grewOn = G.day; r.grown = (r.grown || 0) + 1; G.rivals = (G.rivals || 0) + 1;
+    say("bad", `${r.name} has opened another place on the street. Nothing has slowed them down.`);
+  }
+  // Friendships fade more slowly than grudges.
+  if(r.regard) moveRegard(r.regard > 0 ? -Math.min(r.regard >= RIVAL.referRegard ? 1 : RIVAL.drift, r.regard) : Math.min(RIVAL.drift, -r.regard));
 
   if(r.hello != null || r.ask) return;
   if(r.health < RIVAL.trouble && !r.loan && (r.askedForHelp == null || G.day - r.askedForHelp >= 180)){
@@ -402,7 +473,7 @@ function rivalMonth(){
     return;
   }
   const mood = regardWord(r.regard), roll = G.randRival();
-  const cutOdds = RIVAL.cut[mood] || 0;
+  const cutOdds = Math.max(RIVAL.cut[mood] || 0, type.cutMood);
   if(!r.cut && roll < cutOdds){
     r.cut = { until: G.day + RIVAL.cutDays, matched: false };
     r.ask = "cut"; r.askBy = G.day + 7;
@@ -414,7 +485,7 @@ function rivalMonth(){
     say("note", `${r.name} asks to borrow a cook.`);
     return;
   }
-  const court = RIVAL.court[mood];
+  const court = r.regard >= RIVAL.referRegard ? 0 : Math.max(RIVAL.court[mood] || 0, type.court);
   if(!court || G.randRival() >= court) return;
   G.sites.forEach((s, i) => {
     if(s.site.id !== r.site) return;

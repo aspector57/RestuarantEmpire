@@ -553,6 +553,47 @@ function runAgenda(S, m){
   return false;
 }
 
+/* THE END OF THE DAY, in a few lines: what happened, the biggest reason trade was lost, who is worth
+   remembering, and what tomorrow holds. Read from G.lastNight; nothing is computed twice. */
+const LOST_BECAUSE = {
+  walked:n => `${n} sat down and gave up waiting. The kitchen could not keep up.`,
+  wait:n => `${n} saw the wait and went elsewhere.`,
+  full:n => `${n} found no free table.`,
+  price:n => `${n} read the prices and kept walking.`
+};
+function dayReport(){
+  const last = G.lastNight;
+  if(!last) return null;
+  const lost = Object.entries(last.lost).sort((a, b) => b[1] - a[1])[0];
+  const moments = [];
+  for(const v of last.guests){
+    const p = v.id && G.guests.find(x => x.id === v.id);
+    if(v.critic) moments.push("A food critic may have been in.");
+    else if(p && v.gripe) moments.push(`${p.name}: ${v.gripe}`);
+    else if(p && v.occasion && v.mood === "delighted") moments.push(`${p.name} had a ${v.occasion.replace("_", " ")} to remember.`);
+    else if(p && isRegular(p) && v.mood === "upset") moments.push(`${p.name} left upset.`);
+    else if(p && isRegular(p) && v.mood === "delighted") moments.push(`${p.name} went home delighted.`);
+  }
+  const tomorrow = [];
+  for(const p of G.guests){
+    const o = daysToOccasion(p);
+    if(isRegular(p) && o.days === 0) tomorrow.push(`It is ${p.name}'s ${o.kind}.`);
+    else if(isRegular(p) && p.next <= G.day) tomorrow.push(`${p.name} is likely in.`);
+  }
+  for(const t of G.threads || []) if(t.due <= G.day){
+    const what = { booked:"A party of eight is booked.", "catering-day":`${t.data.who}'s dinner goes out.`,
+                   "trial-result":`${t.data.who}'s new plate is ready to taste.`, "raise-due":`${t.data.who} is waiting for an answer on pay.`,
+                   "festival-day":"The street festival." }[t.id];
+    if(what) tomorrow.unshift(what);
+  }
+  return {
+    day:last.day, covers:last.covers, takings:last.takings,
+    why: lost && lost[1] >= 4 ? LOST_BECAUSE[lost[0]](lost[1]) : null,
+    decisions: last.events.filter(e => e.said).map(e => e.said),
+    moments: moments.slice(0, 3), tomorrow: tomorrow.slice(0, 3)
+  };
+}
+
 /* A standing order for a routine event; null clears it. */
 function setPolicy(id, index){
   G.policies = G.policies || {};

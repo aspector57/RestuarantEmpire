@@ -48,7 +48,7 @@ check("the result moves their regard", G.rival.regard !== 0, G.rival.regard);
 G.cooks.forEach(p => p.offer = null);
 G.cooks.push({ id:"t1", name:"Test Cook", role:"cook", skill:0.9, claim:0.9, wage:18, morale:0.7 });
 G.rival.regard = -60;
-for(let i = 0; i < 40 && !staffWithOffers().length; i++){ G.day += 30; rivalMonth(); G.rival.regard = -60; }
+for(let i = 0; i < 40 && !staffWithOffers().length; i++){ G.day += 30; rivalMonth(); G.rival.regard = -60; G.rival.ask = null; G.rival.cut = null; G.rival.health = 0.6; }
 const offer = staffWithOffers()[0];
 check("when hostile they come for your best cook, by name", offer && offer.offer.from === G.rival.name, offer && offer.name);
 
@@ -156,7 +156,7 @@ check("which return afterwards", JSON.stringify(G.prices) === listed);
   check("you can hire their cook", hireFromRival() && G.cooks.length === cooks + 1);
   check("which costs their standing and your friendship", G.rival.standing < stood && G.rival.regard < 0 && !canHireFromRival());
   fresh(); G.rival.health = 0; G.rival.standing = 0.2; G.rival.ask = null; rivalMonth();
-  check("with no money left they close", G.rival.closed != null && rivalMove() === null && namedRivalShare() === 1);
+  check("with no money left they close", G.rival.closed != null && rivalMove() === null && namedRivalShare() === 1 + RIVAL.orphans);
 }
 
 // --- does it change play? ---

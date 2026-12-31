@@ -1,19 +1,9 @@
 # The rival — design
 
-**All three stages are built** (`web/core/rival.js`, `tools/probe-rival.js`). Two years, 4 seeds,
-cash gained:
-
-| Player | Suburban | Nightlife |
-|---|---:|---:|
-| friend: says hello, lends, orders together, lends money | $140k | $351k |
-| ignorer | $141k | $353k |
-| fighter: matches cuts, hires their cook, buys them out | $66k | $268k |
-| raider: holds prices, hires their cook, signs first, buys them out | $43k | $231k |
-
-Friend and ignorer are level. The two hostile players earn less and end with more covers. They lose
-mostly through matching every cut, hiring cooks they do not need and opening sites the probe does
-not manage well; a player who only holds prices earns what the ignorer does. Hostility has no
-payoff in cash within two years yet.
+**Built** (`web/core/rival.js`, `tools/probe-rival.js`). The rival is one of four kinds (`RIVAL_TYPES`):
+the old neighbor (friendship pays), the discounter (matching cuts drains them), the showman (hiring their
+cooks hurts them), the perfectionist (spends more than they earn). Friends pass on private parties;
+a closed rival's parties come to you; a buyout is a trading 32-seat restaurant at a full price.
 
 One person who runs a restaurant near yours and stays for the whole game. It gives the middle game
 something that happens every month, and replaces three anonymous things with one face: "somebody has

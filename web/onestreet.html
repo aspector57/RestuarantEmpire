@@ -1269,9 +1269,32 @@ function downloadTranscript(text){
   setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
 }
 
+function lastNightCard(){
+  const r = dayReport();
+  if(!r) return;
+  const c = card("Last night", `${r.covers} covers, ${formatMoney(r.takings)} taken.` + (r.why ? ` ${r.why}` : ``));
+  const part = (title, lines) => {
+    if(!lines.length) return;
+    const h = document.createElement("p");
+    h.className = "why";
+    h.textContent = title;
+    c.appendChild(h);
+    for(const line of lines){
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = line;
+      c.appendChild(p);
+    }
+  };
+  part("What you decided", r.decisions);
+  part("Worth remembering", r.moments);
+  part("Tomorrow", r.tomorrow);
+}
+
 function panelService(){
   // Above the rail, because it answers "how did last night go" in words rather than leaving
   // the player to infer it from a satisfaction number.
+  lastNightCard();
   complaintsCard();
 
   const orders = Object.keys(G.policies || {}).map(eventById).filter(Boolean);

@@ -138,6 +138,7 @@ Save between nights, not during one.
   the standing order, else `safe`. The clock does not pass the minute until then.
 - `setPolicy(id, choiceIndex | null)` sets a standing order for `routine` events.
 - `G.lastNight {day, events[{id,title,choice,said,auto}], guests[], covers, lost}` is for an end-of-day view.
+- `dayReport()` returns `{day, covers, takings, why, decisions[], moments[], tomorrow[]}`, all ready to show.
 - Ids: opening-friends, off-menu, blogger, birthday-table, wrong-plate, recipe-idea, supplier-deal,
   short-delivery, cold-oven, booking, proposal, late-table, festival, raise; follow-ups friends-return,
   asked-again, post, bad-review, trial-result, booked, festival-day, raise-due.

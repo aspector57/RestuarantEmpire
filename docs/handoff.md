@@ -91,3 +91,12 @@ Older multi-restaurant figures are out of date.
 night and do not repeat within 6 days. Probe: `tools/probe-events.js`. 3D: show `house_event` at a table or
 the pass and render `decision.acts` with their `hint`. Please check: whether choices are real trade-offs
 when played, and whether any text repeats too soon.
+
+## Rival kinds, guests in depth, end of day
+
+- `G.rival.type` and `G.rival.memory[{day, what}]` are new and saved. Two years, 6 seeds: friendship is best
+  or level for most kinds; ignoring is best against the discounter on the nightlife street. Buying a rival
+  out earns far more than not expanding at all; compare with opening your own before changing the price.
+- Guests have a persona, job, diet, generosity, favorite server and `moments`. 3D: these can label a
+  clicked customer (`guestBook()`).
+- `dayReport()` gives the end-of-day card's contents.
