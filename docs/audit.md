@@ -192,6 +192,10 @@ Median, with the lowest and highest game.
 First question: day 1. First upgrade: day 34 (6-180). First month in profit: day 60 (30-120).
 Second restaurant: day 330 (150-540). None closed.
 
+Ten years, 6 games: worth $5.7M ($2.1M-$6.2M). Only 2 new things happen after year five, and the longest wait for one is 1,360 days (419-2,049).
+Skipping stopped about 70 times a year with six restaurants. It is nearly half that since (for-sale calls once for the company, one
+lesson about prices for the whole company), measured on one game.
+
 ### The six careers, five years, one or two seeds each (`tools/careers.js`)
 
 | Player | Worth | Finished |
@@ -211,11 +215,15 @@ $100M takes about nine years of franchising with a $150,000-a-month flagship, si
 
 - Rent in the center is 15% of sales, 13% in business and nightlife, 10% suburban. A center restaurant clears about $60,000 a month, was $74,000-79,000.
 - Overtime and tips are not modeled. Wages cover the hours open.
+- **A raise**: refusing used to be free money. The ask is now 5%, once in 150 days a person; agreeing keeps them from looking elsewhere for nine
+  months, refusing makes them three times as likely to go. Always agreeing costs about $5,000 a year against always refusing (16 seeds),
+  with test players who replace leavers for nothing. A real one has to find somebody.
 - Doing nothing still works for a year in seven of eight games. Kept: a first restaurant should forgive a slow learner.
 
 ### Weak spots now
 
-1. **New things dry up in year two.** Nearly every kind of event has been met by month 12, and the longest gap reaches 85 days.
+1. **New things dry up in year two, and stop by year five.** Nearly every kind of event has been met by month 12. This is the biggest one:
+   "hundreds of hours" is not there yet unless the player sets their own goals.
 2. **Careful play is never in danger.** Nobody taking the Advisor's advice closed in 30 games. Danger comes only from overreaching.
 3. **A wine bar by the nightlife quarter** earns about $80,000 a month, well ahead of anything else.
 4. **Franchising still dwarfs every other path in money.** It should win, but perhaps not by ten times.

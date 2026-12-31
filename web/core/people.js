@@ -55,13 +55,15 @@ function companyMorale(p){
 }
 function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
-  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 1.8 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
+  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 3 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
 }
 function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 
 /* Close of business: people learn from the night they worked, and from each other. */
 const workTogether = (a, b) => (G.windows || []).some(w => ![a, b].some(p => p.off && p.off.includes(w.name)));
 /* What has happened to somebody here. It is theirs, and goes where they go. */
+/* Somebody whose word was kept is not looking elsewhere this year. */
+function settled(p){ p.restless = false; p.settled = G.day + 270; }
 function staffMoment(p, what){
   if(!p) return;
   p.story = (p.story || []).concat({ day:G.day, what });

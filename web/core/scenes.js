@@ -507,9 +507,10 @@ HOUSE_EVENTS.push(
   {
     id:"raise", minDay:14, cooldown:21, safe:1, waits:true, stops:true, area:"staff", place:"pass", cue:"ask_for_a_word",
     when(S, d){
-      const fair = p => p.wage < marketWage(p) * 1.08;
+      const fair = p => p.wage < marketWage(p) * 1.08 && G.day - (p.askedPay ?? -999) > 150;      // nobody asks every month
       const p = d && d.id ? hired().find(p => p.id === d.id) : pickFrom(S, onShift(S).filter(fair));
-      return p ? { who:p.name, id:p.id, wage:p.wage, to:Math.round(p.wage * 1.08 * 100) / 100 } : null;
+      if(p) p.askedPay = G.day;
+      return p ? { who:p.name, id:p.id, wage:p.wage, to:Math.round(p.wage * 1.05 * 100) / 100 } : null;
     },
     tell: f => ({ title:`${f.who} asks for a word after the rush.`, body:`"I have been carrying a lot lately. I would like to be on $${f.to.toFixed(2)}."`,
       why:"Pay, a promise, or a no. Each is remembered." }),
@@ -517,8 +518,8 @@ HOUSE_EVENTS.push(
     choices(S, f){
       const one = () => everyone().filter(p => p.id === f.id);
       return [
-        { label:"Agree", hint:`8% more, from tonight. About ${formatMoney((f.to - (f.wage || f.to / 1.08)) * hoursFor(one()[0] || {}) * 30)} a month.`,
-          run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.25); staffMoment(p, "asked for a raise, and got it"); } return `${f.who} is on $${f.to.toFixed(2)} and visibly pleased.`; } },
+        { label:"Agree", hint:`5% more, from tonight, and they stop looking around. About ${formatMoney((f.to - (f.wage || f.to / 1.05)) * hoursFor(one()[0] || {}) * 30)} a month.`,
+          run(){ for(const p of one()){ p.wage = f.to; settled(p); cheer([p], 0.25); staffMoment(p, "asked for a raise, and got it"); } return `${f.who} is on $${f.to.toFixed(2)} and visibly pleased.`; } },
         { label:"Promise to look at it next month", hint: one().some(p => p.strung) ? "They have heard that before." : "Buys a month. They will be hoping for a little more by then.", run(){ if(one().some(p => p.strung)) cheer(one(), -0.15); later("raise-due", 30, Object.assign({}, f, { to:+(f.to * 1.03).toFixed(2) })); return `Told ${f.who} you would look at it in a month.`; } },
         { label:"Say no", hint:"Saves the money. The good ones start looking.", run(){ cheer(one(), -0.25); for(const p of one()) if(p.skill > 0.6 || S.eventLuck() < 0.4) p.restless = true; return `${f.who} went back to work without saying much.`; } }
       ];
@@ -534,7 +535,7 @@ HOUSE_EVENTS.push(
     choices(S, f){
       const one = () => everyone().filter(p => p.id === f.id);
       return [
-        { label:"Keep your word", hint:`$${f.to.toFixed(2)} an hour.`, run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.3); staffMoment(p, "was promised a raise, and got it"); } return `${f.who} got the raise you promised.`; } },
+        { label:"Keep your word", hint:`$${f.to.toFixed(2)} an hour.`, run(){ for(const p of one()){ p.wage = f.to; settled(p); cheer([p], 0.3); staffMoment(p, "was promised a raise, and got it"); } return `${f.who} got the raise you promised.`; } },
         { label:"Not yet", hint:"They will take it personally, and tell the others.", run(){ cheer(one(), -0.4); for(const p of one()){ p.restless = true; p.strung = true; staffMoment(p, "was promised a raise that never came"); } cheer(hired(), -0.05); return `${f.who} feels strung along, and has told the others.`; } }
       ];
     }
