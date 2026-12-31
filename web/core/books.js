@@ -74,6 +74,16 @@ function incomeStatement(){
   return out;
 }
 
+/* What each of the last twelve months made here: one good month is luck, three are a business. */
+function keepTheMonth(){
+  const m = incomeStatement();
+  if(!m || m.days < 20) return;
+  G.earned.push(Math.round(m.profit));
+  if(G.earned.length > 12) G.earned.shift();
+}
+const PROVEN = 3;
+const siteProven = s => { const l = (s.earned || []).slice(-PROVEN); return l.length === PROVEN && l.at(-1) > 0 && l.reduce((a, b) => a + b, 0) > 0; };
+
 /* ---------- what there is to sell ---------- */
 /* What the owner has put into a restaurant and still has: nothing for publicity, recipes or things
    already sold. Read from what is there, so old saves need nothing. */

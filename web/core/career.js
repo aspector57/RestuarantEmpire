@@ -1,5 +1,5 @@
 /* WHERE A LIFE IN RESTAURANTS CAN GO -- six ambitions, all open at once, none of them a lock on
-   anything -- plus franchising, and failing restaurants you can take over. Load after people.js.
+   anything -- plus failing restaurants you can take over. Load after people.js, before franchise.js.
    No page code. */
 "use strict";
 
@@ -19,8 +19,7 @@ function kindOf(site){
   }
   return score >= 0.4 ? best : null;
 }
-function siteEarns(i){ const e = withSite(i, trailingMonthlyProfit); return e != null && e > 0 && G.sites[i].recent.length >= 30; }
-const goodSites = () => G.sites.map((s, i) => i).filter(i => siteEarns(i) && G.sites[i].rep.standing >= 0.6);
+const goodSites = () => G.sites.filter(s => siteProven(s) && s.rep.standing >= 0.6);
 
 /* ---------- taking over somebody else's place ---------- */
 function takeoverParts(site, c){
@@ -54,88 +53,11 @@ function takeOver(site, c, price, name, standing){
   return s;
 }
 
-/* ---------- franchising: other people run your restaurant, under your name ---------- */
-const FRANCHISE = {
-  setUp:50000, standing:0.7, sites:2,              // the manual, and proof it works twice
-  each:5000,                                       // finding and training one operator
-  royalty:0.05, takings:0.6, support:700,          // of your best restaurant's month; what each costs to look after
-  most:12, crowd:40, spread:0.3, drift:0.15, fails:0.42, hurts:0.004, hurtsMost:0.02
-};
-const PACES = {
-  careful:{ label:"Careful", says:"Few operators, all of them good.",                       rate:0.6, quality:1 },
-  steady: { label:"Steady",  says:"A fair number, mostly good.",                             rate:1.2, quality:0.88 },
-  fast:   { label:"Fast",    says:"Anybody with the money. The bad ones carry your name too.", rate:2.4, quality:0.70 }
-};
-const NAMED_TOWNS = ["Ashford","Brookhaven","Cedar Falls","Dunmore","Eastport","Fairview","Glenwood","Harborview",
-  "Ironton","Jasper","Kingsley","Lakeside","Millbrook","Northgate","Oakdale","Pinehurst","Quincy","Riverton","Salem","Tilden"];
-/* What stands between you and franchising, or null. */
-function franchiseBar(){
-  if(G.franchise) return null;
-  if(goodSites().length < FRANCHISE.sites) return `Needs ${FRANCHISE.sites} of your own restaurants earning, with standing 60 or better.`;
-  if(bestStanding() < FRANCHISE.standing) return `Needs one restaurant with standing ${Math.round(FRANCHISE.standing*100)}.`;
-  if(G.cash < FRANCHISE.setUp) return `Needs ${formatMoney(FRANCHISE.setUp)} to write it all down and train the first operators.`;
-  return null;
-}
-function startFranchising(pace){
-  if(G.franchise || franchiseBar()) return false;
-  bankIt("franchise", -FRANCHISE.setUp);
-  G.franchise = { since:G.day, pace:PACES[pace] ? pace : "steady", units:[], seq:0, due:0, closed:0, last:0 };
-  didThat("Started franchising. Other people can now run your restaurant, under your name.");
-  return true;
-}
-function setPace(id){
-  if(!G.franchise || !PACES[id] && id !== "stop") return false;
-  G.franchise.pace = id;
-  didThat(id === "stop" ? "No new franchises for now." : `Franchises: ${PACES[id].label.toLowerCase()} from here.`);
-  return true;
-}
-/* A best restaurant's month, which is what an operator is buying. */
-function flagshipMonth(){ return Math.max(0, ...G.sites.map(s => s.recent.slice(-30).reduce((a, d) => a + d.revenue, 0))); }
-const unitEarns = (u, month) => month * FRANCHISE.takings * FRANCHISE.royalty * (0.5 + u.quality) - FRANCHISE.support;
-function franchiseWorth(){
-  const f = G.franchise;
-  if(!f || f.last <= 0) return 0;
-  return f.last * 12 * Math.min(20, 6 + f.units.length / 15);      // a national name sells for more than its parts
-}
-const profitableUnits = () => G.franchise ? G.franchise.units.filter(u => u.quality >= 0.5).length : 0;
-function franchiseMonth(){
-  const f = G.franchise;
-  if(!f) return;
-  const luck = rng((G.seed ^ Math.imul(G.day + 1, 0x9E3779B1)) >>> 0);
-  const month = flagshipMonth(), standard = bestStanding();
-  f.last = f.units.reduce((a, u) => a + unitEarns(u, month), 0);
-  bankIt("royalties", f.last);
-  const shut = [];
-  for(const u of f.units){
-    u.quality = clamp01(u.quality + (standard * u.operator - u.quality) * FRANCHISE.drift + (luck() - 0.5) * 0.08);
-    if(u.quality < FRANCHISE.fails) shut.push(u);
-  }
-  if(shut.length){
-    f.units = f.units.filter(u => !shut.includes(u)); f.closed += shut.length;
-    const hurt = Math.min(FRANCHISE.hurtsMost, shut.length * FRANCHISE.hurts);
-    for(const s of G.sites) s.rep.standing = clamp01(s.rep.standing - hurt);
-    say("bad", `${shut.length === 1 ? `Your franchise in ${shut[0].town} has` : `${shut.length} franchises have`} closed after bad reviews. It was your name on the door.`);
-  }
-  const pace = PACES[f.pace];
-  if(pace){
-    f.due += Math.min(FRANCHISE.most, pace.rate * (1 + f.units.length / FRANCHISE.crowd)) * clamp01((standard - 0.4) / 0.35);
-    let opened = 0;
-    while(f.due >= 1 && G.cash > FRANCHISE.each * 4){
-      f.due--; opened++; f.seq++; bankIt("franchise", -FRANCHISE.each);
-      const operator = pace.quality * (1 - FRANCHISE.spread + luck() * 2 * FRANCHISE.spread);
-      f.units.push({ id:"f" + f.seq, town:NAMED_TOWNS[Math.floor(luck() * NAMED_TOWNS.length)], operator:+operator.toFixed(3), quality:+(standard * operator).toFixed(3), since:G.day });
-    }
-    f.due = Math.min(f.due, FRANCHISE.most);
-    if(opened) say("good", opened === 1 ? `A franchise has opened in ${f.units[f.units.length-1].town}.` : `${opened} franchises opened this month.`);
-  }
-  if(f.units.length) say("money", `Franchises: ${f.units.length} open, ${formatMoney(f.last)} to you this month.`);
-}
-
 /* ---------- the six ambitions ---------- */
 const trophies = () => Object.keys(G.comps.won || {}).length;
 const regularsBest = () => Math.max(...G.sites.map((s, i) => withSite(i, () => G.guests.filter(isRegular).length)));
-const kindsEarning = () => new Set(G.sites.map((s, i) => siteEarns(i) && kindOf(s)).filter(Boolean)).size;
-const locations = () => G.sites.filter((s, i) => siteEarns(i)).length + profitableUnits();
+const kindsEarning = () => new Set(G.sites.map((s, i) => siteProven(s) && kindOf(s)).filter(Boolean)).size;
+const locations = () => G.sites.filter((s, i) => siteProven(s)).length + profitableUnits();
 const rescued = () => Object.keys(G.career.rescued).length;
 const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => { const r = G.guests.filter(isRegular).length; return Math.min(r / 25, G.rep.standing / 0.85); })));
 /* step: how far, against `need`. gives: cash, name (people hear of you), crew (morale), stand (standing). */
@@ -183,7 +105,7 @@ const giftSays = g => [g.cash && formatMoney(g.cash), g.name && "more people hea
 function careerDay(){
   for(let i = 0; i < G.sites.length; i++){
     const s = G.sites[i];
-    if(s.takenOver && !G.career.rescued[s.id] && s.rep.standing >= 0.6 && siteEarns(i)){
+    if(s.takenOver && !G.career.rescued[s.id] && s.rep.standing >= 0.6 && siteProven(s)){
       G.career.rescued[s.id] = G.day;
       say("good", `${s.name} was going under when you took it on. It is earning, and people like it.`);
     }

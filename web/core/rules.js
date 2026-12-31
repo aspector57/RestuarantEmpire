@@ -485,7 +485,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -524,7 +524,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","warned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
 ];
 
 function bindActiveSite(G){
@@ -3898,6 +3898,7 @@ function deserialiseSite(raw){
   s.threads = s.threads || [];
   s.diary = s.diary || [];
   if(s.warned === undefined) s.warned = null;
+  s.earned = s.earned || [];
   s.bonds = s.bonds || [];
   s.style = s.style || "even";
   s.project = s.project || null;
@@ -6618,7 +6619,7 @@ function advance(days, stopOnInterrupt){
     for(const s of G.sites) s.pullStanding = s.rep.standing;
     G.day++;
     if(G.day % 30 === 0)
-      for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
+      for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, () => { billTheMonth(); keepTheMonth(); });
     if(G.day % 30 === 0){ rivalMonth(); franchiseMonth(); }
     if(G.day % TAX.every === 0) payTax();
     rivalDay();

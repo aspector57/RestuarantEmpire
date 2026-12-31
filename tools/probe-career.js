@@ -10,6 +10,7 @@ const tick = () => { G.day++; careerDay(); };
 function thriving(i, standing, takings){
   const s = G.sites[i]; s.rep.standing = standing;
   s.recent = Array.from({ length:30 }, () => ({ revenue:takings, food:takings * 0.28, labor:takings * 0.3, covers:80 }));
+  s.earned = [takings * 3, takings * 3, takings * 3];
   s.metrics = s.recent.map(r => ({ ...r, spoiled:takings * 0.02 }));     // what profit is really read from
 }
 
@@ -29,26 +30,22 @@ check("two kinds earning counts for the restaurateur", path("restaurateur").now 
 
 check("franchising wants a name first", franchiseBar() && !startFranchising("steady"), franchiseBar());
 thriving(0, 0.8, 1800);
-check("and then it can start", startFranchising("steady"));
-const grow = (pace, months) => {
-  G.franchise.pace = pace;
-  for(let m = 0; m < months; m++){ G.day += 30; for(const s of G.sites) s.rep.standing = 0.8; franchiseMonth(); careerDay(); }
-  return { open:G.franchise.units.length, good:profitableUnits(), shut:G.franchise.closed, last:Math.round(G.franchise.last) };
-};
-const after = pace => { G.franchise.units = []; G.franchise.closed = 0; G.franchise.due = 0; G.cash = 300000; return grow(pace, 24); };
-const careful = after("careful"), steady = after("steady"), fast = after("fast");
-check("a careful chain is smaller and sound", careful.open < steady.open && careful.shut <= steady.shut, JSON.stringify(careful));
-check("a fast one is bigger and fails more", fast.open > steady.open && fast.shut > careful.shut, JSON.stringify(fast) + " steady " + JSON.stringify(steady));
-after("steady"); let months = 24;
-while(profitableUnits() < 50 && months < 240){ grow("steady", 1); months++; }
-print(`    fifty good locations after ${(months / 12).toFixed(1)} years of steady franchising; group worth ${formatMoney(groupWorth())}`);
-check("fifty profitable locations can be reached", months < 240 && locations() >= 50 && path("franchise").finished);
-while(groupWorth() < 100e6 && months < 480){ grow("steady", 1); months++; }
-print(`    $100 million after ${(months / 12).toFixed(1)} years: ${G.franchise.units.length} open, ${formatMoney(G.franchise.last)} a month`);
-check("so can a hundred million", months < 480);
+check("and then it can start", startFranchising());
+/* A big spender with one very good restaurant to copy, for as long as it takes. */
+let months = 0, fifty = null;
+const flag = 2500;                                 // $75,000 a month: a very good single restaurant
+while(groupWorth() < 100e6 && months < 300){
+  months++; G.day += 30; thriving(0, 0.88, flag); thriving(1, 0.8, 1800);
+  const f = G.franchise, need = Math.max(1, Math.ceil((f.units.length - 4) / FRANCHISE.looksAfter)); if(need !== f.managers) setManagers(need); if(f.pace !== "steady") setPace("steady");
+  franchiseMonth(); for(const t of G.threads.filter(t => t.id === "franchise-trouble")){ const u = unitById(t.data.unitId); if(u) settle(u, t.data.trouble, sensible(u, t.data.trouble)); closeEntry(t, "done", ""); }
+  careerDay(); if(fifty == null && locations() >= 50) fifty = months;
+}
+print(`    fifty profitable after ${(fifty / 12).toFixed(1)} years of franchising; $100 million after ${(months / 12).toFixed(1)}, with ${G.franchise.units.length} open and ${formatMoney(G.franchise.last)} a month`);
+check("fifty profitable locations can be reached, in years", fifty >= 24 && fifty < 96 && path("franchise").finished);
+check("so can a hundred million, and it takes longer", months > fifty && months >= 84 && months < 300);
 
 const saved = JSON.parse(JSON.stringify(saveState())), book = JSON.stringify(careerBook()); loadState(saved);
-check("all of it survives a save", JSON.stringify(careerBook()) === book && G.franchise.units.length > 50);
+check("all of it survives a save", JSON.stringify(careerBook()) === book && G.franchise.units.length > 40);
 delete saved.career; delete saved.franchise; loadState(saved);
 check("and older saves load", careerBook().length === 6 && G.franchise === null);
 

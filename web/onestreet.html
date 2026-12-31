@@ -666,6 +666,7 @@ body::before{
 <script src="core/openings.js"></script>
 <script src="core/people.js"></script>
 <script src="core/career.js"></script>
+<script src="core/franchise.js"></script>
 <script src="core/projects.js"></script>
 <script src="core/floor.js"></script>
 <script>
@@ -1370,25 +1371,79 @@ function panelCareer(){
     row.title = (p.reached.length ? `So far: ${p.reached.join(", ")}. ` : "") + (p.next ? `Reward: ${p.next.gives}.` : "");
     c.appendChild(row);
   }
-  const f = G.franchise, bar = franchiseBar();
-  const k = card("Franchising", f
-    ? `${f.units.length} open, ${profitableUnits()} doing well, ${f.closed} closed. ${formatMoney(f.last)} to you last month.`
-    : `Other people run your restaurant, under your name, and pay you a share. ${bar || `${formatMoney(FRANCHISE.setUp)} to set up.`}`);
-  if(bar) return;
-  const seg = document.createElement("div");
-  seg.className = "seg";
-  const add = (label, title, on, fn) => {
-    const b = document.createElement("button");
-    b.className = "btn" + (on ? " on" : "");
-    b.textContent = label;
-    b.title = title;
-    b.onclick = ()=>{ fn(); render(); };
-    seg.appendChild(b);
-  };
-  for(const id in PACES) add(PACES[id].label, PACES[id].says, f && f.pace === id, () => f ? setPace(id) : startFranchising(id));
-  if(f) add("No new ones", "Keep the ones you have.", f.pace === "stop", () => setPace("stop"));
-  k.appendChild(seg);
+  panelFranchise();
 }
+
+/* The chain. A few: every one by name. Many: the ones that need you, and the rest in one line. */
+function panelFranchise(){
+  const f = G.franchise, bar = franchiseBar();
+  const act = (label, title, fn, off, on) => {
+    const b = document.createElement("button");
+    b.className = "btn" + (on ? " on" : ""); b.textContent = label; b.title = title || ""; b.disabled = !!off;
+    b.onclick = ()=>{ const said = fn(); if(typeof said === "string") say("you", said); render(); };
+    return b;
+  };
+  const row = (into, name, meta, buttons) => {
+    const r = document.createElement("div"); r.className = "item";
+    const n = document.createElement("span"); n.className = "nm"; n.textContent = name;
+    const m = document.createElement("span"); m.className = "meta"; m.textContent = meta;
+    n.appendChild(document.createElement("br")); n.appendChild(m); r.appendChild(n);
+    const g = document.createElement("span"); for(const b of buttons || []) g.appendChild(b); r.appendChild(g);
+    into.appendChild(r); return r;
+  };
+  if(!f){
+    const k = card("Franchising", `Other people run your restaurant, in their town, with their money and your name, and pay you a share. ${bar || `${formatMoney(FRANCHISE.setUp)} to set up.`}`);
+    if(!bar) k.appendChild(act("Start franchising", "Write down how it is done, and see who comes.", startFranchising));
+    return;
+  }
+  const b = franchiseBook();
+  const k = card("Franchising", `${b.units.length} open, ${b.profitable} profitable, ${b.closed} closed. ${formatMoney(b.last)} to you last month.`);
+  const seg = document.createElement("div"); seg.className = "seg";
+  for(const id in PACES) seg.appendChild(act(PACES[id].label, PACES[id].says, () => setPace(id), PACES[id].bar < 9 && !f.managers, f.pace === id));
+  k.appendChild(seg);
+  row(k, `Regional managers: ${f.managers}`, `They visit, sign and settle small problems. ${Math.round(b.watched * 100)}% of the chain is being looked after. ${formatMoney(FRANCHISE.manager)} a month each.`,
+    [act("Hire", "", () => { setManagers(f.managers + 1); }), act("Let one go", "", () => { setManagers(f.managers - 1); }, !f.managers)]);
+
+  if(b.applicants.length){
+    const p_ = card("People who want one", `Room for ${Math.max(0, b.openings)} more this month.`);
+    for(const p of b.applicants.slice(0, 6)){
+      const t = b.towns.find(x => x.name === p.town), read = p.strength >= 0.64 ? "strong" : p.strength >= 0.54 ? "sound" : p.strength >= 0.45 ? "thin" : "weak";
+      const known = p.checked && p.traits ? ` Experience ${Math.round(p.traits.restaurants * 10)}, management ${Math.round(p.traits.management * 10)}, money sense ${Math.round(p.traits.discipline * 10)}, reliable ${Math.round(p.traits.reliability * 10)} of 10.` : "";
+      const signs = [];
+      if(p.asks) signs.push(act("Give them that", "Sign with what they asked for.", () => signFranchise(p.id, true), b.openings < 1));
+      signs.push(act(p.asks ? "Usual terms only" : "Sign", p.asks ? "They may walk away." : "", () => signFranchise(p.id, false), b.openings < 1));
+      if(!p.checked) signs.push(act("Check up, $800", "Find out what they are really like.", () => { checkReferences(p.id); }, G.cash < 800));
+      signs.push(act("No", "", () => { turnAway(p.id); }));
+      row(p_, `${p.name}, for ${p.town}`, `${p.again ? "Already runs one well. " : ""}Looks ${read}${p.checked ? "" : " on paper"}, has ${formatMoney(p.capital)}.${known}${p.asks ? ` ${p.asks[0].toUpperCase() + p.asks.slice(1)}.` : ""} ` +
+        `${p.town}: ${t.income > 1.08 ? "well off" : t.income < 0.92 ? "not much money about" : "ordinary incomes"}, ${t.rent > 1.1 ? "dear" : t.rent < 0.85 ? "cheap" : "fair"} rents, ${t.open} of yours there, ${t.likes.includes(flagship().kind) ? "and likes this sort of place" : "and has other tastes"}.`, signs);
+    }
+  }
+
+  if(b.units.length){
+    const bad = u => (u.profitable || u.open < 6 ? 0 : 2) + (u.meetsStandard === false ? 1 : 0) + (u.mood < 0.45 ? 1 : 0), few = b.units.length <= 8;
+    const list = few ? b.units : b.units.slice().sort((x, y) => bad(y) - bad(x)).filter(bad).slice(0, 6);
+    const c = card(few ? "The restaurants" : "The ones to look at", few ? "" : list.length ? `${b.units.length - b.units.filter(bad).length} others are doing all right.` : "None of them needs you.");
+    for(const u of list){
+      const m = u.months.at(-1);
+      row(c, `${u.town}, ${u.operator}`, (m ? `Takes ${formatMoney(m.sales)} a month and ${m.profit >= 0 ? "keeps " + formatMoney(m.profit) : "loses " + formatMoney(-m.profit)}. ` : "Opening this month. ") +
+        `${u.meetsStandard ? "Up to standard" : "Below your standard"} when last seen.${u.mood < 0.45 ? " Not happy with you." : ""}`,
+        [act(`Visit, ${formatMoney(FRANCHISE.inspect)}`, "See it as it is.", () => inspectUnit(u.id), G.cash < FRANCHISE.inspect), ...(u.yours ? [] : [act(`Buy back, ${formatMoney(u.buyBack)}`, "Yours to run, and yours to lose money on.", () => { buyBack(u.id); }, G.cash < u.buyBack)])]);
+    }
+  }
+
+  const a = document.createElement("details"); a.className = "card";
+  const s_ = document.createElement("summary"); s_.textContent = "The agreement"; a.appendChild(s_);
+  const note = document.createElement("p"); note.className = "why"; note.textContent = `For new contracts and renewals. ${b.appeal > 1.12 ? "Good people would jump at this." : b.appeal < 0.85 ? "Good people will look elsewhere." : "A fair offer."}`; a.appendChild(note);
+  for(const id in TERMS){
+    const l = document.createElement("p"); l.className = "why"; l.textContent = `${TERMS[id].name}: ${TERMS[id].options[f.terms[id]][2]}`; a.appendChild(l);
+    const g = document.createElement("div"); g.className = "seg";
+    TERMS[id].options.forEach((o, i) => g.appendChild(act(o[1], o[2], () => { setTerm(id, i); FRANCHISE_OPEN = true; }, false, f.terms[id] === i)));
+    a.appendChild(g);
+  }
+  a.open = FRANCHISE_OPEN; a.ontoggle = () => { FRANCHISE_OPEN = a.open; };
+  $("panel").appendChild(a);
+}
+let FRANCHISE_OPEN = false;
 
 function lastNightCard(){
   const r = dayReport();

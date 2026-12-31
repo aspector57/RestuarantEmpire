@@ -57,7 +57,8 @@ for(const name of names) for(let si = 0; si < SITES.length; si++){
       if(how.expand && d % 30 === 0){
         const site = SITES.filter(s => canOpenSite(s)).sort((a, b) => b.key - a.key)[0];
         if(site && G.sites.length < 4 && G.cash > 60000 + siteKey(site)){ openSite(site); G.active = 0; }
-        if(!franchiseBar() && !G.franchise) startFranchising("steady");
+        if(!franchiseBar() && !G.franchise) startFranchising();
+        if(G.franchise){ const f = G.franchise; if(f.units.length > 3 && !f.managers){ setManagers(1); setPace("steady"); } while(f.managers && f.managers * 15 + 4 < f.units.length) setManagers(f.managers + 1); if(f.pace === "me") for(const p of f.people.slice()) if(p.seen >= 0.5) signFranchise(p.id, true); }
       }
       const m = rivalMove(); if(m && m.acts.length) m.acts[how.best ? 0 : m.acts.length - 1].fn();
       let q = 0;

@@ -351,7 +351,7 @@ function loadState(save){
   G.guestSeq = save.guestSeq || 0;
   G.policies = save.policies || {}; G.prefs = save.prefs || {}; G.firstWord = save.firstWord || 0;
   G.career = save.career || G.career;
-  G.franchise = save.franchise || null;
+  G.franchise = mendFranchise(save.franchise);
   G.tax = save.tax || G.tax;
   if(G.rival){
     const byId = x => { if(x && typeof x.site === "number") x.site = (G.sites[x.site] || G.sites[0]).id; };
