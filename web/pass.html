@@ -2813,6 +2813,7 @@ function buildContinue(near){
     for(const note of LOAD_NOTES) say("warn", note);
     if(LIVE){ G.interrupt = LIVE.S.ask || G.interrupt; showTheNight(); if(LIVE.S.ask){ LIVE.resumeTo = 1; setLiveSpeed(0); } }
     render();
+    page.entered();
   };
   wrap.appendChild(go);
 
@@ -2958,6 +2959,7 @@ function start(site, conceptId){
   $("#brandsub").textContent = site.name + (concept ? " · " + concept.name : " · dinner service");
   $("#seedline").textContent = "seed " + seed.toString(16);
   render();
+  page.entered();
 }
 
 function openTheDoors(){

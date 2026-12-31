@@ -76,7 +76,7 @@ function restore(str){
  // Preserve older custom plans whose equipment would otherwise be stranded.
  if(state.map&&state.enclosed!==true&&!valid(state.map))legacyOpen.add(state.map);
  if(![0,1,2].includes(state.finishId)||![0,1,2].includes(state.wallId)||!Object.values(state.facing).every(n=>[0,1,2,3].includes(n)))throw Error('Invalid finishes');
- if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<63&&Object.hasOwn(catalog,v))||remaining(state.map)<0&&remaining(state.map)<remaining(map)||!valid(state.map))throw Error('Invalid layout');
+ if(!state.map||!state.facing||!Object.entries(state.map).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<9*roomDepth&&Object.hasOwn(catalog,v))||remaining(state.map)<0&&remaining(state.map)<remaining(map)||!valid(state.map))throw Error('Invalid layout');
  lighting=[0,1,2].includes(state.lighting)?state.lighting:0;
  fabric=[0,1,2,3].includes(state.fabric)?state.fabric:0;
  ({map,facing,finishId,wallId}=state);clearSelection();refresh();

@@ -1,0 +1,54 @@
+// The rules and every management screen of the original game, private to this closure.
+// The screens are web/pass.html itself, drawn in a panel of its own, so there is only one copy of them.
+const engine=((outer,store)=>{
+ const real=typeof outer.createElement==='function',shelf='one-street-3d:';
+ // Without a browser (tests) the screens talk to something that swallows everything.
+ const hush=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k===Symbol.iterator?function*(){}:k==='length'?0:hush,set:()=>true,apply:()=>hush,construct:()=>hush});
+ let host=null,root=hush,entered=false;
+ if(real){
+  host=outer.createElement('div');host.id='backroom';host.hidden=true;outer.body.append(host);
+  root=host.attachShadow({mode:'open'});
+  root.innerHTML='<div class="desktop"><div class="deskbar"><b></b><button type="button" class="btn primary">Back to the restaurant</button></div><div class="pagebody">'+/* PAGE BODY */+'</div></div>';
+ }
+ const document=real?{querySelector:q=>root.querySelector(q),querySelectorAll:q=>root.querySelectorAll(q),getElementById:q=>root.getElementById(q),
+  createElement:n=>outer.createElement(n),addEventListener:(n,f)=>root.addEventListener(n,f),documentElement:host,body:host}:hush;
+ // Its own drawer, so a career in the 2D game in the same browser is never touched.
+ const localStorage={getItem:k=>store()?.getItem(shelf+k)??null,setItem:(k,v)=>{if(entered)store()?.setItem(shelf+k,v)},removeItem:k=>store()?.removeItem(shelf+k)};
+ // The room keeps the time. The page's own clock never runs here.
+ const requestAnimationFrame=()=>0,cancelAnimationFrame=()=>{};
+ const window={addEventListener(){}};
+
+/* CORE */
+/* PAGE */
+
+ let wanted=null,left=()=>{},began=()=>{};
+ const shown=()=>!!host&&!host.hidden;
+ page.changed=()=>{if(shown())render()};
+ page.goTo=tab=>{TAB=wanted=tab};
+ page.entered=()=>{entered=true;saveGame();hide();began()};
+ function show(title){if(!host)return;host.hidden=false;root.querySelector('.deskbar b').textContent=title;root.querySelector('.desktop').scrollTop=0}
+ function hide(){if(host)host.hidden=true}
+ if(real)root.querySelector('.deskbar button').onclick=()=>{hide();left()};
+ return Object.freeze({...SIM,
+  back:Object.freeze({
+   shown,
+   listen(onLeave,onEntered){left=onLeave;began=onEntered},
+   open(tab){if(LIVE)return false;TAB=tab||TAB;wanted=null;$('#setup').hidden=true;$('#game').hidden=false;if(real)root.querySelector('.deskbar button').hidden=false;show(SIM.restaurant().name);render();return true},
+   setup(){
+    $('#setup').hidden=false;$('#game').hidden=true;
+    if(real){$('#continuebox')?.remove();buildContinue($('#chefs'));buildSitePicker();root.querySelector('.deskbar button').hidden=!entered}
+    show('Open a restaurant');
+   },
+   wanted(){const t=wanted;wanted=null;return t},
+   lesson(){tutorialAdvanceIfDone();const t=G.tutorial,s=t&&t.active&&TUTORIAL_STEPS[t.step];return s?{at:t.step+1,of:TUTORIAL_STEPS.length,tab:s.tab,id:s.id,title:s.title,body:typeof s.body==='function'?s.body():s.body}:null},
+   skipLesson:()=>tutorialSkip(),
+   saved:()=>hasSave(),
+   keep(extra){if(!entered)return;saveGame();if(extra)localStorage.setItem('evening',JSON.stringify(extra))},
+   evening(){try{return JSON.parse(localStorage.getItem('evening'))||{}}catch{return {}}},
+   resume(old){
+    let save=old;try{save??=JSON.parse(localStorage.getItem(SAVE_KEY))}catch{return {ok:false,why:'That save could not be read. It has been left as it was.'}}
+    const r=SIM.load(save);if(r.ok)entered=true;return r;
+   }
+  })
+ });
+})(document,()=>{try{return localStorage}catch{return null}});

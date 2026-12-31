@@ -3,7 +3,7 @@
 /* The restaurant's rules: no page code. web/pass.html draws them; a 3D room can too. */
 
 /* What the rules need from whatever is showing them. The page replaces these. */
-const page = { changed(){}, autosave(){}, goTo(tab){} };
+const page = { changed(){}, autosave(){}, goTo(tab){}, entered(){} };      // entered: a game was begun or picked up
 
 
 /* =========================================================================

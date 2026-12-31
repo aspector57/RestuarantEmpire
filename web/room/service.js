@@ -1,9 +1,12 @@
 // One tile is a two-seat table including both chairs, or one kitchen unit.
-const entrance=58, initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
+// The room is nine tiles wide and grows toward the street, so a tile keeps its number when it grows.
+// The kitchen is the back two rows, or three once there are too many machines for two.
+let roomDepth=7,entrance=58,kitchenRows=2,kitchenEnd=18,staffEntry=13,serviceAisle=22;
+function setDepth(d,k=2){roomDepth=d;entrance=9*(d-1)+4;kitchenRows=k;kitchenEnd=9*k;staffEntry=9*k-5;serviceAisle=9*k+4}
+const initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
 const isDining=k=>['Table','Booth','Cafe'].includes(k);
-// The back two rows are staff-only. A partition lies on the tile edge
+// The kitchen rows are staff-only. A partition lies on the tile edge
 // between rows, so the furnished room retains all five tables.
-const kitchenEnd=18,staffEntry=13,serviceAisle=22;
 const kitchenUnit=k=>['Cold','Prep','Range','Pass'].includes(k);
 const legacyOpen=new WeakSet();
 function zoneError(i,k){
@@ -21,7 +24,7 @@ function appeal(map){
  return seats.reduce((sum,i)=>{
    const [x,z]=point(i);
    let decor=0,open=0;
-   for(let j=0;j<63;j++){
+   for(let j=0;j<9*roomDepth;j++){
      const [u,v]=point(j),d=Math.abs(u-x)+Math.abs(v-z);
      if(!legacyOpen.has(map)&&(i<kitchenEnd)!==(j<kitchenEnd))continue;
      if(d===1&&(!map[j]||map[j]==='Door'))open++;
@@ -36,7 +39,7 @@ function route(map,start,end){
     const i=p[p.length-1];
     if(i===end)return p.slice(1);
     for(const j of [i-9,i+9,i-1,i+1]){
-      if(j<0||j>=63||Math.abs(i%9-j%9)>1||seen.has(j))continue;
+      if(j<0||j>=9*roomDepth||Math.abs(i%9-j%9)>1||seen.has(j))continue;
       if(!legacyOpen.has(map)&&crossesWall(i,j))continue;
       if(j===end&&map[end])return p.slice(1);
       if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}

@@ -27,7 +27,7 @@ function seatGuests(p,i){
 }
 let map={...initial},prices=menu.map(d=>d.price),selected=null,tool='',sim,speed=1,last='',previous=null;
 const names={Pass:'Pickup counter',Prep:'Prep counter',Cold:'Fridge',Range:'Range & oven',Table:'Table for two',Plant:'Planter'};
-const cash=n=>'$'+n.toFixed(2),row=(label,value)=>'<div class="row"><span>'+label+'</span><b>'+value+'</b></div>';
+const cash=n=>(n<0?'−$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),row=(label,value)=>'<div class="row"><span>'+label+'</span><b>'+value+'</b></div>';
 function drawRoom(){
  furniture.clear();
  for(const [k,v] of Object.entries(map)){
@@ -46,7 +46,7 @@ bindBuilder();
 function stats(){
  const t=(sim?.minute||0)+1020;
  $('clock').textContent=(Math.floor(t/60)%12||12)+':'+String(Math.floor(t%60)).padStart(2,'0')+(t%1440>=720?' PM':' AM');
- $('sales').textContent='$'+(sim?.sales||0);$('lost').textContent=sim?.lost||0;$('covers').textContent=sim?.served||0;
+ $('sales').textContent='$'+Math.round(sim?.sales||0).toLocaleString('en-US');if(typeof bankNow==='function')$('bank').textContent=bankNow();$('lost').textContent=sim?.lost||0;$('covers').textContent=sim?.served||0;
 }
 function setSpeed(n){speed=n;for(const b of $('tools').children)b.classList.toggle('on',+b.value===n)}
 function openDoors(){
@@ -242,4 +242,5 @@ function frame(now){
  }
  last=now;renderWorld(now);requestAnimationFrame(frame)
 }
+buildRoom();new ResizeObserver(resize).observe(canvas);
 edit();requestAnimationFrame(frame);

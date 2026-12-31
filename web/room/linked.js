@@ -1,18 +1,10 @@
-// All management globals stay private. No autosave or access to a player's career.
-const engine=(()=>{
-/* CORE */
- // The pinned API does not publish a catalog or applicant list. Expose read-only copies
- // from its documented setup tables; every mutation still goes through SIM.do.
- return Object.freeze({...SIM,
-  buildCatalog:()=>JSON.parse(JSON.stringify({machines:EQUIPMENT,furniture:FURNITURE})),
-  applicants:()=>JSON.parse(JSON.stringify(G.applicants||[]))
- });
-})();
+// The 3D restaurant. `engine` (backroom.js) holds the rules; everything here goes through it.
 let linkedTiles=[],plan=null,machineTiles=new Map(),tableTiles=new Map(),restaurant=null;
 const coords=t=>[t%9,Math.floor(t/9)],tileOf=at=>at[0]+at[1]*9;
 const cloneLayout=x=>JSON.parse(JSON.stringify(x));
 const defaultDecor={8:'Plant',18:'Flowers',44:'Plant',36:'Lamp',53:'Jukebox'};
-const kitchenPositions=[2,3,5,6,0,7,1,9,10,11,12,14,15,16,17];
+// With two rows the front one doubles as the aisle; with three, the aisle runs between the machines.
+const kitchenSpots=()=>[2,3,5,6,0,7,1,8,...(kitchenRows===3?[18,19,20,21,23,24,25,26]:[]),9,17,10,11,12,14,15,16];
 const preferred={'cold-storage':2,'garde-manger':3,oven:5,grill:6,'dry-storage':0,saute:7,bar:1,coffee:7};
 const stationModel={'cold-storage':'Cold','garde-manger':'Prep','dry-storage':'Wine',bar:'Wine',coffee:'Prep'};
 const furnitureModel={folding:'Cafe',standard:'Table',walnut:'Booth',designed:'Booth'};
@@ -24,6 +16,8 @@ function mapFromPlan(p){
  return m;
 }
 function applyLayout(p){
+ setDepth(p.depth,p.kitchen||2);
+ if(drawnAs!==p.depth+'/'+kitchenRows){buildRoom();styleRoom()}
  plan=cloneLayout(p);map=mapFromPlan(plan);
  linkedTiles=plan.tables.map(t=>tileOf(t.at));
  tableTiles=new Map(plan.tables.map(t=>[t.id,tileOf(t.at)]));
@@ -32,21 +26,70 @@ function applyLayout(p){
  drawRoom();drawTouches();
 }
 function starterLayout(r){
- const m={4:'Pass',...defaultDecor};
  const tables=[20,29,38,47,24,33,42,51].slice(0,Math.floor(r.seats/2)).map(t=>({id:'t'+t,at:coords(t),seats:2,kind:'Table'}));
- for(const t of tables)m[tileOf(t.at)]='Table';
- const stations=r.machines.map(u=>{
-  const tile=kitchenPositions.includes(preferred[u.station])&&!m[preferred[u.station]]?preferred[u.station]:kitchenPositions.find(t=>!m[t]);
-  if(tile==null)throw Error('No kitchen tile for '+u.name);m[tile]=stationModel[u.station]||'Range';
-  return {station:u.station,id:u.id,at:coords(tile)};
- });
- return {version:1,width:9,depth:7,entrance:coords(entrance),pass:coords(4),tables,stations,decor:{...defaultDecor},blocked:Object.keys(defaultDecor).map(t=>coords(+t))};
+ return {version:1,width:9,depth:7,entrance:coords(58),pass:coords(4),tables,stations:[],decor:{...defaultDecor},blocked:Object.keys(defaultDecor).map(t=>coords(+t))};
 }
+// One tile is about 14 square feet, so the building's own area says how deep the room is.
+const SQFT_PER_ROW=129,DEEPEST=24;
+let stored=[];
+/* Make the room match what is owned, whatever was bought, sold or built since it was last drawn. */
 function layoutFromRestaurant(){
  restaurant=engine.restaurant();
- if(restaurant.floorPlan){applyLayout(restaurant.floorPlan);return}
- const p=starterLayout(restaurant),check=engine.do('setFloorPlan',{plan:p});
- if(!check.ok)throw Error(check.why);applyLayout(p);
+ if(engine.company().live){applyLayout(restaurant.floorPlan||plan);return}
+ if(fitRoom(restaurant.floorPlan)||fitRoom(null))return;
+ throw Error('This restaurant could not be laid out.');
+}
+function fitRoom(old){
+ const r=restaurant,base=setDepthFor(r,old),p=old?cloneLayout(old):starterLayout(r);
+ grow(p,base);
+ const owned=new Map(r.machines.map(m=>[m.id,m]));
+ p.stations=p.stations.filter(s=>owned.has(s.id)&&owned.get(s.id).station===s.station);
+ while(p.tables.reduce((n,t)=>n+t.seats,0)>r.seats)p.tables.pop();
+ stored=[];
+ for(const m of r.machines)if(!p.stations.some(s=>s.id===m.id)&&!placeMachine(p,m)&&!(deepenKitchen(p)&&placeMachine(p,m)))stored.push(m.name);
+ while(!addTables(p,r.seats-p.tables.reduce((n,t)=>n+t.seats,0))&&p.depth<DEEPEST)grow(p,p.depth+1);
+ const same=old&&JSON.stringify(p)===JSON.stringify(old);
+ if(!layoutWalkable(p)||!same&&!engine.do('setFloorPlan',{plan:p}).ok)return false;
+ restaurant=engine.restaurant();applyLayout(p);return true;
+}
+function setDepthFor(r,old){return Math.max(old?.depth||7,Math.min(16,Math.round(r.floorArea/SQFT_PER_ROW)))}
+function grow(p,depth){setDepth(depth,p.kitchen||2);p.depth=depth;p.entrance=coords(entrance)}
+/* A third kitchen row. The dining room and everything in it moves one tile toward the street. */
+function deepenKitchen(p){
+ if(p.kitchen===3)return false;
+ const shift=at=>at[1]>=2?[at[0],at[1]+1]:at;
+ for(const t of p.tables)t.at=shift(t.at);
+ for(const u of p.stations)u.at=shift(u.at);
+ p.decor=Object.fromEntries(Object.entries(decorAt(p)).map(([t,k])=>[tileOf(shift(coords(+t))),k]));
+ p.blocked=Object.keys(p.decor).map(t=>coords(+t));
+ p.kitchen=3;grow(p,p.depth+1);return true;
+}
+function placeMachine(p,m){
+ for(const t of [preferred[m.station],...kitchenSpots()]){
+  if(t==null||vacantTile(p,[t])==null)continue;
+  p.stations.push({id:m.id,station:m.station,at:coords(t)});
+  if(layoutWalkable(p))return true;
+  p.stations.pop();
+ }
+ return false;
+}
+// Aisles run down columns 1, 4 and 7, so a full room can still be walked. The front row fills last.
+function tableSpots(depth){
+ const out=[];
+ for(const pair of [[2,6],[0,8],[3,5]])for(let z=kitchenRows;z<depth-1;z++)for(const x of pair)out.push(z*9+x);
+ for(const x of [0,8,1,7,2,6])out.push((depth-1)*9+x);
+ return out;
+}
+function addTables(p,seats,kind='Table'){
+ let serial=1;
+ for(const tile of tableSpots(p.depth)){
+  if(seats<=0)return true;
+  if(vacantTile(p,[tile])==null)continue;
+  while(p.tables.some(t=>t.id==='table-'+serial))serial++;
+  p.tables.push({id:'table-'+serial,at:coords(tile),seats:Math.min(2,seats),kind});
+  if(layoutWalkable(p))seats-=2;else p.tables.pop();
+ }
+ return seats<=0;
 }
 function layoutWalkable(p){
  const m=mapFromPlan(p);
@@ -70,46 +113,36 @@ function buildTransaction(action,args,add){
   const problem=commitLayout(next);if(problem)throw Error(problem);
   return null;
  }catch(e){
-  engine.load(previous);restaurant=engine.restaurant();applyLayout(oldPlan);keepLinked();
+  engine.load(previous);restaurant=engine.restaurant();setDepth(oldPlan.depth,oldPlan.kitchen||2);applyLayout(oldPlan);keepLinked();
   return e.message;
  }
 }
 function vacantTile(p,tiles){
  const m=mapFromPlan(p);return tiles.find(t=>t!==entrance&&t!==staffEntry&&t!==serviceAisle&&!m[t]);
 }
-const diningSpots=[19,23,21,25,28,32,30,34,37,41,39,43,46,50,48,52,55,57,59,61,27,35,45,54,56,60,62];
-function fillTables(p,count,kind){
- // Backtrack to fit a ten-seat purchase without trapping any table or kitchen.
- const existing=new Set(p.tables.map(t=>t.id));
- let serial=1;while(existing.has('table-'+serial))serial++;
- const search=(start,left)=>{
-  if(left===0)return true;
-  for(let i=start;i<diningSpots.length;i++){
-   const tile=diningSpots[i];if(vacantTile(p,[tile])==null)continue;
-   while(existing.has('table-'+serial))serial++;
-   const id='table-'+serial,entry={id,at:coords(tile),seats:2,kind:furnitureModel[kind]||'Table'};
-   p.tables.push(entry);existing.add(id);
-   if(layoutWalkable(p)&&search(i+1,left-1))return true;
-   p.tables.pop();existing.delete(id);
-  }
-  return false;
- };
- if(!search(0,count))throw Error('Ten more seats cannot fit in the current room while preserving aisles. Move existing furniture first.');
-}
 function buyLinkedSeats(kind){
- const problem=buildTransaction('buySeats',{kind},(p,r)=>fillTables(p,(r.seats-p.tables.reduce((n,t)=>n+t.seats,0))/2,kind));
- showBuild(problem||'New tables placed. Move them anywhere accessible.');
- return !problem;
+ const r=engine.do('buySeats',{kind});
+ if(r.ok){
+  restaurant=engine.restaurant();
+  const p=cloneLayout(plan),want=restaurant.seats-p.tables.reduce((n,t)=>n+t.seats,0);
+  // New tables look like what was bought. If they do not fit as the room stands, it is laid out for you.
+  if(addTables(p,want,furnitureModel[kind])&&engine.do('setFloorPlan',{plan:p}).ok)applyLayout(p);
+  else layoutFromRestaurant();
+  keepLinked();
+ }
+ showBuild(r.ok?'New tables placed. Move them wherever you like.':r.why);
+ return r.ok;
+}
+function extendLinked(){
+ const r=engine.do('extend');
+ if(r.ok){layoutFromRestaurant();keepLinked()}
+ showBuild(r.ok?'The builders have finished. The room is longer.':r.why);
+ return r.ok;
 }
 function buyLinkedMachine(model){
  const problem=buildTransaction('buyMachine',{model},(p,r)=>{
   const u=r.machines.find(m=>!p.stations.some(s=>s.id===m.id));if(!u)throw Error('No machine was added.');
-  const slots=[preferred[u.station],...kitchenPositions].filter(t=>t!=null);
-  for(const t of slots){if(vacantTile(p,[t])==null)continue;
-   p.stations.push({id:u.id,station:u.station,at:coords(t)});
-   if(layoutWalkable(p))return;
-   p.stations.pop();
-  }
+  if(placeMachine(p,u)||deepenKitchen(p)&&placeMachine(p,u))return;
   throw Error('No accessible kitchen tile is free. Rearrange the existing stations first.');
  });
  showBuild(problem||'Machine installed. Select it to reposition.');return !problem;
@@ -165,46 +198,38 @@ function showBuild(message=''){
  restaurant=engine.restaurant();
  $('title').textContent='Build & fit out';$('phase').textContent=restaurant.seats+' owned seats · '+restaurant.freeArea+' sq ft free';
  $('start').hidden=true;$('viewMode').disabled=true;
- const cat=engine.buildCatalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile);
+ const cat=engine.catalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile);
  const tabs=['layout','seats','equipment'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=null;showBuild()">'+({layout:'Layout',seats:'Tables',equipment:'Kitchen'}[k])+'</button>').join('');
  $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
  (message?'<p class="note">'+esc(message)+'</p>':'')+
- (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving or rotating owned furniture costs nothing.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+ '<p>Green entrance and central kitchen door must stay clear.</p><hr><small>Reconfigurable dividers</small><p>Free layout panels; SIM treats them as blocked tiles.</p>'+[['Wall','Panel wall'],['Window','Glass divider'],['remove','Remove divider']].map(([k,n])=>'<button class="'+(partitionTool===k?'on':'')+'" onclick="choosePartition(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'<button onclick="partitionTool=null;showBuild()">Move furniture</button>' :
- buildTab==='seats'?'<p>Each purchase adds ten actual seats and places five tables. Hire servers before expanding.</p>'+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)"><span>'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
+ (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving or rotating owned furniture costs nothing.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+ '<p>Green entrance and central kitchen door must stay clear.</p><hr><small>Reconfigurable dividers</small><p>Free. Guests and staff walk around them.</p>'+[['Wall','Panel wall'],['Window','Glass divider'],['remove','Remove divider']].map(([k,n])=>'<button class="'+(partitionTool===k?'on':'')+'" onclick="choosePartition(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'<button onclick="partitionTool=null;showBuild()">Move furniture</button>' :
+ buildTab==='seats'?'<p>Each purchase is ten seats, five small tables. A server can look after about fourteen seats.</p>'+(cat.extend.most>=restaurant.floorArea+cat.extend.area?'<button class="check" '+(cat.extend.can?'':'disabled ')+'onclick="extendLinked()"><span>Extend the building<em>'+cat.extend.area+' sq ft more</em></span><b>'+cash(cat.extend.cost)+'</b></button>':'<p>The building is as big as this street allows.</p>')+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)"><span>'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
  cat.machines.map(m=>'<button class="check" onclick="buyLinkedMachine(&quot;'+m.id+'&quot;)"><span>'+esc(m.name)+'<em>'+esc(m.station)+' · '+m.foot+' sq ft</em></span><b>'+cash(m.cost)+'</b></button>').join(''));
  $('hint').textContent=message||'Select a piece, then a destination tile.';
 }
-function endLinkedBuild(){building=false;buildTile=null;partitionTool=null;selected=null;grid.visible=false;canvas.classList?.remove('building');$('viewMode').disabled=false;drawRoom();showDesk()}
-function showLinkedTeam(){
- restaurant=engine.restaurant();
- $('panel').innerHTML='<button onclick="showDesk()">← Back</button><h3>On the payroll</h3>'+restaurant.staff.map(p=>row(esc(p.name),esc(p.role)+' · '+cash(p.wage)+'/hr')).join('')+
- '<h3>Applicants</h3>'+engine.applicants().map(p=>'<button class="check" onclick="hireLinked(&quot;'+p.id+'&quot;)"><span>'+esc(p.name)+'<em>'+esc(p.role)+' · '+cash(p.wage)+'/hr</em></span><b>Hire</b></button>').join('');
-}
-function hireLinked(id){const r=engine.do('hire',{id});if(r.ok)keepLinked();showLinkedTeam();$('hint').textContent=r.ok?'New employee hired.':r.why}
+function endLinkedBuild(){buildTile=null;partitionTool=null;selected=null;grid.visible=false;canvas.classList?.remove('building');$('viewMode').disabled=false;drawRoom();showDesk()}
 const dishById=id=>restaurant.menu.find(d=>d.id===id)||{id,name:id,station:'oven'};
 const engineCash=()=>engine.company().cash;
+const bankNow=()=>{const n=Math.round(engineCash());return (n<0?'−$':'$')+Math.abs(n).toLocaleString('en-US')};
 const engineDay=()=>engine.company().day+1;
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 let pending=null,night,openingCash,subtick=0;
 const visualSeed=value=>Array.from(String(value||'guest')).reduce((a,c)=>(Math.imul(a,31)+c.charCodeAt(0))>>>0,17);
 const actor=pos=>({pos,xy:point(pos),path:[]});
-const SAVE_KEY='one-street-sim-v1';
 let seenKeys=new Set(),lastPanel='',requestSeq=0;
-function keepLinked(){
- try{localStorage.setItem(SAVE_KEY,JSON.stringify({save:engine.save(),openingCash,speed}))}catch(_){}
-}
+function keepLinked(){engine.back.keep({openingCash,speed})}
 function linkedOpen(){
  if(engine.company().live)return;
  layoutFromRestaurant();
  openingCash=engineCash();night=engine.open();
- if(!night){$('hint').textContent='No service tonight.';return}
+ if(!night){$('hint').textContent='The restaurant has no opening hours. Set some under Service.';return}
  beginLinked(night);
  keepLinked();
 }
 function beginLinked(room){
  people.clear();inspected=null;elapsed=subtick=0;pending=null;seenKeys=new Set();
  restaurant=engine.restaurant();
- sim={inspectPanel:linkedPanel,minute:room.minute-1020,staff:[...restaurant.cooks.map(p=>({...p,role:'Chef'})),...restaurant.servers.map(p=>({...p,role:'Server'}))].map(p=>({...actor(p.role==='Chef'?12:22),...p})),
+ sim={inspectPanel:linkedPanel,minute:room.minute-1020,staff:[...restaurant.cooks.map(p=>({...p,role:'Chef'})),...restaurant.servers.map(p=>({...p,role:'Server'}))].map(p=>({...actor(p.role==='Chef'?staffEntry:serviceAisle),...p})),
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
  $('phase').textContent='Dinner '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
  $('panel').innerHTML='<div id="tools">'+[0,1,3,6,12].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
@@ -330,12 +355,35 @@ function chooseLinked(i,uid){
  if(!target)return;
  const result=engine.answer(target.uid,i);
  if(!engine.company().live){keepLinked();showDesk('<p>'+esc(result.said||result.why)+'</p>');return}
- if(result.ok){if(pending?.uid===target.uid)pending=null;sim.log=result.said||'Situation resolved';keepLinked()}
+ if(result.ok){sceneKey='-';if(pending?.uid===target.uid)pending=null;sim.log=result.said||'Situation resolved';keepLinked()}
  else sim.log=result.why;
  lastPanel='';updateLinked(engine.room());
 }
+/* The people and tables a question is about, in the room while it is waiting for an answer. */
+const AT_DOOR=new Set(['visitor_at_door','party_at_door','family_arrives','visitor_with_notebook','knock_at_door','musician_plays','celebrity_arrival','late_arrival','friends_arrive']);
+const onScene=group(scene);let sceneKey='';
+function stageSituations(open){
+ const asked=sim&&!sim.done?open.filter(s=>s.opened!=null&&s.choices?.length):[],key=asked.map(s=>s.uid).join();
+ if(key===sceneKey)return;
+ sceneKey=key;onScene.clear();
+ let caller=0;
+ for(const s of asked){
+  for(const id of s.tables||[]){
+   const t=tableTiles.get(id);if(t==null)continue;
+   const [x,z]=point(t),mark=group(onScene,x,z);mark.name='marker';
+   box(mark,brass,0,1.52,0,.09,.24,.09,round);box(mark,brass,0,1.32,0,.1,.1,.1,ball);
+  }
+  if(!s.tables?.length&&AT_DOOR.has(s.cue)&&caller<4){
+   const v=person([0x496b86,0x7d4a42,0x516842,0x9c704a][visualSeed(s.id)%4],false,1+visualSeed(s.id)%48),side=caller%2?1:-1;
+   v.name='visitor';if(v.book)v.book.visible=false;if(v.tray)v.tray.visible=false;
+   v.position.set(side*(.45+.7*(caller>>1)),standingLift,point(entrance)[1]-1.35);v.rotation.y=.61;
+   box(v,brass,0,1.42,0,.07,.2,.07,round);box(v,brass,0,1.25,0,.08,.08,.08,ball);
+   onScene.add(v);caller++;
+  }
+ }
+}
 function showSituations(room){
- const open=engine.situations();
+ const open=engine.situations();stageSituations(open);
  const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+esc(s.place||'Restaurant')+(s.tables?.length?' · '+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):'')+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
  if(html!==lastPanel){$('story').innerHTML=html;lastPanel=html}
 }
@@ -346,10 +394,11 @@ function updateLinked(room){
 }
 function finishLinked(){
  const end=engine.close();if(!end)return;
- end.events.forEach(acceptEvent);sim.done=true;people.clear();keepLinked();
+ end.events.forEach(acceptEvent);sim.done=true;people.clear();stageSituations([]);layoutFromRestaurant();keepLinked();
  const day=end.day;
+ sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Dinner report';
- showDesk(row('Dinner revenue',cash(day.revenue))+row('Covers',day.covers)+row('Cash change',cash(engineCash()-openingCash))+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''));
+ showDesk(row('Takings',cash(day.revenue))+row('Guests served',day.covers)+row('Change in the bank',cash(engineCash()-openingCash))+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''));
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;
@@ -398,27 +447,75 @@ function buyLinked(id){
  if(result.ok){drawTouches();keepLinked();showDesk('<p class="note">Purchased. Look around the room to see your improvement.</p>')}
  else showDesk('<p class="quote">'+esc(result.why)+'</p>');
 }
-function showDesk(summary=''){
- restaurant=engine.restaurant();
- if($('title').textContent==='Build & fit out'){$('title').textContent='Before service';$('phase').textContent='Dinner '+engineDay()+' · '+restaurant.seats+' seats'}
- $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
- $('panel').innerHTML=summary+row('Cash on hand',cash(engineCash()))+'<button class="buildSwitch" onclick="showBuild()">Build &amp; fit out</button><button onclick="showLinkedTeam()">Staff &amp; hiring</button><hr><small>Small improvements</small>'+
- restaurant.small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+(t.have?'Owned':cash(t.cost))+'</b></button>').join('')+
- '<hr><div id="story"></div><small>Difficulty</small>'+['relaxed','standard','realistic'].map(id=>'<button class="'+(engine.company().difficulty===id?'on':'')+'" onclick="changeLinkedDifficulty(&quot;'+id+'&quot;)">'+id+'</button>').join('')+'<hr><button onclick="showLinkedAdvice()">Advisor</button>';
- $('hint').textContent='Make the restaurant yours before the next service.';lastPanel='';showSituations(null);
+/* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
+const ROOMS=[['menu','Menu & prices','What you sell, and marketing'],['team','Staff','Hiring, shifts and wages'],['pantry','Supplies','Suppliers and stock'],['service','The street','Hours, rivals and regulars'],['books','Money & goals','Books, loans and ambitions'],['build','The building','Machines, name, new sites']];
+function toOffice(tab){if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
+/* Whatever was done in the office, the room catches up. */
+function backToRoom(){
+ buildTile=null;partitionTool=null;layoutFromRestaurant();keepLinked();showDesk();
 }
-function changeLinkedDifficulty(id){engine.do('setDifficulty',{id});keepLinked();showDesk()}
-const roomSafeAdvice=new Set(['price','reprice','dearer','drop','dish','restock','repay','feature','repair','hours','campaign','cut','stop']);
+function enterRoom(){
+ people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();
+ layoutFromRestaurant();resumeEvening(engine.room());
+}
+function resumeEvening(room){
+ if(!room)return showDesk();
+ const kept=engine.back.evening();
+ openingCash=kept.openingCash??engineCash();restoreLinked(room);setSpeed(kept.speed??3);
+}
+function newGame(){engine.back.setup()}
+function skipLinkedDays(n){
+ const had=engineCash(),r=engine.skip(n);
+ if(!r)return;
+ layoutFromRestaurant();keepLinked();
+ const change=engineCash()-had;
+ showDesk('<p class="note">'+r.days+(r.days===1?' day':' days')+' went by. '+(change<0?'You are '+cash(-change)+' down.':'You are '+cash(change)+' up.')+(r.days<n?' Something needs you, so it stopped there.':'')+'</p>');
+}
+function visitSite(i){engine.visit(i);layoutFromRestaurant();keepLinked();showDesk()}
+function lessonCard(){
+ const s=engine.back.lesson();if(!s)return '';
+ return '<div class="lesson"><small>First steps · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><p>'+s.body+'</p>'+(s.id==='open'?'':'<button onclick="toOffice(&quot;'+s.tab+'&quot;)">Show me</button> ')+'<button onclick="engine.back.skipLesson();showDesk()">Skip these</button></div>';
+}
+function newsCard(news){
+ return news?'<div class="quote"><small>Needs you</small><h3>'+esc(news.title)+'</h3><p>'+esc(news.body)+'</p><button onclick="toOffice()">Deal with it</button></div>':'';
+}
+function showDesk(summary=''){
+ const c=engine.company();restaurant=engine.restaurant();
+ building=false;grid.visible=false;$('viewMode').disabled=false;
+ $('houseName').textContent=restaurant.name;$('streetName').textContent=restaurant.streetName;stats();
+ if(!summary){$('title').textContent='Before service';$('phase').textContent=['Spring','Summer','Autumn','Winter'].includes(c.season)?c.season+' · day '+engineDay():'Day '+engineDay()}
+ if(c.closed){
+  $('title').textContent='It is over';$('phase').textContent='Closed on day '+c.closed.day;
+  $('start').hidden=true;$('hint').textContent='The restaurant has closed.';
+  $('panel').innerHTML='<p>'+(c.closed.twice?'The account went under a second time and the bank would not cover it again.':'The loan fell due and there was not enough in the account to pay it.')+'</p>'+row('Still owed',cash(c.closed.owed))+
+   '<p>Look at the books to see where it went wrong. Every street and every kind of restaurant can be made to pay.</p><button class="buildSwitch" onclick="newGame()">Open a new restaurant</button><button onclick="toOffice(&quot;books&quot;)">Look at the books</button>';
+  return;
+ }
+ $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
+ const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
+ $('panel').innerHTML=summary+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
+ (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+
+ row('In the bank',cash(engineCash()))+(f?row('Expected tonight','about '+Math.round(f.covers)+' guests'):'')+row('Reputation',restaurant.standing+' of 100')+
+ (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
+ '<div class="desk">'+ROOMS.map(([tab,name,what])=>'<button onclick="toOffice(&quot;'+tab+'&quot;)">'+name+'<em>'+what+'</em></button>').join('')+'</div>'+
+ '<div class="plain"><button onclick="showBuild()">Arrange the room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
+ (small.length?'<hr><small>Small improvements</small>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join(''):'')+
+ '<hr><small>Let time pass</small><div class="plain"><button onclick="skipLinkedDays(1)">A day</button><button onclick="skipLinkedDays(7)">A week</button><button onclick="skipLinkedDays(30)">A month</button><button onclick="newGame()">New game</button></div>';
+ $('hint').textContent='Open for service when you are ready.';lastPanel='';showSituations(null);
+}
 let adviceView=[];
 function showLinkedAdvice(){
  adviceView=engine.advice();
- $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+adviceView.map((x,i)=>'<div class="quote"><h3>'+esc(x.head)+'</h3><p>'+esc(x.body)+'</p><p>'+esc(x.teach)+'</p>'+x.options.map((o,j)=>'<div><b>'+esc(o.label)+'</b><p>'+esc(o.effect)+'</p><p>'+esc(o.but)+'</p>'+(roomSafeAdvice.has(o.id)?'<button onclick="takeLinkedAdvice('+i+','+j+')">Choose</button>':'<small>Requires expanded management tools</small>')+'</div>').join('')+'<button onclick="dismissLinkedAdvice('+i+')">Not now</button></div>').join('');
+ $('title').textContent='The Advisor';
+ $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+(adviceView.length?'':'<p class="note">Nothing needs changing right now. Open the doors.</p>')+adviceView.map((x,i)=>'<div class="quote"><h3>'+esc(x.head)+'</h3><p>'+esc(x.body)+'</p>'+(x.teach?'<p>'+esc(x.teach)+'</p>':'')+x.options.map((o,j)=>'<div><button onclick="takeLinkedAdvice('+i+','+j+')">'+esc(o.label)+'</button><p>'+esc(o.effect)+' '+esc(o.but)+'</p></div>').join('')+'<button onclick="dismissLinkedAdvice('+i+')">Not now</button></div>').join('');
 }
 function takeLinkedAdvice(i,j){
- const a=adviceView[i],o=a?.options[j];if(!o||!roomSafeAdvice.has(o.id))return;
+ const a=adviceView[i],o=a?.options[j];if(!o)return;
  if(o.sure&&!(typeof confirm==='function'&&confirm(o.sure)))return;
- const r=engine.do('takeAdvice',{id:a.id,option:o.id,sure:!!o.sure},'advice-'+(++requestSeq));
- keepLinked();showDesk(r.ok?'<p class="note">Advice applied.</p>':'<p>'+esc(r.why)+'</p>');
+ engine.back.wanted();
+ const r=engine.do('takeAdvice',{id:a.id,option:o.id,sure:!!o.sure},'advice-'+(++requestSeq)),tab=engine.back.wanted();
+ layoutFromRestaurant();keepLinked();showDesk(r.ok?'<p class="note">Done.</p>':'<p class="quote">'+esc(r.why)+'</p>');
+ if(tab)toOffice(tab);
 }
 function dismissLinkedAdvice(i){const a=adviceView[i];if(a){engine.do('declineAdvice',{id:a.id});keepLinked();showLinkedAdvice()}}
 let touchGroup;
@@ -428,7 +525,7 @@ function drawTouches(){
  const owned=new Set(engine.restaurant().small.filter(t=>t.have).map(t=>t.id));
  lighting=owned.has('lights')?2:0;
  const prop=(id,x,z,draw)=>{if(!owned.has(id))return;const g=group(touchGroup,x,z);g.name=id;draw(g)};
- prop('board',-.95,3.38,g=>{
+ prop('board',-.95,roomDepth-3.62,g=>{
   for(const x of [-.16,.16])box(g,wood,x,.43,0,.05,.86,.055);
   box(g,wood,0,.58,0,.44,.57,.07);box(g,dark,0,.58,.042,.39,.51,.018);
   for(let i=0;i<5;i++)box(g,cream,-.02,.75-i*.08,.055,.25-i%2*.09,.012,.004);
@@ -452,10 +549,20 @@ function drawTouches(){
  });
 }
 engine.start({seed:57,street:'suburban-high-street',concept:'neighborhood-standard'});
-showBlock(false);lockRoom();layoutFromRestaurant();$('familyButton').hidden=true;
-$('title').textContent='Opening night';$('phase').textContent='Suburban High Street';
-showDesk();
-try{const saved=localStorage.getItem(SAVE_KEY);if(saved){const data=JSON.parse(saved);const res=engine.load(data.save||data);if(res.ok){openingCash=data.openingCash??engineCash();if(res.room){layoutFromRestaurant();restoreLinked(res.room);setSpeed(data.speed??3)}else{layoutFromRestaurant();showDesk()}}}}catch(e){$('hint').textContent='Save could not be restored: '+e.message}
+showBlock(false);lockRoom();layoutFromRestaurant();styleRoom();$('familyButton').hidden=true;
+$('title').textContent='Opening night';
+engine.back.listen(backToRoom,enterRoom);
+function boot(){
+ // A game saved by the first 3D build lives under its own key. It is read once and kept.
+ let old=null;try{old=JSON.parse(localStorage.getItem('one-street-sim-v1'))}catch(_){}
+ if(!engine.back.saved()&&!old){showDesk();newGame();return}
+ const fromOld=!engine.back.saved(),r=engine.back.resume(fromOld?old.save||old:null);
+ if(!r.ok){layoutFromRestaurant();showDesk();newGame();$('hint').textContent=r.why;return}
+ layoutFromRestaurant();
+ if(fromOld&&old.openingCash!=null)engine.back.keep({openingCash:old.openingCash,speed:old.speed});
+ resumeEvening(r.room);
+}
+boot();
 canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onpointerleave=null;
 canvas.onclick=e=>{if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
 window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')endLinkedBuild();else rotateLinked()}},true);

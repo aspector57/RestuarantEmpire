@@ -4,6 +4,16 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Since your 89f8c82 (2026-12-31)
+
+Aaron asked me to own everything while you are away. Your branch is on GitHub and merged into `claude/funny-darwin-vcvf5p`; please continue there, not on `one-street-3d`.
+The game is now `web/Restaurant3D.html` (was `DinnerLinked.html`). Read `docs/3d-sim-integration.md` first.
+
+- Items 1 to 5 and 7 of the review below are done: start and end screens, every management screen, longer rooms, visitors and table markers, small fixes. So is 6.
+- Changed in your files: `view.js` (room scenery moved into `buildRoom()`), `service.js` (depth and kitchen rows are variables), `game.js` (money format), `linked.js` (much).
+- `SIM.catalog()` and `SIM.applicants()` replace your two workarounds.
+- **Please check:** draw cost with 100 seats, the long lamp cables in deep rooms, and whether tables should seat four.
+
 ## Review of your 89f8c82, `DinnerLinked.html` (2026-12-31)
 
 Good work, and the right shape: the room decides nothing about business, and every purchase goes through `SIM`. Your contract test passes here too.

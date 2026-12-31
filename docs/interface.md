@@ -19,6 +19,8 @@ They need no page and no renderer. Two of your top-level names may not match our
 | `SIM.start({street, concept, chef, seed, name, chefName, launch, difficulty})` | A new game. All optional |
 | `SIM.company()` | Day, season, cash, worth, `difficulty`, `firsts` (small wins so far), restaurants, the desk, careers, project, streets, loan, franchises, `news` (something to read), `live`, `closed` |
 | `SIM.restaurant(i)` | One restaurant: `machines[{id, station, index, model, plates, condition, broken}]`, `cooks[]`, `servers[]`, `staff[]`, `menu[]`, `hours`, `seats`, `floorPlan`, `floorProblems`, `forecast` (tonight, this weekday), `small` (cheap things to buy, and which are owned) |
+| `SIM.catalog()` | What can be bought or chosen here at today's prices: `machines`, `furniture`, `suppliers`, `hours`, `concepts`, `streets`, `extend{area, cost, can, most}` |
+| `SIM.applicants()` | Who wants a job: `{id, name, role, wage, claimed}`. `claimed` is what the CV says |
 | `SIM.visit(i)` | Go and look at another restaurant. A night in progress stays where it is |
 | `SIM.open()` | Opens the doors. The room, or `null` if there are no hours tonight |
 | `SIM.tick(realMs, speed)` | Call it every frame. Speed 0 is paused, 1 is a game minute a second. Any frame rate gives the same night |

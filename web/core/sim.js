@@ -58,7 +58,7 @@ function restaurantNow(i){
     const machines = [], person = p => ({ id:p.id, name:p.name, you:!!(G.chefIsYou && p === G.cooks[0]) });
     for(const st in G.stations) G.stations[st].forEach((u, index) => machines.push({ id:u.uid, station:st, index, model:u.id, name:(EQUIPMENT.find(e => e.id === u.id) || u).name || u.id,
       plates:u.holds || 1, condition:+unitCondition(u).toFixed(2), broken:!!u.down, size:u.foot }));
-    return { index:i, id:G.sites[i].id, name:G.name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
+    return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
       seats:G.seats, servable:servableSeats(), floorArea:G.floorArea, freeArea:Math.round(freeArea()), comfort:+comfortOf().toFixed(2), fittings:G.fittings,
       machines, cooks:G.cooks.map(person), servers:G.servers.map(person), staff:staffBook(),
       menu:RECIPES.filter(r => G.onMenu.has(r.id)).map(r => ({ id:r.id, name:r.name, course:r.cat, station:r.station, price:G.prices[r.id], tags:r.tags, featured:G.featured === r.id, inStock:canCook(r) })),
@@ -133,6 +133,10 @@ const SIM = Object.freeze({
   },
   restaurant:(i = G.active) => justData(restaurantNow(i)),
   room:() => justData(roomNow()),
+  /* What can be bought or chosen at the restaurant being looked at, priced as it is today. */
+  catalog:() => justData({ machines:EQUIPMENT, furniture:FURNITURE, suppliers:SUPPLIERS.map(s => ({ id:s.id, name:s.name })), hours:HOUR_PRESETS, concepts:CONCEPTS.map(c => ({ id:c.id, name:c.name })),
+    streets:SITES.map(s => ({ id:s.id, name:s.name, key:siteKey(s), open:siteUnlocked(s) })), extend:{ area:EXTEND_BY, cost:extendCost(), can:canExtend(), most:G.site.maxArea } }),
+  applicants:() => justData((G.applicants || []).map(p => ({ id:p.id, name:p.name, role:p.role, wage:p.wage, claimed:p.claimed }))),
   report:() => justData(dayReport()),
   situations:() => justData(situations()),
   /* What the Advisor would mention, at the restaurant being looked at. Take an option with do("takeAdvice", {id, option}). */

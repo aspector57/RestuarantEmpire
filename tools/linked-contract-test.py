@@ -10,7 +10,7 @@ args.add_argument('--previews', action='store_true')
 opts=args.parse_args()
 subprocess.run(['python3',str(ROOT/'tools/build-room.py')],check=True)
 subprocess.run(['python3',str(ROOT/'tools/build-linked.py')],check=True)
-html=(ROOT/'web/DinnerLinked.html').read_text()
+html=(ROOT/'web/Restaurant3D.html').read_text()
 assert 'script src=' not in html
 stub="""
 const elements={},ctx={createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(img){this.image=img}};
@@ -64,8 +64,8 @@ for(let d=1;d<=7;d++){
  }
  check(sim.done,'dinner finish '+d);
  check(engineDay()===d+1,'day advances exactly once');
- check(sim.served>0,'covers '+d);
- check($('panel').innerHTML.includes(cash(engineCash())),'authoritative cash display');
+ check(sim.served>0,'covers '+d);check($('panel').innerHTML.includes('<span>Guests served</span><b>'+sim.served+'</b>'),'header and report agree');
+ check($('panel').innerHTML.includes(cash(engineCash()))&&$('bank').textContent===bankNow(),'authoritative cash display');
  print('Dinner',d,'PASS: covers',sim.served,'cash',engineCash());
 }
 check(restored&&decisions&&dishes,'recovery, questions, food all exercised');
@@ -82,7 +82,7 @@ const wallTile=[27,35,45,54,62].find(t=>!map[t]&&configurePartition(t,'Wall')===
 check(wallTile!=null&&engine.restaurant().floorPlan.blocked.some(at=>tileOf(at)===wallTile),'divider blocks actual SIM tile');
 check(configurePartition(wallTile,'remove')===null&&!map[wallTile],'divider removed');
 let persisted=engine.save();engine.load(persisted);layoutFromRestaurant();check(tableTiles.get(firstTable.id)===free,'table movement persists after load');
-const server=engine.applicants().find(p=>p.role==='server');check(server,'available server');hireLinked(server.id);
+const server=engine.applicants().find(p=>p.role==='server');check(server,'available server');check(engine.do('hire',{id:server.id}).ok,'hire');restaurant=engine.restaurant();
 check(engine.restaurant().servers.length===2,'server hired through SIM');
 let purchaseCash=engineCash();check(buyLinkedSeats('standard'),'ten-seat purchase');
 check(engine.restaurant().seats===26&&plan.tables.length===13,'ten seats, five physical tables');
@@ -105,6 +105,28 @@ while(!sim.done&&ticks++<10000){linkedTick();if(pending)chooseLinked(pending.saf
 check(sim.done&&sim.served>0,'expanded room service works');
 const priorSale=engineCash();showBuild();check(sellLinkedMachine(newMachine.id),'sell installed machine');
 check(engineCash()>priorSale&&!machineTiles.has(newMachine.id),'sale proceeds and floor removal');
+// Extending grows the drawn room, a crowded kitchen gains a row, and everything keeps its own id.
+engine.start({seed:9,street:'suburban-high-street',concept:'neighborhood-standard'});
+let rich=engine.save();rich.cash=400000;engine.load(rich);layoutFromRestaurant();
+for(let i=0;i<8;i++){const h=engine.applicants().find(p=>p.role==='server');if(h)engine.do('hire',{id:h.id});engine.skip(1)}
+layoutFromRestaurant();
+for(let i=0;i<4;i++)check(extendLinked(),'extend '+i);
+check(roomDepth>7&&tiles.length===9*roomDepth&&drawnAs===roomDepth+'/'+kitchenRows,'the room drawn is the room built');
+while(buyLinkedSeats('standard')){}
+const seatsPlaced=()=>plan.tables.reduce((n,t)=>n+t.seats,0);
+check(restaurant.seats>=42&&seatsPlaced()===restaurant.seats,'every seat owned is on the floor');
+const movedTable=plan.tables[0].id;
+for(let i=0;i<9;i++)check(buyLinkedMachine('oven-secondhand'),'oven '+i);
+check(kitchenRows===3&&plan.tables[0].id===movedTable&&layoutWalkable(plan)&&!engine.restaurant().floorProblems.length,'third kitchen row');
+check(tiles.length===9*roomDepth,'floor redrawn');
+// Bought elsewhere than in build mode, it still turns up.
+engine.do('sellMachine',{id:plan.stations.at(-1).id});layoutFromRestaurant();
+check(plan.stations.length===restaurant.machines.length&&!stored.length,'machines sold in the office leave the room');
+const grown=engine.save();check(engine.load(grown).ok,'grown save');layoutFromRestaurant();check(kitchenRows===3&&seatsPlaced()===restaurant.seats,'grown room reloads');
+// Going broke is an ending, not a dead end.
+const broke=engine.save();broke.cash=-300000;engine.load(broke);for(let i=0;i<40&&!engine.company().closed;i++)engine.skip(30);
+layoutFromRestaurant();showDesk();check(engine.company().closed&&$('panel').innerHTML.includes('newGame()')&&$('start').hidden,'an ending with a way on');
+print('PASS: extending, tables, a third kitchen row, office purchases, reload and bankruptcy');
 print('PASS: move, blocked doorway, dividers, reload, hire, 10 seats, equipment, rollback, invalid purchase, expanded service, sale');
 """
 jsc=Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc')
@@ -112,7 +134,7 @@ node=shutil.which('node')
 if not jsc.exists() and not node: raise SystemExit('Install Node or run on macOS with JavaScriptCore.')
 prefix='const PREVIEWS='+str(opts.previews).lower()+';\n'
 if node and not jsc.exists():
-    prefix+='const print=(...args)=>console.log(...args);\n'
+    prefix+='module=exports=undefined;const print=(...args)=>console.log(...args);\n'
 else:
     prefix+='const console={warn(){},log(){},error(){}};\n'
 with tempfile.TemporaryDirectory() as tmp:

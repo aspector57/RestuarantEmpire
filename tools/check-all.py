@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SLOW = {"probe-price.js", "exploits.js", "make-examples.js", "careers.js", "enjoyment.js", "pacing.js"}       # reports to read, not checks
+ROOM = ["room-test.js", "room-scene-test.js", "room-offline-test.js", "linked-test.js"]      # the 3D restaurant: each runs by itself, and the last builds web/Restaurant3D.html
 PARTS = {"probe-conceptbar.js": 7, "probe-journey.js": 5, "probe-rival.js": 4, "probe-projects.js": 4, "probe-choices.js": 3, "probe-counsel.js": 4}      # split into jobs that run side by side; the probe reads PART
 FAILED = re.compile(r"\bFAIL\b|CHECK(S|\(S\))? FAILED|CONTRADICTIONS across|THROW")
 
@@ -28,6 +29,12 @@ headless = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(headless)
 GAME = ("var print=(...a)=>process.stdout.write(a.join(' ')+'\\n');\n" + headless.DOM_STUB +
         headless.script_of(ROOT / "web/pass.html") + "\n")
+
+
+def run_room(name):
+    began = time.time()
+    result = subprocess.run(["node", str(ROOT / "tools" / name)], capture_output=True, text=True, cwd=ROOT, timeout=600)
+    return name, ([(result.stderr or result.stdout).strip()[-300:]] if result.returncode else []), time.time() - began
 
 
 def run(path, folder, part=None):
@@ -47,12 +54,13 @@ def run(path, folder, part=None):
 
 
 def main():
-    paths = [p for p in sorted((ROOT / "tools").glob("[!.]*.js")) if p.name not in SLOW]
+    paths = [p for p in sorted((ROOT / "tools").glob("[!.]*.js")) if p.name not in SLOW and p.name not in ROOM]
     failed, took = 0, []
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, os.cpu_count() or 4)) as pool:
         # The long ones first, so nothing is left running alone at the end.
         jobs = [pool.submit(run, p, folder, i) for p in paths for i in range(PARTS.get(p.name, 0))]
         jobs += [pool.submit(run, p, folder) for p in paths if p.name not in PARTS]
+        jobs += [pool.submit(run_room, name) for name in ROOM]
         for job in as_completed(jobs):
             name, bad, seconds = job.result()
             took.append((round(seconds), name))
@@ -60,7 +68,7 @@ def main():
                 failed += 1
                 print(name, bad[:4], flush=True)
     print("slowest:", ", ".join(f"{n} {s}s" for s, n in sorted(took, reverse=True)[:8]))
-    print(f"{len(paths)} probes, {failed} failed")
+    print(f"{len(paths) + len(ROOM)} probes, {failed} failed")
     return 1 if failed else 0
 
 

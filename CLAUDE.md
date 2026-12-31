@@ -24,10 +24,11 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   save/load, a five-star ladder, competitions, dish development, loans and closure, staff offers
   you can match, a tutorial. Gates on suppliers and sites are earned (standing, awareness), not
   star-gated.
-- **Split of work (2026-12-30):** Claude owns `web/core/`, the management game, economy, saves and
-  simulation tests. ChatGPT owns `web/room/`, `Dinner3D.html`, rendering and build mode (branch
-  `one-street-3d`). The seam is `docs/interface.md`; open balance findings are in `docs/audit.md`; `docs/handoff.md`
-  is what Claude changed and wants checked. Keep it current.
+- **Who does what (2026-12-31):** Claude owns everything for now, graphics included; ChatGPT is away for a few days. `one-street-3d` is merged into
+  `claude/funny-darwin-vcvf5p` and work happens there. `docs/handoff.md` keeps the notes for whoever picks it up next.
+- **The 3D game is `web/Restaurant3D.html`**, one offline file. After any change to `web/room/`, `web/core/` or `web/pass.html`:
+  `python3 tools/build-room.py && python3 -B tools/build-linked.py`. The room is `web/room/linked.js`; `backroom.js` holds the rules AND runs `pass.html`'s own
+  screens in a panel, so a management feature is written once, in `pass.html`. How it fits together: `docs/3d-sim-integration.md`.
 - **The browser rules live in `web/core/rules.js`**, with no page code. `web/pass.html` only draws
   them. Decided 2026-12-30: the 3D game runs on these rules, not on C#/Unity.
 - **Persistent rival:** all three stages built (`docs/rival.md`). Friend and ignorer earn about the same;
@@ -54,8 +55,6 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 - **The C# engine is well behind the browser build.** `TuningDriftTests` lists the settings only
   the browser uses. The engine does run a service (`SimulationRunner.Advance`), but lacks the
   newer features.
-- **3D:** a room prototype is on branch `one-street-3d` with its own rules. Plan for joining it
-  to the game: `docs/3d-connection.md`.
 - **Open:** following the Advisor for 240 days (`tools/playthrough.js`) ends on 26 seats and one
   cook, taking repeated loans. Not yet diagnosed.
 - **`Sweep.OneHundredRuns` is not trustworthy:** it stocks every ingredient 3,000 deep, so it
