@@ -5,8 +5,16 @@ function softwareRenderer(canvas,T){
  if(!ctx)throw Error('Canvas unavailable. Open Dinner3D.html in Chrome or Safari.');
  let w,h,img,depth,pixels,output,samples,previous='';
  const vp=new T.Matrix4(),m=new T.Matrix4(),v=new T.Vector3();
- let texture,shade,skin,mood;
+ let texture,shade,skin,mood,additive;
  const vertex=new T.Vector3(),n0=new T.Vector3(),n1=new T.Vector3();
+ // Paired depths cancel the gradient of a flat surface. Only nearby
+ // occluders count, so the back wall does not receive silhouettes.
+ function occlusion(i,k,d){
+   const a=d-depth[i+k],b=d-depth[i-k],peak=a>b?a:b;
+   if(peak<=.001||peak>=.23||a+b<=.001)return 0;
+   const e=a+b<peak?a+b:peak;
+   return (e>.021?1:(e-.001)*50)*(peak<.065?1:(.23-peak)*6.06);
+ }
  function triangle(a,b,c,color){
    if(a.z< -1||b.z< -1||c.z< -1)return;
    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
@@ -25,6 +33,11 @@ function softwareRenderer(canvas,T){
          const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&63;
          const f=1-texture[(ty*64+tx)*4+3]/255;
          const old=pixels[i];
+         if(additive&&old){
+           const strength=1-f;
+           pixels[i]=0xff000000|Math.min(255,(old&255)+48*strength)|Math.min(255,((old>>8)&255)+24*strength)<<8|Math.min(255,((old>>16)&255)+6*strength)<<16;
+           continue;
+         }
          if(old)pixels[i]=0xff000000|((old&255)*f)|(((old>>8)&255)*f)<<8|(((old>>16)&255)*f)<<16;
          continue;
        }
@@ -72,7 +85,7 @@ function softwareRenderer(canvas,T){
      m.multiplyMatrices(vp,o.matrixWorld);
      const pos=o.geometry.attributes.position,idx=o.geometry.index.array,points=[],color=o.material.color.getHex();
      const normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),norm=o.geometry.attributes.normal;
-     const mat=m.elements,uv=o.geometry.attributes.uv,tint=o.geometry.attributes.color;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;
+     const mat=m.elements,uv=o.geometry.attributes.uv,tint=o.geometry.attributes.color;texture=o.material.map?.image?.data;shade=o.material.transparent&&!!texture;additive=o.material.blending===T.AdditiveBlending;
      // Garments use two influences with translation-only rest poses.
      skin=!!tint;
      const {skinIndex,skinWeight}=o.geometry.attributes;
@@ -94,7 +107,13 @@ function softwareRenderer(canvas,T){
          const e=o.matrixWorld.elements;
          const wx=e[0]*x+e[4]*y+e[8]*z+e[12],wy=e[1]*x+e[5]*y+e[9]*z+e[13],wz=e[2]*x+e[6]*y+e[10]*z+e[14];
          const lamp=Math.min((wx+3.35)**2,(wx-.2)**2,(wx-3.35)**2);
-         l=l*(.85-.29*night)+(.25+.34*night)/(.8+lamp+(wy-1.6)**2+(wz+.85)**2)+.14*Math.max(0,v.y);
+         l=l*(.82-.29*night)+(.21+.31*night)/(.8+lamp+(wy-1.6)**2+(wz+.85)**2)+.11*Math.max(0,v.y);
+         if(skin){
+           const view=cam.position;
+           const dx=view.x-wx,dy=view.y-wy,dz=view.z-wz;
+           const facing=Math.max(0,(dx*v.x+dy*v.y+dz*v.z)/Math.sqrt(dx*dx+dy*dy+dz*dz+.0001));
+           l+=.145*facing+.2*(1-facing)**4;
+         }
          if(color===0xffc772)l=1.28;
          if(wy>.48&&wy<1.2)l+=night*.19*Math.max(0,1-2*Math.abs(wy-.76));
        }
@@ -136,6 +155,26 @@ function softwareRenderer(canvas,T){
      if(jump>threshold){
        const c=pixels[i],ink=(isPerspectiveCamera?.24:.21)*Math.min(1,jump/threshold-1);
        pixels[i]=0xff000000|((c&255)*(1-ink)+43*ink)|(((c>>8)&255)*(1-ink)+20*ink)<<8|(((c>>16)&255)*(1-ink)+31*ink)<<16;
+     }
+   }
+   if(isPerspectiveCamera){
+     // Evaluate on the resolved pixel grid, reusing the result across subpixels.
+     const step=samples;
+     for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+       const i=y*w+x,d=depth[i];
+       if(d===Infinity)continue;
+       const r=Math.min(14,Math.max(3,(9/d)|0)),s=(.64*r)|0;
+       let ao=0;
+       if(x>=r&&y>=r&&x+r<w&&y+r<h){
+         ao=occlusion(i,r,d)+occlusion(i,w*r,d)+occlusion(i,s*(w+1),d)+occlusion(i,s*(w-1),d);
+       }
+       const radial=(x/w-.5)**2+(y/h-.5)**2;
+       const shade=(1-.39*radial)*(1-.079*ao);
+       for(let dy=0;dy<step;dy++)for(let dx=0;dx<step;dx++){
+         const j=i+dy*w+dx,c=pixels[j];if(!c)continue;
+         const red=(c&255)*shade,green=((c>>8)&255)*shade,blue=((c>>16)&255)*shade;
+         pixels[j]=0xff000000|red|(green<<8)|(blue<<16);
+       }
      }
    }
    if(samples===2){

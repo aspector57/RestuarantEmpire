@@ -147,6 +147,11 @@ vm.runInContext(`{
  assert(!guest.fork.visible);
  gestures(guest,{state:'eat'},-guest.offset,true,false,false);
  const low=guest.fork.position.y;
+ assert(handShapes[0].attributes.position.count>1000);
+ assert.notEqual(guest.arms[0].hand.geometry,guest.arms[1].hand.geometry);
+ assert(guest.arms[0].hand.morphTargetInfluences[0]>.9);
+ assert(guest.arms[1].hand.morphTargetInfluences[0]<.5);
+ assert(handShapes.every(m=>m.attributes.normal.array.every(Number.isFinite)));
  gestures(guest,{state:'eat'},Math.PI/1.88-guest.offset,true,false,false);
  assert(guest.fork.visible && guest.fork.position.y>low+.1);
  gestures(guest,{state:'read'},1,true,true,false);

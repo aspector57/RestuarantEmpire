@@ -3,7 +3,7 @@
 ![Eight faces in the software renderer](previews/characters.png)
 ![Dinner from the booth camera](previews/booth.png)
 
-The face mesh and smile offsets come from [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data). Each imported file carries an explicit September 2020 [CC0 dedication](https://creativecommons.org/publicdomain/zero/1.0/). Credits in the source files include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier. The rest of the character uses the game's own hair, clothing, body, rig and poses.
+The face mesh, smile offsets and hands come from [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data). Each imported file carries an explicit September 2020 [CC0 dedication](https://creativecommons.org/publicdomain/zero/1.0/). Credits in the source files include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier. The rest of the character uses the game's own hair, clothing, body, rig and poses.
 
 The source files under makehuman/data are
 
@@ -15,9 +15,10 @@ To regenerate from a MakeHuman checkout at a8bc2d54ff0ac92e78ff71431b1023eda42bf
 
 ```sh
 python3 tools/build-heads.py /path/to/makehuman/makehuman/data
+python3 tools/build-hands.py /path/to/makehuman/makehuman/data
 python3 tools/build-room.py
 node tools/room-offline-test.js
 node tools/room-scene-test.js
 ```
 
-The importer crops the neck, reduces the neutral topology, projects brows onto each face and exports indexed positions and sparse expression deltas. The embedded game works offline. Portraits share geometry while each actor controls their own smile. The software renderer approximates skin tint with brightness. The WebGL renderer uses RGB vertex colors.
+The importer crops the neck, reduces the neutral topology, projects brows onto each face and exports indexed positions and sparse expression deltas. The embedded game works offline. Portraits share geometry while each actor controls their own smile. The hands share one mesh per side, retargeted from the wrist and finger joints. Each arm controls its grip independently. Both renderers use RGB skin tint and nearby depth differences for contact shadows in dining view.

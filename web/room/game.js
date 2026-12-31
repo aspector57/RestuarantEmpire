@@ -102,6 +102,7 @@ function gestures(g,a,time,seated,reading,walking){
  if(g.fork)g.fork.visible=a.state==='eat'&&!reacting;
  for(let i=0;i<2;i++){
    const arm=g.arms[i],side=i?1:-1;
+   arm.hand.morphTargetInfluences[0]=!i&&a.state==='eat'&&!reacting?.94:reading?.58:g.tray?.visible?.32:seated?.38:.2;
    arm.rotation.y=arm.elbow.rotation.y=arm.elbow.rotation.z=0;
    arm.rotation.z=side*.085;
    if(g.tray?.visible)reach(arm,side,new T.Vector3(side*.121,.64,.275));
@@ -118,13 +119,16 @@ function gestures(g,a,time,seated,reading,walking){
    else if(!i&&a.state==='eat'){
      const hand=new T.Vector3(-.125+.095*bite,.722+.142*bite,.171+.047*bite);
      reach(arm,side,hand);
-     g.fork.position.copy(hand);
+     // Offset to the center of the palm after solving the arm.
+     const grip=new T.Vector3(.012,-.202,.006).applyQuaternion(arm.elbow.quaternion)
+       .add(arm.elbow.position).applyQuaternion(arm.quaternion).add(arm.position);
+     g.fork.position.copy(grip);
      const tip=new T.Vector3(-.01,.68+.252*bite,.218-.127*bite);
-     g.fork.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tip.sub(hand).normalize());
+     g.fork.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tip.sub(grip).normalize());
      g.morsel.visible=bite<.83&&Math.cos(t*.94)>0;
    }else if(seated){
-     const wave=speaking&&i?.065*(1+Math.sin(t*2)):0;
-     reach(arm,side,new T.Vector3(side*.14,.719+wave,.195));
+     const wave=speaking&&i?.044*(1+Math.sin(t*2)):0;
+     reach(arm,side,new T.Vector3(side*.13,.661+wave,.227));
    }else if(!walking&&a.cooking>0){
      reach(arm,side,new T.Vector3(side*.072,.73+(i?.08*Math.sin(t*5):0),.303));
    }

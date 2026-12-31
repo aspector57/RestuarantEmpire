@@ -49,12 +49,24 @@ function inkPass(){
        float z=texture2D(depthMap,p).r;
        return range.z>0.?range.x*range.y/(range.y-z*(range.y-range.x)):mix(range.x,range.y,z);
      }
+     float crevice(vec2 delta,float d){
+       float a=d-distanceAt(vUv+delta),b=d-distanceAt(vUv-delta);
+       float edge=min(a+b,max(a,b));
+       return smoothstep(.001,.021,edge)*(1.-smoothstep(.065,.23,max(a,b)));
+     }
      void main(){
        vec4 col=texture2D(art,vUv);
        float d=distanceAt(vUv);
        float farthest=max(max(distanceAt(vUv+stepUV.xy*vec2(1.,0.)),distanceAt(vUv-stepUV.xy*vec2(1.,0.))),
          max(distanceAt(vUv+vec2(0.,stepUV.y)),distanceAt(vUv-vec2(0.,stepUV.y))));
        float width=range.z>0.?max(.024,d*.02):.32;
+       if(range.z>0.){
+         vec2 r=stepUV*clamp(9./max(d,.1),3.,14.);
+         float ao=crevice(vec2(r.x,0.),d)+crevice(vec2(0.,r.y),d)
+                 +crevice(r*.64,d)+crevice(r*vec2(.64,-.64),d);
+         vec2 radial=vUv-.5;
+         col.rgb*=exp(-.23*ao-.74*dot(radial,radial));
+       }
        float ink=smoothstep(width,width*2.,farthest-d);
        gl_FragColor=vec4(mix(col.rgb,vec3(.025,.007,.016),ink*(range.z > 0.0 ? .24 : .21)),col.a);
        #include <colorspace_fragment>
@@ -456,14 +468,25 @@ const partition=group(scene,0,-1.5),serviceDoors=[];
 const panelWood=0x553328;
 for(const side of [-1,1]){
  const wing=group(partition,side*2.49);
- box(wing,0xe2b781,0,1.19,0,4.02,2.38,.078);
+ // Fluted walnut dado with fine brass inlay.
+ for(let i=-7;i<=7;i++){
+   const x=i*.248;
+   box(wing,0x214639,x,.393,.069,.229,.54,.021);
+   for(const j of [-1,1])box(wing,0x325847,x+.109*j,.393,.084,.012,.546,.012);
+ }
+ for(const y of [.68,.746,.823])box(wing,y===.746?brass:0x8a5636,0,y,.084,4.015,.008,.022);
+ for(const x of [-1.58,-.35,.35,1.58]){
+   box(wing,0x9d6b43,x,1.513,.047,.02,1.37,.015);
+   box(wing,brass,x,1.513,.056,.005,1.37,.004);
+ }
+ box(wing,0xc69a71,0,1.19,0,4.02,2.38,.078).material=painted({color:0xc69a71,map:surface('clay'),roughness:.98});
  box(wing,green,0,.392,.044,4.02,.784,.024).userData.paint=true;
  for(const y of [.065,.716,.795,2.25,2.36])box(wing,panelWood,0,y,.056,4.03,.049,.052);
  for(let i=-2;i<=2;i++)box(wing,panelWood,i*.96,.394,.06,.033,.66,.034);
  for(const u of [-1,1]){
    // Framed landscape prints on the dining side.
    const print=group(wing,u*.96,.06);
-   print.position.y=1.35;
+   print.position.y=1.26;
    box(print,panelWood,0,0,0,1.04,.72,.035);
    box(print,cream,0,0,.021,.976,.655,.012);
    box(print,0x588491,0,0,.031,.868,.55,.012);
@@ -473,6 +496,7 @@ for(const side of [-1,1]){
  }
  for(const u of [-1.7,0,1.7]){
    box(wing,brass,u,1.39,.102,.078,.36,.075);
+   for(const y of [1.265,1.545])box(wing,brass,u,y,.145,.12,.024,.125,round);
    box(wing,0xffecad,u,1.405,.145,.101,.255,.106,round);
  }
  box(wing,0xb7cac3,0,.78,-.043,4.02,1.56,.015);
@@ -599,14 +623,24 @@ const throat=sculpt([[.838,.08,.062],[.859,.061,.052],[.876,.05,.046],
  [.9,.047,.045],[.928,.051,.048],[.948,.055,.051]],24);
 const spectacleRim=new T.TorusGeometry(1,.084,7,36);
 const stemGlass=sculpt([[0,0,0],[.005,.038,.038],[.009,.032,.032],[.014,.006,.006],[.065,.005,.005],[.078,.029,.029],[.103,.04,.04],[.137,.032,.032],[.137,.028,.028],[.104,.035,.035],[.07,0,0]]);
+const winePour=sculpt([[.073,0,0],[.078,.0295,.0295],[.09,.036,.036],[.103,.0404,.0404],[.111,.0388,.0388],[.112,0,0]],32);
 const cruet=sculpt([[0,0,0],[.002,.043,.043],[.145,.043,.043],[.17,.04,.04],[.192,.02,.02],[.254,.016,.016],[.26,.019,.019],[.268,.019,.019],[.27,0,0]]);
 const china=sculpt([[0,0,0],[0,.065,.065],[.004,.078,.078],[.019,.105,.105],[.023,.106,.106],[.024,.099,.099],[.012,.076,.076],[.01,0,0]],28);
 const bolster=sculpt([[-.264,0,0],[-.256,.039,.069],[-.212,.052,.081],
  [.14,.049,.081],[.234,.045,.079],[.269,.036,.068],[.277,0,0]],16);
+const flame=sculpt([[0,0,0],[.004,.009,.009],[.013,.011,.011],[.025,.007,.007,.001,.001],[.041,.003,.003,0,.004],[.052,0,0,0,.003]],18);
 const candleBase=sculpt([[0,0,0],[.002,.053,.053],[.013,.051,.051],[.021,.032,.032],
  [.037,.015,.015],[.068,.014,.014],[.082,.038,.038],[.091,.038,.038],[.092,0,0]]);
 const cushion=sculpt([[0,0,0],[.005,.125,.194],[.044,.129,.2],[.061,.114,.187],[.068,0,0]]);
 
+const glowPlane=new T.PlaneGeometry(1,1);
+const tableLight=new T.MeshBasicMaterial({color:0xff9f42,map:shadowTexture().map,transparent:true,
+ blending:T.AdditiveBlending,opacity:.3,depthWrite:false});
+tableLight.map=tableLight.map.clone();
+const glowBytes=tableLight.map.image.data.slice();
+for(let i=0;i<glowBytes.length;i+=4)glowBytes[i]=glowBytes[i+1]=glowBytes[i+2]=255;
+tableLight.map.source=new T.Source({data:glowBytes,width:64,height:64});
+tableLight.map.needsUpdate=true;
 function piece(g,name){
  contact(g,1.7);
  if(decor(g,name))return;
@@ -615,9 +649,17 @@ function piece(g,name){
  if(isDining(name)){
  const booth=name==='Booth',cafe=name==='Cafe';
  box(g,wood,0,.24,0,.11,.48,.11);box(g,wood,0,.49,0,.55,.07,.68,cafe?round:cube);
- if(!booth&&!cafe)
- for(let u=-2;u<=2;u++)for(let v=-3;v<=3;v++)
-   box(g,fabrics[fabric][u%2&&v%2?0:u%2||v%2?1:2],u*.11,.526,v*.098,.11,.009,.098);
+ if(!booth&&!cafe){
+   const cloth=fabrics[fabric];
+   box(g,cloth[3],0,.527,0,.238,.005,.695).material=textile(cloth[3],'linen');
+   for(const side of [-1,1]){
+     for(const n of [.092,.104])box(g,cloth[2],side*n,.53,0,.003,.001,.695);
+     box(g,cloth[3],0,.461,side*.345,.238,.135,.006).material=textile(cloth[3],'linen');
+     for(const x of [-.104,-.092,.092,.104])box(g,cloth[2],x,.461,side*.349,.003,.135,.001);
+     box(g,cloth[2],0,.413,side*.349,.238,.003,.001);
+     box(g,cloth[2],side*.151,.531,0,.242,.004,.323).material=textile(cloth[2],'linen');
+   }
+ }
  for(const j of [-1,1]){
  if(booth){
  box(g,wood,j*.38,.17,0,.23,.28,.84);
@@ -652,8 +694,10 @@ function piece(g,name){
    box(g,0xd7d3c9,j*.11,.544,k*.117,.05,.012,.022);
  }
  box(g,0xfff9ee,j*.155,.535,0,1,1,1,china);
- box(g,0xc6c5b0,j*.143,.535,-.221,1,1,1,stemGlass);
- box(g,0x80213a,j*.143,.641,-.221,.07,.036,.07,round);
+ box(g,0xe4d7b4,j*.143,.535,-.221,1,1,1,stemGlass);
+ box(g,0x862139,j*.143,.535,-.221,1,1,1,winePour);
+ box(g,0x4e0e24,j*.143,.648,-.221,.076,.003,.076,round);
+ for(const side of [-1,1])box(g,0xfff4d1,j*.143+.018,.64,-.221+side*.036,.004,.044,.003,ball);
  }
  if(booth){
    box(g,fabrics[fabric][3],0,.528,0,.132,.005,.71);
@@ -661,9 +705,19 @@ function piece(g,name){
  }
  box(g,brass,0,.535,.22,1,1,1,candleBase);
  box(g,cream,0,.66,.22,.045,.081,.045,round);
- box(g,0xffecad,0,.721,.22,.023,.046,.023,ball);
+ box(g,0x35231a,0,.704,.22,.004,.017,.004,round);
+ box(g,0xffecad,0,.706,.22,1,1,1,flame);
+ // Small warm pool on the wax, linen and plates, using a shared radial map.
+ const halo=new T.Mesh(glowPlane,tableLight);g.add(halo);halo.position.set(0,.539,.18);
+ halo.rotation.x=-Math.PI/2;halo.scale.set(.54,.46,1);
+
  box(g,0x213c28,0,.536,-.21,1,1,1,cruet);
  box(g,cream,0,.632,-.21,.088,.083,.088,round);
+ for(const y of [.598,.665,.771])box(g,brass,0,y,-.21,y>.7?.035:.089,.003,y>.7?.035:.089,round);
+ for(const side of [-1,1]){
+   box(g,0x71232a,0,.643,-.21+side*.044,.028,.028,.003,ball);
+   for(let i=0;i<3;i++)box(g,0x704524,0,.621-i*.005,-.21+side*.044,.032-.006*i,.002,.001);
+ }
  box(g,0x71232a,0,.79,-.21,.041,.047,.041,round);
  }else{
  if(name==='Cold'){
@@ -784,12 +838,27 @@ function dress(g,shirt,pants,skin,formal){
  });
  g.addEventListener('removed',()=>skeleton.dispose());
 }
-const palm=sculpt([[-.204,0,0,.007],[-.199,.023,.015,.006],[-.186,.026,.017,.005],
- [-.174,.024,.017],[-.157,.019,.019],[-.146,0,0]],16);
-const fingers=locks(Array.from({length:4},(_,i)=>{
- const x=(i-1.5)*.012,y=[-.227,-.236,-.234,-.223][i];
- return [.007,[[x,-.18,.005],[x,-.201,.006],[x,y+.007,.012],[x*.9,y,.022]]];
-}));
+// Shared CC0 hand mesh in elbow space. Mirror winding with the wrist.
+const handShapes=[-1,1].map(side=>{
+ const mesh=new T.BufferGeometry(),[xyz,index]=handData;
+ const points=xyz.map((n,i)=>n*(i%3===0?side:1)/1e5);
+ mesh.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ mesh.setIndex(side===1?index:index.slice().reverse());
+ // Curl each finger around the utensil, progressively from its knuckle.
+ const grip=new Float32Array(points.length);
+ for(let i=0;i<grip.length;i+=3){
+   const t=Math.max(0,-points[i+1]-.192);
+   const q=T.MathUtils.smoothstep(t,0,.044);
+   grip[i]=-side*q*.029;
+   grip[i+1]=q*.037;
+   grip[i+2]=-q*.003;
+ }
+
+ mesh.morphTargetsRelative=true;
+ mesh.morphAttributes.position=[new T.Float32BufferAttribute(grip,3)];
+ mesh.computeVertexNormals();
+ return mesh;
+});
 // Sweep the hairline around the temples, down behind the ears and
 // over the crown. Fine fluting follows the part instead of separate clumps.
 function hairCap(style){
@@ -873,16 +942,17 @@ function haircut(type){
  const long=type==='bob',curl=type==='curl';
  if(curl){
    for(let i=0;i<13;i++){
-     const a=i*2.4,r=.038+.029*Math.sin(i*1.6);
+     const a=i*2.4,r=.027+.023*Math.sin(i*1.6);
      const x=r*Math.cos(a),z=r*Math.sin(a)-.058;
-     body.push([.036,[[0,.165,-.044],[x,.232,z],[x*1.4,.251,z-.019],[x*1.44,.207,z-.038],[x,.17,z]]]);
+     body.push([.032,[[0,.165,-.044],[x,.222,z],[x*1.39,.247+.012*Math.sin(a),z-.028],[x*1.32,.194,z-.061],[x,.17,z]]]);
    }
  }
  for(const j of [-1,1]){
    if(long){
      for(let i=0;i<5;i++){
-       const z=.036-i*.032,x=j*(.087-.002*i);
-       body.push([.033,[[x*.54,.17,z],[x,.119,z],[x*1.14,.053,z-.025],[x*.95,.008,z-.015],[x*1.22,-.042,z],[x*.59,-.068,z+.01]]]);
+       const z=.036-i*.032,x=j*(.084-.003*i);
+       const end=-.078+.016*Math.cos(i*1.21+j);
+       body.push([.027+i*.001,[[x*.43,.192,z],[x*.93,.123,z],[x*1.11,.06,z-.007],[x*1.05,.012,z-.012],[x*1.12,end+.027,z+.003],[x*.93,end,z+.021]]]);
        if(i%2===0)accent.push([.0012,[[x,.153,z+.009],[x*1.32,.081,z-.021],[x*1.35,.035,z-.023],[x*1.15,.009,z-.022]]]);
      }
    }
@@ -890,7 +960,7 @@ function haircut(type){
  }
  for(let i=0;i<6;i++){
    const x=.041-i*.007,z=.069-i*.018;
-   const h=(curl?.188:long?.196:.199)+.009*Math.sin(i);
+   const h=(curl?.188:long?.201:.199)+.006*Math.sin(i);
    body.push([.021,[[x,.148,z],[x-.025,h,z],[x-.062,h-.014,z+.006],[-.071,.147,z-.012],[-.074,.102,z-.034]]]);
    accent.push([.0012,[[x-.002,h+.008,z+.014],[x-.034,h+.021,z+.009],[x-.06,h+.005,z+.014],[-.083,.16,z+.008]]]);
  }
@@ -1096,9 +1166,7 @@ function person(c,chef=false,id=0,staffIndex=0,look=null){
    const elbow=arm.elbow=joint(arm,side+'ForeArm',0,-.171);
    if(formal)box(elbow,cream,0,-.145,0,.059,.032,.066,round);
    else if(j===-1)box(elbow,brass,0,-.138,0,.056,.013,.061,round);
-   box(elbow,skin,0,0,0,1,1,1,palm);
-   box(elbow,skin,0,0,0,1,1,1,fingers);
-   box(elbow,skin,-j*.021,-.187,.014,.018,.043,.021,ball).rotation.z=-j*.38;
+   arm.hand=box(elbow,skin,0,0,0,1,1,1,handShapes[j<0?0:1]);
    g.arms.push(arm);
    const leg=joint(g,side+'Thigh',j*.06,.486);
    const knee=leg.knee=joint(leg,side+'Shin',0,-thighLength);
@@ -1286,7 +1354,13 @@ function portion(parent,dish,x,y){
  const meal=group(parent,x);meal.position.y=y;
  const part=(c,a,b,z,w,h,d,shape=ball)=>box(meal,c,a,b,z,w,h,d,shape);
  if(dish.station==='garde-manger'){
-   for(let i=0;i<10;i++)part(i%2?0xffefcd:0xb9351b,.05*Math.cos(i*.628),.01+i%2*.008,.05*Math.sin(i*.628),.062,.021,.062,round);
+   for(let i=0;i<10;i++){
+     const a=i*.628,x=.05*Math.cos(a),z=.05*Math.sin(a);
+     const slice=part(i%2?0xffefcd:0xb9351b,x,.016,z,.055,.011,.055,round);
+     slice.rotation.set(.32*Math.cos(a),0,.32*Math.sin(a));
+     if(!(i%2))part(0xf06b38,x,.022,z,.041,.002,.041,round).rotation.copy(slice.rotation);
+     part(0x89982e,.032*Math.cos(a),.027,.032*Math.sin(a),.01,.004,.008);
+   }
  }else if(dish.station==='grill'){
    part(0x609140,0,.008,0,.154,.015,.103);
    part(0xf69455,0,.029,0,.128,.04,.073);
@@ -1296,9 +1370,15 @@ function portion(parent,dish,x,y){
    part(0xe6b954,0,.015,0,.15,.043,.15);
    for(let j=0;j<10;j++)part(j%2?0xffe2a2:0x593420,.044*Math.cos(j*2.4),.035,.044*Math.sin(j*2.4),.027,.013,.021);
  }else{
-   const pizza=dish.name==='Pizza Margherita';
+   const pizza=dish.id==="margherita"||dish.name==="Pizza Margherita";
    part(0xd08d3f,0,.009,0,.16,.021,.16,round);
-   if(pizza)part(0xbc371b,0,.021,0,.14,.005,.14,round);
+   if(pizza){
+     part(0xbc371b,0,.021,0,.14,.005,.14,round);
+     for(let i=0;i<20;i++){
+       const angle=i*2.399;
+       part(i%3?0xa95922:0xe9a843,.074*Math.cos(angle),.018,.074*Math.sin(angle),.011,.006,.009);
+     }
+   }
    for(let j=0;j<7;j++)part(pizza?cream:0x945722,.046*Math.cos(j*.9),.025,.046*Math.sin(j*.9),pizza?.037:.014,.008,pizza?.03:.014);
  }
  for(let j=0;j<3;j++)part(dish.color??0x3c7d37,.017*Math.sin(j*2.1),.045,.017*Math.cos(j*2.1),.016,.009,.039).rotation.y=j*2.1;
