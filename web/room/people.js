@@ -215,7 +215,7 @@ function livePose(g,a,s){
   if(eating){
    const cycle=(t*.23)%1,bite=Math.sin(Math.PI*Math.min(1,cycle/.42))**2*(cycle<.42?1:0);
    const mouth=_v3.set(0,-.02,.135).applyQuaternion(Q[J.Head]).add(P[J.Head]).clone();
-   const plate=new T.Vector3(-.06,.845,.4),tip=plate.lerp(mouth,bite),hand=tip.clone().add(_v.set(-.11,.02+.02*bite,-.13+.05*bite));
+   const plate=new T.Vector3(-.06,.845,.4),tip=plate.lerp(mouth,bite),hand=tip.clone().add(_v.set(-.11-.02*bite,.03-.13*bite,-.13+.21*bite));     // beside the plate, then in front of the mouth
    reachTo(g,'R',hand.x,hand.y,hand.z,g.mix);
    grip(g,'R',1);
    const palm=P[J['R Hand']].clone().lerp(P[J['R Finger1']],1.05);

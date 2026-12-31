@@ -176,13 +176,14 @@ if(props){
  const occlusion=pass3({...common,reach:U(.16)},depthCode+`uniform float reach;
   vec3 at(vec2 p){float d=far3(p);return vec3((p*2.-1.)*ortho*d,-d);}
   void main(){
-   vec3 p=at(vUv);if(-p.z>range.y*.9){gl_FragColor=vec4(1.);return;}
-   vec3 l=p-at(vUv-vec2(px.x,0.)),r=at(vUv+vec2(px.x,0.))-p,d=p-at(vUv-vec2(0.,px.y)),u=at(vUv+vec2(0.,px.y))-p;
+   vec2 here=(floor(gl_FragCoord.xy)*2.+.5)*px;             // the middle of a pixel: a corner rounds differently from row to row and draws bands
+   vec3 p=at(here);if(-p.z>range.y*.9){gl_FragColor=vec4(1.);return;}
+   vec3 l=p-at(here-vec2(px.x,0.)),r=at(here+vec2(px.x,0.))-p,d=p-at(here-vec2(0.,px.y)),u=at(here+vec2(0.,px.y))-p;
    vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u));
    vec2 cell=mod(floor(gl_FragCoord.xy),4.);float turn=mod(cell.x*4.+cell.y*7.+step(2.,cell.y)*5.,16.)/16.*6.283,sum=0.;
    vec2 size=reach/(ortho*-p.z)*.5;size=min(size,vec2(.09));
    for(int i=0;i<14;i++){
-    float q=(float(i)+.5)/14.,a=float(i)*2.39996+turn;vec3 v=at(vUv+vec2(cos(a),sin(a))*size*q)-p;
+    float q=(float(i)+.5)/14.,a=float(i)*2.39996+turn;vec3 v=at(here+vec2(cos(a),sin(a))*size*q)-p;
     float len=length(v);sum+=max(0.,dot(v/max(len,1e-4),n)-.1)*(1.-smoothstep(reach*.5,reach,len));
    }
    gl_FragColor=vec4(vec3(clamp(1.-sum*2.6/14.,0.,1.)),1.);
