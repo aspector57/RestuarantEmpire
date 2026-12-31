@@ -45,6 +45,8 @@ for(const e of HOUSE_EVENTS){
     if(e.id === "warm-week") G.day = 100;
     if(e.id === "rival-launch" && !G.rival) rivalArrives("time");
     G.critic = null; G.deal = null;
+    if(/^project/.test(e.id)) G.day = 45;                     // nobody asks before then
+    G.project = /^project-(stakes|tempt)/.test(e.id) ? { id:PROJECTS[seed % PROJECTS.length].id, from:45, left:9, got:2, need:9, bar:50, dish:"margherita" } : null;
     const brings = { "regular-catering":"catering", "catering-day":"catering", "regular-party":"party", "regular-friend":"friend" }[e.id];
     let pid = null;
     G.managerId = null; G.tweakUntil = 0;
@@ -58,7 +60,7 @@ for(const e of HOUSE_EVENTS){
       pid = p.id;
     }
     const S = openService(); S.m = openHoursRange().from + 90;
-    const data = { pid, fee:500, warmth:2, reach:2, sure:false, stall:i === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:G.cooks.at(-1).id,
+    const data = { pid, from:45, fee:500, warmth:2, reach:2, sure:false, stall:i === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:G.cooks.at(-1).id,
                    who:"Sam", to:G.cooks.at(-1).wage + 1, secret:SECRETS[0].id, idea:SECRETS[0].name };
     try{
       onNight(S, () => {

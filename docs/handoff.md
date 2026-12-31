@@ -19,7 +19,7 @@ Rules only; nothing in `web/room/` was touched. What your side needs to do:
 | **New file `core/projects.js`** | Load it after `career.js`. The rules call it, so nothing runs without it. Show `projectBook()` somewhere small; ideas: a chalkboard in the kitchen, and `habitBook()` as framed things on the wall |
 | Saves | New fields `tax`, `taxedTo`, `wear`. Use `saveState` / `loadState`; older saves load |
 
-Details are in the two 2026-12-31 sections below and in `interface.md`. Checked: 66 probes and 300 C#
+Details are in the two 2026-12-31 sections below and in `interface.md`. Checked: 67 probes and 300 C#
 tests pass; the Books panel, price button and a watched wine-bar night work in a real browser.
 Not checked: any of it inside your 3D room.
 
