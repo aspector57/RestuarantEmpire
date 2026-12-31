@@ -88,9 +88,10 @@ function inkPass(){
    renderer.render(screen,flat);
  };
 }
-const illustrate=inkPass();
+let illustrate=inkPass();
 
-const scene=new T.Scene(),cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
+const scene=new T.Scene();
+let cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
 const eye=new T.PerspectiveCamera(50,1,.055,32);
 let inside=false,shot=0,lens=1;
 const viewpoints=[

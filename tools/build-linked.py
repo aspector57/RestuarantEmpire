@@ -3,6 +3,7 @@
     python3 -B tools/build-room.py && python3 -B tools/build-linked.py
 """
 from pathlib import Path
+import base64
 import json
 import re
 
@@ -58,9 +59,15 @@ header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-widt
 swap('<div><small>Dinner</small><b id="clock">', '<div><small>Bank</small><b id="bank">—</b></div><div><small>Time</small><b id="clock">')
 swap('<div><small>The Pass</small><strong>One Street</strong></div>', '<div><small id="streetName">One Street</small><strong id="houseName">The Pass</strong></div>')
 boot = 'edit();requestAnimationFrame(frame);'
-linked = room + '\n' + (web / 'room/linked.js').read_text()
+linked = ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
+# Shapes, pictures and motion travel as text the scripts unpack.
+for name in ('room', 'people'):
+    art = base64.b64encode((web / f'room/{name}.bin').read_bytes()).decode()
+    html = html.replace('<script>', f'<script type="text/plain" id="{name}-art">{art}</script>\n<script>', 1)
 out = web / 'Restaurant3D.html'
+html = html.replace('<script', '<!--\n' + (web / 'room/CREDITS.md').read_text().replace('--', '- -') + '-->\n<script', 1)
+assert 'Copyright (c) 2020 Microsoft' in html
 out.write_text(html)
 print('wrote', out.relative_to(web.parent), f'{out.stat().st_size / 1e6:.1f} MB')

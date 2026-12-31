@@ -184,7 +184,7 @@ function configurePartition(tile,kind){
  p.blocked=Object.keys(p.decor).map(t=>coords(+t));return commitLayout(p);
 }
 /* The look is saved with the floor plan, so each restaurant keeps its own. It is free and changes nothing else. */
-const LOOKS={floor:['Floor',['Walnut','Marble','Oak']],wall:['Walls',['Forest','Merlot','Indigo']],color:['Awnings and cushions',collections.map(c=>c[0])]};
+const LOOKS={floor:['Floor',['Walnut','Marble','Oak']],wall:['Walls',['Forest','Merlot','Indigo']],color:['Cushions and linen',collections.map(c=>c[0])]};
 function stylePanel(){
  const now=plan.look||{};
  return '<p>Free, and different for each restaurant.</p>'+Object.entries(LOOKS).map(([k,[name,list]])=>'<small>'+name+'</small><div class="plain">'+list.map((n,i)=>'<button class="'+((now[k]||0)===i?'on':'')+'" onclick="setLook(&quot;'+k+'&quot;,'+i+')">'+n+'</button>').join('')+'</div>').join('');
@@ -441,7 +441,7 @@ function linkedTick(){
 function linkedFrame(now){
  if(sim&&!sim.done&&!pending&&speed){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
-  elapsed+=dt*speed;
+  elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
   while(elapsed>=100&&!sim.done&&!pending){elapsed-=100;linkedTick()}
   if(pending)elapsed=0;
   if(!sim.done){

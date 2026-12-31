@@ -4,6 +4,14 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## The room is drawn realistically now (2026-12-31)
+
+Aaron asked for modern graphics ("Madden-like... NBA 2K-like"). `Restaurant3D.html` has real people, new furniture, food, finishes, lighting and a camera lens.
+Your illustrated room is unchanged underneath and still used by `Dinner3D.html`. How it works: "How it is drawn" in `3d-sim-integration.md`.
+
+- Changed in your files: `view.js` (`illustrate` and `cam` can be replaced), `game.js` (`pose()` hands real people to `livePose`; staff sharing a spot stand apart).
+- **Please check:** frame rate on a real graphics card (I only had a software one), and whether the faces hold up close.
+
 ## Since your 89f8c82 (2026-12-31)
 
 Aaron asked me to own everything while you are away. Your branch is on GitHub and merged into `claude/funny-darwin-vcvf5p`; please continue there, not on `one-street-3d`.

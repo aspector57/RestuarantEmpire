@@ -29,6 +29,7 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 - **The 3D game is `web/Restaurant3D.html`**, one offline file. After any change to `web/room/`, `web/core/` or `web/pass.html`:
   `python3 tools/build-room.py && python3 -B tools/build-linked.py`. The room is `web/room/linked.js`; `backroom.js` holds the rules AND runs `pass.html`'s own
   screens in a panel, so a management feature is written once, in `pass.html`. How it fits together: `docs/3d-sim-integration.md`.
+- **Realistic graphics (2026-12-31):** `web/room/real.js` and `people.js`, from `room.bin` and `people.bin`, which `tools/art/` makes. How it is drawn: end of `docs/3d-sim-integration.md`.
 - **The browser rules live in `web/core/rules.js`**, with no page code. `web/pass.html` only draws
   them. Decided 2026-12-30: the 3D game runs on these rules, not on C#/Unity.
 - **Persistent rival:** all three stages built (`docs/rival.md`). Friend and ignorer earn about the same;

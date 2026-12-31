@@ -682,9 +682,10 @@ function inkPass(){
    renderer.render(screen,flat);
  };
 }
-const illustrate=inkPass();
+let illustrate=inkPass();
 
-const scene=new T.Scene(),cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
+const scene=new T.Scene();
+let cam=new T.OrthographicCamera(-7,7,6,-6,.1,100);
 const eye=new T.PerspectiveCamera(50,1,.055,32);
 let inside=false,shot=0,lens=1;
 const viewpoints=[
@@ -2625,12 +2626,13 @@ function pose(g,a,dx=0){
  const chopping=a.cooking>0&&!walking;
  const working=a.clearing&&!walking;
  const through=a.state==='queue'?Math.max(0,1-(sim.minute-a.arrival))*.86:0;
- g.position.set(x+(seated?sx:dx*.18),seated?-.112:standingLift+(walking?.014*Math.abs(Math.sin(phase)):0),z+through+(seated?sz:0));
+ const stand=g.real?0:standingLift,sit=g.real?0:-.112;
+ g.position.set(x+(seated?sx:dx*.18),seated?sit:stand+(walking&&!g.real?.014*Math.abs(Math.sin(phase)):0),z+through+(seated?sz:0));
  if(settling<1){
-   g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,standingLift,a.xy[1]),1-settling);
+   g.position.lerp(new T.Vector3(a.xy[0]+dx*.18,stand,a.xy[1]),1-settling);
  }else if(leaving){
    const [tx,tz]=point(a.table);
-   g.position.lerp(new T.Vector3(tx+sx,-.112,tz+sz),leaving);
+   g.position.lerp(new T.Vector3(tx+sx,sit,tz+sz),leaving);
  }
  if(seated)g.rotation.y=rot-dx*Math.PI/2;
  else if(walking||a.target!=null){
@@ -2639,8 +2641,13 @@ function pose(g,a,dx=0){
  g.position.lerp(old,1-blend);
  const delta=g.rotation.y-yaw;
  g.rotation.y=yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*blend;
+ const carrying=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
+ if(g.real){
+   if(carrying)fillTray(g.tray,a.job.dish,a.job.sideDish);
+   return livePose(g,a,{seated,walking,reading,serving,carrying,chopping,working,moved:walking?Math.hypot(g.position.x-old.x,g.position.z-old.z):0});
+ }
  if(g.book)g.book.visible=reading;
- if(g.tray)g.tray.visible=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
+ if(g.tray)g.tray.visible=carrying;
  g.head.rotation.x=reading?.42:seated?.12+.09*Math.cos(phase*.16):chopping?.36:0;
  g.head.rotation.y=.12*Math.sin(phase*.16+dx);
  if(g.tray?.visible)fillTray(g.tray,a.job.dish,a.job.sideDish);
@@ -2662,7 +2669,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i);pose(a.avatar,a)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i);const same=sim.staff.filter(b=>b.pos===a.pos&&b.pos!=null);pose(a.avatar,a,a.avatar.real&&same.length>1?(same.indexOf(a)-(same.length-1)/2)*2.6:0)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
@@ -2712,7 +2719,7 @@ function frame(now){
  }
  last=now;renderWorld(now);requestAnimationFrame(frame)
 }
-buildRoom();new ResizeObserver(resize).observe(canvas);
+buildRoom();new ResizeObserver(()=>resize()).observe(canvas);
 edit();requestAnimationFrame(frame);
 
 </script>
