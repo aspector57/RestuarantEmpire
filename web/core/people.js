@@ -51,11 +51,11 @@ const bondsOf = p => (G.bonds || []).filter(b => b.a === p.id || b.b === p.id);
 const otherIn = (b, p) => everyone().find(x => x.id === (b.a === p.id ? b.b : b.a));
 /* What the people around somebody do to how they feel. Read by moraleTarget(). */
 function companyMorale(p){
-  return styleOf().morale - (bondsOf(p).some(b => b.kind === "feud" && otherIn(b, p)) ? PEOPLE.feud : 0);
+  return styleOf().morale + (crewShare() ? 0.06 : 0) - (bondsOf(p).some(b => b.kind === "feud" && otherIn(b, p)) ? PEOPLE.feud : 0);
 }
 function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
-  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 3 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
+  return (t ? t.leaves : 1) * styleOf().leaves * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
 }
 function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 
@@ -102,6 +102,7 @@ function peopleAfterService(S){
 
 /* Somebody has gone, however it happened. Their friends feel it, and the ambitious ones have plans. */
 function personLeft(person){
+  rememberLeaver(person, person.fired ? "fired" : "left");
   for(const b of bondsOf(person)){
     const other = otherIn(b, person);
     if(other && b.kind === "friends"){
@@ -125,6 +126,7 @@ function letGo(person){
   const list = person.role === "cook" ? G.cooks : G.servers, i = list.indexOf(person);
   if(i < 0 || (G.chefIsYou && person === G.cooks[0])) return false;
   list.splice(i, 1);
+  person.fired = true;
   if(workedDays(person) >= 60) cheer(hired(), -0.08);
   personLeft(person);
   didThat(`Let ${person.name} go: ${person.role} on $${person.wage}/hr. ` +

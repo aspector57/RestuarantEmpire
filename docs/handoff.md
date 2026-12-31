@@ -4,6 +4,20 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Years two to five (2026-12-31)
+
+| Change | What to do in 3D |
+|---|---|
+| **New files `core/streets.js`, `core/years.js`**, in that order, after `projects.js` and before `floor.js` | Load them. The rules call them, so nothing runs without them |
+| **Streets change**: offices leave, apartments go up, a station opens, the road is dug up. 45 days' notice, then three months to settle | `streetBook()`. The best thing here to show outside: cranes, empty windows, a crowd from the station |
+| `site.traffic[h]` is only where a street started | Use `passing(h, site)` for how many people walk by |
+| **25 long stories**, one at a time, about seven weeks apart, from about the end of year one | Ordinary desk situations (`place:"office"`). Nothing new to draw; an envelope on the desk would do |
+| What comes of them, months later: `G.interrupt.kind === "story"` | A message to read, with no choices. `pass.html` draws it like any other stop |
+| You can buy your building; name a dish after a regular; put somebody in charge | `yearsBook()`; `G.owned`. A plaque, a line on the menu board |
+| Follow-up questions are rarer in a big group | Nothing |
+
+Fields: `interface.md`, "The years after the first". Test: `tools/probe-years.js`. Numbers: end of `audit.md`.
+
 ## Refinement sprint, part 3 (2026-12-31)
 
 | Change | What to do in 3D |

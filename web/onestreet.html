@@ -668,6 +668,8 @@ body::before{
 <script src="core/career.js"></script>
 <script src="core/franchise.js"></script>
 <script src="core/projects.js"></script>
+<script src="core/streets.js"></script>
+<script src="core/years.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -1390,7 +1392,19 @@ function panelCareer(){
     row.title = (p.reached.length ? `So far: ${p.reached.join(", ")}. ` : "") + (p.next ? `Reward: ${p.next.gives}.` : "");
     c.appendChild(row);
   }
+  panelYears();
   panelFranchise();
+}
+
+/* What the years have left behind, and what is happening to the streets. Nothing to press. */
+function panelYears(){
+  const left = yearsBook(), streets = streetBook().filter(x => x.yours || x.state !== "over");
+  if(!left.length && !streets.length) return;
+  const c = card("What has changed", "Things you decided, and things that happened to the street while you were cooking.");
+  const row = (name, says) => { const r = document.createElement("div"), n = document.createElement("span"), m = document.createElement("span");
+    r.className = "item stack"; n.className = "nm"; m.className = "meta"; n.textContent = name; m.textContent = says; r.append(n, m); c.appendChild(r); };
+  for(const x of streets) row(`${x.where}: ${x.name.toLowerCase()}`, (x.state === "coming" ? `In ${x.days} days. ` : x.state === "changing" ? "Still settling. " : "") + x.says);
+  for(const x of left) row(x.name, x.says);
 }
 
 /* The chain. A few: every one by name. Many: the ones that need you, and the rest in one line. */
@@ -2325,7 +2339,8 @@ function panelIdentity(){
       <tr><td>On ${G.site.name}</td><td class="num">$${rentNow().toLocaleString()}/mo rent</td></tr>
       <tr><td>Currently</td><td class="num">${earns}</td></tr>
       <tr><td>Fit-out, second hand</td><td class="num">${formatMoney(v.fitOut)}</td></tr>
-      <tr><td title="Four months of what it currently earns. Enough that building a good one is worth something when you leave, and not so much that selling and rebuilding beats simply running it.">Goodwill</td><td class="num">${v.goodwill ? formatMoney(v.goodwill) : "—"}</td></tr>
+      <tr><td title="Four months of what it currently earns. Enough that building a good one is worth something when you leave, and not so much that selling and rebuilding beats simply running it.">Goodwill</td><td class="num">${v.goodwill ? formatMoney(v.goodwill) : "—"}</td></tr>${v.building ? `
+      <tr><td>The building</td><td class="num">${formatMoney(v.building)}</td></tr>` : ""}
       <tr><td><b>Worth to a buyer</b></td><td class="num"><b>${formatMoney(v.total)}</b></td></tr>
     </tbody></table>`;
 

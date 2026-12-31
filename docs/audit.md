@@ -222,8 +222,7 @@ $100M takes about nine years of franchising with a $150,000-a-month flagship, si
 
 ### Weak spots now
 
-1. **New things dry up in year two, and stop by year five.** Nearly every kind of event has been met by month 12. This is the biggest one:
-   "hundreds of hours" is not there yet unless the player sets their own goals.
+1. ~~New things dry up in year two.~~ Mostly fixed, see "Years two to five" below. Year five is still thinner than year two.
 2. **Careful play is never in danger.** Nobody taking the Advisor's advice closed in 30 games. Danger comes only from overreaching.
 3. **A wine bar by the nightlife quarter** earns about $80,000 a month, well ahead of anything else.
 4. **Franchising still dwarfs every other path in money.** It should win, but perhaps not by ten times.
@@ -237,3 +236,30 @@ $100M takes about nine years of franchising with a $150,000-a-month flagship, si
 
 Nothing substantial was removed this sprint. The short-delivery "buy from the market" answer went because it never won
 in 30 matched seeds (`git show 4f87658`).
+
+## Years two to five (2026-12-31)
+
+Streets that change and one long story at a time (`streets.js`, `years.js`). Same six players for five years, before and after
+(`tools/enjoyment.py 6 5`, medians):
+
+| | Year 2 | Year 3 | Year 4 | Year 5 |
+|---|---:|---:|---:|---:|
+| New things met, before | 20 | 4 | 3 | 2 |
+| New things met, after | 39 | 24 | 21 | 10 |
+| Longest wait for something new, before | 94 days | 142 | 176 | 315 |
+| Longest wait for something new, after | 54 | 61 | 66 | 124 |
+
+Questions asked over five years fell from 4,005 to 1,810: a big group no longer hears the same small questions from every restaurant.
+Taking out the stories brings the drought back (227 days in year five, four games); taking out the streets does not (73). The stories do the work.
+
+What a changed street does to one steady 40-seat restaurant (a month, one seed; "best" is the best of seven cards and five sets of hours):
+
+| Street | Before | After, nothing done | After, best answer |
+|---|---:|---:|---:|
+| Offices leave | $22,900 | $16,900 | $20,200, another card, open all day |
+| Hard times | $10,900 | $8,700 | shorter hours beat all day for the first time |
+| Station opens | $10,200 | $9,700 | worth $7,600 more to a place that suits it, nothing to one that does not |
+| The rest | | within $2,300 | the same answer as before: weaker than hoped |
+
+
+Not measured: whether the stories are any good. Only a person can say. After about year six they run out.

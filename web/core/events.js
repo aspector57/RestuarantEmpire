@@ -15,7 +15,7 @@ const EVENTS_PACE = {
   settleDays: 14,                            // the opening fortnight is the busiest
   earlyDays: 60,
   second: { opening:0.55, early:0.15 },      // chance of a second question on a night
-  later: 0.4,                                // chance of any, once established
+  later: 0.4,                                // chance of any, once established; shared out in a group
   wait: 45,                                  // minutes a slot waits for something real before trying anything else
   gap: 15,                                   // minutes between two
   stays: 25,                                 // how long a question stays open
@@ -207,7 +207,7 @@ function planTonight(S){
   let want = opening ? 2
            : G.day <= EVENTS_PACE.settleDays ? 1 + (luck() < EVENTS_PACE.second.opening ? 1 : 0)
            : G.day <= EVENTS_PACE.earlyDays ? 1 + (luck() < EVENTS_PACE.second.early ? 1 : 0)
-           : luck() < EVENTS_PACE.later ? 1 : 0;
+           : luck() < EVENTS_PACE.later * 2 / (1 + G.sites.length) ? 1 : 0;
   want = Math.max(0, want - asks);
   if(opening && want){ const first = planOpening(S); if(first){ out.push(first); want--; } }
   for(let i = 0; i < want; i++){

@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_file_location("check_all", HERE / "check-all.py"
 check_all = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_all)
 SHOW = [("asked", "questions so far"), ("stops", "times skipping was stopped"), ("kinds", "kinds of event met"), ("gap", "days before one repeats"),
-        ("idle", "days with nothing going on"), ("fresh", "new things since the last line"), ("longest", "longest wait for something new"), ("steps", "career steps"),
+        ("idle", "days with nothing going on"), ("fresh", "new things since the last line"), ("longest", "longest wait for something new"), ("stories", "long stories answered"), ("steps", "career steps"),
         ("sites", "restaurants"), ("team", "staff"), ("left", "staff who left"), ("regulars", "regulars"), ("setbacks", "losing spells"), ("recovered", "recovered from"), ("worth", "worth, $")]
 
 

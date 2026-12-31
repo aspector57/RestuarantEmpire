@@ -213,6 +213,21 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
   decision object. Read `safe` from it, not from the event definition: here it depends on how many offers there are.
 - Site fields: `project`, `projectsTried`, `projectNews`, `habits`. Older saves load without them.
 
+## The years after the first
+
+`core/streets.js` then `core/years.js`; load both after `projects.js` and before `floor.js`.
+
+- `streetBook()` -> `[{site, where, id, name, yours, state, days, told, says}]`, newest first. `state` is `coming`, `changing`, `settled` or
+  `over`; `days` counts down to it and goes negative after. `id` is one of `offices-leave, apartments, magazine, station, food-hall, hard-times,
+  dug-up`: cranes, empty windows, a new station outside.
+- `passing(hour, site)` is how many people walk by at that hour. Use it, not `site.traffic[hour]`, which no longer changes.
+- `yearsBook()` -> `[{name, says}]`: what lasts (your building, a dish named after a regular, who runs it without you). `G.owned` on a site means the building is yours.
+- **Long stories** arrive as ordinary situations: `place:"office"`, `until` a day, `choices[]`. Answer with `answerSituation(uid, i)`.
+  `eventById(id).story` is true for them. What comes of one, months later, stops a skip as `G.interrupt` with `kind:"story"`,
+  `{id, title, body, why}` and nothing to choose.
+- The Ten, each year's ten best restaurants: `G.story.ten` is `[{day, place, site, list}]`: `place` is null if you were left off, above 10 if you missed it.
+- Site fields: `pulls, owned, fixedShare, shareAdd, named, grower`. Saves gain `streets`, `story`. Older saves load.
+
 ## Late hours
 
 - A restaurant open past midnight has a day with a closed gap in it (for example 00:00-02:00, then 18:00-24:00).

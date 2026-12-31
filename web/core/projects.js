@@ -118,7 +118,7 @@ const habitDraw     = () => hasHabit("packed") ? 1.03 : 1;
 const habitAdopt    = () => hasHabit("delight") ? 1.3 : 1;
 const habitKeeps    = () => hasHabit("waste") ? 1.15 : 1;
 const habitLeaves   = () => hasHabit("record") ? 0.9 : 1;
-const habitPull     = id => G.habits && G.habits.rescue === id ? 1.2 : 1;
+const habitPull     = id => (G.habits && G.habits.rescue === id ? 1.2 : 1) * namedPull(id);
 
 /* Each no in a row doubles the wait. Starting one, from anywhere, resets it. */
 function askAgain(){

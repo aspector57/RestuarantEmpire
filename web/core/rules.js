@@ -64,7 +64,7 @@ function trafficIn(windows){
   let total = 0;
   for(const w of windows){
     const span = w.to > w.from ? w.to - w.from : (24 - w.from) + w.to;
-    for(let i = 0; i < span; i++) total += G.site.traffic[(w.from + i) % 24];
+    for(let i = 0; i < span; i++) total += passing(w.from + i);
   }
   return total;
 }
@@ -75,13 +75,13 @@ function trafficIn(windows){
    chose. Scored against a floor set by the street's own peak, so a dead hour contributes
    nothing and is charged for. */
 function hoursAreWorth(windows){
-  const peak = Math.max.apply(null, G.site.traffic);
+  const peak = Math.max.apply(null, G.site.traffic.map((x, h) => passing(h)));
   const floor = peak * 0.30;          // below this an open hour cannot pay for itself
   let worth = 0;
   for(const w of windows){
     const span = w.to > w.from ? w.to - w.from : (24 - w.from) + w.to;
     for(let i = 0; i < span; i++){
-      const at = G.site.traffic[(w.from + i) % 24];
+      const at = passing(w.from + i);
       worth += at - floor;            // good hours earn, dead ones cost
     }
   }
@@ -350,7 +350,7 @@ function standingPull(arch){
    Which is the consequence the whole exercise was missing: you cannot wreck your name and keep
    your prices. */
 function nameTolerance(){
-  return Math.max(NAME_PULL.namePriceFloor, 1 + NAME_PULL.namePriceSwing*nameOffset());
+  return Math.max(NAME_PULL.namePriceFloor, 1 + NAME_PULL.namePriceSwing*nameOffset()) / streetPurse(G.site.id);
 }
 const TASTES = ["seafood","vegetarian","pizza","luxury","light","rich","classic"];
 
@@ -360,7 +360,8 @@ function daypartAt(h){
   if(h>=16 && h<23) return "dinner";
   return "latenight";
 }
-function likelyAt(dp, site){
+function likelyAt(dp, site){ return streetCrowd(site, dp, usuallyAt(dp, site)); }
+function usuallyAt(dp, site){
   const b = site==="business-district", n = site==="nightlife-quarter", c = site==="city-center";
   if(dp==="breakfast") return b ? ["BusinessLuncher","BusinessLuncher","Local"] : ["Local","Local","Family"];
   if(dp==="lunch"){
@@ -524,7 +525,8 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign",
+  "pulls","owned","fixedShare","shareAdd","named","grower"        // streets.js, years.js
 ];
 
 function bindActiveSite(G){
@@ -635,7 +637,7 @@ function companyLedger(){
 function unitPrice(id){
   const p = supplierOf().prices[id] || 0;
   const deal = G.deal && G.deal.until >= G.day ? G.deal.factor : 1;
-  return deal * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
+  return deal * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
 }
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
@@ -1404,7 +1406,7 @@ function judgedAgainstClaim(component, actual){
   // SQUARED, because the chain from a broken promise to lost trade is long — claim, meal,
   // satisfaction, standing, footfall — and each step dilutes it. Measured with a plain ratio,
   // a budget kitchen loudly claiming its ingredients did not actually lose money until about
-  // THREE YEARS in, which is far past anything a player would connect to the decision. Squared,
+  // THREE THE_YEARS in, which is far past anything a player would connect to the decision. Squared,
   // the lie stops paying inside a year, which is a horizon someone can feel.
   const short_ = actual / bar;
   return actual * short_ * short_;
@@ -1501,7 +1503,7 @@ function trafficMultiplier(){
   // the crowd watching, and the room runs quiet -- a twice-a-year event should be felt in the till,
   // not just in the fee. Said out loud at entry, so it is a price agreed to rather than discovered.
   const away = G.comps && G.comps.entry && G.comps.entry.on === G.day ? 0.3 : 1;
-  return awareness() * opinionMultiplier() * away;
+  return awareness() * opinionMultiplier() * pullNow() * away;
 }
 function recordMeal(sat){
   const ceiling = repCeiling();
@@ -1551,8 +1553,8 @@ function openHours(){
 }
 
 function marketWage(p){
-  return p.role === "cook" ? HIRE.cookFloor + p.skill*HIRE.cookPremium
-                           : HIRE.serverFloor + p.skill*HIRE.serverPremium;
+  return wageLevel() * (p.role === "cook" ? HIRE.cookFloor + p.skill*HIRE.cookPremium
+                                           : HIRE.serverFloor + p.skill*HIRE.serverPremium);
 }
 
 /* Where this person's morale is heading, given the pay and the hours right now. */
@@ -1769,7 +1771,7 @@ function makeStaff(role, forceSkill){
   return {
     id: nextStaffId(),
     name: FIRST[Math.floor(G.rand()*FIRST.length)] + " " + LAST[Math.floor(G.rand()*LAST.length)],
-    role, claim, skill: actual, wage: Math.round((floor + claim*prem)*100)/100
+    role, claim, skill: actual, wage: Math.round((floor + claim*prem)*wageLevel()*100)/100
   };
 }
 function avgSkillRaw(list){ return list.length ? list.reduce((a,b)=>a+b.skill,0)/list.length : 0.5; }
@@ -1799,7 +1801,7 @@ function avgSkill(list){ return clamp01(avgSkillRaw(list) * moraleFactor(list));
 function bartenderWage(){
   const pouring = G.licence && (G.stations.bar || []).length &&
                   RECIPES.some(r => r.licence && G.onMenu.has(r.id));
-  return pouring ? HIRE.serverFloor + 0.5*HIRE.serverPremium : 0;
+  return pouring ? marketWage({ role:"server", skill:0.5 }) : 0;
 }
 function wageBill(){                 // an hour of whoever is on; everyone, outside a service
   const paid = DUTY ? [...cooksOn(), ...serversOn()].filter(p => !(G.chefIsYou && p === G.cooks[0]))
@@ -1959,11 +1961,12 @@ function runningCosts(){
    lease or a share of sales, whichever is more, and tax is only ever owed on a profit. */
 const RENT_SHARE = 0.10;               // of the last 30 days' sales, as percentage leases run
 /* A busy street's landlord knows what the street is worth. */
-const rentShare = (site = G.site) => (SITES.find(x => x.id === site.id) || site).share || RENT_SHARE;
+const streetTerms = site => ((SITES.find(x => x.id === site.id) || site).share || RENT_SHARE) + streetShare(site.id);
+const rentShare = () => G.fixedShare && G.fixedShare.until > G.day ? G.fixedShare.share : Math.max(0.05, streetTerms(G.site) + (G.shareAdd || 0));
 const TAX = { rate:0.25, every:90 };   // money spent on the building comes off it; losses carry forward
 
 function monthSales(){ return G.metrics.slice(-30).reduce((a, x) => a + (x.revenue || 0), 0); }
-function rentNow(){ return Math.max(G.site.rent, Math.round(monthSales() * rentShare())); }
+function rentNow(){ return rentDue(monthSales()); }
 
 /* What a site has made since the taxman last looked. A site with no mark yet is an older save's:
    it starts from today, so nobody is billed for years they already spent. */
@@ -2566,8 +2569,9 @@ function forecastDay(){
 
     const pull = trafficMultiplier() * menuDrawAt(dp) * rivalPressure();   // constant across the hour
     let parties = 0;
+    const now = passing(h);
     for(let m=0; m<60; m++){
-      const base = G.site.traffic[h] + (G.site.traffic[(h+1)%24]-G.site.traffic[h])*(m/60);
+      const base = now + (passing(h+1) - now)*(m/60);
       parties += Math.min(1, base * pull / 60);
     }
 
@@ -3338,7 +3342,7 @@ function playMinutes(S, from, to){
     }
 
     const dp = daypartAt(h);
-    const base = G.site.traffic[h] + (G.site.traffic[(h+1)%24]-G.site.traffic[h])*((m%60)/60);
+    const now = passing(h), base = now + (passing(h+1) - now)*((m%60)/60);
     const footfall = base * shareOfTheStreet() * rivalPressure() * trafficMultiplier()
                           * menuDrawAt(dp) * doorAppeal() * (S.boost || 1);
     if(G.rand() >= footfall/60) continue;
@@ -3714,7 +3718,7 @@ function anotherServerPays(){
   const tr = recentTrade(30);
   const perCover = tr.covers > 0 ? (tr.revenue - tr.food)/tr.covers : 0;
   const margin = covers * perCover;
-  const wage = (HIRE.serverFloor + 0.5*HIRE.serverPremium) * hours;
+  const wage = marketWage({ role:"server", skill:0.5 }) * hours;
   return { unlocked, covers, margin, wage, pays: margin > wage * 1.15, perCover };
 }
 
@@ -6467,9 +6471,7 @@ function maybeSomebodyLeaves(){
     // the "line cook made good" archetype its entire run before this was caught.
     if(G.chefIsYou && person === G.cooks[0]) continue;
 
-    const market = person.role === "cook"
-      ? HIRE.cookFloor + person.skill * HIRE.cookPremium
-      : HIRE.serverFloor + person.skill * HIRE.serverPremium;
+    const market = marketWage(person);
     const underpaid = Math.max(0, (market - person.wage) / market);
 
     // Skill makes you poachable; underpayment makes you willing; AND BEING HAPPY MAKES YOU STAY,
@@ -6718,8 +6720,8 @@ function advance(days, stopOnInterrupt){
     for(const s of G.sites) s.pullStanding = s.rep.standing;
     G.day++;
     if(G.day % 30 === 0)
-      for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, () => { billTheMonth(); keepTheMonth(); });
-    if(G.day % 30 === 0){ rivalMonth(); franchiseMonth(); }
+      for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, () => { billTheMonth(); keepTheMonth(); shareTheMonth(); });
+    if(G.day % 30 === 0){ rivalMonth(); franchiseMonth(); yearsMonth(); }
     if(G.day % TAX.every === 0) payTax();
     rivalDay();
 
@@ -6727,6 +6729,7 @@ function advance(days, stopOnInterrupt){
     // whole company is asked of a company whose day has actually finished.
     trackGoals();
     careerDay();
+    yearsDay();
 
     // Same reason, and in this order: a pending ask is JUDGED on the night just traded before a new
     // one can be offered, so the two can never land on the same day and read as one event.
@@ -6742,6 +6745,9 @@ function advance(days, stopOnInterrupt){
       G.active = desk.site; G.interrupt = desk.ask;
       interrupted = { at:desk.site, kind:G.interrupt };
     }
+    // What came of something you decided long ago, or a street that has changed.
+    const came = stopOnInterrupt !== false && !interrupted ? storyNews() : null;
+    if(came){ G.interrupt = came; interrupted = { at:G.active, kind:came }; }
     // THE EVE OF JUDGING: the basket is revealed as a fact of the calendar (so a fast-forwarded
     // game still gets one), and the clock stops for the choice when somebody is watching.
     const basket = revealBasket();
@@ -6878,7 +6884,8 @@ function restaurantValue(i){
   const fitOut = Math.round(propertyAt(s) * RESALE_RATE);
   const goodwill = earns && earns > 0 ? Math.round(earns * GOODWILL_MONTHS) : 0;
 
-  return { fitOut, goodwill, total: fitOut + goodwill, earns };
+  const building = s.owned ? Math.round(s.owned.price * THE_YEARS.resale) : 0;
+  return { fitOut, goodwill, building, total: fitOut + goodwill + building, earns };
 }
 
 /*
@@ -6900,12 +6907,13 @@ function sellSite(i){
   const v = restaurantValue(i);
   countForTax(s);
 
-  bankIt("sale", v.total);
+  bankIt("sale", v.total - v.building);
+  bankIt("property", v.building);
   withSite(i, () => clearDiary("the restaurant was sold"));
   G.sites.splice(i, 1);
   if(G.active >= G.sites.length) G.active = G.sites.length - 1;
 
-  didThat(`Sold ${s.name} for ${formatMoney(v.total)} — ${formatMoney(v.fitOut)} for the fit-out` +
+  didThat(`Sold ${s.name} for ${formatMoney(v.total)} — ${formatMoney(v.fitOut)} for the fit-out${v.building ? `, ${formatMoney(v.building)} for the building` : ""}` +
           (v.goodwill ? ` and ${formatMoney(v.goodwill)} of goodwill on what it was earning` : `, and nothing for goodwill: it was not making money`) +
           `. ${formatMoney(G.cash)} in the bank.`);
   return true;

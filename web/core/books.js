@@ -18,6 +18,8 @@ const BOOK = {
   milestone:[null,"Career rewards",true], referral:[null,"Parties sent by the rival",true],
   royalties:[null,"Franchise royalties",true], franchise:[null,"Franchise costs",true], fees:[null,"Franchise fees",true],
   sale:[null,"Restaurants sold",true], takeover:[null,"Restaurants bought",true],
+  venture:[null,"Side ventures",true], share:[null,"The crew's share",true], insurance:[null,"Insurance",true], claims:[null,"Paid by the insurers",true],
+  property:[null,"Buildings bought and sold"],
   deposits:[null,"Deposits held for bookings"], tax:[null,"Tax"], loan:[null,"Bank loan"], repaid:[null,"Loan repaid"], lent:[null,"Lent to the rival"]
 };
 const newBooks = opened => ({ opened, by:{}, months:[] });
@@ -68,8 +70,9 @@ function incomeStatement(){
   const grows = new Set(["card fees", "supplies", "dishwashers, hosts and prep", "payroll tax"]);
   const running = runningCosts().lines.reduce((a, [what, cost]) => a + cost * (grows.has(what) ? 30 / n : 1), 0);
   const out = { days:n, sales:sum("revenue"), food:sum("food"), spoiled:sum("spoiled"), wages:sum("labor"),
-                rent:Math.max(G.site.rent, sum("revenue") * rentShare()), running,
+                rent:rentDue(sum("revenue")), running,
                 other:sum("other"), licence:G.licence ? LICENCE_RENEWAL : 0, marketing:marketingSpend() };
+  if(crewShare()) out.other -= Math.max(0, out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing) * crewShare();
   out.profit = out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing;
   return out;
 }

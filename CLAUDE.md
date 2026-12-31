@@ -38,6 +38,8 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 - **Franchises** (`web/core/franchise.js`): other people's restaurants in other towns, as people, terms and territories.
   How the sprint of 12-31 went, with numbers and weak spots: end of `docs/audit.md`. Reports to read: `tools/enjoyment.py`, `exploits.js`, `careers.js`.
 - **Projects** (`web/core/projects.js`): one three-week aim at a time, for the quiet months.
+- **Years two to five**: streets change (`web/core/streets.js`; read footfall with `passing()`, not `site.traffic`), and one long story at a time
+  (`years.js`: `tale({...})`, with what comes of it in `THEN`). Numbers: end of `docs/audit.md`.
 - **Guests** (`web/core/guests.js`), **shifts** (`web/core/shifts.js`) and **branches**: a new restaurant opens with your prices,
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.
 - **Costs grow with success** (rent as a share of sales, quarterly tax, extra hands): `docs/audit.md`.

@@ -33,7 +33,8 @@ function setUp(id, seed, concept){
   return { pid, from:45, fee:500, warmth:2, reach:2, score:0.7, stall:seed % 2 === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:crew[0].id, seats:4, deposit:0, comes:true,
            who:"Sam", to:crew[0].wage + 1, secret:SECRETS[0].id, idea:SECRETS[0].name };
 }
-const list = HOUSE_EVENTS.map(e => e.id).filter((id, i) => typeof PART === "undefined" || i % 3 === PART);
+// Long stories need a real past to be about: probe-years.js makes these same checks of every one.
+const list = HOUSE_EVENTS.filter(e => !e.story).map(e => e.id).filter((id, i) => typeof PART === "undefined" || i % 3 === PART);
 const MOST = {}, broken = [], unmet = [], silent = [], one = [];
 for(const id of list){
   const e = eventById(id); let choices = 1;
