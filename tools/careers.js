@@ -11,7 +11,7 @@ const PLAY = {
   "one place, for the food": { one:true, best:true },
   "one place, for the street": { one:true, warm:true },
   "five kinds": { grow:d => d % 30 === 0 && G.sites.length < 6 && branch(true) },
-  "rescuer": { grow(d){ setPolicy("for-sale", G.cash > 250000 ? 0 : 1); } },
+  "rescuer": { start(){ setAmbition("investor"); }, grow(d){ setPolicy("for-sale", G.cash > 250000 ? 0 : 1); } },
   "franchise": { grow(d){ if(d % 10) return; if(G.sites.length < 2) branch(false); if(!franchiseBar() && !G.franchise) startFranchising(); const f = G.franchise; if(!f) return;
       if(f.pace === "me") for(const p of f.people.slice()) if(p.seen >= 0.55 && wouldSign(p, false)) signFranchise(p.id, false);
       if(f.units.length > 3 && !f.managers){ setManagers(1); setPace("steady"); } while(f.managers && f.managers * 15 + 4 < f.units.length) setManagers(f.managers + 1); } },

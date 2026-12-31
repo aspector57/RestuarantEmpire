@@ -235,7 +235,7 @@ function rememberVisit(seen, luck){
   p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
-  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty)));
+  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1)));
 
   if(mood !== "turned_away"){
     p.visits++;

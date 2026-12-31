@@ -173,9 +173,9 @@ function eventById(id){ return HOUSE_EVENTS.find(e => e.id === id); }
 function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor(((day - 1) % 360) / 90)]; }
 const peopleIn = d => [d && d.pid, d && d.id].filter(Boolean);
 const metLately = e => {
-  const seen = G.eventsSeen || {};
-  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0)) return true;
-  return !!e.rare && G.sites.some(s => (s.eventsSeen || {})[e.id] != null && G.day - s.eventsSeen[e.id] < e.rare);
+  const seen = G.eventsSeen || {}, wait = e.aim && G.ambition === e.aim ? 0.5 : 1;      // what you say you are after finds you sooner
+  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0) * wait) return true;
+  return !!e.rare && G.sites.some(s => (s.eventsSeen || {})[e.id] != null && G.day - s.eventsSeen[e.id] < e.rare * wait);
 };
 
 function planTonight(S){

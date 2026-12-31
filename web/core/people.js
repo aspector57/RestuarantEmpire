@@ -27,7 +27,7 @@ const STYLES = {
   even:     { label:"Even-handed", says:"No strong effect either way.",                                  mistakes:1,    learn:1,   morale:0,     leaves:1 },
   exacting: { label:"Exacting",    says:"Fewer mistakes on the plate. A harder place to work.",          mistakes:0.65, learn:1.1, morale:-0.10, leaves:1.2 },
   teaching: { label:"Teaching",    says:"People improve much faster, and make mistakes while they do.",  mistakes:1.3,  learn:1.9, morale:0,     leaves:1 },
-  warm:     { label:"Warm",        says:"Hard to tempt away and forgiving about pay. Standards slip.",   mistakes:1.2,  learn:0.9, morale:0.08,  leaves:0.6 }
+  warm:     { label:"Warm",        says:"Hard to tempt away, and guests come back sooner. Standards slip.", mistakes:1.2, learn:0.9, morale:0.08, leaves:0.6, back:0.75 }
 };
 const styleOf = () => STYLES[G.style] || STYLES.even;
 function setStyle(id){

@@ -60,7 +60,7 @@ const kindsEarning = () => new Set(G.sites.map((s, i) => siteProven(s) && kindOf
 const locations = () => G.sites.filter((s, i) => siteProven(s)).length + profitableUnits();
 const rescued = () => Object.keys(G.career.rescued).length;
 /* Coming back for years is the point, not having been counted once. */
-const LEGEND = { faithful:25, visits:20, standing:0.9 };
+const LEGEND = { faithful:25, visits:30, standing:0.75 };
 const faithful = () => G.guests.filter(p => isRegular(p) && p.visits >= LEGEND.visits).length;
 const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => Math.min(faithful() / LEGEND.faithful, G.rep.standing / LEGEND.standing))));
 /* What a calling is worth once people take you for one: third step reached, kept for good. Read by the rules. */
@@ -100,7 +100,7 @@ const PATHS = [
     { need:15, title:"On the highway signs",  gives:{ name:1500 } },
     { need:30, title:"In every town",         gives:{ name:2500, cash:25000 } },
     { need:50, title:"The Franchise King",    gives:{ name:5000, cash:100000, crew:0.3 } } ] },
-  { id:"legend", name:"The Neighborhood Legend", goal:"The most beloved restaurant in the city: 25 regulars who have each come twenty times, and a standing of 90.", more:null,
+  { id:"legend", name:"The Neighborhood Legend", goal:"The most beloved restaurant in the city: 25 regulars who have each come thirty times, and a standing of 75.", more:null,
     now:() => Math.round(beloved() * 100), unit:"points", steps:[
     { need:20,  title:"They know your name",     gives:{ crew:0.1 } },
     { need:40,  title:"A second living room",    gives:{ name:400 } },
@@ -167,7 +167,7 @@ const FLAWS = {
 };
 
 HOUSE_EVENTS.push({
-  id:"for-sale", minDay:75, cooldown:120, rare:120, safe:1, waits:true, stops:true, area:"group", priority:3, place:"phone", cue:"phone_rings",
+  id:"for-sale", aim:"investor", minDay:75, cooldown:120, rare:120, safe:1, waits:true, stops:true, area:"group", priority:3, place:"phone", cue:"phone_rings",
   when(S, d){
     if(d && d.price) return SITES.some(x => x.id === d.site && siteUnlocked(x)) ? d : { over:"The restaurant that was for sale has gone to somebody else." };
     const site = pickFrom(S, SITES.filter(siteUnlocked)), c = pickFrom(S, CONCEPTS);
