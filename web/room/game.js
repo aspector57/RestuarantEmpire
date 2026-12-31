@@ -20,7 +20,7 @@ function visitFamily(){
 function seatGuests(p,i){
  const family=sim.familyNight&&i<3;
  if(family)p.familyLabel=partyLabels[i];
- return [0,1].map(j=>person(j?(i%2?brass:0xab6688):[red,green,0x4b74a0][i%3],false,1+i*2+j,0,
+ return (p.count===1?[0]:[0,1]).map(j=>person(j?(i%2?brass:0xab6688):[red,green,0x4b74a0][i%3],false,1+i*2+j,0,
    family?regulars[2*i+j]:null));
 }
 let map={...initial},prices=menu.map(d=>d.price),selected=null,tool='',sim,speed=1,last='',previous=null;
@@ -179,7 +179,7 @@ function paint(motionOnly=false){
  p.guests??=seatGuests(p,i);
  if(p.state==='eat'&&!p.food){
    p.food=group(people,...point(p.table));p.food.rotation.y=(facing[p.table]||0)*Math.PI/2;
-   for(const x of [-.155,.155])portion(p.food,p.dish,x,.55);
+   (p.portions||[p.dish,p.dish]).forEach((d,j)=>portion(p.food,d,j?.155:-.155,.55));
  }
  if(p.food&&p.dirty&&!p.food.cleared){
    p.food.cleared=true;p.food.clear();

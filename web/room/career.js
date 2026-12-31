@@ -123,6 +123,7 @@ function inspectAt(e){
 }
 function inspect(i){
  inspected=sim.parties[i]||null;
+ if(sim.inspectPanel)return sim.inspectPanel();
  showChecks();
 }
 function showChecks(){
