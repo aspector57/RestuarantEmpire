@@ -2693,7 +2693,7 @@ function forecastDay(tonight){
   return {
     covers, revenue, food, labor, gross, constraint, demand,
     seatCeil: Math.floor(seatCeil), kitchenCeil: Math.floor(kitchenCeil), wait: Math.round(slowest), lostToWait: Math.round(impatient),
-    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${formatMoney(Math.abs(gross))}. ${because}.`
+    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${formatMoney(Math.abs(gross))}. ${because[0].toUpperCase() + because.slice(1)}.`
   };
 }
 
