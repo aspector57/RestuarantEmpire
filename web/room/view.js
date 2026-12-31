@@ -783,12 +783,25 @@ function textile(color,kind='twill'){
  return clothCache.get(key);
 }
 function tailored(rings,start,hinge){
- const geom=sculpt(rings,20),indices=[],weights=[];
+ // Retarget the CC0 helper-tights limb contours to the game's bone lengths.
+ // Smooth blending keeps sleeve cuffs, hand sockets and shoe joints aligned.
+ const legs=hinge===-thighLength;
+ const fitted=rings.map(([y,w,d,z=0,x=0])=>{
+   if(!w||!d||y>0)return [y,w,d,z,x];
+   const below=y<hinge, set=humanFit[legs?(below?'shin':'thigh'):(below?'foreArm':'upperArm')];
+   const length=below?(legs?shinLength:.166):-hinge;
+   const t=T.MathUtils.clamp(below?(hinge-y)/length:-y/length,0,1);
+   const i=Math.min(9,Math.floor(t*10)),f=t*10-i;
+   const taper=Math.sin(Math.PI*t)*.29;
+   const fit=k=>1+taper*(T.MathUtils.clamp(T.MathUtils.lerp(set[i][k],set[i+1][k],f),.66,1.45)-1);
+   return [y,w*fit(0),d*fit(1),z,x];
+ });
+ const geom=sculpt(fitted,24),indices=[],weights=[];
  const pos=geom.attributes.position,uv=geom.attributes.uv;
  for(let i=0;i<pos.count;i++){
    const y=pos.getY(i);
    // Bias folds across the compressed side of a sleeve or trouser knee.
-   const knee=hinge===-thighLength,angle=(i%20)*Math.PI/10;
+   const knee=hinge===-thighLength,angle=(i%24)*Math.PI/12;
    const fold=Math.exp(-(((y-hinge)/.088)**2))*.0021*Math.sin(y*102+2.1*Math.cos(angle));
    pos.setX(i,pos.getX(i)+fold*Math.sin(angle));
    pos.setZ(i,pos.getZ(i)+fold*Math.cos(angle));
@@ -796,7 +809,7 @@ function tailored(rings,start,hinge){
    const b=start+Number(ankle);
    const t=ankle?T.MathUtils.smoothstep(-y,.385,.56):T.MathUtils.smoothstep(hinge-y,-.051,.051);
    indices.push(b,b+1,0,0);weights.push(1-t,t,0,0);
-   uv.setXY(i,(i%20)/20,y*2);
+   uv.setXY(i,(i%24)/24,y*2);
  }
  geom.computeVertexNormals();
  geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));

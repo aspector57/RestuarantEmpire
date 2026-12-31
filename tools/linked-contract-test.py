@@ -50,7 +50,7 @@ for(let d=1;d<=7;d++){
    const party=sim.parties.find(p=>p.state==='eat'&&p.food);
    if(party){
     dishes++;
-    if(dishes===1)capture('service');
+    if(dishes===1){capture('service');inspected=party;visitLinked();capture('character-closeup');setInside(false)}
     if(!restored){
      const snapshot=engine.room(), save=engine.save(), before=engineCash();
      const result=engine.load(save);check(result.ok,'save load');
@@ -70,6 +70,42 @@ for(let d=1;d<=7;d++){
 }
 check(restored&&decisions&&dishes,'recovery, questions, food all exercised');
 print('PASS: seven dinners, critical choices, meals, save restoration, six purchases and software rendering');
+// Build on a fresh company so the preceding seven-dinner regression stays unchanged.
+engine.start({seed:57,street:'suburban-high-street',concept:'neighborhood-standard'});
+layoutFromRestaurant();showBuild();
+const baseCash=engineCash(),firstTable=plan.tables[0],from=tileOf(firstTable.at);
+const free=[21,23,28,30,32,34].find(t=>!map[t]&&moveLinked(from,t)===null);
+check(free!=null,'table can be moved');check(engineCash()===baseCash,'moving is free');
+check(engine.restaurant().floorPlan.tables.find(t=>t.id===firstTable.id).at[0]===coords(free)[0],'SIM retains moved stable table');
+check(moveLinked(free,13)!==null,'doorway protected');
+const wallTile=[27,35,45,54,62].find(t=>!map[t]&&configurePartition(t,'Wall')===null);
+check(wallTile!=null&&engine.restaurant().floorPlan.blocked.some(at=>tileOf(at)===wallTile),'divider blocks actual SIM tile');
+check(configurePartition(wallTile,'remove')===null&&!map[wallTile],'divider removed');
+let persisted=engine.save();engine.load(persisted);layoutFromRestaurant();check(tableTiles.get(firstTable.id)===free,'table movement persists after load');
+const server=engine.applicants().find(p=>p.role==='server');check(server,'available server');hireLinked(server.id);
+check(engine.restaurant().servers.length===2,'server hired through SIM');
+let purchaseCash=engineCash();check(buyLinkedSeats('standard'),'ten-seat purchase');
+check(engine.restaurant().seats===26&&plan.tables.length===13,'ten seats, five physical tables');
+check(engineCash()===purchaseCash-1200,'authoritative table purchase cost');
+purchaseCash=engineCash();const equipmentCount=plan.stations.length;
+check(buyLinkedMachine('oven-secondhand'),'purchase machine');
+check(plan.stations.length===equipmentCount+1&&engineCash()===purchaseCash-1600,'machine owned and placed');
+const newMachine=engine.restaurant().machines.filter(m=>m.model==='oven-secondhand').at(-1);
+check(machineTiles.has(newMachine.id),'new machine stable id on floor');
+capture('expanded');
+const afterPurchases=engine.save();engine.load(afterPurchases);layoutFromRestaurant();
+check(plan.tables.length===13&&machineTiles.has(newMachine.id),'expanded room persisted');
+const beforeInvalid=engineCash();const countBefore=engine.restaurant().machines.length;
+check(buildTransaction('buyMachine',{model:'oven-secondhand'},()=>{throw Error('No valid placement in fixture')})!==null,'transaction rollback');
+check(engineCash()===beforeInvalid&&engine.restaurant().machines.length===countBefore,'rollback restores money and equipment');
+check(!buyLinkedMachine('invalid-model'),'invalid purchase refused');
+check(engineCash()===beforeInvalid,'failed purchase no cash loss');
+endLinkedBuild();linkedOpen();let ticks=0;
+while(!sim.done&&ticks++<10000){linkedTick();if(pending)chooseLinked(pending.safe??pending.choices[0].index,pending.uid);if(!sim.done&&ticks%30===0)paint(true)}
+check(sim.done&&sim.served>0,'expanded room service works');
+const priorSale=engineCash();showBuild();check(sellLinkedMachine(newMachine.id),'sell installed machine');
+check(engineCash()>priorSale&&!machineTiles.has(newMachine.id),'sale proceeds and floor removal');
+print('PASS: move, blocked doorway, dividers, reload, hire, 10 seats, equipment, rollback, invalid purchase, expanded service, sale');
 """
 jsc=Path('/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc')
 node=shutil.which('node')

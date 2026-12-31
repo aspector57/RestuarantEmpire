@@ -4,7 +4,7 @@ const THREE=require(root+'three.min.js');
 THREE.WebGLRenderer=class {setSize(){} setPixelRatio(){} render(){}};
 const elements={},document={getElementById:id=>elements[id]??={children:[]},
  querySelector:()=>({clientWidth:900,clientHeight:700,getBoundingClientRect:()=>({width:900,height:700,left:0,top:0})})};
-const src=['menu','service','hands','heads','view','special','career','builder','game'].map(n=>fs.readFileSync(root+n+'.js','utf8')).join('\n');
+const src=['menu','service','hands','heads','bodyfit','view','special','career','builder','game'].map(n=>fs.readFileSync(root+n+'.js','utf8')).join('\n');
 new Function('THREE','document','assert','devicePixelRatio','ResizeObserver','requestAnimationFrame',src+`
 scene.updateMatrixWorld();cam.updateMatrixWorld();
 function pointer(i,y){

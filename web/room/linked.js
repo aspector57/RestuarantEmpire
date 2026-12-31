@@ -1,32 +1,186 @@
 // All management globals stay private. No autosave or access to a player's career.
 const engine=(()=>{
 /* CORE */
- return SIM;
-})();
-let linkedTiles=[],plan=null,machineTiles=new Map(),restaurant=null;
-const coords=t=>[t%9,Math.floor(t/9)];
-function layoutFromRestaurant(){
- restaurant=engine.restaurant();
- linkedTiles=[20,29,38,47,24,33,42,51].slice(0,Math.floor(restaurant.seats/2));
- map={4:'Pass',8:'Plant',18:'Flowers',44:'Plant',36:'Lamp',53:'Jukebox'};
- for(const t of linkedTiles)map[t]='Table';
- machineTiles=new Map();
- const positions=[2,3,5,6,0,7,1,9,10,11,12,14,15,16,17];
- const preferred={'cold-storage':2,'garde-manger':3,oven:5,grill:6,'dry-storage':0,saute:7,bar:1};
- const model={'cold-storage':'Cold','garde-manger':'Prep','dry-storage':'Wine',bar:'Wine'};
- const stations=restaurant.machines.map(m=>{
-  const t=positions.includes(preferred[m.station])&&!map[preferred[m.station]]?preferred[m.station]:positions.find(t=>!map[t]);
-  if(t==null)throw Error('The starter room has no more machine tiles.');
-  map[t]=model[m.station]||'Range';machineTiles.set(m.id,t);
-  return {station:m.station,id:m.id,at:coords(t)};
+ // The pinned API does not publish a catalog or applicant list. Expose read-only copies
+ // from its documented setup tables; every mutation still goes through SIM.do.
+ return Object.freeze({...SIM,
+  buildCatalog:()=>JSON.parse(JSON.stringify({machines:EQUIPMENT,furniture:FURNITURE})),
+  applicants:()=>JSON.parse(JSON.stringify(G.applicants||[]))
  });
- plan={version:1,width:9,depth:7,entrance:coords(entrance),pass:coords(4),
- tables:linkedTiles.map(t=>({id:'t'+t,at:coords(t),seats:2})),stations,
- blocked:[8,18,44,36,53].filter(t=>!stations.some(m=>m.at[0]+9*m.at[1]===t)).map(coords)};
- const check=engine.do('setFloorPlan',{plan});
- if(!check.ok)throw Error(check.why);
+})();
+let linkedTiles=[],plan=null,machineTiles=new Map(),tableTiles=new Map(),restaurant=null;
+const coords=t=>[t%9,Math.floor(t/9)],tileOf=at=>at[0]+at[1]*9;
+const cloneLayout=x=>JSON.parse(JSON.stringify(x));
+const defaultDecor={8:'Plant',18:'Flowers',44:'Plant',36:'Lamp',53:'Jukebox'};
+const kitchenPositions=[2,3,5,6,0,7,1,9,10,11,12,14,15,16,17];
+const preferred={'cold-storage':2,'garde-manger':3,oven:5,grill:6,'dry-storage':0,saute:7,bar:1,coffee:7};
+const stationModel={'cold-storage':'Cold','garde-manger':'Prep','dry-storage':'Wine',bar:'Wine',coffee:'Prep'};
+const furnitureModel={folding:'Cafe',standard:'Table',walnut:'Booth',designed:'Booth'};
+const decorAt=p=>p.decor||Object.fromEntries((p.blocked||[]).map(at=>[tileOf(at),defaultDecor[tileOf(at)]||'Wall']));
+function mapFromPlan(p){
+ const m={...decorAt(p),[tileOf(p.pass)]:'Pass'};
+ for(const t of p.tables)m[tileOf(t.at)]=t.kind||'Table';
+ for(const u of p.stations)m[tileOf(u.at)]=stationModel[u.station]||'Range';
+ return m;
+}
+function applyLayout(p){
+ plan=cloneLayout(p);map=mapFromPlan(plan);
+ linkedTiles=plan.tables.map(t=>tileOf(t.at));
+ tableTiles=new Map(plan.tables.map(t=>[t.id,tileOf(t.at)]));
+ machineTiles=new Map(plan.stations.map(t=>[t.id,tileOf(t.at)]));
+ facing=Object.fromEntries([...plan.tables,...plan.stations].filter(t=>t.rotation).map(t=>[tileOf(t.at),t.rotation]));
  drawRoom();drawTouches();
 }
+function starterLayout(r){
+ const m={4:'Pass',...defaultDecor};
+ const tables=[20,29,38,47,24,33,42,51].slice(0,Math.floor(r.seats/2)).map(t=>({id:'t'+t,at:coords(t),seats:2,kind:'Table'}));
+ for(const t of tables)m[tileOf(t.at)]='Table';
+ const stations=r.machines.map(u=>{
+  const tile=kitchenPositions.includes(preferred[u.station])&&!m[preferred[u.station]]?preferred[u.station]:kitchenPositions.find(t=>!m[t]);
+  if(tile==null)throw Error('No kitchen tile for '+u.name);m[tile]=stationModel[u.station]||'Range';
+  return {station:u.station,id:u.id,at:coords(tile)};
+ });
+ return {version:1,width:9,depth:7,entrance:coords(entrance),pass:coords(4),tables,stations,decor:{...defaultDecor},blocked:Object.keys(defaultDecor).map(t=>coords(+t))};
+}
+function layoutFromRestaurant(){
+ restaurant=engine.restaurant();
+ if(restaurant.floorPlan){applyLayout(restaurant.floorPlan);return}
+ const p=starterLayout(restaurant),check=engine.do('setFloorPlan',{plan:p});
+ if(!check.ok)throw Error(check.why);applyLayout(p);
+}
+function layoutWalkable(p){
+ const m=mapFromPlan(p);
+ // Match renderer's actual staff doorway as well as SIM's own validation.
+ return [...p.tables,...p.stations,{at:p.pass}].every(o=>route(m,entrance,tileOf(o.at))!==null);
+}
+function commitLayout(p){
+ if(!layoutWalkable(p))return 'Leave a clear route from the entrance through the kitchen door to every table and machine.';
+ const r=engine.do('setFloorPlan',{plan:p});
+ if(!r.ok)return r.why;
+ restaurant=engine.restaurant();applyLayout(restaurant.floorPlan);keepLinked();return null;
+}
+function buildTransaction(action,args,add){
+ if(engine.company().live)return 'Close service before building.';
+ const previous=engine.save(),oldPlan=cloneLayout(plan);
+ const result=engine.do(action,args);
+ if(!result.ok)return result.why;
+ try{
+  const r=engine.restaurant(),next=cloneLayout(oldPlan);
+  add(next,r);
+  const problem=commitLayout(next);if(problem)throw Error(problem);
+  return null;
+ }catch(e){
+  engine.load(previous);restaurant=engine.restaurant();applyLayout(oldPlan);keepLinked();
+  return e.message;
+ }
+}
+function vacantTile(p,tiles){
+ const m=mapFromPlan(p);return tiles.find(t=>t!==entrance&&t!==staffEntry&&t!==serviceAisle&&!m[t]);
+}
+const diningSpots=[19,23,21,25,28,32,30,34,37,41,39,43,46,50,48,52,55,57,59,61,27,35,45,54,56,60,62];
+function fillTables(p,count,kind){
+ // Backtrack to fit a ten-seat purchase without trapping any table or kitchen.
+ const existing=new Set(p.tables.map(t=>t.id));
+ let serial=1;while(existing.has('table-'+serial))serial++;
+ const search=(start,left)=>{
+  if(left===0)return true;
+  for(let i=start;i<diningSpots.length;i++){
+   const tile=diningSpots[i];if(vacantTile(p,[tile])==null)continue;
+   while(existing.has('table-'+serial))serial++;
+   const id='table-'+serial,entry={id,at:coords(tile),seats:2,kind:furnitureModel[kind]||'Table'};
+   p.tables.push(entry);existing.add(id);
+   if(layoutWalkable(p)&&search(i+1,left-1))return true;
+   p.tables.pop();existing.delete(id);
+  }
+  return false;
+ };
+ if(!search(0,count))throw Error('Ten more seats cannot fit in the current room while preserving aisles. Move existing furniture first.');
+}
+function buyLinkedSeats(kind){
+ const problem=buildTransaction('buySeats',{kind},(p,r)=>fillTables(p,(r.seats-p.tables.reduce((n,t)=>n+t.seats,0))/2,kind));
+ showBuild(problem||'New tables placed. Move them anywhere accessible.');
+ return !problem;
+}
+function buyLinkedMachine(model){
+ const problem=buildTransaction('buyMachine',{model},(p,r)=>{
+  const u=r.machines.find(m=>!p.stations.some(s=>s.id===m.id));if(!u)throw Error('No machine was added.');
+  const slots=[preferred[u.station],...kitchenPositions].filter(t=>t!=null);
+  for(const t of slots){if(vacantTile(p,[t])==null)continue;
+   p.stations.push({id:u.id,station:u.station,at:coords(t)});
+   if(layoutWalkable(p))return;
+   p.stations.pop();
+  }
+  throw Error('No accessible kitchen tile is free. Rearrange the existing stations first.');
+ });
+ showBuild(problem||'Machine installed. Select it to reposition.');return !problem;
+}
+function sellLinkedMachine(id){
+ const problem=buildTransaction('sellMachine',{id},p=>{p.stations=p.stations.filter(u=>u.id!==id)});
+ showBuild(problem||'Machine sold. The proceeds are in your restaurant account.');return !problem;
+}
+let buildTile=null,buildTab='layout',partitionTool=null;
+function moveLinked(from,to){
+ if(engine.company().live||to==null||from===to||to===entrance||to===staffEntry||to===serviceAisle||map[to])return 'Choose an empty, permitted tile.';
+ const p=cloneLayout(plan),table=p.tables.find(t=>tileOf(t.at)===from),unit=p.stations.find(t=>tileOf(t.at)===from);
+ if(table&&to<kitchenEnd)return 'Tables belong in the dining room.';
+ if(unit&&to>=kitchenEnd)return 'Equipment belongs behind the kitchen door.';
+ if(table)table.at=coords(to);
+ else if(unit)unit.at=coords(to);
+ else if(decorAt(p)[from]){p.decor={...decorAt(p)};p.decor[to]=p.decor[from];delete p.decor[from];p.blocked=Object.keys(p.decor).map(t=>coords(+t))}
+ else return 'The pass and entrance cannot be moved.';
+ return commitLayout(p);
+}
+function rotateLinked(){
+ const p=cloneLayout(plan),item=[...p.tables,...p.stations].find(t=>tileOf(t.at)===buildTile);
+ if(!item)return showBuild('Select furniture or a machine to rotate.');
+ item.rotation=((item.rotation||0)+1)%4;
+ const problem=commitLayout(p);showBuild(problem||'Rotated.');
+}
+function configurePartition(tile,kind){
+ const p=cloneLayout(plan);p.decor={...decorAt(p)};
+ if(kind==='remove'){
+  if(!['Wall','Window'].includes(p.decor[tile]))return 'Select an interior divider.';
+  delete p.decor[tile];
+ }else{
+  if(tile<kitchenEnd||tile===entrance||tile===serviceAisle||map[tile])return 'Choose an empty dining-room tile.';
+  p.decor[tile]=kind;
+ }
+ p.blocked=Object.keys(p.decor).map(t=>coords(+t));return commitLayout(p);
+}
+function choosePartition(kind){partitionTool=kind;buildTile=null;showBuild(kind==='remove'?'Select a divider to remove.':'Choose an empty dining-room tile.')}
+function selectLinkedTile(tile){
+ if(tile==null)return;
+ if(partitionTool){const problem=configurePartition(tile,partitionTool);showBuild(problem||'Divider layout saved.');return}
+ if(map[tile]){if(tile===tileOf(plan.pass)){showBuild('The service pass is fixed.');return}buildTile=tile;showBuild('Select an empty tile to move this piece.');return}
+ if(buildTile==null){showBuild('Select a table, machine, or decoration first.');return}
+ const problem=moveLinked(buildTile,tile);
+ if(!problem)buildTile=tile;
+ showBuild(problem||'Layout saved.');
+}
+function showBuild(message=''){
+ if(engine.company().live)return;
+ sim=null;building=true;grid.visible=true;selected=buildTile;drawRoom();
+ if(inside)setInside(false);
+ canvas.classList?.add('building');
+ restaurant=engine.restaurant();
+ $('title').textContent='Build & fit out';$('phase').textContent=restaurant.seats+' owned seats · '+restaurant.freeArea+' sq ft free';
+ $('start').hidden=true;$('viewMode').disabled=true;
+ const cat=engine.buildCatalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile);
+ const tabs=['layout','seats','equipment'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=null;showBuild()">'+({layout:'Layout',seats:'Tables',equipment:'Kitchen'}[k])+'</button>').join('');
+ $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
+ (message?'<p class="note">'+esc(message)+'</p>':'')+
+ (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving or rotating owned furniture costs nothing.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+ '<p>Green entrance and central kitchen door must stay clear.</p><hr><small>Reconfigurable dividers</small><p>Free layout panels; SIM treats them as blocked tiles.</p>'+[['Wall','Panel wall'],['Window','Glass divider'],['remove','Remove divider']].map(([k,n])=>'<button class="'+(partitionTool===k?'on':'')+'" onclick="choosePartition(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'<button onclick="partitionTool=null;showBuild()">Move furniture</button>' :
+ buildTab==='seats'?'<p>Each purchase adds ten actual seats and places five tables. Hire servers before expanding.</p>'+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)"><span>'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
+ cat.machines.map(m=>'<button class="check" onclick="buyLinkedMachine(&quot;'+m.id+'&quot;)"><span>'+esc(m.name)+'<em>'+esc(m.station)+' · '+m.foot+' sq ft</em></span><b>'+cash(m.cost)+'</b></button>').join(''));
+ $('hint').textContent=message||'Select a piece, then a destination tile.';
+}
+function endLinkedBuild(){building=false;buildTile=null;partitionTool=null;selected=null;grid.visible=false;canvas.classList?.remove('building');$('viewMode').disabled=false;drawRoom();showDesk()}
+function showLinkedTeam(){
+ restaurant=engine.restaurant();
+ $('panel').innerHTML='<button onclick="showDesk()">← Back</button><h3>On the payroll</h3>'+restaurant.staff.map(p=>row(esc(p.name),esc(p.role)+' · '+cash(p.wage)+'/hr')).join('')+
+ '<h3>Applicants</h3>'+engine.applicants().map(p=>'<button class="check" onclick="hireLinked(&quot;'+p.id+'&quot;)"><span>'+esc(p.name)+'<em>'+esc(p.role)+' · '+cash(p.wage)+'/hr</em></span><b>Hire</b></button>').join('');
+}
+function hireLinked(id){const r=engine.do('hire',{id});if(r.ok)keepLinked();showLinkedTeam();$('hint').textContent=r.ok?'New employee hired.':r.why}
 const dishById=id=>restaurant.menu.find(d=>d.id===id)||{id,name:id,station:'oven'};
 const engineCash=()=>engine.company().cash;
 const engineDay=()=>engine.company().day+1;
@@ -112,8 +266,8 @@ function acceptEvent(e){
  case 'turned_away':sim.lost+=group.size;sim.log=group.size+' left · '+e.reason.replaceAll('_',' ');break;
  case 'seated':
   for(const id of e.tables||[]){
-   const table=Number(id.slice(1)),count=Math.min(2,e.size-rows.length*2);
-   if(count<1)break;
+   const table=tableTiles.get(id),count=Math.min(2,e.size-rows.length*2);
+   if(count<1||table==null)break;
    const p={...actor(entrance),table,count,name:group.name,avatarSeed:group.portrait+rows.length*2,arrival:sim.minute,since:sim.minute,state:'walk',next:'read',path:route(map,entrance,table)||[],dishes:[]};
    rows.push(p);sim.parties.push(p);
   }
@@ -182,7 +336,7 @@ function chooseLinked(i,uid){
 }
 function showSituations(room){
  const open=engine.situations();
- const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+esc(s.place||'Restaurant')+(s.tables?.length?' · '+s.tables.map(t=>'Table '+(linkedTiles.indexOf(Number(t.slice(1)))+1)).join(', '):'')+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
+ const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+esc(s.place||'Restaurant')+(s.tables?.length?' · '+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):'')+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
  if(html!==lastPanel){$('story').innerHTML=html;lastPanel=html}
 }
 function updateLinked(room){
@@ -246,8 +400,9 @@ function buyLinked(id){
 }
 function showDesk(summary=''){
  restaurant=engine.restaurant();
+ if($('title').textContent==='Build & fit out'){$('title').textContent='Before service';$('phase').textContent='Dinner '+engineDay()+' · '+restaurant.seats+' seats'}
  $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
- $('panel').innerHTML=summary+row('Cash on hand',cash(engineCash()))+'<hr><small>Small improvements</small>'+
+ $('panel').innerHTML=summary+row('Cash on hand',cash(engineCash()))+'<button class="buildSwitch" onclick="showBuild()">Build &amp; fit out</button><button onclick="showLinkedTeam()">Staff &amp; hiring</button><hr><small>Small improvements</small>'+
  restaurant.small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+(t.have?'Owned':cash(t.cost))+'</b></button>').join('')+
  '<hr><div id="story"></div><small>Difficulty</small>'+['relaxed','standard','realistic'].map(id=>'<button class="'+(engine.company().difficulty===id?'on':'')+'" onclick="changeLinkedDifficulty(&quot;'+id+'&quot;)">'+id+'</button>').join('')+'<hr><button onclick="showLinkedAdvice()">Advisor</button>';
  $('hint').textContent='Make the restaurant yours before the next service.';lastPanel='';showSituations(null);
@@ -278,10 +433,10 @@ function drawTouches(){
   box(g,wood,0,.58,0,.44,.57,.07);box(g,dark,0,.58,.042,.39,.51,.018);
   for(let i=0;i<5;i++)box(g,cream,-.02,.75-i*.08,.055,.25-i%2*.09,.012,.004);
  });
- prop('labels',...point(2),g=>{
+ prop('labels',...point(tileOf(plan.stations.find(s=>s.station==='cold-storage')?.at||coords(2))),g=>{
   for(let i=0;i<4;i++){box(g,cream,.26,.29+i*.135,.46,.13,.046,.012);box(g,dark,.26,.29+i*.135,.469,.095,.008,.004)}
  });
- prop('knives',...point(3),g=>{
+ prop('knives',...point(tileOf(plan.stations.find(s=>s.station==='garde-manger')?.at||coords(3))),g=>{
   box(g,wood,.22,.63,.03,.19,.13,.18);for(let i=0;i<4;i++){const k=box(g,0xcbd2c9,.15+i*.045,.77,.02,.022,.20,.025);k.rotation.z=-.2;box(g,dark,.15+i*.045,.89,.02,.036,.075,.035)}
  });
  prop('locker',-3.9,-2.15,g=>{
@@ -289,7 +444,7 @@ function drawTouches(){
   box(g,dark,.36,.58,.05,.16,.20,.15,round);box(g,cream,.36,.72,.05,.12,.09,.12,round);
  });
  prop('lights',0,0,g=>{
-  for(const t of [20,24,38,42]){const [x,z]=point(t);box(g,brass,x,1.32,z,.035,.48,.035);box(g,0xffe7ac,x,1.09,z,.34,.18,.34,round);box(g,cream,x,1.0,z,.27,.035,.27,round)}
+  for(const t of linkedTiles.filter((_,i)=>i%2===0)){const [x,z]=point(t);box(g,brass,x,1.32,z,.035,.48,.035);box(g,0xffe7ac,x,1.09,z,.34,.18,.34,round);box(g,cream,x,1.0,z,.27,.035,.27,round)}
   for(const x of [-3.75,3.75]){const p=group(g,x,2.2);box(p,wood,0,.09,0,.28,.18,.28,round);for(let i=0;i<6;i++)box(p,green,.11*Math.cos(i),.29,.11*Math.sin(i),.15,.31,.15,ball)}
  });
  prop('plates',0,0,g=>{
@@ -300,6 +455,9 @@ engine.start({seed:57,street:'suburban-high-street',concept:'neighborhood-standa
 showBlock(false);lockRoom();layoutFromRestaurant();$('familyButton').hidden=true;
 $('title').textContent='Opening night';$('phase').textContent='Suburban High Street';
 showDesk();
-try{const saved=localStorage.getItem(SAVE_KEY);if(saved){const data=JSON.parse(saved);const res=engine.load(data.save||data);if(res.ok){openingCash=data.openingCash??engineCash();if(res.room){restaurant=engine.restaurant();drawTouches();restoreLinked(res.room);setSpeed(data.speed??3)}else{layoutFromRestaurant();showDesk()}}}}catch(e){$('hint').textContent='Save could not be restored: '+e.message}
+try{const saved=localStorage.getItem(SAVE_KEY);if(saved){const data=JSON.parse(saved);const res=engine.load(data.save||data);if(res.ok){openingCash=data.openingCash??engineCash();if(res.room){layoutFromRestaurant();restoreLinked(res.room);setSpeed(data.speed??3)}else{layoutFromRestaurant();showDesk()}}}}catch(e){$('hint').textContent='Save could not be restored: '+e.message}
+canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onpointerleave=null;
+canvas.onclick=e=>{if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
+window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')endLinkedBuild();else rotateLinked()}},true);
 window.addEventListener('pagehide',keepLinked);
 requestAnimationFrame(linkedFrame);

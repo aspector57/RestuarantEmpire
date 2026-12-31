@@ -192,7 +192,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5][i],['Chef','Sous chef'].includes(a.role),0,a.id!=null&&a.role==='Chef'?0:i);pose(a.avatar,a)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i);pose(a.avatar,a)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);

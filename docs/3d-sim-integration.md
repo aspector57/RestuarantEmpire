@@ -42,3 +42,14 @@ All six have physical geometry: chalkboard by the entrance, refrigerator labels,
 - Snapshot recovery restores party seating/served food; transient animations are reconstructed cosmetically, not bit-for-bit. No browser reload or hidden-tab GPU test was performed.
 - The prior imported assets are CC0-derived head and hand meshes; no new commercially licensed external fully rigged character pack could be downloaded with direct network access blocked. A future full-body asset pass should verify license and rig compatibility.
 - Start human playtesting on Standard using Claude's playtesting guide: observe initial purchases, first service, the first memorable guest, and whether speed and goals are discoverable. Record behavior rather than relying on simulated wealth alone.
+
+## Linked construction update
+The room now persists the authoritative SIM floor plan instead of recreating the starter every night. Before service, Build & fit out supports moving and rotating owned tables and kitchen stations, selling machines, buying equipment, buying ten seats at a time (five actual two-seat tables), and placing/removing solid or glass dividers. All purchases use SIM's account and catalog. A failed physical placement rolls back the purchase. The renderer's doorway must remain accessible as well as passing SIM validation. Staff & hiring also reads the candidate roster and hires via SIM. The linked adapter exposes read-only catalog and applicant snapshots from the pinned engine; actions still go through SIM.
+
+| Expanded 26-seat restaurant | Character close-up |
+| --- | --- |
+| ![Expanded room](previews/build-expanded.png) | ![Character close-up](previews/build-character-closeup.png) |
+
+The previous fixed-starter limitation is partially resolved: the current room still fits within the original 9×7 footprint, and new partitions are free because SIM does not price structures. Multi-location editing and a larger building footprint are not implemented. The body contours use the existing CC0 MakeHuman source and the existing skeletal rig, not a newly downloaded full-body pack.
+
+The expanded contract test passed in JavaScriptCore: seven original dinners, all six small purchases, recovery, choices, food, plus moving a table, doorway protection, divider placement/removal, reload, hiring, adding ten seats for $1,200, adding a secondhand oven for $1,600, rollback, invalid purchases, an eighth dinner in the expanded restaurant, and selling the oven with proceeds and floor removal. Previews are software-rendered frames; browser interaction and GPU performance still need testing.

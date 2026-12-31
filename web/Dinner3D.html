@@ -585,6 +585,10 @@ const portraits=[
 ];
 
 </script><script>
+// CC0 MakeHuman hm08 helper-tights contours; see tools/build-body-fit.py.
+const humanFit={"upperArm":[[0.8698,1.5585],[1.0672,1.4122],[1.276,1.1066],[1.3131,0.8506],[1.0,1.0],[0.8542,1.0303],[0.8371,1.061],[0.8306,1.0213],[0.8216,0.8234],[0.771,0.8056],[0.8927,0.9302]],"foreArm":[[0.8978,1.3699],[0.8929,1.225],[0.9232,1.1957],[0.9605,1.1105],[1.0,1.0],[0.8769,1.0],[0.7421,0.9496],[0.7424,0.8868],[0.7951,0.8524],[0.7046,0.8374],[0.6411,0.7686]],"thigh":[[0.5931,1.4024],[0.8609,1.3181],[1.1857,0.8091],[1.0739,1.0911],[1.0,1.0],[0.8913,0.9794],[0.8827,0.9379],[0.8025,0.8655],[0.7109,0.7659],[0.6052,0.7758],[0.6441,0.7536]],"shin":[[0.974,1.1174],[0.9384,1.0973],[0.9743,1.0228],[1.0428,1.0173],[1.0,1.0],[0.8757,0.9724],[0.7297,0.854],[0.6375,0.7472],[0.5915,0.6805],[0.563,0.7725],[0.6949,1.0097]]};
+
+</script><script>
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),T=THREE;
 function createRenderer(){
  if(typeof location==='undefined'||location.hash!=='#software'){
@@ -1370,12 +1374,25 @@ function textile(color,kind='twill'){
  return clothCache.get(key);
 }
 function tailored(rings,start,hinge){
- const geom=sculpt(rings,20),indices=[],weights=[];
+ // Retarget the CC0 helper-tights limb contours to the game's bone lengths.
+ // Smooth blending keeps sleeve cuffs, hand sockets and shoe joints aligned.
+ const legs=hinge===-thighLength;
+ const fitted=rings.map(([y,w,d,z=0,x=0])=>{
+   if(!w||!d||y>0)return [y,w,d,z,x];
+   const below=y<hinge, set=humanFit[legs?(below?'shin':'thigh'):(below?'foreArm':'upperArm')];
+   const length=below?(legs?shinLength:.166):-hinge;
+   const t=T.MathUtils.clamp(below?(hinge-y)/length:-y/length,0,1);
+   const i=Math.min(9,Math.floor(t*10)),f=t*10-i;
+   const taper=Math.sin(Math.PI*t)*.29;
+   const fit=k=>1+taper*(T.MathUtils.clamp(T.MathUtils.lerp(set[i][k],set[i+1][k],f),.66,1.45)-1);
+   return [y,w*fit(0),d*fit(1),z,x];
+ });
+ const geom=sculpt(fitted,24),indices=[],weights=[];
  const pos=geom.attributes.position,uv=geom.attributes.uv;
  for(let i=0;i<pos.count;i++){
    const y=pos.getY(i);
    // Bias folds across the compressed side of a sleeve or trouser knee.
-   const knee=hinge===-thighLength,angle=(i%20)*Math.PI/10;
+   const knee=hinge===-thighLength,angle=(i%24)*Math.PI/12;
    const fold=Math.exp(-(((y-hinge)/.088)**2))*.0021*Math.sin(y*102+2.1*Math.cos(angle));
    pos.setX(i,pos.getX(i)+fold*Math.sin(angle));
    pos.setZ(i,pos.getZ(i)+fold*Math.cos(angle));
@@ -1383,7 +1400,7 @@ function tailored(rings,start,hinge){
    const b=start+Number(ankle);
    const t=ankle?T.MathUtils.smoothstep(-y,.385,.56):T.MathUtils.smoothstep(hinge-y,-.051,.051);
    indices.push(b,b+1,0,0);weights.push(1-t,t,0,0);
-   uv.setXY(i,(i%20)/20,y*2);
+   uv.setXY(i,(i%24)/24,y*2);
  }
  geom.computeVertexNormals();
  geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
@@ -2628,7 +2645,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5][i],['Chef','Sous chef'].includes(a.role),0,a.id!=null&&a.role==='Chef'?0:i);pose(a.avatar,a)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i);pose(a.avatar,a)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
