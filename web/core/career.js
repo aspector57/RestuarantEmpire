@@ -176,7 +176,7 @@ HOUSE_EVENTS.push({
     return G.cash >= price * 1.1 ? { site:site.id, where:site.name, concept:c.id, kind:c.name.toLowerCase(), price, flaw:pickFrom(S, Object.keys(FLAWS)) } : null;
   },
   tell: f => ({ title:`A restaurant on ${f.where} is going under.`,
-    body:`${/^[aeiou]/.test(f.kind) ? "An" : "A"} ${f.kind} place, still trading, badly run and poorly thought of. ${formatMoney(f.price)} for all of it, staff included.`,
+    body:`${f.kind[0].toUpperCase() + f.kind.slice(1)}. Still trading, badly run and poorly thought of. ${formatMoney(f.price)} for all of it, staff included.`,
     why: !FLAWS[f.flaw] ? "You would be buying a trading room cheaply, along with whatever is wrong with it." : f.looked ? FLAWS[f.flaw].truth : `${FLAWS[f.flaw].sign} You would be buying whatever is behind that, too.` }),
   lapse: f => `Somebody else bought the place on ${f.where}.`,
   choices: (S, f) => [
