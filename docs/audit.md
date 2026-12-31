@@ -380,3 +380,34 @@ a month. It now lends against half of what your restaurants are worth, and never
 A manager can be given projects altogether (Service tab), and then asks nothing.
 
 **A failing restaurant** has one real fault. The offer shows a sign of it, an evening there names it, and each is put right with ordinary tools.
+
+**Rushing.** Borrowing on day one to open everywhere goes under 4 times in 4 on every difficulty.
+
+## The six careers, five years each (2026-12-31)
+
+Four matched games each, following the Advisor and one ambition (three for the last row). Months at which the career's five steps were reached:
+
+| Ambition, and how it was played | Its own five steps | Worth after five years |
+|---|---|---|
+| Chef: one restaurant, the best food | 3, 6, 8, 10, then the World's Table at 12 to 24. 4 of 4 | $1.5 to 2.4 million |
+| Neighborhood Legend: one restaurant, run warmly | first at 9 or 10, done at 15 to 25. 4 of 4 | $2.0 to 2.7 million |
+| Restaurateur: five kinds | done at 17 to 26 in three, four kinds in the fourth | $1.8 to 3.2 million |
+| Investor: buying failing places | first rescue at 20 to 36; done at 43 in one, two or three rescues in the others | $2.5 to 5.7 million |
+| Franchise King | 10 to 12, 24 to 29, 39 to 44, 46 to 52, done at 51 to 57. 4 of 4 | $27 to 49 million |
+| Entrepreneur: a group and a franchise | four of five steps by 43 to 52; $100 million not reached | $31 to 62 million |
+
+Nobody closed. Left alone for five years, one restaurant is worth $27,000 to $256,000 and finishes nothing (0 of 10).
+
+- **Changed:** Legend could not be finished by somebody playing for the street (0 of 10) and was finished by somebody chasing food in 14 to 22
+  months, because it asked for a standing only the best ingredients give. It now asks for 25 regulars of thirty visits and a standing of 75.
+  Running a place warmly brings known guests back sooner; before, it did nothing for guests.
+- **Changed:** making Investor your plan brings failing restaurants up twice as often.
+- **Each now leaves something for good at its third step, and has a step after the last** (except Legend).
+- **Open: franchising is worth 10 to 25 times anything else.** The Entrepreneur's $100 million cannot be reached in reasonable time without it.
+- **Open: Legend comes to everybody.** Any good restaurant kept for two years finishes it, whatever the player was after.
+- **Open: Chef gives four titles in ten months, then waits a year for the fifth.** The first four are too close together.
+- **Open: one good restaurant has long quiet stretches.** Half of its days are more than six months after the last career step.
+  Stories and projects fill them; whether that is enough is a question for people.
+
+**How this sprint was tested.** 77 probes, 0 failed (one full run), then only wording and page layout changed, with the affected probes run
+again. `dotnet test`: 300 passed, 14 skipped, before the last changes, none of which touch C# or a shared constant. No play to ten years, and only five-year games for careers.

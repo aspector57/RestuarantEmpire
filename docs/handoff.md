@@ -20,6 +20,10 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 | The forecast knows a big party needs tables free together | Nothing |
 | A manager can be given projects (`setPrefs{hand:{plans:true}}`); the bank lends against what you own | Nothing |
 
+**What would help most from you, in order:** connect the room through `SIM` only; draw the six small things; draw worn machines and tired or
+unhappy staff, because a failing restaurant is now something to diagnose by looking; then read the "Open" lines at the end of `audit.md` and disagree with them.
+Saves from every earlier version load. Nothing on `SIM` has been removed or changed meaning since 1.0.
+
 ## Integration sprint: one interface, whole saves, a new Advisor (2026-12-31)
 
 **Start with `interface.md`: it is now version 1.0 and has one entry point, `SIM`.** `tools/probe-room.js` is a renderer without pictures
@@ -69,7 +73,7 @@ Fields: `interface.md`, "The years after the first". Test: `tools/probe-years.js
 | A problem the player has seen returns after 14, 28, 56... days | Nothing. `G.interrupt` is now null on days with no news |
 | Saves gain `toldOf`, per restaurant `past`; staff gain `story` | Older saves load |
 
-Last full run: 72 probes, one failed (`probe-poaching`, which counted 0 against 2 on one seed); it now uses ten and passes. `dotnet test`: 300 passed, 14 skipped.
+Last full run: 77 probes, none failed. `dotnet test`: 300 passed, 14 skipped.
 The page itself was pressed through in Chromium at desktop and phone width: first night, desk, franchise panel, no errors.
 
 `situation-examples.json` is new from this version and adds a franchise problem, a franchise, an applicant and an ambient event.
