@@ -22,12 +22,14 @@ for(let seed = FROM; seed < FROM + SEEDS; seed++){
       while(G.cooks.length < 1) G.cooks.push(makeStaff("cook", 0.5)); while(G.servers.length < 1) G.servers.push(makeStaff("server", 0.5));
       for(const p of staffWithOffers()) if(G.cash > 3000) matchOffer(p);
       const todo = advise(); for(const a of todo){ news("advice:" + a.id, d); }
-      if((d + i) % 3 === 0 && follow(todo[0])) once("upgrade", d);
+      if((d + i) % 3 === 0 && todo[0] && todo[0].id !== "losing" && follow(todo[0])) once("upgrade", d);
       if(!G.project && d > 20){ const o = projectOffers(); if(o.length && startProject(o[d % o.length].id)) news("project:" + o[d % o.length].id, d); }
       for(const p of hired()) team.add(p.id);
     });
     if(d % 30 === 0 && G.sites.length < 6){ const c = CONCEPTS[G.sites.length % CONCEPTS.length], s = SITES.find(s => canOpenSite(s, c) && !G.sites.some(x => x.site.id === s.id)) || SITES.find(s => canOpenSite(s, c));
       if(s && G.cash > 90000 + 60000 * G.sites.length + siteKey(s)){ openSite(s, c); once("second", d); } }
+    // One that keeps losing money goes, as the Advisor says.
+    if(d % 30 === 0 && G.sites.length > 1) for(let i = G.sites.length - 1; i >= 0; i--){ const a = withSite(i, advise).find(a => a.id === "losing"); if(a && a.acts && a.acts.length){ G.active = i; a.acts[0].fn(); G.active = 0; break; } }
     G.interrupt = null; const m = rivalMove(); if(m && m.acts.length) m.acts[seed % m.acts.length].fn();
     advance(1, true);
     if(G.interrupt){ stops++; news("stop:" + (G.interrupt.kind || G.interrupt.title), d); }

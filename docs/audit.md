@@ -148,3 +148,84 @@ leaves a lasting habit the first time. Test: `tools/probe-projects.js`.
 - **A trap found on the way:** a test player who never undid its price cuts and advertising went broke in the city.
   The result line now says when either is still on.
 - **Doubt:** the aims repeat after five months, so year two will feel familiar. Nobody has played it yet.
+
+## Refinement sprint (2026-12-31)
+
+Everything here comes from simulated players. None of it says whether the game is fun.
+
+### Ways to beat it: a year each, 8 matched seeds (`tools/exploits.js`)
+
+| Player | Closed | Worth gained (median) |
+|---|---:|---:|
+| Whatever the Advisor says | 0 | $181,000 |
+| Sensible, otherwise hands off | 0 | $77,000 |
+| Manager and standing orders | 0 | $76,000 |
+| Befriend the rival | 0 | $69,000 |
+| Cheapest hands, never a raise | 0 | $68,000 (one lost $21,000) |
+| Nothing at all | 1 | $51,000 |
+| Always the best ingredients | 0 | $12,000 (name 97) |
+| Buy and resell equipment | 4 | -$27,000 |
+| Pay double | 0 | -$49,000 |
+| Cheapest ingredients | 7 | -$44,000 |
+| Prices x1.8 / x0.7 | 8 / 8 | -$58,000 / -$53,000 |
+| Far too many staff | 8 | -$122,000 |
+| Borrow and grow | 8 | -$74,000 |
+| Sell up and start again | 8 | -$117,000 |
+| Buy failing places with $200,000 | 0 | -$148,000 in year one |
+| Open everywhere with $200,000 | 8 | -$260,000 |
+
+No resale, restart, takeover or borrowing trick pays.
+
+### Living through it: 30 games of two years (`tools/enjoyment.py`)
+
+Median, with the lowest and highest game.
+
+| | Day 30 | Day 90 | Year 1 | Year 2 |
+|---|---:|---:|---:|---:|
+| Questions asked so far | 23 (19-26) | 64 (55-72) | 237 (182-536) | 1,104 (457-1,497) |
+| Times skipping was stopped | 1 (1-3) | 6 (3-8) | 21 (14-44) | 88 (32-125) |
+| Kinds of event met | 15 | 21 | 28 | 31 |
+| Longest wait for something new, days | 8 | 12 | 40 (24-86) | 85 (41-150) |
+| Restaurants | 1 | 1 | 3 (1-7) | 6 (2-6) |
+| Worth | $16,000 | $52,000 | $482,000 ($79,000-$766,000) | $1.16M ($226,000-$1.77M) |
+
+First question: day 1. First upgrade: day 34 (6-180). First month in profit: day 60 (30-120).
+Second restaurant: day 330 (150-540). None closed.
+
+### The six careers, five years, one or two seeds each (`tools/careers.js`)
+
+| Player | Worth | Finished |
+|---|---:|---|
+| One place, for the food | $1.2M-$3.0M | Legend (month 12-17), Chef (month 24) |
+| One place, for the street | $0.6M-$1.9M | Legend 4 of 5 |
+| Five kinds of restaurant | $0.9M-$1.3M | Restaurateur (month 27, one of two seeds) |
+| Rescuer | $1.2M, or closed | Investor (month 28-57) |
+| Franchise | $28M | Franchise King (month 58) |
+| One place, hands off | $55,000-$224,000 | nothing |
+
+Franchising was $84M in the same five years. Two causes: a downtown room's sales were assumed to repeat in every small town, and
+a chain of a hundred had no head office. Now sales past $120,000 a month count for a quarter, and a fifth of royalties pays for the office.
+$100M takes about nine years of franchising with a $150,000-a-month flagship, six with $240,000, and 25 with $75,000.
+
+### Judgment calls
+
+- Rent in the center is 15% of sales, 13% in business and nightlife, 10% suburban. A center restaurant clears about $60,000 a month, was $74,000-79,000.
+- Overtime and tips are not modeled. Wages cover the hours open.
+- Doing nothing still works for a year in seven of eight games. Kept: a first restaurant should forgive a slow learner.
+
+### Weak spots now
+
+1. **New things dry up in year two.** Nearly every kind of event has been met by month 12, and the longest gap reaches 85 days.
+2. **Careful play is never in danger.** Nobody taking the Advisor's advice closed in 30 games. Danger comes only from overreaching.
+3. **A wine bar by the nightlife quarter** earns about $80,000 a month, well ahead of anything else.
+4. **Franchising still dwarfs every other path in money.** It should win, but perhaps not by ten times.
+5. Careers rest on one or two seeds each. Treat months as rough.
+
+### Candidates to simplify
+
+- **Nine kinds of Advisor message about capacity** could be one ("what limits you tonight"), with the reason underneath.
+- **Ignoring and befriending the rival come out even.** Either make friendship worth something or drop a step from it.
+- **The C# engine's rules**, apart from the drift tests: nothing plays them any more.
+
+Nothing substantial was removed this sprint. The short-delivery "buy from the market" answer went because it never won
+in 30 matched seeds (`git show 4f87658`).

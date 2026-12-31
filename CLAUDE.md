@@ -35,6 +35,8 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 - **The books** (`web/core/books.js`): every dollar goes through `bankIt`. **Events**: machinery in `events.js`, what happens in
   `scenes.js` and `openings.js`. They are about real tables, plates and people, rarely pause, and wait in a diary. **Staff
   have characters** (`people.js`); **six career paths, franchising, takeovers** (`career.js`).
+- **Franchises** (`web/core/franchise.js`): other people's restaurants in other towns, as people, terms and territories.
+  How the sprint of 12-31 went, with numbers and weak spots: end of `docs/audit.md`. Reports to read: `tools/enjoyment.py`, `exploits.js`, `careers.js`.
 - **Projects** (`web/core/projects.js`): one three-week aim at a time, for the quiet months.
 - **Guests** (`web/core/guests.js`), **shifts** (`web/core/shifts.js`) and **branches**: a new restaurant opens with your prices,
   supplier and dishes and a paid head cook; it loses money until built up to about 36 seats.

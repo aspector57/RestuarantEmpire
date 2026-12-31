@@ -4,6 +4,31 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Refinement sprint, part 3 (2026-12-31)
+
+| Change | What to do in 3D |
+|---|---|
+| **New file `core/franchise.js`**, after `career.js`, before `projects.js`. `G.franchise.units[]` has a new shape | Load it. Read `franchiseBook()`, never `G.franchise`. A map or a desk, not a room. Older saves are converted |
+| New Advisor buttons: `addDish`, `restock`, and `acts[]` with a `sure` question | Draw them as `pass.html` does (`renderAdvisor`), or they are dead buttons |
+| `staffBook()[].story`: what has happened to each person here | Worth showing on click |
+| Regulars' favorite server is whoever really served them well, twice | Seat and greet accordingly: `server` on the situation is the real one |
+| Short delivery lost its "buy from the market" answer | Do not index answers by number from memory; read `choices[]` |
+| Selling a restaurant asks twice | Do the same |
+| A problem the player has seen returns after 14, 28, 56... days | Nothing. `G.interrupt` is now null on days with no news |
+| Saves gain `toldOf`, per restaurant `past`; staff gain `story` | Older saves load |
+
+`situation-examples.json` is new from this version and adds a franchise problem, a franchise, an applicant and an ambient event.
+
+Found and fixed on the way:
+
+- **The franchise panel crashed the page** as soon as you had a franchise (`$("panel")`, missing `#`). The headless test page
+  finds anything it is asked for, so it passed. `probe-panels.js` now refuses made-up names, and I pressed every button in a real browser.
+- **Skipping days showed the same warning nearly every day** (322 of 365). Now about 15 stops a year.
+- A dry store full of flour left no room for oil: a restaurant with $300,000 served nobody, for good.
+- Two ordinary restaurants became $84M in five years by franchising. Now $28M.
+- The Legend career was won in eight months. A single restaurant could never finish the Chef career.
+- The same drink list sold at any price. The dearer drink is now sometimes refused.
+
 ## Refinement sprint, part 2: events (2026-12-31). Breaking for the room
 
 | Change | What to do in 3D |
@@ -90,11 +115,13 @@ button that buys a restaurant. Advice can carry `cardAt`: call `priceCardAt(a.ca
 - **The $13.50 bartender and the price rises are judgment calls**, not derived.
 - **The C# engine** got the concept prices only; its other rules are behind the browser's.
 - **Not looked at on screen:** the licence, setup and Advisor wording.
+- **The franchise numbers** (`travels`, `office` in `franchise.js`) are judgment calls: they set how fast a chain grows, and nothing real pins them.
 
 ## Checking
 
-`python3 -B tools/check-all.py` runs every probe (node, about ten minutes); `dotnet test` for the
-engine and the drift guard. Run both before saying a change is done.
+`python3 -B tools/check-all.py` runs every probe (node, about 20 minutes); `dotnet test` for the
+engine and the drift guard. Run both before saying a change is done. Reports to read, not checks:
+`tools/enjoyment.py [games] [years]`, `tools/exploits.js` (ways to beat it), `tools/careers.js` (five years per ambition).
 
 ## Yours to do
 

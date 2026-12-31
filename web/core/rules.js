@@ -6587,7 +6587,7 @@ function siteLabel(){
 function withSite(i, fn){
   const was = G.active;
   G.active = i;
-  try { return fn(); } finally { G.active = was; }
+  try { return fn(); } finally { G.active = Math.min(was, G.sites.length - 1); }      // one may have been sold meanwhile
 }
 
 /*
