@@ -484,7 +484,7 @@ function newSite(site, id, name){
     rivals: 0,               // who else is on this street
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null,
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0,
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -523,7 +523,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil"
 ];
 
 function bindActiveSite(G){
@@ -541,6 +541,7 @@ function bindActiveSite(G){
 function newGame(site, seed){
   const G = {
     seed, rand: rng(seed),
+    career: { done:{}, rescued:{}, news:null }, franchise: null,       // web/core/career.js
     // A SECOND STREAM, AND THE FIRST ONE IN THIS BUILD. Everything here has always drawn from
     // `rand`, so a draw added anywhere shifts every arrival, party size and dish choice after it --
     // which would silently rewrite the output of every seeded probe in the project. The guest asks
@@ -1557,7 +1558,7 @@ function moraleTarget(p){
   const card = scorecard(14);
   const house = card ? clamp01((0.70 - card.axes.reduce((a,x) => a + x.score*x.weight, 0)) / 0.30) * 0.30 : 0;
 
-  return clamp01(Math.max(MORALE.floor, pay - strain - house));
+  return clamp01(Math.max(MORALE.floor, pay - strain - house + companyMorale(p)));
 }
 
 /* WHY it is where it is, named. A number sliding with no cause attached is the thing Binding
@@ -2999,7 +3000,7 @@ function seatParty(S, m, forced){
       // third of the time the cover itself. Chance is skill AND complexity: a weak brigade
       // is nearly fine on a caprese and badly out of its depth on a truffle risotto.
       const shortfall = 1 - avgSkill(cooksOn());
-      const mistake = Math.min(0.30, 0.01 + shortfall*shortfall*0.10*(pick.prep/12)*complexityLoad());
+      const mistake = Math.min(0.30, 0.01 + shortfall*shortfall*0.10*(pick.prep/12)*complexityLoad()*mistakeFactor());
       if(G.rand() < mistake){
         for(const k in pick.ing) consume(k, pick.ing[k]);
         for(const x of extrasOn(pick.id)) for(const k in x.ing) consume(k, x.ing[k]);
@@ -3298,6 +3299,7 @@ function finishService(S){
   // `advance`, which runs once whatever the size of the group.
 
   guestsAfterService(S);
+  peopleAfterService(S);
   G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
                   lost:{ walked:d.walkouts, wait:d.balkedWait, price:d.balkedPrice, full:d.noTable },
                   takings:Math.round(d.revenue) };
@@ -3803,6 +3805,8 @@ function deserialiseSite(raw){
   adoptOldRegulars(s);
   s.guests = s.guests || [];
   s.threads = s.threads || [];
+  s.bonds = s.bonds || [];
+  s.style = s.style || "even";
   s.eventsSeen = s.eventsSeen || {};
   return s;
 }
@@ -6233,7 +6237,7 @@ function maybeSomebodyLeaves(){
     // the chance; at 0.3 it barely helps.
     const sticky = 1 - mood * 0.6;            // content people are hard to prise away
     if(person.offer) continue;                // already deciding; one offer at a time
-    if(G.rand() < (0.012 + person.skill * 0.03 + underpaid * 0.35) * sticky){
+    if(G.rand() < (0.012 + person.skill * 0.03 + underpaid * 0.35) * sticky * leaveFactor(person)){
       const list = person.role === "cook" ? G.cooks : G.servers;
       const i = list.indexOf(person);
       if(i >= 0){
@@ -6465,12 +6469,13 @@ function advance(days, stopOnInterrupt){
     G.day++;
     if(G.day % 30 === 0)
       for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++) withSite(siteIndex, billTheMonth);
-    if(G.day % 30 === 0) rivalMonth();
+    if(G.day % 30 === 0){ rivalMonth(); franchiseMonth(); }
     rivalDay();
 
     // AFTER every restaurant has traded and the month has been billed, so an objective about the
     // whole company is asked of a company whose day has actually finished.
     trackGoals();
+    careerDay();
 
     // Same reason, and in this order: a pending ask is JUDGED on the night just traded before a new
     // one can be offered, so the two can never land on the same day and read as one event.
@@ -6675,11 +6680,11 @@ function renameSite(i, name){
  * Key money is paid before you have sold anything, which is what makes the site choice bite:
  * a city pitch leaves far less to trade with than a suburban one.
  */
-function canOpenSite(site){
+function canOpenSite(site, concept){
   // Key money AND the fit-out, because a restaurant you cannot trade from is not a
   // restaurant. The old gate asked for a flat $4,000 on top and then handed over a shell.
   // And the dear pitches want a name: nobody leases a City Center corner to a one-room unknown.
-  return siteUnlocked(site) && G.cash >= siteKey(site) + fitOutCost();
+  return siteUnlocked(site) && G.cash >= siteKey(site) + fitOutCost(concept);
 }
 
 // Never reused, whatever has been sold: other things remember a restaurant by it.
@@ -6711,8 +6716,9 @@ function fitOutBranch(concept, from){
   for(const r of RECIPES) if(G.onMenu.has(r.id)) for(const k in r.ing) orderStock(k, 20);
 }
 
-function openSite(site){
-  if(!canOpenSite(site)) return null;
+/* `concept` opens a different kind of restaurant; without one it copies the one you are looking at. */
+function openSite(site, concept){
+  if(!canOpenSite(site, concept)) return null;
 
   const key = siteKey(site);
   const from = G.sites[G.active];
@@ -6723,11 +6729,11 @@ function openSite(site){
   G.active = G.sites.length - 1;
 
   // FIT IT OUT, or you have bought a lease and nothing else.
-  fitOutBranch(null, from);
+  fitOutBranch(concept || null, from);
 
   if(rivalOpen() && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
-          `fit-out, twelve covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
+          `fit-out, ${s.seats} covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
           `add seats, a cook and a server.`);
   return s;
 }
@@ -7295,7 +7301,9 @@ function conceptById(id){ return CONCEPTS.filter(c => c.id === id)[0] || null; }
 const FIT_OUT_KIT = ["oven-secondhand", "gm-basic", "cold-underbar", "dry-shelving"];
 const FIT_OUT_TABLES = 1400;
 
-function fitOutCost(){
+function fitOutCost(c){
+  if(c) return c.kit.reduce((a, id) => a + EQUIPMENT.find(e => e.id === id).cost, 0) +
+    Math.round(FIT_OUT_TABLES * (c.seats/12) * (0.7 + c.comfort*0.6)) + (c.card.some(id => (dishOf(id) || {}).licence) ? LICENCE_FEE : 0);
   let total = FIT_OUT_TABLES;
   for(const id of FIT_OUT_KIT) total += EQUIPMENT.find(x=>x.id===id).cost;
   return total;

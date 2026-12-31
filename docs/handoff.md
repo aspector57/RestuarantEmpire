@@ -86,7 +86,7 @@ Older multi-restaurant figures are out of date.
 
 ## House events (new, `web/core/events.js`)
 
-20 decisions and 8 follow-ups. Own RNG stream (`S.eventLuck`), state per restaurant (`threads`, `eventsSeen`,
+26 decisions and 9 follow-ups. Own RNG stream (`S.eventLuck`), state per restaurant (`threads`, `eventsSeen`,
 `deal`, `lastNight`) and company (`policies`), all saved. Older crisis prompts now share the cap of two a
 night and do not repeat within 6 days. Probe: `tools/probe-events.js`. 3D: show `house_event` at a table or
 the pass and render `decision.acts` with their `hint`. Please check: whether choices are real trade-offs
@@ -94,9 +94,18 @@ when played, and whether any text repeats too soon.
 
 ## Rival kinds, guests in depth, end of day
 
-- `G.rival.type` and `G.rival.memory[{day, what}]` are new and saved. Two years, 6 seeds: friendship is best
-  or level for most kinds; ignoring is best against the discounter on the nightlife street. Buying a rival
-  out earns far more than not expanding at all; compare with opening your own before changing the price.
+- `G.rival.type` and `G.rival.memory[{day, what}]` are new and saved. Figures are in `rival.md`.
 - Guests have a persona, job, diet, generosity, favorite server and `moments`. 3D: these can label a
   clicked customer (`guestBook()`).
 - `dayReport()` gives the end-of-day card's contents.
+
+## Staff character, careers, franchising (new: `people.js`, `career.js`)
+
+- **Load order changed**: both files go between `events.js` and `floor.js`.
+- Staff now improve by cooking (they did not before, despite a `potential` field), so long runs end with a
+  better kitchen than older figures assumed.
+- Buying a restaurant now costs two months of what its kind takes. Before, a wine bar cost the same as a
+  sandwich counter and earned ten times as much.
+- Doubt: franchise figures are guesses checked only for reach. $100 million takes about 6 years of steady
+  franchising after it starts. The six reward sizes are guesses too.
+- Probes: `probe-people.js`, `probe-career.js`.

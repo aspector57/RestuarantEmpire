@@ -34,14 +34,24 @@ check("every first night asks something", !quiet.length, quiet.join(" "));
 check("no night asks more than twice", !piled, `${piled} of ${nights}`);
 
 // 2. Every choice of every event runs, says something and leaves numbers finite.
+const met = new Set();
 let broken = [];
 for(const e of HOUSE_EVENTS){
   for(let i = 0; i < 3; i++) for(let seed = 1; seed <= 4; seed++){
     open(seed, 2, 0);
     for(let d = 0; d < 20; d++){ G.interrupt = null; advance(1, false); }
-    G.cash += 5000;
+    G.cash += 300000;
+    if(e.id === "holiday-parties") G.day = 300;
+    if(e.id === "warm-week") G.day = 100;
+    if(e.id === "rival-launch" && !G.rival) rivalArrives("time");
+    G.critic = null; G.deal = null;
     const brings = { "regular-catering":"catering", "catering-day":"catering", "regular-party":"party", "regular-friend":"friend" }[e.id];
     let pid = null;
+    G.managerId = null; G.tweakUntil = 0;
+    const crew = [makeStaff('cook', 0.6), makeStaff('cook', 0.6), makeStaff('server', 0.5)];
+    crew.forEach((p, k) => { p.since = -400; p.potential = 0.9; p.trait = ['ambitious','talented','loyal'][k]; });
+    G.cooks.push(crew[0], crew[1]); G.servers.push(crew[2]);
+    G.bonds = [{ a:crew[0].id, b:crew[1].id, kind:'feud', since:0 }];
     if(brings){
       const p = newGuest({ kind:"Local", size:2, taste:null, patience:30, dish:RECIPES[0].id, mood:"delighted" }, G.rand);
       Object.assign(p, { persona:Object.keys(PERSONAS).find(k => PERSONAS[k].brings === brings), loyalty:0.9, visits:6 });
@@ -54,6 +64,7 @@ for(const e of HOUSE_EVENTS){
       onNight(S, () => {
         const found = e.when(S, data);
         if(!found && !e.follow) return;
+        met.add(e.id);
         const f = Object.assign({}, data, found || {});
         const acts = e.choices(S, f); if(!acts[i]) return;
         const told = e.tell(f);
@@ -65,6 +76,8 @@ for(const e of HOUSE_EVENTS){
     }catch(err){ broken.push(`${e.id}[${i}] ${err.message}`); break; }
   }
 }
+const unmet = HOUSE_EVENTS.map(e => e.id).filter(id => !met.has(id));
+check("and every event was actually met", !unmet.length, unmet.join(", "));
 check("every choice of every event works", !broken.length, broken.slice(0, 4).join("; "));
 
 // 3. Nobody answering is the same night as skipping it.

@@ -90,7 +90,8 @@ console.log("");
 console.log("  " + pad("concept", 26) + SITES.map(function(s){ return rpad(s.name.split(" ")[0], 13); }).join("") + rpad("best street", 20));
 
 var wins = {}, rows = [];
-CONCEPTS.forEach(function(c){
+// check-all.py runs one concept per job; on its own this does all of them.
+CONCEPTS.filter(function(c, i){ return typeof PART === "undefined" || i === PART; }).forEach(function(c){
   var line = "  " + pad(c.name, 26), best = null, bestSite = "", cells = [];
   SITES.forEach(function(site){
     var r = bestOf(c, site);

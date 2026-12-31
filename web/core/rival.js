@@ -16,8 +16,6 @@ const RIVAL = {
   orphans: 0.10,          // footfall you gain on their street once they are gone
   referRegard: 25,        // how friendly before they send business your way
   growEvery: 360,         // an ambitious one left alone opens again
-  boughtSeats: 32,
-  goodwill: 30000,
   spoils: 700,            // a month of their function business, once they are gone
   cutBite: 0.10,          // extra footfall they take while you hold your prices
   match: 0.90, matchRegard: -5, coverDays: 14,
@@ -77,7 +75,7 @@ function moveRegard(by){
   if(now !== was) say(by > 0 ? "good" : "warn", `${G.rival.name} is now ${now} towards you.`);
 }
 
-function rivalArrives(why){
+function rivalArrives(why, known){
   if(G.rival) return;
   const pick = list => list[Math.floor(G.randRival() * list.length)];
   const concept = pick(CONCEPTS);
@@ -85,9 +83,12 @@ function rivalArrives(why){
               standing: 0.45 + G.randRival() * 0.2, health: RIVAL.health, regard: 0, since: G.day,
               hello: G.day + RIVAL.answer, told: null,
               ask: null, askBy: 0, cut: null, lent: null, cover: null, owes: false };
+  Object.assign(G.rival, known);                    // somebody you already knew
   say("warn", `${G.rival.name} has opened a ${concept.name.toLowerCase()} place on ${G.site.name}. ` +
       `${rivalType().says} ` +
       (why === "street" ? "They came because you have been turning people away."
+       : why === "former" ? (G.rival.regard > 0 ? "They learned the trade in your kitchen, and left on good terms."
+                            : "They used to cook for you, and did not leave happy.")
        : why === "competition" ? "They are on the same competition circuit as you."
        : "The street has been noticed."));
 }
@@ -234,36 +235,14 @@ function lendMoney(){
   rivalRemember("you lent them money");
   return true;
 }
-/* The pitch, their fit-out, the rest of their room, and something for the trade that comes with it. */
-function buyoutPrice(){
-  const c = rivalConcept();
-  const kit = c.kit.reduce((a, id) => a + EQUIPMENT.find(e => e.id === id).cost, 0);
-  const tables = Math.round(FIT_OUT_TABLES * (c.seats/12) * (0.7 + c.comfort*0.6));
-  const licence = c.card.some(id => (RECIPES.find(x => x.id === id) || {}).licence) ? LICENCE_FEE : 0;
-  const more = RIVAL.boughtSeats - c.seats;
-  const goodwill = Math.round(RIVAL.goodwill * (0.4 + G.rival.standing));
-  return Math.round(rivalSite().key) + kit + tables + licence + (more > 0 ? Math.round(tables * more / c.seats) : 0) + goodwill;
-}
+function buyoutPrice(){ return takeoverPrice(rivalSite(), rivalConcept()); }
 function buyOutRival(){
   const r = G.rival;
   if(!rivalOpen() || r.ask !== "trouble" || G.cash < buyoutPrice()) return false;
-  const site = rivalSite(), c = rivalConcept(), key = Math.round(site.key);
-  const s = newSite(site, nextSiteId(), `${rivalFirst()}'s old place`);
-  G.cash -= key; s.ledger.capex += key;
-  G.sites.push(s);
+  const site = rivalSite(), c = rivalConcept(), price = buyoutPrice();
+  takeOver(site, c, price, `${rivalFirst()}'s old place`, r.standing);
   r.closed = G.day; r.ask = null; r.bought = true;
-  withSite(G.sites.length - 1, () => {
-    fitOutBranch(c);
-    const more = RIVAL.boughtSeats - c.seats;       // their room, their kit, their people
-    if(more > 0){ G.seats += more; G.fittings.push({ seats:more, comfort:c.comfort, installedOn:G.day }); }
-    for(const id of c.kit) if(!STORAGE_STATIONS_JS[EQUIPMENT.find(e => e.id === id).station]) buyEquipSilent(id);
-    G.cooks.push(makeStaff("cook", 0.45));
-    G.servers.push(makeStaff("server", 0.45));
-    G.rep.standing = Math.min(r.standing, 0.45);    // and the name of somewhere that was failing
-    for(const p of [...G.cooks, ...G.servers]) p.morale = 0.55;
-    G.rep.floor = Math.max(G.rep.floor || 0, 0.6);
-  });
-  didThat(`Bought out ${r.name}. Their place on ${site.name} is yours.`);
+  didThat(`Bought out ${r.name} for ${formatMoney(price)}. Their place on ${site.name} is yours.`);
   return true;
 }
 function leaveThemToIt(){
@@ -357,7 +336,7 @@ function rivalMove(){
       acts.unshift({ label: `Lend $${RIVAL.loan.toLocaleString()}`, fn: () => lendMoney() });
     return { kind: "trouble", title: `${r.name} is running out of money.`,
       body: `Lend, and they pay back ${Math.round((RIVAL.loanRepay - 1) * 100)}% more in ${RIVAL.loanDays} days ` +
-            `if they are still open. Buy them out, and their place and staff are yours.`,
+            `if they are still open. Buy them out for ${formatMoney(buyoutPrice())}, and their place and staff are yours.`,
       why: `Left alone they may close, and the guests they take come back to the street.`, acts };
   }
   return null;
@@ -501,6 +480,7 @@ function rivalMonth(){
 
 /* Somebody you employ went elsewhere after an offer. If it was to them, they are stronger for it. */
 function lostToRival(person){
+  personLeft(person);
   if(rivalOpen() && person.offer && person.offer.from === G.rival.name)
     G.rival.standing = Math.min(1, G.rival.standing + 0.05 * person.skill);
 }

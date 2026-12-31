@@ -3,7 +3,23 @@
 **Built** (`web/core/rival.js`, `tools/probe-rival.js`). The rival is one of four kinds (`RIVAL_TYPES`):
 the old neighbor (friendship pays), the discounter (matching cuts drains them), the showman (hiring their
 cooks hurts them), the perfectionist (spends more than they earn). Friends pass on private parties;
-a closed rival's parties come to you; a buyout is a trading 32-seat restaurant at a full price.
+a closed rival's parties come to you; a buyout is a trading 32-seat restaurant, priced with two months of what its kind takes.
+
+Two years, 4 seeds, cash plus the value of extra restaurants, in thousands:
+
+| | befriend | ignore | fight | buy them out | open your own |
+|---|---:|---:|---:|---:|---:|
+| Suburban: neighbor | **96** | 87 | 84 | 12 | 95 |
+| Suburban: showman | **91** | 81 | 83 | 57 | 79 |
+| Suburban: perfectionist | 81 | 96 | 94 | 45 | **224** |
+| Suburban: discounter | 69 | 70 | 87 | 30 | **122** |
+| Nightlife: neighbor | 125 | 122 | 116 | 143 | **274** |
+| Nightlife: showman | 118 | 136 | 117 | 103 | **251** |
+| Nightlife: perfectionist | 128 | 87 | 103 | 127 | **322** |
+| Nightlife: discounter | 104 | 125 | 110 | 92 | **189** |
+
+Four seeds is thin: read gaps under about 15 as level. Expanding on a rich street beats everything, which is
+the design. Buying out is worth it there and a mistake on your own suburban street.
 
 One person who runs a restaurant near yours and stays for the whole game. It gives the middle game
 something that happens every month, and replaces three anonymous things with one face: "somebody has

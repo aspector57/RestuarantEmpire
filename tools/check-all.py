@@ -8,16 +8,19 @@ A probe fails when it prints FAIL, "CHECKS FAILED", CONTRADICTIONS or THROW in c
 error, or runs past 25 minutes. probe-price.js is a long sweep and is skipped; run it alone.
 """
 import importlib.util
+import os
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SLOW = {"probe-price.js"}
+PARTS = {"probe-conceptbar.js": 7, "probe-journey.js": 5}      # split into jobs that run side by side; the probe reads PART
 FAILED = re.compile(r"\bFAIL\b|CHECK(S|\(S\))? FAILED|CONTRADICTIONS across|THROW")
 
 spec = importlib.util.spec_from_file_location("headless", ROOT / "tools/headless.py")
@@ -27,29 +30,36 @@ GAME = ("var print=(...a)=>process.stdout.write(a.join(' ')+'\\n');\n" + headles
         headless.script_of(ROOT / "web/pass.html") + "\n")
 
 
-def run(path, folder):
-    bundle = pathlib.Path(folder) / path.name
-    bundle.write_text(GAME + path.read_text())
+def run(path, folder, part=None):
+    name = path.name if part is None else f"{path.stem}-{part}.js"
+    bundle = pathlib.Path(folder) / name
+    bundle.write_text(GAME + (f"var PART = {part};\n" if part is not None else "") + path.read_text())
+    began = time.time()
     try:
         result = subprocess.run(["node", str(bundle)], capture_output=True, text=True, timeout=1500)
     except subprocess.TimeoutExpired:
-        return path.name, ["TIMEOUT"]
+        return name, ["TIMEOUT"], time.time() - began
     bad = [line.strip()[:110] for line in result.stdout.splitlines() if FAILED.search(line)]
     bad += [line[:110] for line in result.stderr.splitlines() if re.match(r"\w*Error", line)]
     if result.returncode and not bad:
         bad = [f"exit code {result.returncode}"]
-    return path.name, bad
+    return name, bad, time.time() - began
 
 
 def main():
     paths = [p for p in sorted((ROOT / "tools").glob("*.js")) if p.name not in SLOW]
-    failed = 0
-    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(8) as pool:
-        for job in as_completed([pool.submit(run, p, folder) for p in paths]):
-            name, bad = job.result()
+    failed, took = 0, []
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, os.cpu_count() or 4)) as pool:
+        # The long ones first, so nothing is left running alone at the end.
+        jobs = [pool.submit(run, p, folder, i) for p in paths for i in range(PARTS.get(p.name, 0))]
+        jobs += [pool.submit(run, p, folder) for p in paths if p.name not in PARTS]
+        for job in as_completed(jobs):
+            name, bad, seconds = job.result()
+            took.append((round(seconds), name))
             if bad:
                 failed += 1
                 print(name, bad[:4], flush=True)
+    print("slowest:", ", ".join(f"{n} {s}s" for s, n in sorted(took, reverse=True)[:8]))
     print(f"{len(paths)} probes, {failed} failed")
     return 1 if failed else 0
 

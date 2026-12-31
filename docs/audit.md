@@ -69,3 +69,17 @@ Whether that is enough needs a person to play it.
 1. ~~Running costs per oven.~~ Not needed; see 2 above.
 2. Something to decide monthly in the middle game (the proposed persistent rival,
    `docs/narrative.md`).
+
+## Five kinds of player, two years (`tools/probe-journey.js`, 1 seed per street)
+
+- **Decisions:** first question 24-72 minutes into the first night; 0.7-1.0 a night over 90 days, 16-27
+  different kinds. Repeats inside a week are rare except when running five restaurants (23 in 90 days).
+- **Regulars:** 8-17 by day 90 for a decent restaurant, none for a cheap one, 35-40 by the end of year one.
+- **Styles differ:** the craftsman ends with the best name and less money, the empire with the most money, the
+  cheap operator slowest. Two of 20 runs went bust (cheap in the suburbs; a craftsman with four restaurants).
+- **Open problem: money stops mattering after about a year.** One well-run nightlife restaurant grows to 96
+  seats and holds $655k at day 365. Labor is 16-26% of sales and food about 20%; the trade runs near 30% each.
+  Turning off staff learning, or regulars, does not change it. Not adjusted: it needs a decision.
+- **Open problem: neglect is not fatal.** A player who only replaces leavers still ends two years with
+  $88k-$256k.
+

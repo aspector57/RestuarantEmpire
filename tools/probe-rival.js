@@ -145,7 +145,7 @@ check("which return afterwards", JSON.stringify(G.prices) === listed);
   const lent = G.cash;
   G.day = G.rival.loan.due; rivalDay();
   check("a loan comes back with interest", G.cash - lent === Math.round(RIVAL.loan * RIVAL.loanRepay));
-  fresh(); G.rival.ask = "trouble"; const n = G.sites.length, before = G.cash, cost = buyoutPrice();
+  fresh(); G.cash = 200000; G.rival.ask = "trouble"; const n = G.sites.length, before = G.cash, cost = buyoutPrice();
   check("buying them out opens their place", buyOutRival() && G.sites.length === n + 1 && G.rival.closed != null,
         `${before - G.cash} paid, ${cost} quoted`);
   check("with two cooks and no rival share", G.sites[1].cooks.length === 2 && namedRivalShare() === 1,

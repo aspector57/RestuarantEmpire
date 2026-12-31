@@ -29,7 +29,7 @@ function open(){
 function hire(skill, mult){
   var w = (HIRE.serverFloor + skill*HIRE.serverPremium) * mult;
   G.servers = [{id:"s0",name:"Priya",role:"server",wage:+w.toFixed(2),
-                skill:skill,claim:skill,potential:0.95}];
+                skill:skill,claim:skill,potential:0.95,trait:"ambitious"}];   // a loyal one is rarely approached
 }
 /* Run until somebody is approached, up to a limit. Returns the person, or null. */
 function untilApproached(limit){

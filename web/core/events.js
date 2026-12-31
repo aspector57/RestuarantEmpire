@@ -89,7 +89,8 @@ const HOUSE_EVENTS = [
     id:"off-menu", minDay:1, cooldown:9, routine:true, safe:2,
     when(S){
       const r = pickFrom(S, RECIPES.filter(r => !G.onMenu.has(r.id) && !r.licence && (G.stations[r.station] || []).length));
-      return r ? { dish:r.id, name:r.name, cost:Math.ceil(plateCost(r) * 2 + 4) } : null;
+      if(r) return { dish:r.id, name:r.name, cost:Math.ceil(plateCost(r) * 2 + 4) };
+      return { dish:null, name:pickFrom(S, CRAVINGS), cost:14 };      // a kitchen that already cooks all it can
     },
     tell: (f) => ({ title:`A guest asks if you could make ${f.name}.`,
       body:"It is not on the card. They say a place they used to love did it, and it has been years.",
@@ -99,8 +100,8 @@ const HOUSE_EVENTS = [
         run(){
           spend(f.cost); sour(S, 0.98);
           if(S.eventLuck() < 0.35 + kitchenSkill() * 0.6){
-            talk(300); nudge(0.004); faceFrom(S, "Local", f.dish);
-            later("asked-again", 8, f);
+            talk(300); nudge(0.004); faceFrom(S, "Local", f.dish || (bestSeller() || {}).id);
+            if(f.dish) later("asked-again", 8, f);
             return `The ${f.name} came out beautifully. They have promised to be back.`;
           }
           nudge(-0.006);
@@ -362,6 +363,48 @@ const HOUSE_EVENTS = [
     ]
   },
   {
+    id:"rival-launch", minDay:12, cooldown:70, safe:2,
+    when: () => rivalOpen() && G.rival.site === G.site.id && G.rival.health > 0.25 ? { who:rivalFirst(), place:G.rival.name } : null,
+    tell: f => ({ title:`${f.who} has announced a big night this week.`,
+      body:"New dishes, music, the first glass free. There are posters all down the street.",
+      why:"Some of your guests will go and look. The question is what they come back to." }),
+    choices: (S, f) => [
+      { label:"Put on something better tonight", hint:"$130. Steal the talk. They will not like it.",
+        run(){ spend(130); S.boost = 1.2; talk(500); moveRegard(-6); rivalRemember("you upstaged their big night");
+               return `Your street was talking about you, not ${f.who}.`; } },
+      { label:"Send flowers and go along", hint:"$40. Good manners, and a look at their kitchen.",
+        run(){ spend(40); moveRegard(8); rivalRemember("you came to their big night"); S.boost = 0.94;
+               const p = pickFrom(S, hired().filter(p => p.role === "cook")); if(p) p.potential = Math.min(1, (p.potential || p.skill) + 0.02);
+               return p ? `${f.who} was touched, and ${p.name} came back with ideas.` : `${f.who} was touched that you came.`; } },
+      { label:"Mind your own room", hint:"A slightly quieter night.", run(){ S.boost = 0.94; return `Left ${f.who} to their big night.`; } }
+    ]
+  },
+  {
+    id:"holiday-parties", minDay:2, cooldown:300, safe:1,
+    when: () => seasonOf(G.day) === "winter" ? {} : null,
+    tell: () => ({ title:"The offices nearby are booking their holiday parties.",
+      body:"Big tables, set budgets, and everybody wants the same week.", why:"Groups fill the room. They also fill the kitchen all at once." }),
+    choices: () => [
+      { label:"Offer a set menu for groups", hint:"$90 for menus. Two big tables on their way, and a busy pass.",
+        run(){ spend(90); later("booked", 4, { sure:true }); later("booked", 9, { sure:true }); return "Two office parties are booked in."; } },
+      { label:"Keep the room for your regulars", hint:"No parties. The regulars notice.",
+        run(){ for(const p of G.guests.filter(isRegular)) p.loyalty = clamp01(p.loyalty + 0.04); nudge(0.004); return "The regulars had somewhere quiet to go."; } }
+    ]
+  },
+  {
+    id:"warm-week", minDay:2, cooldown:300, safe:2,
+    when: () => seasonOf(G.day) === "summer" ? {} : null,
+    tell: () => ({ title:"The first properly warm week of the year.",
+      body:"The whole street is out walking and nobody wants to sit indoors.", why:"People go where they can see other people eating." }),
+    choices: S => [
+      { label:"Put tables on the pavement", hint:"$110 and a stretched floor. A lot of passing trade tonight.",
+        run(){ spend(110); S.boost = 1.35; cheer(hired().filter(p => p.role === "server"), -0.05); talk(300); return "The tables outside never emptied."; } },
+      { label:"Close early and give the crew the evening", hint:"You lose the late trade. They will remember it.",
+        run(){ S.boost = 0.5; cheer(hired(), 0.18); return "The crew had an evening in the sun."; } },
+      { label:"Carry on as usual", hint:"A little quieter indoors.", run(){ S.boost = 0.92; return "It was a quiet, warm night."; } }
+    ]
+  },
+  {
     id:"raise", minDay:14, cooldown:21, safe:1, waits:true,
     when(S){
       const p = pickFrom(S, hired().filter(p => p.wage < marketWage(p) * 1.08));
@@ -475,6 +518,9 @@ function eventById(id){ return HOUSE_EVENTS.find(e => e.id === id); }
 
 /* ---------- the director ---------- */
 /* What tonight holds. Follow-ups that have come due, then one or two new things. */
+const CRAVINGS = ["their grandmother's chicken soup", "a plain omelet", "an onion tart from their honeymoon", "rice pudding", "a dish they can only half describe"];
+/* The first day of a game is in spring. Ninety days to a season. */
+function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor(((day - 1) % 360) / 90)]; }
 function planTonight(S){
   const hours = openHoursRange();
   if(!hours) return [];
@@ -544,7 +590,7 @@ function runAgenda(S, m){
     const ask = Object.assign({ kind:e.id, data:due.data, event:true, routine:!!e.routine, safe:e.safe }, e.tell(found));
     ask.acts = acts.map(a => ({ label:a.label, hint:a.hint || "", run:a.run }));
     ask.acts.forEach((a, i) => a.fn = () => { if(S.ask === ask) onNight(S, () => decide(S, ask, i, false)); });
-    const standing = (G.policies || {})[e.id];
+    const standing = (G.policies || {})[e.id] ?? (e.routine && managerOf() ? e.safe : undefined);
     if(!e.quiet) emit(S, m, "house_event", { party:null, id:e.id, title:ask.title,
                                             choices:ask.acts.map(a => a.label), asked: !!S.watched && standing == null });
     if(S.watched && !e.quiet && standing == null && ask.acts.length > 1){ S.ask = ask; return true; }
@@ -565,7 +611,7 @@ function dayReport(){
   const last = G.lastNight;
   if(!last) return null;
   const lost = Object.entries(last.lost).sort((a, b) => b[1] - a[1])[0];
-  const moments = [];
+  const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [];
   for(const v of last.guests){
     const p = v.id && G.guests.find(x => x.id === v.id);
     if(v.critic) moments.push("A food critic may have been in.");

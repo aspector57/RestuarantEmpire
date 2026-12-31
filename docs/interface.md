@@ -6,7 +6,8 @@ The rules decide what happens. The room supplies a floor plan and draws events.
 
 ## Load and start
 
-Load `web/core/rules.js`, `rival.js`, `guests.js`, `shifts.js`, `events.js`, then `floor.js`, all from `web/core/`
+Load `web/core/rules.js`, `rival.js`, `guests.js`, `shifts.js`, `events.js`, `people.js`, `career.js`, then
+`floor.js`, all from `web/core/`
 (classic scripts, shared global scope).
 
 ```js
@@ -140,7 +141,31 @@ Save between nights, not during one.
 - `G.lastNight {day, events[{id,title,choice,said,auto}], guests[], covers, lost}` is for an end-of-day view.
 - `dayReport()` returns `{day, covers, takings, why, decisions[], moments[], tomorrow[]}`, all ready to show.
 - Ids: opening-friends, off-menu, blogger, birthday-table, wrong-plate, recipe-idea, supplier-deal,
-  short-delivery, cold-oven, booking, proposal, late-table, festival, raise; follow-ups friends-return,
+  short-delivery, cold-oven, booking, proposal, late-table, festival, raise, rival-launch, holiday-parties
+  (winter), warm-week (summer), for-sale; from staff: feud, own-dish, no-show, manager, better-way; follow-ups friends-return,
   asked-again, post, bad-review, trial-result, booked, festival-day, raise-due.
 - From loyal guests (data has `pid`): regular-catering, catering-day, regular-party, regular-friend.
 - `guestBook()` entries also carry `persona, sort, job, diet, generosity, server, moments[{day, what}]`.
+
+## Staff as people
+
+`core/people.js`. `staffBook()` returns everyone at the current restaurant: `{id, name, role, you, skill, wage,
+morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, id, name}]}`.
+
+- `trait` is ambitious, steady, talented, mentor, hothead or loyal; `null` for you and for anybody here under
+  14 days. `bonds[].kind` is `friends` or `feud`. Worth showing: who stands near whom, who does not look at whom.
+- `setStyle(id)` sets how you run the room (`STYLES`: even, exacting, teaching, warm); `G.style` reads it.
+- `letGo(person)` fires somebody. Use it rather than editing `G.cooks` / `G.servers`: friends react.
+- `G.managerId` is the manager. With one, `routine` events are answered with their `safe` choice.
+- A former cook can return as the rival: `G.rival.former`.
+
+## Career and the group
+
+`core/career.js`. Company-wide, so not tied to the active restaurant.
+
+- `careerBook()` returns six paths: `{id, name, goal, now, money, unit, reached[titles], next{title, need, gives},
+  share (0-1), finished}`. New steps also appear in `dayReport().moments`.
+- `openSite(site, concept?)` opens a different kind of restaurant; check `canOpenSite(site, concept?)`.
+- `takeOver(site, concept, price, name, standing)` adds a trading but unloved restaurant.
+- Franchises: `franchiseBar()` (why not yet, or `null`), `startFranchising(pace)`, `setPace(id | "stop")`,
+  `G.franchise {units[{id, town, quality, since}], closed, last}`. They have no room to draw.

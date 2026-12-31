@@ -66,6 +66,11 @@ function firstCrossings(supplierId, campaignOn, cap, priceAt){
   var out = { known60:null, stand70:null, known50:null, stand55:null, days:0 };
   for(var d=0; d<cap; d++){
     advance(1, false);
+    // Replacing somebody who quit is opening the doors, not a strategy: without it this measured
+    // a restaurant that ran out of servers.
+    for(const p of staffWithOffers()) matchOffer(p);
+    while(G.cooks.length < 3) G.cooks.push(makeStaff("cook", 0.6));
+    while(G.servers.length < 3) G.servers.push(makeStaff("server", 0.6));
     if(out.known50 === null && bestKnown()  >= 0.50) out.known50 = G.day;
     if(out.known60 === null && bestKnown()  >= GATES.siteKnown) out.known60 = G.day;
     if(out.stand55 === null && bestStanding() >= 0.55) out.stand55 = G.day;

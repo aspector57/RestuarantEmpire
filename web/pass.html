@@ -643,6 +643,8 @@ body::before{
 <script src="core/guests.js"></script>
 <script src="core/shifts.js"></script>
 <script src="core/events.js"></script>
+<script src="core/people.js"></script>
+<script src="core/career.js"></script>
 <script src="core/floor.js"></script>
 <script>
 "use strict";
@@ -1049,7 +1051,7 @@ function renderSiteStrip(){
 
   for(const site of SITES){
     const starred = siteUnlocked(site);
-    const can = canOpenSite(site);
+    const can = canOpenSite(site, OPEN_AS);
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
@@ -1058,11 +1060,16 @@ function renderSiteStrip(){
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
                                  `advertise: either one gets you known.`
-                               : `Needs $${(siteKey(site)+fitOutCost()).toLocaleString()} to open — key money plus enough to fit out.`}">` +
+                               : `Needs $${(siteKey(site)+fitOutCost(OPEN_AS)).toLocaleString()} to open — key money plus enough to fit out.`}">` +
             `+ ${site.name} · ${starred ? `$${siteKey(site).toLocaleString()}` : `${Math.round(bestKnown()*100)}/${Math.round(GATES.siteKnown*100)}% known`}</button>`;
   }
 
+  html += `<select id="openas" title="What a new restaurant opens as"><option value="">Open a copy of this one</option>` +
+          CONCEPTS.map(c => `<option value="${c.id}"${OPEN_AS === c ? " selected" : ""}>Open as: ${c.name}</option>`).join("") + `</select>`;
+
   strip.innerHTML = html;
+  const openAs = strip.querySelector("#openas");
+  if(openAs) openAs.onchange = e => { OPEN_AS = CONCEPTS.find(c => c.id === e.target.value) || null; render(); };
 
   strip.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => {
     G.active = parseInt(b.dataset.goto, 10);
@@ -1071,7 +1078,7 @@ function renderSiteStrip(){
 
   strip.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
     const site = SITES.filter(x => x.id === b.dataset.open)[0];
-    if(openSite(site)) render();
+    if(openSite(site, OPEN_AS)){ OPEN_AS = null; render(); }
   });
 }
 function tutorialStart(){
@@ -1250,6 +1257,40 @@ function downloadTranscript(text){
   a.download = `the-pass-day-${G.day}.txt`;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+let OPEN_AS = null;       // the kind of restaurant the next one opens as; null copies this one
+const amount = (n, money, unit) => money ? formatMoney(n) : `${n.toLocaleString()} ${unit}`;
+
+/* Six ambitions, all open at once. */
+function panelCareer(){
+  const c = card("Where this could go", "Chase any of these, or several, or none. Nothing in the game waits on them.");
+  for(const p of careerBook()){
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = `<span class="nm">${p.name}<br><span class="meta">${p.goal}</span></span>` +
+      `<span class="meta">${p.finished ? "Done." : `Next: “${p.next.title}”<br>${amount(p.now, p.money, "")} of ${amount(p.next.need, p.money, p.unit)}`}</span>`;
+    row.title = (p.reached.length ? `So far: ${p.reached.join(", ")}. ` : "") + (p.next ? `Reward: ${p.next.gives}.` : "");
+    c.appendChild(row);
+  }
+  const f = G.franchise, bar = franchiseBar();
+  const k = card("Franchising", f
+    ? `${f.units.length} open, ${profitableUnits()} doing well, ${f.closed} closed. ${formatMoney(f.last)} to you last month.`
+    : `Other people run your restaurant, under your name, and pay you a share. ${bar || `${formatMoney(FRANCHISE.setUp)} to set up.`}`);
+  if(bar) return;
+  const seg = document.createElement("div");
+  seg.className = "seg";
+  const add = (label, title, on, fn) => {
+    const b = document.createElement("button");
+    b.className = "btn" + (on ? " on" : "");
+    b.textContent = label;
+    b.title = title;
+    b.onclick = ()=>{ fn(); render(); };
+    seg.appendChild(b);
+  };
+  for(const id in PACES) add(PACES[id].label, PACES[id].says, f && f.pace === id, () => f ? setPace(id) : startFranchising(id));
+  if(f) add("No new ones", "Keep the ones you have.", f.pace === "stop", () => setPace("stop"));
+  k.appendChild(seg);
 }
 
 function lastNightCard(){
@@ -2444,6 +2485,30 @@ function panelRota(){
   c.appendChild(t);
 }
 
+/* What somebody is like, once you have worked with them long enough to know. */
+function aboutStaff(p){
+  const s = staffBook().find(x => x.id === p.id);
+  if(!s || s.you) return "";
+  const bits = [s.manager ? "manager" : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
+                ...s.bonds.map(b => b.kind === "feud" ? `not speaking to ${b.name}` : `close to ${b.name}`), s.restless ? "looking around" : null];
+  return `<br><span class="muted" style="font-size:11px" title="${s.says || ""}">${bits.filter(Boolean).join(" · ")}</span>`;
+}
+
+function panelStyle(){
+  const c = card("How you run it", STYLES[G.style || "even"].says);
+  const seg = document.createElement("div");
+  seg.className = "seg";
+  for(const id in STYLES){
+    const b = document.createElement("button");
+    b.className = "btn" + ((G.style || "even") === id ? " on" : "");
+    b.textContent = STYLES[id].label;
+    b.title = STYLES[id].says;
+    b.onclick = ()=>{ setStyle(id); render(); };
+    seg.appendChild(b);
+  }
+  c.appendChild(seg);
+}
+
 function panelTeam(){
   panelRota();
   const c = card("Who works here",
@@ -2453,7 +2518,7 @@ function panelTeam(){
   t.innerHTML = `<table>
     <thead><tr><th>Who</th><th>Role</th><th>Rate</th><th>Turned out</th><th>How they feel</th></tr></thead>
     <tbody>${[...G.cooks,...G.servers].map(p=>`<tr>
-        <td>${p.name}</td><td>${p.role}</td>
+        <td>${p.name}${aboutStaff(p)}</td><td>${p.role}</td>
         <td class="num">${G.chefIsYou && p === G.cooks[0] ? "<span class=\"muted\">no wage — it is your place</span>" : "$" + p.wage.toFixed(2) + "/hr"}</td>
         <td class="num">${(p.skill*5).toFixed(1)}/5${p.skill < p.claim-0.08 ? " — worse than the CV" : p.skill > p.claim+0.08 ? " — better than the CV" : ""}</td>
         <td class="num">${moraleLabel(p)}${(function(){
@@ -2482,14 +2547,12 @@ function panelTeam(){
     if(G.chefIsYou && person === G.cooks[0]) continue;
 
     mk(`Let ${person.name} go`, ()=>{
-      const list = person.role==="cook" ? G.cooks : G.servers;
-      const i = list.indexOf(person);
-      if(i >= 0) list.splice(i, 1);
-      didThat(`Let ${person.name} go — ${person.role} on $${person.wage}/hr. ` +
-              `${G.cooks.length} cook(s) and ${G.servers.length} server(s) left.`);
+      letGo(person);
     });
   }
   c.appendChild(seg);
+
+  panelStyle();
 
   const hiring = card("Who's applied",
     "You are shown what a CV claims and charged for it. What somebody turns out to be comes out on the pass — a dear hire can disappoint and a cheap one can be a find.");
@@ -2539,6 +2602,7 @@ function panelTeam(){
 }
 
 function panelBooks(){
+  panelCareer();
   const L = G.ledger;
   // Running costs are CHARGED in billTheMonth and were missing from here entirely, so the
   // books understated the cost side and overstated what the place kept. A ledger line that
