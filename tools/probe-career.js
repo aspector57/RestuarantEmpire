@@ -10,6 +10,7 @@ const tick = () => { G.day++; careerDay(); };
 function thriving(i, standing, takings){
   const s = G.sites[i]; s.rep.standing = standing;
   s.recent = Array.from({ length:30 }, () => ({ revenue:takings, food:takings * 0.28, labor:takings * 0.3, covers:80 }));
+  s.metrics = s.recent.map(r => ({ ...r, spoiled:takings * 0.02 }));     // what profit is really read from
 }
 
 open(1);

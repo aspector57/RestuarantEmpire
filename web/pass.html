@@ -639,6 +639,7 @@ body::before{
 </div>
 
 <script src="core/rules.js"></script>
+<script src="core/books.js"></script>
 <script src="core/rival.js"></script>
 <script src="core/guests.js"></script>
 <script src="core/shifts.js"></script>
@@ -1582,8 +1583,7 @@ function licenceCard(){
     buy.disabled = !canAfford;
     buy.onclick = ()=>{
       if(G.cash < LICENCE_FEE) return;
-      G.cash -= LICENCE_FEE;
-      G.ledger.capex += LICENCE_FEE;
+      bankIt("license_fee", -LICENCE_FEE);
       G.licence = true;
       didThat(`Liquor licence granted — $${LICENCE_FEE.toLocaleString()} out, $${LICENCE_RENEWAL} a month from here. You can sell alcohol now.`);
       render();
@@ -2293,7 +2293,7 @@ function panelBuild(){
     s10.onclick = ()=>{
       const n = Math.min(10, last.seats);
       const area = (G.seatSpend / G.seats) * n;
-      G.seats -= n; G.seatSpend -= area; G.cash += Math.round(n*40);
+      G.seats -= n; G.seatSpend -= area; bankIt("furniture", Math.round(n*40));
       last.seats -= n;
       if(last.seats <= 0) G.fittings.pop();
       say("money", `Cleared ${n} covers — ${area.toFixed(0)} sq ft back for the kitchen.`);
@@ -2656,6 +2656,8 @@ function panelBooks(){
       <tr><td>Labor</td><td class="num">${formatMoney(L.labor)}</td><td class="num">${L.revenue?Math.round(L.labor/L.revenue*100):0}%</td></tr>
       <tr><td>Rent</td><td class="num">${formatMoney(L.rent)}</td><td class="num">${L.revenue?Math.round(L.rent/L.revenue*100):0}%</td></tr>
       <tr><td>Running costs<br><span class="muted">card fees, utilities, supplies, insurance, payroll tax, upkeep, and extra hands on busy nights</span></td><td class="num">${formatMoney(L.running||0)}</td><td class="num">${L.revenue?Math.round((L.running||0)/L.revenue*100):0}%</td></tr>
+      ${L.by ? ["marketing","licence","repairs","goodwill","fines","events"].filter(k => L.by[k]).map(k =>
+        `<tr><td><span class="muted">of which ${BOOK[k][1].toLowerCase()}</span></td><td class="num">${formatMoney(-L.by[k])}</td><td class="num">—</td></tr>`).join("") : ""}
       <tr><td><b>Prime cost</b></td><td class="num"><b>${formatMoney(L.food+L.labor)}</b></td><td class="num"><b>${Math.round(prime*100)}% ${band}</b></td></tr>
       <tr><td><b>Net</b></td><td class="num"><b style="color:${net<0?"var(--bad)":"var(--good)"}">${formatMoney(net)}</b></td><td class="num">—</td></tr>
       <tr><td>Spent on the building</td><td class="num">${formatMoney(L.capex)}</td><td class="num">—</td></tr>

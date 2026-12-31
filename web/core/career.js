@@ -49,9 +49,8 @@ function takeOver(site, c, price, name, standing){
     G.rep.floor = Math.max(G.rep.floor || 0, TAKEOVER.known);
     for(const p of everyone()) p.morale = TAKEOVER.morale;
   });
-  s.ledger.capex += price - (had - G.cash);
   s.takenOver = { day:G.day, price };
-  G.cash = had - price;
+  bankIt("takeover", (had - price) - G.cash);      // the lot was one price; the fitting out above is part of it
   return s;
 }
 
@@ -79,7 +78,7 @@ function franchiseBar(){
 }
 function startFranchising(pace){
   if(G.franchise || franchiseBar()) return false;
-  spend(FRANCHISE.setUp);
+  bankIt("franchise", -FRANCHISE.setUp);
   G.franchise = { since:G.day, pace:PACES[pace] ? pace : "steady", units:[], seq:0, due:0, closed:0, last:0 };
   didThat("Started franchising. Other people can now run your restaurant, under your name.");
   return true;
@@ -105,7 +104,7 @@ function franchiseMonth(){
   const luck = rng((G.seed ^ Math.imul(G.day + 1, 0x9E3779B1)) >>> 0);
   const month = flagshipMonth(), standard = bestStanding();
   f.last = f.units.reduce((a, u) => a + unitEarns(u, month), 0);
-  G.cash += f.last; G.tax.base += f.last;
+  bankIt("royalties", f.last);
   const shut = [];
   for(const u of f.units){
     u.quality = clamp01(u.quality + (standard * u.operator - u.quality) * FRANCHISE.drift + (luck() - 0.5) * 0.08);
@@ -122,7 +121,7 @@ function franchiseMonth(){
     f.due += Math.min(FRANCHISE.most, pace.rate * (1 + f.units.length / FRANCHISE.crowd)) * clamp01((standard - 0.4) / 0.35);
     let opened = 0;
     while(f.due >= 1 && G.cash > FRANCHISE.each * 4){
-      f.due--; opened++; f.seq++; spend(FRANCHISE.each);
+      f.due--; opened++; f.seq++; bankIt("franchise", -FRANCHISE.each);
       const operator = pace.quality * (1 - FRANCHISE.spread + luck() * 2 * FRANCHISE.spread);
       f.units.push({ id:"f" + f.seq, town:NAMED_TOWNS[Math.floor(luck() * NAMED_TOWNS.length)], operator:+operator.toFixed(3), quality:+(standard * operator).toFixed(3), since:G.day });
     }
@@ -194,7 +193,7 @@ function careerDay(){
     if(!step || p.now() < step.need) continue;
     G.career.done[p.id] = got + 1;
     const g = step.gives, best = G.sites.reduce((b, s, i) => s.rep.standing > G.sites[b].rep.standing ? i : b, 0);
-    if(g.cash) G.cash += g.cash;
+    if(g.cash) bankIt("milestone", g.cash);
     withSite(best, () => { if(g.name) talk(g.name); if(g.stand) nudge(g.stand); });
     if(g.crew) for(let i = 0; i < G.sites.length; i++) withSite(i, () => cheer(hired(), g.crew));
     const line = `${p.name}: "${step.title}".`;

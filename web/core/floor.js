@@ -293,7 +293,7 @@ function saveState(){
     guestSeq: G.guestSeq, policies: G.policies, career: G.career, franchise: G.franchise, tax: G.tax,
     wear: 2,                                  // which wear rates this save has lived under
     rival: G.rival, rivalState: G.randRival.state(),
-    day: G.day, minute: G.minute, cash: G.cash, name: G.name,
+    day: G.day, minute: G.minute, cash: G.cash, books: G.books, name: G.name,
     active: G.active,
     sites: G.sites.map(serialiseSite),
     log: G.log, decisions: G.decisions, history: G.history,
@@ -331,6 +331,7 @@ function loadState(save){
   G.secrets = save.secrets || G.secrets;
 
   G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
+  G.books = save.books || newBooks(save.cash);          // an older save starts its books from today
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
   G.goals = save.goals || G.goals;
   G.comps = save.comps || G.comps;

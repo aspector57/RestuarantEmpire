@@ -111,8 +111,7 @@ function namedRivalShare(){
 
 function visitRival(){
   if(!G.rival || G.rival.hello == null || G.cash < RIVAL.hello) return false;
-  G.cash -= RIVAL.hello;
-  G.ledger.running = (G.ledger.running || 0) + RIVAL.hello;
+  bankIt("events", -RIVAL.hello);
   G.rival.hello = null;
   didThat(`Ate at ${rivalFirst()}'s place and said hello — $${RIVAL.hello}.`);
   moveRegard(RIVAL.helloRegard);
@@ -208,8 +207,8 @@ function signNow(){
   const site = SITES.find(s => s.id === r.bid.site), extra = signPrice() - site.key;
   if(G.cash < signPrice() + fitOutCost() || !siteUnlocked(site)) return false;
   r.ask = null; r.bid = null;
-  G.cash -= extra; G.ledger.capex += extra;
   openSite(site);
+  bankIt("keymoney", -extra);
   moveRegard(-10);
   rivalRemember("you beat them to a pitch");
   return true;
@@ -228,7 +227,7 @@ function lendMoney(){
   const r = G.rival;
   if(!rivalOpen() || r.ask !== "trouble" || G.cash < RIVAL.loan) return false;
   r.ask = null; r.loan = { amount: RIVAL.loan, due: G.day + RIVAL.loanDays };
-  G.cash -= RIVAL.loan;
+  bankIt("lent", -RIVAL.loan);
   r.health = Math.min(1, r.health + RIVAL.loanLift); r.owes = true;
   didThat(`Lent ${rivalFirst()} $${RIVAL.loan.toLocaleString()}, due back on day ${r.loan.due}.`);
   moveRegard(RIVAL.loanRegard);
@@ -371,7 +370,7 @@ function rivalDay(){
   }
   if(r.loan && r.closed == null && G.day >= r.loan.due){
     const back = Math.round(r.loan.amount * RIVAL.loanRepay);
-    G.cash += back; r.loan = null;
+    bankIt("lent", back); G.tax.base += back - r.loan.amount; r.loan = null;
     say("good", `${r.name} has paid you back $${back.toLocaleString()}.`);
   }
   // A favor owed is paid once, the first time you are in trouble and still on good terms.
@@ -405,7 +404,7 @@ function rivalMonth(){
     // Their private parties have to go somewhere, more of them if it was you who saw them off.
     if(!r.bought){
       const gift = Math.round((r.beaten ? RIVAL.spoils : RIVAL.spoils / 2) * (0.6 + Math.max(...G.sites.map(x => x.rep.standing))));
-      G.cash += gift; G.ledger.revenue += gift;
+      bankIt("referral", gift);
     }
     return;
   }
@@ -420,7 +419,7 @@ function rivalMonth(){
   // A friend passes on the parties and functions they cannot take themselves.
   if(r.regard >= RIVAL.referRegard && type.refers){
     const gift = Math.round(type.refers * (0.6 + r.standing * 0.6));
-    G.cash += gift; G.ledger.revenue += gift;
+    bankIt("referral", gift);
     say("good", `${r.name} passed a private party your way: $${gift.toLocaleString()}.`);
   }
   // Ambition: doing well and unbothered, they open again.

@@ -35,8 +35,8 @@ payTax(); G.ledger.revenue += 4000;
 check("only for what comes after", near(taxOwed(), 1000), taxOwed());
 
 open(3); G.cash = 500000; G.rep.floor = 1; openSite(SITES[0]); G.active = 0; G.sites[1].ledger.revenue += 200000;
-const before = taxOwed(); sellSite(1);
-check("selling a restaurant does not wipe out its tax", before > 0 && taxOwed() === before, before);
+const before = taxOwed(), price = restaurantValue(1).total; sellSite(1);
+check("selling a restaurant does not wipe out its tax, and what it fetched is taxed too", before > 0 && near(taxOwed(), before + price * TAX.rate), before);
 
 open(4); G.cash = 30000; const says = leavesYou(20000);
 check("a purchase says how long the rest lasts", /\$10,000/.test(says) && /week/.test(says), says);

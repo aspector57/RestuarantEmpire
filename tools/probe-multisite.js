@@ -194,6 +194,10 @@ console.log("SELLING A RESTAURANT");
   G = newGame(siteBy("suburban-high-street"), 20240802);
   G.cash = 500000;
   fitOut();
+  // One that really earns: with rent, repairs and the rest counted, the plain fixture above does not.
+  G.rep.standing = 0.8; G.rep.word = REP.mealsToBecomeKnown;
+  G.cooks.push(makeStaff("cook", 0.7)); G.servers.push(makeStaff("server", 0.7)); buySeats(FURNITURE[1]);
+  for(var id of G.onMenu) G.prices[id] = Math.round(G.prices[id] * 1.2);
   advance(60, false);
   var good = restaurantValue(0);
 
@@ -209,8 +213,10 @@ console.log("SELLING A RESTAURANT");
               "  (" + cash(good.earns) + "/mo, goodwill " + cash(good.goodwill) + ")");
   console.log("  the same one that does not worth " + rpad(cash(bad.total), 11) +
               "  (goodwill " + (bad.goodwill ? cash(bad.goodwill) : "none") + ")");
-  console.log(good.total > bad.total * 2
-    ? "  ok    what it earns dominates what it cost — selling well is worth building well"
+  // It used to ask for twice the dead one. That only held while valuation left out repairs, supplies, insurance
+  // and payroll tax: a small place clearing $2,000 a month is honestly worth a few months of it over its kit.
+  console.log(bad.goodwill === 0 && good.earns > 0 && good.goodwill === Math.round(good.earns * GOODWILL_MONTHS) && good.total > bad.total + good.earns * 2
+    ? "  ok    earning is worth paying for: months of profit on top of the kit, and nothing for a dead one"
     : "  FAIL  a good restaurant is worth about the same as a dead one; goodwill is not biting");
 })();
 console.log("");

@@ -14,8 +14,8 @@ const EVENTS_PACE = {
 };
 
 /* ---------- what a choice can do ---------- */
-function spend(n){ G.cash -= n; G.ledger.running = (G.ledger.running || 0) + n; }
-function earn(n){ G.cash += n; G.ledger.revenue += n; }
+function spend(n, what = "events"){ bankIt(what, -n); }
+function earn(n){ bankIt("functions", n); }
 function nudge(x){ G.rep.standing = clamp01(G.rep.standing + x); }
 const TALK = 0.25;          // one evening is worth a night or so of diners telling people, not a week
 function talk(n){ G.rep.word = Math.max(0, (G.rep.word == null ? G.rep.meals : G.rep.word) + n * TALK); }
@@ -239,8 +239,7 @@ const HOUSE_EVENTS = [
       { label:"Buy the three-week discount", hint:"$220 up front.",
         run(){ spend(220); G.deal = { until:G.day + 21, factor:0.85 }; return "Three weeks at 15% off."; } },
       { label:"Take the half-price crate", hint:"More stock now; some may spoil.",
-        run(){ let cost = 0; for(const id of menuIngredients()){ const before = G.cash; const paid = orderStock(id, 15);
-                 G.cash = before - paid / 2; G.ledger.food -= paid / 2; cost += paid / 2; }
+        run(){ let cost = 0; for(const id of menuIngredients()){ const paid = orderStock(id, 15); bankIt("food", paid / 2); cost += paid / 2; }
                return `Took the crate for ${formatMoney(cost)}.`; } },
       { label:"No, thank you", hint:"Order as usual.", run(){ return "Passed on the offer."; } }
     ]

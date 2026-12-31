@@ -524,7 +524,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
 ];
 
 function bindActiveSite(G){
@@ -560,6 +560,7 @@ function newGame(site, seed){
     // all: Aaron's nineteen-year run ended with $2.4M and nothing to spend it on, and a
     // second restaurant is the sink. Per-site books live on each site's own ledger.
     cash: chefById(chosenChef).cash - site.key,
+    books: Object.assign(newBooks(chefById(chosenChef).cash), { by:{ keymoney:-site.key } }),
 
     sites: [newSite(site, "r0")],
     active: 0,
@@ -613,6 +614,7 @@ function newGame(site, seed){
     comps: { entry: null, won: {}, lastResult: null }
   };
 
+  Object.assign(G.sites[0].ledger, { capex:site.key, by:{ keymoney:-site.key } });
   return bindActiveSite(G);
 }
 
@@ -745,8 +747,7 @@ function orderStock(id, qty){
   if(qty <= 0) return 0;
   if(!cutShort) delete G.shortOfRoom[id];
   const cost = qty * unitPrice(id);
-  G.cash -= cost;
-  G.ledger.food += cost;
+  bankIt("food", -cost);
   (G.pantry[id] = G.pantry[id] || []).push({ qty, day: G.day });
   return cost;
 }
@@ -758,7 +759,7 @@ function perPlateNeed(id){
   for(const r of RECIPES){
     if(!G.onMenu.has(r.id)) continue;
     if(r.ing[id]) per = Math.max(per, r.ing[id]);
-    for(const x of extrasOn(r.id)) if(x.ing[id]) per = Math.max(per, r.ing[id] || 0 + x.ing[id]);
+    for(const x of extrasOn(r.id)) if(x.ing[id]) per = Math.max(per, (r.ing[id] || 0) + x.ing[id]);
   }
   return per || 1;
 }
@@ -1951,7 +1952,7 @@ function payTax(){
   const due = taxOwed();
   if(due <= 0) return;                 // a loss stays in the base and comes off the next one
   G.tax.base = 0;
-  G.cash -= due; G.tax.paid += due;
+  bankIt("tax", -due); G.tax.paid += due;
   say("money", `Tax for the quarter — ${formatMoney(due)} out, ${Math.round(TAX.rate*100)}% of what you cleared. Cash now ${formatMoney(G.cash)}.`);
 }
 
@@ -2029,7 +2030,7 @@ function refurbishQuote(tier){
 function refurbish(tier){
   const q = refurbishQuote(tier);
   if(!q || G.cash < q.cost || !q.seats) return false;
-  G.cash -= q.cost; G.ledger.capex += q.cost;
+  bankIt("furniture", -q.cost);
   // One block, all new, all today -- so the whole room ages together from here.
   G.fittings = [{ seats:q.seats, comfort:q.tier.comfort, installedOn:G.day }];
   didThat(`Refitted the whole room — ${q.tier.name.toLowerCase()}, ` +
@@ -2107,7 +2108,7 @@ function repairAll(){
   let paid = 0;
   for(const d of downUnits()){ paid += repairCostOf(d.u); d.u.down = false; }
   if(paid > 0){
-    G.cash -= paid; G.ledger.running = (G.ledger.running || 0) + paid;
+    bankIt("repairs", -paid);
     didThat(`The engineer came out — $${paid.toLocaleString()}, everything working again.`);
   }
   return paid;
@@ -2855,7 +2856,7 @@ function beginService(){
         const model = EQUIPMENT.filter(e => e.id === u.id)[0];
         if(upkeepTier().sameDay){
           const bill = repairCostOf(u);
-          G.cash -= bill; G.ledger.running = (G.ledger.running || 0) + bill;
+          bankIt("repairs", -bill);
           say("warn", siteLabel() + `The ${model ? model.name : st} broke down during prep and the maintenance ` +
               `contract had it working before service — ${formatMoney(bill)}.`);
           continue;
@@ -3015,7 +3016,7 @@ function seatParty(S, m, forced){
     const ordered = [], revenueBefore = d.revenue;
     const want = known ? guestOrder(known, options) : null;
     const lift = CELEBRATIONS.has(occasion) && G.treats ? GUESTS.treatLift : 0;
-    if(lift){ d.treats = (d.treats||0) + 1; d.food += GUESTS.treatCost; G.cash -= GUESTS.treatCost; G.ledger.food += GUESTS.treatCost; }
+    if(lift){ d.treats = (d.treats||0) + 1; d.food += GUESTS.treatCost; bankIt("food", -GUESTS.treatCost); }
     let served = 0, waited = 0, scoredFood = 0, scoredSpeed = 0, scoredValue = 0;
 
     // choose dishes by appetite
@@ -3025,6 +3026,9 @@ function seatParty(S, m, forced){
       for(let i=0;i<options.length;i++){ run += weights[i]; if(roll2<run){ pick = options[i]; break; } }
       if(g === 0 && want && want.dish) pick = want.dish;       // their usual
       else if(g === 0 && known && !canEat(known, pick)) pick = options.find(r => r.cat !== "drink" && canEat(known, r)) || pick;
+      // A big table can order the last of something out from under itself.
+      if(!canCook(pick)) pick = options.find(r => canCook(r) && (g || !known || canEat(known, r)));
+      if(!pick){ d.lostMenu++; continue; }
       if(g === 0) seen.dish = pick.id;
 
       // fire it — the same dealing the quote just did, against the real board this time
@@ -3047,11 +3051,11 @@ function seatParty(S, m, forced){
       // third of the time the cover itself. Chance is skill AND complexity: a weak brigade
       // is nearly fine on a caprese and badly out of its depth on a truffle risotto.
       const shortfall = 1 - avgSkill(cooksOn());
+      let comped = false;
       const mistake = Math.min(0.30, 0.01 + shortfall*shortfall*0.10*(pick.prep/12)*complexityLoad()*mistakeFactor());
       if(G.rand() < mistake){
         for(const k in pick.ing) consume(k, pick.ing[k]);
         for(const x of extrasOn(pick.id)) for(const k in x.ing) consume(k, x.ing[k]);
-      for(const x of extrasOn(pick.id)) for(const k in x.ing) consume(k, x.ing[k]);
         d.food += cost; d.wasted = (d.wasted||0) + cost; d.remakes = (d.remakes||0) + 1;
 
         // WHICH DISH, not just how many. Aaron's day-64 log has roughly twenty comps in it and
@@ -3061,12 +3065,7 @@ function seatParty(S, m, forced){
         G.spoiltBy = G.spoiltBy || {};
         G.spoiltBy[pick.id] = (G.spoiltBy[pick.id] || 0) + 1;
         slots[booked.si] += booked.cookTime;
-        if(G.rand() < 0.35){
-          d.comped = (d.comped||0) + 1;
-          d.revenue -= G.prices[pick.id];
-          say("bad", `Sent back — ${pick.name} went out wrong and was comped.`);
-          emit(S, booked.done + serveWalk, "plate_comped", { party, plate, dish:pick.id });
-        }
+        comped = G.rand() < 0.35;
         emit(S, booked.done, "plate_remade", { party, plate, dish:pick.id });
       }
       if(!(wait > patience && start > m + patience))
@@ -3098,7 +3097,12 @@ function seatParty(S, m, forced){
       }
 
       emit(S, m + wait, "plate_served", { party, plate, dish:pick.id, server });
-      d.revenue += G.prices[pick.id];
+      // Only somebody who stayed can have a plate taken off their bill.
+      if(comped){
+        d.comped = (d.comped||0) + 1;
+        say("bad", `Sent back — ${pick.name} went out wrong and was comped.`);
+        emit(S, m + wait, "plate_comped", { party, plate, dish:pick.id });
+      } else d.revenue += G.prices[pick.id];
       d.covers++;
       G.sold[pick.id] = (G.sold[pick.id]||0) + 1;
       G.soldToday[pick.id] = (G.soldToday[pick.id]||0) + 1;
@@ -3317,8 +3321,7 @@ function finishService(S){
     a + minutes/60 * withDuty(service, wageBill), 0);
 
   // Food is not deducted here: it left the account when it was delivered.
-  G.cash += d.revenue - d.labor;
-  G.ledger.revenue += d.revenue; G.ledger.labor += d.labor;
+  bankIt("sales", d.revenue); bankIt("wages", -d.labor);
 
   // The standing order goes in before service. Ordering is a policy you set, not a chore you
   // perform every day -- otherwise this becomes a stocking game.
@@ -3567,8 +3570,7 @@ function swapEquip(from, to){
   if(i < 0 || !canSwap(from, to)) return false;
   units.splice(i, 1);
   const back = Math.round(from.cost * RESALE_RATE);
-  G.cash += back;
-  G.ledger.capex -= back;
+  bankIt("equipment", back);
   didThat(`Sold a ${from.name} — $${back.toLocaleString()} back, to make way for a ${to.id === from.id ? "new" : "better"} one.`);
   buyEquip(to);
   return true;
@@ -3823,8 +3825,7 @@ function spendOnDevelopment(){
   if(!r.on || !r.spend || !tier) return;
   if(refineLevel(r.on) >= RND.tiers.length) return;      // nothing left to find
 
-  G.cash -= r.spend;
-  G.ledger.capex += r.spend;
+  bankIt("development", -r.spend);
   r.progress[r.on] = (r.progress[r.on] || 0) + r.spend;
 
   const dish = RECIPES.filter(x => x.id === r.on)[0];
@@ -4038,8 +4039,7 @@ function enterCompetition(tierId, dishId){
 
   if(!compEntriesOpen(c)) return false;                 // the window is part of the calendar's weight
 
-  G.cash -= c.fee;
-  G.ledger.running = (G.ledger.running || 0) + c.fee;   // a fee, not an asset: it is spent either way
+  bankIt("entry", -c.fee);
   const on = compNextOn(c);
   rivalArrives("competition");
   G.comps.entry = { tier: tierId, dishId, on, fee: c.fee, theme: compThemeFor(c, on),
@@ -4119,7 +4119,7 @@ function resolveCompetition(){
   const weakest = weigh[0];
 
   if(won){
-    G.cash += c.prize;
+    bankIt("prize", c.prize);
     if(!G.comps.won[e.tier]) G.comps.won[e.tier] = G.day;
     // THE KITCHEN WAS THERE. Pride is morale, and a brigade that just won something walks taller for
     // months -- which also makes them harder to poach, through the machinery that already exists.
@@ -4179,7 +4179,7 @@ function takeLoan(){
   const need = Math.max(0, -G.cash) + monthlyBurn()*LOAN.floatMonths;
   const amount = Math.max(10000, Math.ceil(need/1000)*1000);
   G.loan = { amount, owed: amount, takenOn: G.day, dueOn: G.day + LOAN.months*30 };
-  G.cash += amount;
+  bankIt("loan", amount);
   say("bad", `The account went under. The bank has covered it with ${formatMoney(amount)}, repayable in ` +
              `${LOAN.months} months — day ${G.loan.dueOn}. Clear it or the restaurant closes.`);
 }
@@ -4187,7 +4187,7 @@ function takeLoan(){
 function repayLoan(){
   if(!G.loan || G.cash < G.loan.owed) return false;
   const paid = G.loan.owed;
-  G.cash -= paid;
+  bankIt("repaid", -paid);
   G.loan = null;
   didThat(`Loan cleared — ${formatMoney(paid)} repaid. Nothing owed.`);
   return true;
@@ -4197,7 +4197,7 @@ function repayLoan(){
 function chargeLoanInterest(){
   if(!G.loan) return;
   const interest = G.loan.owed * LOAN.monthlyRate;
-  G.loan.owed += interest;
+  G.loan.owed += interest; G.tax.base -= interest;
   say("money", `Interest on the loan — ${formatMoney(Math.round(interest))}. ${formatMoney(Math.round(G.loan.owed))} still owed, ` +
                `${Math.ceil(loanDaysLeft()/30)} month${Math.ceil(loanDaysLeft()/30)===1?"":"s"} left.`);
 }
@@ -4218,7 +4218,7 @@ function settleLoanIfDue(){
   if(!G.loan || G.day < G.loan.dueOn) return;
   if(G.cash >= G.loan.owed){
     const paid = G.loan.owed;
-    G.cash -= paid;
+    bankIt("repaid", -paid);
     G.loan = null;
     say("good", `The loan came due and you paid it — ${formatMoney(Math.round(paid))}. The books are clean.`);
     return;
@@ -5960,7 +5960,8 @@ function monthlyCommitments(){
   // Running costs are not a choice but they are not fixed either -- read from what they have
   // actually been rather than re-derived, so this cannot disagree with the books.
   const months = Math.max(1, G.day / 30);
-  const running = (G.ledger.running || 0) / months;
+  const by = G.ledger.by;        // the licence and marketing are listed on their own below
+  const running = (by ? -(by.running || 0) - (by.repairs || 0) : G.ledger.running || 0) / months;
 
   const fixed = [
     ["rent", rentNow()],
@@ -6189,8 +6190,7 @@ function sellEquip(e){
 
   units.splice(i, 1);
   const back = Math.round(e.cost * RESALE_RATE);
-  G.cash += back;
-  G.ledger.capex -= back;
+  bankIt("equipment", back);
   didThat(`Sold a ${e.name} — $${back.toLocaleString()} back of the $${e.cost.toLocaleString()} you paid, ${e.foot} sq ft freed.`);
 }
 
@@ -6207,7 +6207,7 @@ function extendCost(){ return EXTEND_BY * G.site.landPer; }
 function canExtend(){ return G.cash >= extendCost() && G.floorArea + EXTEND_BY <= G.site.maxArea; }
 function extendBuilding(){
   if(!canExtend()) return;
-  G.cash -= extendCost(); G.ledger.capex += extendCost(); G.floorArea += EXTEND_BY;
+  bankIt("building", -extendCost()); G.floorArea += EXTEND_BY;
   didThat(`Extended the building by ${EXTEND_BY} sq ft for $${extendCost().toLocaleString()} — ${G.floorArea.toFixed(0)} sq ft now, ${freeArea().toFixed(0)} free.`);
 }
 
@@ -6237,14 +6237,14 @@ function buySeats(f){
         `Another ${G.seats - servableSeats()} chairs would be furniture. Hire first.`);
     return;
   }
-  G.cash -= cost; G.ledger.capex += cost; G.seats += 10; G.seatSpend += area;
+  bankIt("furniture", -cost); G.seats += 10; G.seatSpend += area;
   G.fittings.push({ seats:10, comfort:f.comfort, installedOn:G.day });
   didThat(`Ten more seats — ${f.name.toLowerCase()}, $${(f.perSeat*10).toLocaleString()}. ${G.seats} seats now (about ${tablesFrom(G.seats)} tables).`);
 }
 
 function buyEquip(e){
   if(G.cash < e.cost || freeArea() < e.foot) return;
-  G.cash -= e.cost; G.ledger.capex += e.cost;
+  bankIt("equipment", -e.cost);
   (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1, fitted:G.day });
   didThat(`Bought a ${e.name} for $${e.cost.toLocaleString()} — ${stationUnits(e.station)} on that station now, ${formatMoney(G.cash)} left.`);
 }
@@ -6326,8 +6326,7 @@ function maybeSomethingHappens(){
   // looks like from the outside.
   if(spend > 0 && binned / spend > 0.22 && G.rand() < 0.25){
     const fine = Math.round(1200 + G.rand()*2400);
-    G.cash -= fine;
-    G.ledger.running = (G.ledger.running || 0) + fine;     // a fine is not rent
+    bankIt("fines", -fine);
     G.rep.standing = Math.max(0.05, G.rep.standing - 0.04);
     say("bad", siteLabel() + "A health inspection went badly — " + Math.round(binned/spend*100) +
         "% of last month's food went in the bin and it showed. $" + fine.toLocaleString() +
@@ -6434,14 +6433,12 @@ function billTheMonth(){
   tickMorale();
 
   const rent = rentNow();
-  G.cash -= rent;
-  G.ledger.rent += rent;
+  bankIt("rent", -rent);
 
   // The bills that are not rent, food or wages — the ones that were simply missing.
   const run = runningCosts();
   if(run.total > 0){
-    G.cash -= run.total;
-    G.ledger.running = (G.ledger.running || 0) + run.total;
+    bankIt("running", -run.total);
     const worst = run.lines.slice().sort((a,b) => b[1]-a[1])[0];
     say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
@@ -6456,15 +6453,13 @@ function billTheMonth(){
   // A licence is not a one-off. A quiet restaurant holding one is bleeding, which is what
   // stops it being a cost you take once and forget.
   if(G.licence){
-    G.cash -= LICENCE_RENEWAL;
-    G.ledger.rent += LICENCE_RENEWAL;
+    bankIt("licence", -LICENCE_RENEWAL);
     say("money", `${siteLabel()}Liquor licence renewed — $${LICENCE_RENEWAL} out.`);
   }
 
   if(campaign()){
     const spend = marketingSpend();
-    G.cash -= spend;
-    G.ledger.rent += spend;
+    bankIt("marketing", -spend);
     say("money", `${siteLabel()}${CHANNELS[G.campaign.channel].name} — $${spend.toLocaleString()} out.`);
   }
 }
@@ -6678,6 +6673,7 @@ function advance(days, stopOnInterrupt){
     if(G.cash < 0 && !G.loan) takeLoan();
     else failIfUnderTwice();
     settleLoanIfDue();
+    if(G.day % 30 === 0) closeTheBooks();
     if(isClosed()){ stoppedOn = i + 1; stoppedOn_why = "the loan could not be paid"; break; }
 
     if(interrupted){
@@ -6742,14 +6738,10 @@ function advance(days, stopOnInterrupt){
  */
 const GOODWILL_MONTHS = 4;   // see restaurantValue — calibrated against the rebuild, not real multiples
 
+/* What a month here really makes, after every bill (books.js). It used to stop at rent, so a place
+   losing money to its running costs was called profitable, valued as one and sold as one. */
 function trailingMonthlyProfit(){
-  const days = G.recent.slice(-30);
-  if(days.length < 7) return null;                 // too new to be worth anything but its kit
-
-  let net = 0;
-  for(const d of days) net += d.revenue - d.food - (d.labor || 0);
-  net -= rentNow() * (days.length / 30);
-  return net * (30 / days.length);
+  return G.metrics.length < 7 ? null : incomeStatement().profit;       // too new to be worth anything but its kit
 }
 
 function restaurantValue(i){
@@ -6759,7 +6751,7 @@ function restaurantValue(i){
   let earns;
   try { earns = trailingMonthlyProfit(); } finally { G.active = was; }
 
-  const fitOut = Math.round((s.ledger.capex || 0) * 0.45);
+  const fitOut = Math.round(propertyAt(s) * RESALE_RATE);
   const goodwill = earns && earns > 0 ? Math.round(earns * GOODWILL_MONTHS) : 0;
 
   return { fitOut, goodwill, total: fitOut + goodwill, earns };
@@ -6784,7 +6776,7 @@ function sellSite(i){
   const v = restaurantValue(i);
   countForTax(s);
 
-  G.cash += v.total;
+  bankIt("sale", v.total);
   G.sites.splice(i, 1);
   if(G.active >= G.sites.length) G.active = G.sites.length - 1;
 
@@ -6861,11 +6853,10 @@ function openSite(site, concept){
 
   const key = siteKey(site);
   const from = G.sites[G.active];
-  G.cash -= key;
   const s = newSite(site, nextSiteId());
-  s.ledger.capex += key;
   G.sites.push(s);
   G.active = G.sites.length - 1;
+  bankIt("keymoney", -key);
 
   // FIT IT OUT, or you have bought a lease and nothing else.
   fitOutBranch(concept || null, from);
@@ -7469,7 +7460,7 @@ function fitOutOpening(concept){
     // Nobody opens a wine bar and then wonders about the paperwork. It comes out of the
     // opening capital, so a drinks-led concept is dear to start and earns it back at the bar.
     if(concept.card.some(id => (RECIPES.filter(x=>x.id===id)[0]||{}).licence)){
-      G.cash -= LICENCE_FEE; G.ledger.capex += LICENCE_FEE;
+      bankIt("license_fee", -LICENCE_FEE);
       G.licence = true;
     }
 
@@ -7496,7 +7487,7 @@ function fitOutOpening(concept){
   // A bigger, better-appointed room costs more to fit out. A fine-dining room is not a
   // pizzeria with fewer tables in it.
   const tables = Math.round(FIT_OUT_TABLES * (seats/12) * (0.7 + comfort*0.6));
-  G.cash -= tables; G.ledger.capex += tables;
+  bankIt("furniture", -tables);
 
   // And something to cook. An empty pantry is the same problem one layer down.
   // THE OPENING ORDER, AND IT WAS BUYING FOOD FOR DISHES THE KITCHEN CANNOT COOK.
@@ -7522,8 +7513,7 @@ function fitOutOpening(concept){
   // HOW KNOWN THIS RESTAURANT IS ON ITS FIRST NIGHT, set once, here. See openingBuzz().
   G.rep.floor = openingBuzz(LAUNCH_SPEND);
   if(LAUNCH_SPEND > 0){
-    G.cash -= LAUNCH_SPEND;
-    G.ledger.capex += LAUNCH_SPEND;
+    bankIt("launch", -LAUNCH_SPEND);
   }
 
   const firstNight = Math.max(12, Math.round(servableSeats() * sittings));
@@ -7546,7 +7536,7 @@ function fitOutOpening(concept){
 }
 function buyEquipSilent(id){
   const e = EQUIPMENT.find(x=>x.id===id);
-  G.cash -= e.cost; G.ledger.capex += e.cost;
+  bankIt("equipment", -e.cost);
   (G.stations[e.station] = G.stations[e.station]||[]).push({ id:e.id, speed:e.speed, foot:e.foot, capacity:e.capacity||0, holds:e.holds||1, fitted:G.day });
 }
 
@@ -7725,7 +7715,7 @@ function passPinch(S, onNow){
 }
 /* Everything an option can do, in one place, so an outcome is written rather than coded. */
 function popEffect(e){
-  if(e.cash) G.cash += e.cash;
+  if(e.cash) bankIt("goodwill", e.cash);
   if(e.goodwill != null && LIVE) LIVE.S.goodwill = e.goodwill;
   if(e.pull) G.pulledTonight = (G.pulledTonight||[]).concat([e.pull]);
   if(e.seat && LIVE) onNight(LIVE.S, () => partyArrives(LIVE.S, LIVE.S.m, e.seat));      // after goodwill, so it applies to them
@@ -7733,7 +7723,7 @@ function popEffect(e){
   // evening should not be able to undo or manufacture a reputation.
   if(e.standing) G.rep.standing = clamp01(G.rep.standing + e.standing);
   if(e.word) G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + e.word;
-  if(e.morale) for(const p of [...G.cooks, ...G.servers]) p.wage = Math.max(0, p.wage * (1 + e.morale));
+  if(e.morale) cheer(everyone(), e.morale);
   if(e.say) { pushFeed(e.say, !!e.bad); say(e.bad ? "bad" : "good", e.say); }
 }
 function act(label, effect){

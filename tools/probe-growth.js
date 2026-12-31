@@ -27,7 +27,7 @@ for(let d = 0; d < 200; d++){
   while(G.cooks.length < 2) G.cooks.push(makeStaff("cook", 0.6)); while(G.servers.length < 2) G.servers.push(makeStaff("server", 0.6));
   advance(1, false);
 }
-G.cash = 900000;
+G.cash = 900000; G.rep.word = Math.max(G.rep.word, REP.mealsToBecomeKnown * 0.75);      // known well enough for another street
 for(let i = 0; i < 25; i++){                        // do everything it asks for here first
   const a = advise().find(x => x.rank <= 3 && (x.buy || x.seats || x.needsWage || x.extend || x.upgrade));
   if(!a) break;
