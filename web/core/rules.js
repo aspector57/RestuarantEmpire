@@ -485,7 +485,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits: {},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -524,7 +524,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","warned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","campaign"
 ];
 
 function bindActiveSite(G){
@@ -551,7 +551,7 @@ function newGame(site, seed){
     randAsks: rng((seed ^ 0x5bf03635) >>> 0),
     randRival: rng((seed ^ 0x6a09e667) >>> 0),
     rival: null,              // one person, for the whole game (rival.js)
-    randPops: rng((seed ^ 0x2c1b3c6d) >>> 0),   // mid-service pop-ups, which only a watched night has
+    eventSeq: 0, prefs: {}, firstWord: 0,       // events.js, openings.js
     secrets: { owned:{}, pending:null, expired:{} },
     minute: 18*60,            // opens at six on day one
     day: 0,
@@ -2841,9 +2841,6 @@ function beginService(){
   let openMinutes = 0;
   let peakOccupancy = 0;
   const seatCap = servableSeats();
-  // GOODWILL is the one thing a mid-service decision can buy: free dessert, an apology, a comped
-  // round. One multiplier on the satisfaction of everyone served from here on, so a gesture has to be
-  // paid for in cash and is felt by the people still in the room rather than retroactively.
   // DOES ANYTHING BREAK TONIGHT? Rolled here so a watched night and a fast-forwarded one are the
   // same night. Zero above half condition; below it, the chance grows with the shortfall.
   for(const st in G.stations){
@@ -2870,12 +2867,12 @@ function beginService(){
   }
 
   const night = { d, freeAt, cookFree, seatsBusy, openMinutes, peakOccupancy, seatCap,
-           goodwill: 1, m:0, done:false,
+           m:0, done:false,
            site: G.active, floor: compileFloor(G.floor), tableFree: {}, partySeq: 0,
            events: null, visits: [], luck: rng(nightSeed(G.seed ^ 0x3c6ef372, G.active, G.day)) };
   night.expected = guestsExpected(night);
   night.eventLuck = rng(nightSeed(G.seed ^ 0x51ed270b, G.active, G.day));
-  Object.assign(night, { ask:null, watched:false, boost:1, happened:[] });
+  Object.assign(night, { ask:null, watched:false, boost:1, happened:[], parties:[], open:[], holds:[], strain:[], away:[], coming:[] });
   night.agenda = planTonight(night);
   return night;
 }
@@ -2895,7 +2892,7 @@ const TURNED_AWAY = { price:"Too dear for me now.", no_table:"There was no table
                       menu:"There was nothing I wanted.", wait:"The wait was too long." };
 function seatParty(S, m, forced){
   const d = S.d, freeAt = S.freeAt, cookFree = S.cookFree, seatCap = S.seatCap, seatsBusy = S.seatsBusy;
-  const goodwill = S.goodwill == null ? 1 : S.goodwill;
+  const goodwill = strainAt(S, m);
   const h = Math.floor(m/60);
   const dp = daypartAt(h);
     // a party arrives
@@ -2940,7 +2937,7 @@ function seatParty(S, m, forced){
     if(who.taste) taste = who.taste;
     seen.taste = taste;
 
-    if(!forced && seatsBusy.length + size > seatCap){ d.noTable++; leaves("no_table"); return; }   // no table
+    if(!forced && seatsBusy.length + size > seatCap - heldSeats(S, m)){ d.noTable++; leaves("no_table"); return; }   // no table
     // With a floor plan it has to be real tables, not just a count of free chairs.
     const tables = S.floor ? pickTables(S, size, m, forced) : null;
     if(S.floor && !tables){ d.noTable++; leaves("no_table"); return; }
@@ -3013,6 +3010,8 @@ function seatParty(S, m, forced){
 
     const server = serverFor(S);
     emit(S, fireAt, "seated", { party, size, tables: tables ? tables.map(t => t.id) : null, server });
+    seen.server = server == null ? null : G.servers[server].id;
+    const plates = [];                        // what each of them was brought, for whatever happens next
     const ordered = [], revenueBefore = d.revenue;
     const want = known ? guestOrder(known, options) : null;
     const lift = CELEBRATIONS.has(occasion) && G.treats ? GUESTS.treatLift : 0;
@@ -3051,7 +3050,7 @@ function seatParty(S, m, forced){
       // third of the time the cover itself. Chance is skill AND complexity: a weak brigade
       // is nearly fine on a caprese and badly out of its depth on a truffle risotto.
       const shortfall = 1 - avgSkill(cooksOn());
-      let comped = false;
+      let comped = false, remade = false;
       const mistake = Math.min(0.30, 0.01 + shortfall*shortfall*0.10*(pick.prep/12)*complexityLoad()*mistakeFactor());
       if(G.rand() < mistake){
         for(const k in pick.ing) consume(k, pick.ing[k]);
@@ -3066,6 +3065,7 @@ function seatParty(S, m, forced){
         G.spoiltBy[pick.id] = (G.spoiltBy[pick.id] || 0) + 1;
         slots[booked.si] += booked.cookTime;
         comped = G.rand() < 0.35;
+        remade = true;
         emit(S, booked.done, "plate_remade", { party, plate, dish:pick.id });
       }
       if(!(wait > patience && start > m + patience))
@@ -3097,6 +3097,7 @@ function seatParty(S, m, forced){
       }
 
       emit(S, m + wait, "plate_served", { party, plate, dish:pick.id, server });
+      plates.push({ dish:pick.id, at:m + wait, price:G.prices[pick.id], remade, comped });
       // Only somebody who stayed can have a plate taken off their bill.
       if(comped){
         d.comped = (d.comped||0) + 1;
@@ -3237,6 +3238,9 @@ function seatParty(S, m, forced){
               : mood === "delighted" || mood === "content" ? null
               : scoredSpeed <= Math.min(scoredFood, scoredValue) ? "The food took too long."
               : scoredFood <= scoredValue ? "The food was not up to much." : "Dear for what it was.";
+    if(S.parties) S.parties.push({ party, size, kind:arch, who:known ? known.id : null, critic:!!who.critic, occasion,
+      server:seen.server, tables: tables ? tables.map(t => t.id) : null, at:m, foodAt:m + longest, plates, served, seen,
+      until: served ? m + dwellFor(dp) + longest : m + patience, bill:+(d.revenue - revenueBefore).toFixed(2) });
     if(S.visits) S.visits.push(Object.assign(seen, { mood, why, score:+score.toFixed(3), gripe: want ? want.gripe : null }));
 
     if(longest > patience * 0.6) emit(S, m + patience * 0.6, "mood", { party, mood:"impatient", why:"wait" });
@@ -3244,6 +3248,8 @@ function seatParty(S, m, forced){
     const verdictAt = waited && waited >= served ? m + patience : m + longest + 1;
     emit(S, verdictAt, "mood", { party, mood: waited && !served ? "angry" : mood, why });
     if(served && CELEBRATIONS.has(occasion)) emit(S, verdictAt, "action", { party, action:"celebrate" });
+    if(known && isRegular(known)) emit(S, m + 1, "action", { party, action:"greet_staff", guest:known.id, staff:seen.server });
+    if(served && arch === "Influencer" && plates.length) emit(S, verdictAt, "action", { party, action:"photograph_food", dish:plates[0].dish });
     if(who.critic && served) emit(S, verdictAt, "action", { party, action:"take_notes" });
 
     if(S.events){
@@ -3310,6 +3316,7 @@ function playMinutes(S, from, to){
 
 /* Cash up, bill the day, write the metrics row. Everything that used to follow the loop. */
 function finishService(S){
+  onNight(S, () => settleTheNight(S));
   const d = S.d, seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
   S.done = true;
   // Smoothed, so one dead Tuesday does not empty the street on Wednesday. This is the number
@@ -3373,7 +3380,7 @@ function finishService(S){
   const bindNow = bindingConstraint(daypartAt(G.windows[0] ? G.windows[0].from : 19));
   G.metrics.push({
     day: G.day, site: G.active,
-    covers: d.covers, revenue: Math.round(d.revenue), food: Math.round(d.food),
+    covers: d.covers, revenue: Math.round(d.revenue), food: Math.round(d.food), other: otherMoney(),
     labor: Math.round(d.labor), profit: Math.round(d.revenue - d.food - d.labor),
     cash: Math.round(G.cash),
     sat: +(d.covers ? (d.satTotal||0)/d.covers : 0).toFixed(3), standing: +G.rep.standing.toFixed(3), known: +awareness().toFixed(3),
@@ -3889,6 +3896,8 @@ function deserialiseSite(raw){
   adoptOldRegulars(s);
   s.guests = s.guests || [];
   s.threads = s.threads || [];
+  s.diary = s.diary || [];
+  if(s.warned === undefined) s.warned = null;
   s.bonds = s.bonds || [];
   s.style = s.style || "even";
   s.project = s.project || null;
@@ -6324,13 +6333,22 @@ function maybeSomethingHappens(){
 
   // AN INSPECTION — earned by binning a lot of what you buy, which is what a stock problem
   // looks like from the outside.
-  if(spend > 0 && binned / spend > 0.22 && G.rand() < 0.25){
-    const fine = Math.round(1200 + G.rand()*2400);
+  // The first visit is a warning with a date on it. The fine is for not listening, and it is sized
+  // to the restaurant: a flat one took half a small place's month over its opening order.
+  const wasted = spend > 0 ? binned / spend : 0, warned = G.warned != null && G.day - G.warned <= 100;
+  if(warned && wasted <= 0.22){
+    G.warned = null;
+    say("good", siteLabel() + "The health inspector came back, looked in the walk-in, and closed the file.");
+  } else if(warned){
+    const fine = Math.round(300 + recent.reduce((a,x)=>a+x.revenue, 0) * (0.05 + G.rand()*0.07));
     bankIt("fines", -fine);
     G.rep.standing = Math.max(0.05, G.rep.standing - 0.04);
-    say("bad", siteLabel() + "A health inspection went badly — " + Math.round(binned/spend*100) +
-        "% of last month's food went in the bin and it showed. $" + fine.toLocaleString() +
-        " fine, four points off your name.");
+    say("bad", siteLabel() + "The inspector came back and nothing had changed: " + Math.round(wasted*100) +
+        "% of last month's food went in the bin. $" + fine.toLocaleString() + " fine, four points off your name.");
+  } else if(wasted > 0.22 && G.rand() < 0.4){
+    G.warned = G.day;
+    say("warn", siteLabel() + "A health inspector was not happy: " + Math.round(wasted*100) +
+        "% of last month's food went in the bin. They will be back in a month. Order less at a time, or cook what keeps.");
   }
 
   // A SUPPLIER LETS YOU DOWN — nothing you did, and exactly what a deeper pantry insures against.
@@ -6618,6 +6636,12 @@ function advance(days, stopOnInterrupt){
     // THEN the account is checked, so a month that tips you under is caught the day it happens; THEN
     // the due date, so the final month's interest is included in what you have to find.
     for(let si = 0; si < G.sites.length; si++) withSite(si, resolveOffers);
+    // Somebody is waiting for an answer that should not wait while weeks go by.
+    const desk = urgentDesk();
+    if(desk && stopOnInterrupt !== false && !interrupted){
+      G.active = desk.site; G.interrupt = desk.ask;
+      interrupted = { at:desk.site, kind:G.interrupt };
+    }
     // THE EVE OF JUDGING: the basket is revealed as a fact of the calendar (so a fast-forwarded
     // game still gets one), and the clock stops for the choice when somebody is watching.
     const basket = revealBasket();
@@ -6777,6 +6801,7 @@ function sellSite(i){
   countForTax(s);
 
   bankIt("sale", v.total);
+  withSite(i, () => clearDiary("the restaurant was sold"));
   G.sites.splice(i, 1);
   if(G.active >= G.sites.length) G.active = G.sites.length - 1;
 
@@ -7602,73 +7627,8 @@ function hhmm(m){
   return String(h).padStart(2,"0") + ":" + String(mm).padStart(2,"0");
 }
 
-/* ==========================================================================================
- * SOMETHING NEEDS YOU, MID-SERVICE.
- *
- * Aaron: "you'll probably sim through it at like 3x speed but I'm thinking there could be screen
- * pops, not like every night but some nights where you need to make a decision."
- *
- * RAISED OFF REAL STATE, NEVER A DICE ROLL. A random pop is noise, and worse, it is noise the
- * player learns to click through. You only nearly run out of fish on the nights you nearly run out
- * of fish, which is what makes these occasional WITHOUT needing a frequency knob — the same reason
- * the advisor reads the books instead of a schedule.
- *
- * Each kind fires at most once a night. Being told twice about a thing you have already decided
- * about is the M1(b) nagging failure, and it trains people to stop reading.
- *
- * Both of these resolve to the same move -- take it off the board for tonight -- which is
- * deliberate. One real mid-service verb, arrived at from two directions, beats four shallow ones.
- * ========================================================================================== */
-const SERVICE_POPS = {
-  // --- how often the night is allowed to interrupt you -------------------------------------------
-  // Aaron: "we want enough to keep the game engaging but not too many where it feels like it's a
-  // mess all the time." Two a night is the ceiling and an hour has to pass between them, so even a
-  // genuinely terrible service cannot turn into a wall of dialogs.
-  maxPerNight: 2,
-  repeatDays: 6,
-  rareDays: 21,                // the same opportunity, anywhere in the company
-  minGapMinutes: 60,
-  serviceLeftToCare: 0.30,     // past this point in the night, intervening saves nobody anything
-
-  // --- fires ------------------------------------------------------------------------------------
-  usualCounts: 8,              // how many plates of tonight it takes to argue with the usual
-  minSoldToJudge: 3,           // below this there is no rate to extrapolate from, only noise
-  minMinutesToJudge: 45,
-  gaveUpToCare: 6,             // tables that read the wait and left, or left before the food came
-  badNightBelow: 0.52,         // satisfaction this far down, mid-service, is a night going wrong
-  badNightCovers: 8,           // ...on enough covers to mean it
-
-  // --- opportunities ----------------------------------------------------------------------------
-  // THE NIGHT CHANGES CHARACTER AS YOU GET GOOD, which is the other half of what Aaron asked for:
-  // "they should smooth out to some degree as you get better, or the screen pops are different."
-  // Both halves come out of the same arrangement rather than a difficulty setting. FIRES are
-  // reactive -- a restaurant that does not run dry is never asked about running dry -- so they fade
-  // on their own as the place is run better. OPPORTUNITIES are the opposite: nobody famous walks
-  // into an unknown diner, so they only start happening once there is a name to visit.
-  opportunityFrom: 0.45,       // standing below this and the world has not noticed you
-  opportunityAt: 0.90,         // standing here and roughly this often a night something turns up
-  opportunityChanceMax: 0.30
-};
-
-/* ==========================================================================================
- * THE POP REGISTRY.
- *
- * Content as DATA, per the architecture rule, so adding a new one is adding an entry rather than
- * editing the clock. Aaron: "we need a lot of these so the screen pops don't get overly
- * repetitive." That only stays true if writing the twentieth is as cheap as writing the third.
- *
- * Every entry is:
- *   id      stable, so pacing and "seen it already" can key on it
- *   tier    "fire" (reactive, condition-based, fades as you improve)
- *           "opportunity" (pre-rolled, gated on your name, arrives as you get known)
- *   when    reads real state and returns a payload, or null for "not tonight"
- *   build   turns that payload into the dialog and its options
- *
- * THREE OPTIONS, AND ONE OF THEM IS A TRAP. Aaron's own example is the test to write to: "if a new
- * celeb that you don't know comes in and you choose like take a picture of him, that can result in
- * him leaving and posting about how classless that was." A choice where the right answer is obvious
- * is not a choice, so the tempting option and the correct option are deliberately different ones.
- * ========================================================================================== */
+/* ---------- how tonight is going, for the events (events.js, scenes.js) ---------- */
+const USUAL_COUNTS = 8;              // how many plates of tonight it takes to argue with the usual
 /* What a dish sells on an ordinary night, or null before there have been five of them. */
 function usualSales(id){
   const line = (G.dishHistory[id] || []).slice(-14);
@@ -7688,7 +7648,7 @@ function willWantOf(r, sold, elapsed, minutesLeft){
   const usual = usualSales(r.id);
   if(!usual) return Math.ceil(sold / elapsed * minutesLeft);
   const gone = elapsed / (elapsed + minutesLeft);
-  const pace = (sold + SERVICE_POPS.usualCounts) / (usual * gone + SERVICE_POPS.usualCounts);
+  const pace = (sold + USUAL_COUNTS) / (usual * gone + USUAL_COUNTS);
   return Math.ceil(usual * pace * (1 - gone));
 }
 function platesLeftOf(r){
@@ -7712,301 +7672,6 @@ function passPinch(S, onNow){
     ? onNow.filter(r => r.station === station).sort((a,b)=>soloCookTime(b)-soloCookTime(a))[0]
     : null;
   return { station, ahead, hog };
-}
-/* Everything an option can do, in one place, so an outcome is written rather than coded. */
-function popEffect(e){
-  if(e.cash) bankIt("goodwill", e.cash);
-  if(e.goodwill != null && LIVE) LIVE.S.goodwill = e.goodwill;
-  if(e.pull) G.pulledTonight = (G.pulledTonight||[]).concat([e.pull]);
-  if(e.seat && LIVE) onNight(LIVE.S, () => partyArrives(LIVE.S, LIVE.S.m, e.seat));      // after goodwill, so it applies to them
-  // Standing is normally EARNED over weeks, so a pop nudges it rather than setting it -- a single
-  // evening should not be able to undo or manufacture a reputation.
-  if(e.standing) G.rep.standing = clamp01(G.rep.standing + e.standing);
-  if(e.word) G.rep.word = (G.rep.word == null ? G.rep.meals : G.rep.word) + e.word;
-  if(e.morale) cheer(everyone(), e.morale);
-  if(e.say) { pushFeed(e.say, !!e.bad); say(e.bad ? "bad" : "good", e.say); }
-}
-function act(label, effect){
-  return { label, fn: ()=>popEffect(effect) };
-}
-
-const POPS = [
-  // ---------------------------------------------------------------------------------- FIRES
-  {
-    id: "dryingup", tier: "fire",
-    when(S, c){
-      if(c.elapsed < SERVICE_POPS.minMinutesToJudge) return null;
-      for(const r of c.onNow){
-        const sold = G.soldToday[r.id] || 0;
-        if(sold < SERVICE_POPS.minSoldToJudge) continue;
-        const plates = platesLeftOf(r);
-        // The only question worth asking: at the rate it is going, will it see the night out?
-        const willWant = willWantOf(r, sold, Math.max(1, minutesOnOffer(r, LIVE.startM, S.m)), minutesOnOffer(r, S.m, LIVE.endM));
-        if(plates >= willWant) continue;
-        return { r, plates, willWant, sold };
-      }
-      return null;
-    },
-    build(S, c, f){
-      const cut = Math.round(G.prices[f.r.id] * 0.25);
-      return {
-        title: `The ${f.r.name} will not see the night out.`,
-        body: `About ${f.plates} portion${f.plates===1?"":"s"} left, and at tonight's rate you will be ` +
-              `asked for roughly ${f.willWant} more before close. Keep selling it and whoever orders it ` +
-              `late gets told no at the table, which is a worse evening than never being offered it.`,
-        why: `${f.sold} sold in the first ${c.elapsed} minutes — about ${(f.sold/c.elapsed*60).toFixed(1)} an hour.` +
-             (usualSales(f.r.id) ? ` It usually sells ${Math.round(usualSales(f.r.id))} a night.` : ""),
-        acts: [
-          act(`Take it off the board now`,
-              { pull:f.r.id, say:`${f.r.name} is 86'd — nobody will be disappointed at the table.` }),
-          act(`Serve a smaller plate and stretch it`,
-              { goodwill:0.93, say:`Stretching the ${f.r.name} — the portions are noticeably meaner.`, bad:true }),
-          act(`Keep selling it until it goes`,
-              { say:`Still selling the ${f.r.name}. It will run out mid-service.`, bad:true })
-        ]
-      };
-    }
-  },
-  {
-    id: "gaveup", tier: "fire",
-    when(S, c){
-      const gaveUp = S.d.balkedWait + S.d.walkouts;
-      if(gaveUp < SERVICE_POPS.gaveUpToCare) return null;
-      const pinch = passPinch(S, c.onNow);
-      return pinch.station ? { gaveUp, pinch } : null;
-    },
-    build(S, c, f){
-      const comp = Math.round(forecastDay().revenue * 0.12) || 120;
-      return {
-        title: `${f.gaveUp} tables have given up on the wait tonight.`,
-        body: `${S.d.balkedWait} read the wait at the door and went elsewhere, and ${S.d.walkouts} sat ` +
-              `down and left before the food came — with ${Math.round(c.left*100)}% of the service still ` +
-              `to go. The ${f.pinch.station} is the tightest thing in the kitchen. Shortening the board is ` +
-              `the only thing that speeds a pass up tonight; hiring and buying are tomorrow's answers.`,
-        why: f.pinch.hog ? `The ${f.pinch.hog.name} takes ${soloCookTime(f.pinch.hog)} minutes a plate, the ` +
-                           `longest on the ${f.pinch.station}.` : "",
-        acts: [
-          f.pinch.hog
-            ? act(`Pull the ${f.pinch.hog.name} to free the ${f.pinch.station}`,
-                  { pull:f.pinch.hog.id, say:`${f.pinch.hog.name} is off — the pass needs the room.` })
-            : act(`Push through it`, { say:`Pushing through.` }),
-          act(`Send free drinks to everyone waiting (${formatMoney(comp)})`,
-              { cash:-comp, goodwill:1.06, say:`Drinks on the house for the room — ${formatMoney(comp)}.` }),
-          act(`Push through it`, { say:`Pushing through. More will leave.`, bad:true })
-        ]
-      };
-    }
-  },
-  {
-    id: "badnight", tier: "fire",
-    when(S, c){
-      if(S.d.covers < SERVICE_POPS.badNightCovers) return null;
-      const sat = (S.d.satTotal||0) / S.d.covers;
-      if(sat >= SERVICE_POPS.badNightBelow) return null;
-      // Name the worst component, so the choice is informed rather than a shrug.
-      const ax = S.d.axes;
-      let worst = "the cooking";
-      if(ax){
-        const parts = [["the cooking","food"],["the wait","speed"],["the service","service"],
-                       ["what it cost","value"],["the room","room"]];
-        parts.sort((a,b)=> (1-ax[b[1]]/S.d.covers)*W[b[1]] - (1-ax[a[1]]/S.d.covers)*W[a[1]]);
-        worst = parts[0][0];
-      }
-      return { sat, worst };
-    },
-    build(S, c, f){
-      const dessert = Math.round(S.d.covers * 4.5) + 40;
-      return {
-        title: `This service is going badly.`,
-        body: `${S.d.covers} covers in and the room is rating the night ${(f.sat*5).toFixed(1)} out of 5. ` +
-              `What is dragging it down is ${f.worst}. Every one of these people tells somebody ` +
-              `tomorrow, so what you do in the next hour decides how far it spreads.`,
-        why: `A night this bad costs standing for weeks, not just tonight's takings.`,
-        acts: [
-          act(`Dessert on the house for the whole room (${formatMoney(dessert)})`,
-              { cash:-dessert, goodwill:1.12, say:`Dessert on the house — ${formatMoney(dessert)} to save the night.` }),
-          act(`Go out and apologise to the worst tables`,
-              { goodwill:1.04, say:`Apologised to the room. It helps a little; it does not fix ${f.worst}.` }),
-          act(`Say nothing and get through it`,
-              { say:`Saying nothing. They will tell people anyway.`, bad:true })
-        ]
-      };
-    }
-  },
-
-  // -------------------------------------------------------------------------- OPPORTUNITIES
-  {
-    id: "celebrity", tier: "opportunity",
-    when(S, c){
-      // Nobody famous walks into a restaurant nobody has heard of.
-      if(awareness() < 0.5) return null;
-      return { table: 1 + Math.floor(G.randPops() * Math.max(1, tablesFrom(G.seats))) };
-    },
-    build(S, c, f){
-      return {
-        title: `There is somebody famous on table ${f.table}.`,
-        body: `Your server is fairly sure, anyway — a face off the television, or a footballer, nobody ` +
-              `can agree. They have not said who they are and they have not asked for anything.`,
-        why: `Whatever happens next, they will tell a great many more people than the other ${S.d.covers} covers will.`,
-        // The trap is first and it is the tempting one, exactly as Aaron described it.
-        acts: [
-          act(`Go over and get a photo with them`,
-              { standing:-0.05, word:900,
-                say:`They left halfway through the main. The photo went up with a caption about ` +
-                    `being hassled over dinner — plenty of people saw it, and none of it was kind.`, bad:true }),
-          act(`Comp the whole table and make a fuss of them`,
-              { cash:-140, word:700, standing:-0.01,
-                say:`They took the free dinner and were perfectly nice about it, though the room ` +
-                    `noticed who was getting looked after and who was not.` }),
-          act(`Serve them exactly like anybody else`,
-              { standing:0.04, word:1400,
-                say:`They stayed for dessert, paid the bill, and said on the way out that it was the ` +
-                    `first place in months that let them eat in peace. They have told everybody.` })
-        ]
-      };
-    }
-  },
-  {
-    id: "critic", tier: "opportunity",
-    when(S, c){
-      if(G.rep.standing < 0.55) return null;
-      return { dish: c.onNow.slice().sort((a,b)=>(G.sold[b.id]||0)-(G.sold[a.id]||0))[0] };
-    },
-    build(S, c, f){
-      return {
-        title: `Somebody at the window is taking notes.`,
-        body: `They ordered three dishes for one person, photographed each of them, and have written ` +
-              `something down after every course. They might be a critic. They might be nobody.`,
-        why: `A write-up moves more trade in a week than a month of advertising.`,
-        acts: [
-          act(`Send out the ${f.dish ? f.dish.name : "best dish"} on the house`,
-              { cash:-40, standing:0.02, word:800,
-                say:`The extra plate landed well, and the write-up was warm about the kitchen.` }),
-          act(`Ask outright whether they are reviewing you`,
-              { standing:-0.03, word:300,
-                say:`They would not say, and the piece mentioned a chef who seemed more interested in ` +
-                    `being written about than in the food.`, bad:true }),
-          act(`Leave them completely alone`,
-              { standing:0.01, word:500,
-                say:`Nobody bothered them. The notes turned into a fair, unexcited, broadly positive review.` })
-        ]
-      };
-    }
-  },
-  {
-    id: "bigparty", tier: "opportunity",
-    when(S, c){
-      const free = freeSeats(S, S.m);
-      if(free >= 10) return null;              // no decision to make if they simply fit
-      return { free, size: 9 + Math.floor(G.randPops()*4) };
-    },
-    build(S, c, f){
-      return {
-        title: `A party of ${f.size} at the door with no booking.`,
-        body: `You have ${f.free} seat${f.free===1?"":"s"} free. They are happy to wait a little, and ` +
-              `they will spend accordingly if you can take them.`,
-        why: `${f.size} covers at once is a good night's trade in one go — and a floor this busy ` +
-             `looking after them is a floor not looking after anyone else.`,
-        acts: [
-          act(`Squeeze them in and run the floor hard`,
-              { goodwill:0.94, seat:f.size, say:`Took all ${f.size}. The whole room is being served a little worse for it.` }),
-          ...(f.free > 0 ? [act(`Take as many as will fit, turn the rest away`,
-              { seat:f.free, say:`Seated ${f.free} of them. The rest went elsewhere, politely.` })] : []),
-          act(`Turn them away and protect the service`,
-              { standing:0.005, say:`Turned them away. The night ran properly; the trade went next door.` })
-        ]
-      };
-    }
-  },
-  {
-    id: "influencer", tier: "opportunity",
-    when(S, c){
-      if(awareness() < 0.35) return null;
-      return { followers: 8 + Math.floor(G.randPops()*40) };
-    },
-    build(S, c, f){
-      return {
-        title: `Somebody is offering to post about you in exchange for dinner.`,
-        body: `${f.followers}k followers, they say. They would like the tasting of everything, free, ` +
-              `tonight, and they have mentioned twice that they usually get it.`,
-        why: `Reach you have not paid for is worth something. Reach that tells people you can be ` +
-             `leaned on is worth less than nothing.`,
-        acts: [
-          act(`Comp the lot and hope it pays`,
-              { cash:-95, word:300 + f.followers*12,
-                say:`Fed them for nothing. The post went up and some of it landed.` }),
-          act(`Offer them a dish on the house, not the card`,
-              { cash:-25, word:120 + f.followers*4, standing:0.005,
-                say:`One plate on the house. They posted anyway, slightly sulkily.` }),
-          act(`Charge them like everybody else`,
-              { standing:0.01,
-                say:`They paid the bill. The kitchen noticed you backed them rather than the stunt.` })
-        ]
-      };
-    }
-  }
-];
-
-/* Rolled ONCE, when the doors open, rather than checked every minute. An opportunity is a surprise
-   rather than a reaction, so the night decides up front whether one is coming and at what hour --
-   which is also the only honest way to hold the frequency to what Aaron asked for. */
-function rollTonightsOpportunity(){
-  const span = LIVE.endM - LIVE.startM;
-  if(span < 60) return null;
-  // The better known you are, the more often the world turns up with something.
-  const reach = Math.max(G.rep.standing, awareness()*0.8);
-  const t = clamp01((reach - SERVICE_POPS.opportunityFrom) /
-                    (SERVICE_POPS.opportunityAt - SERVICE_POPS.opportunityFrom));
-  if(G.randPops() > t * SERVICE_POPS.opportunityChanceMax) return null;
-
-  // Once in a while for the whole company: a celebrity every nine days is not a celebrity.
-  const last = id => Math.max(...G.sites.map(s => (s.eventsSeen || {})["pop:" + id] ?? -999));
-  const pool = POPS.filter(p => p.tier === "opportunity" && G.day - last(p.id) >= SERVICE_POPS.rareDays);
-  if(!pool.length) return null;
-  return {
-    id: pool[Math.floor(G.randPops()*pool.length)].id,
-    // Never in the first or last fifth of service: too early to be interesting, too late to matter.
-    at: openMinuteAt(0.2 + G.randPops()*0.6)
-  };
-}
-
-function checkServicePops(S){
-  // Two decisions a night in all, so room is left for whatever is still due.
-  if(LIVE.popped + (S.agenda || []).length >= SERVICE_POPS.maxPerNight) return null;
-  if(LIVE.lastPopAt != null && S.m - LIVE.lastPopAt < SERVICE_POPS.minGapMinutes) return null;
-
-  const elapsed = openMinutesBetween(LIVE.startM, S.m), minutesLeft = openMinutesBetween(S.m, LIVE.endM);
-  const c = {
-    elapsed, minutesLeft,
-    left: elapsed + minutesLeft > 0 ? minutesLeft / (elapsed + minutesLeft) : 0,
-    onNow: menuFor(daypartAt(Math.floor(S.m/60)))
-  };
-  if(c.left <= SERVICE_POPS.serviceLeftToCare) return null;
-
-  // The same trouble two nights running is a nag, not a decision.
-  const lately = id => G.day - (G.eventsSeen["pop:" + id] ?? -999) < SERVICE_POPS.repeatDays;
-  const raise = (p, found) => {
-    G.eventsSeen["pop:" + p.id] = G.day;
-    LIVE.fired[p.id] = true;
-    LIVE.popped = (LIVE.popped||0) + 1;
-    LIVE.lastPopAt = S.m;
-    return Object.assign({ kind:p.id }, p.build(S, c, found));
-  };
-
-  // The scheduled opportunity first: it is the rarer thing and the one the player will remember.
-  if(LIVE.chance && S.m >= LIVE.chance.at && !LIVE.fired[LIVE.chance.id] && !lately(LIVE.chance.id)){
-    const p = POPS.find(x => x.id === LIVE.chance.id);
-    const found = p && p.when(S, c);
-    if(found) return raise(p, found);
-    LIVE.chance = null;        // the conditions were not there after all; do not keep asking
-  }
-
-  for(const p of POPS){
-    if(p.tier !== "fire" || LIVE.fired[p.id] || lately(p.id)) continue;
-    const found = p.when(S, c);
-    if(found) return raise(p, found);
-  }
-  return null;
 }
 
 function pushFeed(text, bad){

@@ -42,7 +42,8 @@ setFloorPlan({ version:1, width:9, depth:9,
 ```js
 const night = openNight();               // null if closed
 const step = stepNight(night.S.m + 1);   // { minute, events[], decision, done }
-if(step.decision) step.decision.acts[i].fn();   // { title, body, why, acts:[{label, fn}] }
+situations();                             // everything waiting for an answer: draw these, see "Situations"
+if(step.decision) step.decision.acts[i].fn();   // rare: the clock has stopped for this one
 const end = closeNight();                // { events[], day }  — banks the day
 ```
 
@@ -60,7 +61,7 @@ Each has `t` (minute of the day), `type`, `party`; delivered in order once `t` i
 | `seated` | `size`, `tables` (ids, or null), `server` |
 | `ordered` | `dishes[]`, `server`, sometimes `regular` (a regular's name) |
 | `mood` | `mood`, `why` |
-| `action` | `action` |
+| `action` | `action`: check_watch, celebrate, take_notes, complain, wave, greet_staff (`guest`, `staff`), photograph_food (`dish`) |
 | `cook_started` | `plate`, `dish`, `station`, `unit`, `cook` |
 | `plate_ready` | `plate`, `dish`, `station`, `cook` |
 | `plate_served` | `plate`, `dish`, `server` |
@@ -128,23 +129,39 @@ Save between nights, not during one.
   than a separate budget.
 - Seats bought are not placed automatically: add them to the plan and call `setFloorPlan` again.
 
-## House events
+## Situations
 
-`core/events.js` (load after `shifts.js`). A night raises up to two decisions.
+`core/events.js`, then `core/scenes.js`, `core/openings.js` (all after `shifts.js`, before `people.js`).
+Real examples of each kind: [`situation-examples.json`](situation-examples.json).
 
-- Events: `house_event {id, title, choices[], asked}` then `house_event_decided {id, choice, auto}`.
-- `stepNight()` returns `decision` with `event:true`, `kind` (the id), `title`, `body`, `why`,
-  `acts[{label, hint, fn}]`, `safe`, `routine`. Call `fn()` to answer. Stepping on without answering takes
-  the standing order, else `safe`. The clock does not pass the minute until then.
-- `setPolicy(id, choiceIndex | null)` sets a standing order for `routine` events.
-- `G.lastNight {day, events[{id,title,choice,said,auto}], guests[], covers, lost}` is for an end-of-day view.
-- `dayReport()` returns `{day, covers, takings, why, decisions[], moments[], tomorrow[]}`, all ready to show.
-- Ids: opening-friends, off-menu, blogger, birthday-table, wrong-plate, recipe-idea, supplier-deal,
-  short-delivery, cold-oven, booking, proposal, late-table, festival, raise, rival-launch, holiday-parties
-  (winter), warm-week (summer), for-sale; from staff: feud, own-dish, no-show, manager, better-way; follow-ups friends-return,
-  asked-again, post, bad-review, trial-result, booked, festival-day, raise-due.
-- From loyal guests (data has `pid`): regular-catering, catering-day, regular-party, regular-friend.
-- `guestBook()` entries also carry `persona, sort, job, diet, generosity, server, moments[{day, what}]`.
+Something is only raised about a table, plate, person or machine that is there. Four categories:
+
+| `category` | What it is | What the room does |
+|---|---|---|
+| ambient | `action` and `mood` events. No answer | Animate it, nothing on screen |
+| info | A `house_event` with one outcome (a booking arrives, a review is out) | Animate it, one line in the feed |
+| interactive | Stays open 10-25 minutes, then the staff settle it. **The clock keeps running** | A marker over the table or person; click to open |
+| critical | `step.decision` is set and the clock waits | Show it at once |
+
+- `situations()` returns everything open now, in the room and on the desk, at every restaurant, as plain data:
+  `uid, id, category, priority (1-3), state, area, site, restaurant, title, body, why, party, tables[], guest{id,name}, server, staff[],
+  unit{station,index}, dish, place, mood, cue, day, opened, expires, until, routine, safe, choices[], result`.
+- `choices[]`: `index, label, hint, cost, affordable, cue`. Answer with `answerSituation(uid, index)`; it returns what
+  happened as a sentence, or null if it is too late.
+- `expires` is a minute of tonight. `until` is a day: it is on the desk, and may be answered between nights.
+- `place`: table, door, phone, pass, kitchen, station, street, room, office. `cue` on the situation is what is happening;
+  `cue` on a choice is what to play once it is chosen (carry_cake, apologize, engineer_arrives, escort_to_table...). Unknown cues: do nothing.
+- Events: `house_event` carries the same fields plus `asked`; `house_event_decided {uid, id, state, choice, auto, result}`.
+  `state`: resolved, waiting (moved to the desk) or cancelled (that person left). `result`: `{by: you | order | manager | nobody,
+  choice, label, cue, said, cash, standing, word, seated: [party ids]}`. `server` is whoever has that table; `staff` is who it is about.
+- `step.decision` is the same thing with `acts[{label, hint, fn}]`. Only critical ones, and the first question of a new game.
+- `setPolicy(id, index | null)`: a standing order for a `routine` one. `prefs()` / `setPrefs({pause, hand})`: `pause` is critical,
+  all or never; `hand` is `{guests, kitchen, supplies, staff, money}`, areas a manager settles alone.
+- `G.threads` is the diary: `{uid, id, due, data, state, must, until}`. `G.diary` is how each entry ended. Do not edit either.
+- `G.lastNight.events[{uid, id, title, choice, said, by}]` and `dayReport()` are for the end of the day.
+- `RECENT_OPENINGS`: ids the last few new games opened with. Keep it between games (see `rememberOpening` in `pass.html`)
+  and a player who starts again sees something new. `openingSeen()` gives this game's.
+- `S.parties[]` is everybody seated tonight: `party, size, kind, who, server, tables, at, foodAt, until, plates[{dish, at, price}], bill, seen`.
 
 ## Staff as people
 

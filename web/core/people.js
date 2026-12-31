@@ -138,10 +138,11 @@ const personIn = f => everyone().find(p => p.id === f.id);
 const withTrait = (t, days) => hired().filter(p => traitOf(p) === t && workedDays(p) >= days);
 HOUSE_EVENTS.push(
   {
-    id:"feud", minDay:10, cooldown:12, safe:2, waits:true,
-    when(S){
+    id:"feud", minDay:10, cooldown:12, safe:2, waits:true, area:"staff", place:"pass", cue:"staff_argue",
+    when(S, d){
+      if(d && d.a && !(G.bonds || []).some(b => b.kind === "feud" && b.a === d.a && b.b === d.b)) return { over:`${d.an} and ${d.bn} sorted it out without you.` };
       const b = (G.bonds || []).find(b => b.kind === "feud"), a = b && everyone().find(p => p.id === b.a), c = b && everyone().find(p => p.id === b.b);
-      return a && c ? { a:a.id, b:c.id, an:a.name, bn:c.name } : null;
+      return a && c ? { a:a.id, b:c.id, an:a.name, bn:c.name, staff:[a.id, c.id] } : null;
     },
     tell: f => ({ title:`${f.an} and ${f.bn} are not speaking.`,
       body:"They are passing plates without looking at each other, and the rest of the crew are picking sides.",
@@ -160,8 +161,10 @@ HOUSE_EVENTS.push(
     }
   },
   {
-    id:"own-dish", minDay:25, cooldown:40, safe:1, waits:true,
-    when(S){
+    id:"own-dish", minDay:25, cooldown:40, safe:1, waits:true, area:"staff", place:"pass", cue:"ask_for_a_word",
+    lapse(f){ const p = personIn(f); if(!p) return null; cheer([p], -0.1); return `${f.who} has given up asking about the ${f.name}.`; },
+    when(S, d){
+      if(d && d.dish) return personIn(d) ? d : { over:`${d.who} left before you answered about their dish.` };
       const p = pickFrom(S, withTrait("ambitious", 25).filter(p => p.role === "cook" && !p.ownDish));
       if(!p) return null;
       const can = RECIPES.filter(r => r.cat !== "drink" && !r.licence && cookable(r)), fresh = can.filter(r => !G.onMenu.has(r.id));
@@ -172,7 +175,7 @@ HOUSE_EVENTS.push(
       body:`"${f.name}. My way, my name next to it."`, why:"Somebody who has something of their own here is hard to tempt away." }),
     choices: (S, f) => [
       { label:"Put it on, with their name", hint:f.fresh ? "Another dish to stock and cook. They will stay for it." : "$80 of trials and reprinted menus. They will stay for it.",
-        run(){ if(f.fresh){ G.onMenu.add(f.dish); for(const k in dishOf(f.dish).ing) orderStock(k, 10); } else spend(80);
+        run(){ if(f.fresh){ G.onMenu.add(f.dish); for(const k in dishOf(f.dish).ing) orderStock(k, 10); } else spend(80, "development");
                const p = personIn(f); if(p){ p.ownDish = f.dish; p.restless = false; cheer([p], 0.25); }
                return `${f.name}, by ${f.who}, is on the card.`; } },
       { label:"Tell them to earn it", hint:"They might take it as a challenge.",
@@ -183,24 +186,26 @@ HOUSE_EVENTS.push(
     ]
   },
   {
-    id:"no-show", minDay:12, cooldown:18, safe:0,
+    id:"no-show", minDay:12, cooldown:18, safe:0, area:"staff", place:"kitchen", cue:"late_arrival",
     when(S){ const p = pickFrom(S, withTrait("talented", 10).filter(p => (p.role === "cook" ? cooksOn() : serversOn()).length > 1 && !p.warned)); return p ? { id:p.id, who:p.name } : null; },
-    tell: f => ({ title:`${f.who} turned up two hours late.`, body:"No call, no excuse, and then the best plate of the night.",
+    tell: f => ({ title:`${f.who} is not here.`, body:"No call. Somebody has gone to knock on their door; it will be a couple of hours before they are any use. It is not the first time.",
       why:"The others are watching what you do." }),
+    start(S, f){ away(S, personIn(f), 120); },
     choices: (S, f) => [
-      { label:"Let it go", hint:"Tonight suffers a little. So does the example.",
-        run(){ sour(S, 0.97); cheer(hired().filter(p => p.id !== f.id), -0.03); return `Nothing was said to ${f.who}.`; } },
+      { label:"Let it go", hint:"The example it sets costs something.",
+        run(){ cheer(hired().filter(p => p.id !== f.id), -0.03); return `Nothing was said to ${f.who}.`; } },
       { label:"One warning, in private", hint:"They mend their ways, or they sulk.",
-        run(){ sour(S, 0.97); const p = personIn(f); if(p){ if(S.eventLuck() < 0.55) p.warned = true; else cheer([p], -0.2); }
+        run(){ const p = personIn(f); if(p){ if(S.eventLuck() < 0.55) p.warned = true; else cheer([p], -0.2); }
                return p && p.warned ? `${f.who} has not been late since.` : `${f.who} is sulking.`; } },
       { label:"Let them go", hint:"You lose the talent tonight.",
         run(){ const p = personIn(f); if(p) letGo(p); return `${f.who} is gone. Nobody else was late that week.`; } }
     ]
   },
   {
-    id:"manager", minDay:PEOPLE.managerDays, cooldown:90, safe:2, waits:true,
-    when(S){
-      if(managerOf()) return null;
+    id:"manager", minDay:PEOPLE.managerDays, cooldown:90, safe:2, waits:true, area:"staff", place:"pass",
+    when(S, d){
+      if(managerOf()) return d && d.id ? { over:true } : null;
+      if(d && d.id) return personIn(d) ? d : { over:`${d.who} left before you made them manager.` };
       const p = pickFrom(S, withTrait("loyal", PEOPLE.managerDays).concat(withTrait("steady", PEOPLE.managerDays), withTrait("mentor", PEOPLE.managerDays)));
       return p ? { id:p.id, who:p.name, to:+(p.wage * PEOPLE.managerRise).toFixed(2) } : null;
     },
@@ -209,18 +214,18 @@ HOUSE_EVENTS.push(
     choices: (S, f) => [
       { label:"Make them manager", hint:`$${f.to.toFixed(2)} an hour. Routine questions stop reaching you.`,
         run(){ const p = personIn(f); if(!p) return "They have gone."; G.managerId = p.id; p.wage = f.to; cheer([p], 0.3); return `${f.who} is your manager.`; } },
-      { label:"A bonus and your thanks", hint:"$150.", run(){ spend(150); cheer(everyone().filter(p => p.id === f.id), 0.12); return `${f.who} got a bonus.`; } },
+      { label:"A bonus and your thanks", hint:"$150.", run(){ spend(150, "wages"); cheer(everyone().filter(p => p.id === f.id), 0.12); return `${f.who} got a bonus.`; } },
       { label:"Keep things as they are", hint:"No cost.", run(){ return "You will keep running it yourself."; } }
     ]
   },
   {
-    id:"better-way", minDay:15, cooldown:45, safe:2,
+    id:"better-way", minDay:15, cooldown:45, safe:2, best:0, area:"staff", place:"pass",
     when(S){ const p = pickFrom(S, hired().filter(p => p.role === "cook" && workedDays(p) >= 15)); return p && !(G.tweakUntil > G.day) ? { id:p.id, who:p.name } : null; },
     tell: f => ({ title:`${f.who} thinks the pass is set up wrong.`, body:"\"Move the cold section and nobody crosses behind the oven.\"",
       why:"Fewer collisions means fewer plates cooked twice." }),
     choices: (S, f) => [
       { label:"Get it done properly", hint:`$120. Fewer mistakes for ${PEOPLE.tweakDays} days.`,
-        run(){ spend(120); G.tweakUntil = G.day + PEOPLE.tweakDays; cheer(everyone().filter(p => p.id === f.id), 0.1); return `The pass runs ${f.who}'s way now.`; } },
+        run(){ spend(120, "repairs"); G.tweakUntil = G.day + PEOPLE.tweakDays; cheer(everyone().filter(p => p.id === f.id), 0.1); return `The pass runs ${f.who}'s way now.`; } },
       { label:"Move it yourselves after close", hint:"Free. A late night, and it might not hold.",
         run(){ cheer(hired(), -0.04); if(S.eventLuck() < 0.5){ G.tweakUntil = G.day + PEOPLE.tweakDays; return "It took until two in the morning, and it works."; }
                return "By Thursday everything had drifted back."; } },

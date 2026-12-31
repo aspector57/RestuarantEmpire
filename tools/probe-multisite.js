@@ -196,7 +196,7 @@ console.log("SELLING A RESTAURANT");
   fitOut();
   // One that really earns: with rent, repairs and the rest counted, the plain fixture above does not.
   G.rep.standing = 0.8; G.rep.word = REP.mealsToBecomeKnown;
-  G.cooks.push(makeStaff("cook", 0.7)); G.servers.push(makeStaff("server", 0.7)); buySeats(FURNITURE[1]);
+  buySeats(FURNITURE[1]);      // two and two is the right crew for it; a third of each eats the month
   for(var id of G.onMenu) G.prices[id] = Math.round(G.prices[id] * 1.2);
   advance(60, false);
   var good = restaurantValue(0);

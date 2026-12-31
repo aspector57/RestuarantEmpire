@@ -5,7 +5,7 @@
 
 /* ---------- what the whole group is worth ---------- */
 function groupWorth(){
-  let n = G.cash - (G.loan ? G.loan.owed : 0) - taxOwed();
+  let n = G.cash - (G.loan ? G.loan.owed : 0) - taxOwed() - depositsHeld();
   for(let i = 0; i < G.sites.length; i++) n += restaurantValue(i).total;
   return Math.round(n + franchiseWorth());
 }
@@ -211,8 +211,9 @@ function careerBook(){
 
 /* ---------- a failing place comes up for sale ---------- */
 HOUSE_EVENTS.push({
-  id:"for-sale", minDay:75, cooldown:120, safe:1, waits:true,
-  when(S){
+  id:"for-sale", minDay:75, cooldown:120, safe:1, waits:true, stops:true, area:"group", priority:3, place:"phone", cue:"phone_rings",
+  when(S, d){
+    if(d && d.price) return SITES.some(x => x.id === d.site && siteUnlocked(x)) ? d : { over:"The restaurant that was for sale has gone to somebody else." };
     const site = pickFrom(S, SITES.filter(siteUnlocked)), c = pickFrom(S, CONCEPTS);
     if(!site) return null;
     const price = Math.round(takeoverPrice(site, c) * TAKEOVER.askShare / 500) * 500;
@@ -221,6 +222,7 @@ HOUSE_EVENTS.push({
   tell: f => ({ title:`A restaurant on ${f.where} is going under.`,
     body:`${/^[aeiou]/.test(f.kind) ? "An" : "A"} ${f.kind} place, still trading, badly run and poorly thought of. ${formatMoney(f.price)} for all of it, staff included.`,
     why:"You would be buying a trading room cheaply, along with whatever is wrong with it." }),
+  lapse: f => `Somebody else bought the place on ${f.where}.`,
   choices: (S, f) => [
     { label:`Buy it for ${formatMoney(f.price)}`, hint:leavesYou(f.price),
       run(){ if(G.cash < f.price) return "The money is not there.";

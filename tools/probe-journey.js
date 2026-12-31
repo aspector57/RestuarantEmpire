@@ -39,9 +39,9 @@ function follow(top){
 const said = {};
 for(const name of names) for(let si = 0; si < SITES.length; si++){
   const how = STYLE[name], at = {};
-  let shut = 0, firstUp = [], asks = 0, nights = 0, first = [], ids = {}, twice = 0, left = 0, staffDays = 0, faces = 0, steps = 0;
+  let stops = 0, shut = 0, firstUp = [], asks = 0, nights = 0, first = [], ids = {}, twice = 0, left = 0, staffDays = 0, faces = 0, steps = 0;
   for(let seed = 1; seed <= SEEDS; seed++){
-    chosenChef = "cook"; LAUNCH_SPEND = 0; G = newGame(SITES[si], seed * 97 + si); fitOutOpening(CONCEPTS[1]);
+    chosenChef = "cook"; LAUNCH_SPEND = 0; G = newGame(SITES[si], seed * 97 + si); fitOutOpening(CONCEPTS[1]); setPrefs({ pause:"all" });      // so that every question can be answered
     if(how.run) setStyle(how.run);
     let up = null, met = null, seenAt = {};
     for(let d = 1; d <= DAYS && !isClosed(); d++){
@@ -67,7 +67,7 @@ for(const name of names) for(let si = 0; si < SITES.length; si++){
           if(!x) continue;
           const kind = x.kind || x.title, i = how.answer(x);
           if(met == null) met = LIVE.S.m - openHoursRange().from;
-          if(d <= 90){ q++; ids[kind] = (ids[kind] || 0) + 1; if(seenAt[kind] != null && d - seenAt[kind] < 7) twice++; seenAt[kind] = d; }
+          if(d <= 90){ q++; if(x.critical) stops++; ids[kind] = (ids[kind] || 0) + 1; if(seenAt[kind] != null && d - seenAt[kind] < 7) twice++; seenAt[kind] = d; }
           const act = x.acts[Math.max(0, Math.min(x.acts.length - 1, i))]; if(act) act.fn();
         }
         closeNight();
@@ -84,6 +84,6 @@ for(const name of names) for(let si = 0; si < SITES.length; si++){
   }
   const k = n => n == null ? "-" : Math.round(n / 1000) + "k", avg = l => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : "-";
   print(`${name.padEnd(12)} ${SITES[si].id.slice(0, 9).padEnd(10)}` + MARKS.map(d => at[d] ? ` d${d}: ${k(at[d].cash/at[d].open)}/${k(at[d].worth/at[d].open)} st${Math.round(at[d].stand/at[d].open*100)} reg${Math.round(at[d].reg/at[d].open)}` : ` d${d}: gone`).join(" |") +
-    ` | shut ${shut}/${SEEDS} sites ${(faces/SEEDS).toFixed(1)} steps ${(steps/SEEDS).toFixed(1)} | first upgrade d${avg(firstUp)}, first question ${avg(first)}m, ${(asks/nights).toFixed(2)}/night over 90, ${Object.keys(ids).length} kinds, ${twice} repeats inside a week, staff leaving ${(left/staffDays*365*100).toFixed(0)}%/yr`);
+    ` | shut ${shut}/${SEEDS} sites ${(faces/SEEDS).toFixed(1)} steps ${(steps/SEEDS).toFixed(1)} | first upgrade d${avg(firstUp)}, first question ${avg(first)}m, ${(asks/nights).toFixed(2)}/night over 90 (${stops} stop the clock), ${Object.keys(ids).length} kinds, ${twice} repeats inside a week, staff leaving ${(left/staffDays*365*100).toFixed(0)}%/yr`);
 }
 print("(cash / group worth, then best standing and regulars)");

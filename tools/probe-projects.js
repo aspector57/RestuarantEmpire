@@ -25,7 +25,7 @@ const ACTS = {
 /* Plays one out, watched, answering questions the same way each time. */
 function play(id, act, answer){
   if(!startProject(id)) return null;
-  if(act) ACTS[id](G.project);
+  setPrefs({ pause:"all" }); if(act) ACTS[id](G.project);
   let asked = 0, d = 0;
   while(G.project && d++ < 40){
     staffed();
@@ -89,13 +89,13 @@ if(typeof PART === "undefined" || PART === 0){
   priceCardAt(pricePosition() * 0.9); G.campaign = { channel:"local", claim:Object.keys(CLAIMS)[0], since:G.day }; endProject(true);
   check("reminds you what you left switched on", /prices are still lower/.test(G.projectNews.line) && /advertising/.test(G.projectNews.line));
 
-  // watched and skipped nights agree while a project runs, through both of its questions. The
-  // offers only a watched night gets (no `event`) are left alone, or the two are not the same game.
+  // watched and skipped nights agree while a project runs, through both of its questions. Left alone, a
+  // question is settled at the same minute either way.
   const run = watch => {
     settled(2, 5); startProject(projectOffers()[0].id); G.project.need = 50; G.project.left = 99; let qs = 0;
     PROJECT.nights = 99;
     for(let d = 0; d < 18; d++){ staffed();
-      if(watch && openNight()){ while(LIVE.S.m < LIVE.endM){ const x = stepNight(LIVE.endM).decision; if(x && x.event){ if(/^project/.test(x.kind)) qs++; x.acts[x.safe ?? 0].fn(); } } closeNight(); } else advance(1, false);
+      if(watch && openNight()){ while(LIVE.S.m < LIVE.endM){ stepNight(LIVE.S.m + 20); } closeNight(); qs += G.lastNight.events.filter(e => /^project/.test(e.id)).length; } else advance(1, false);
       G.interrupt = null; }
     PROJECT.nights = 21;
     return { state:JSON.stringify([G.cash, G.rep.standing, G.rep.word, G.project]), qs };
@@ -104,7 +104,7 @@ if(typeof PART === "undefined" || PART === 0){
   check("watched and skipped agree", seen.state === skipped.state && seen.qs === 2, seen.qs + " project questions" + (seen.state === skipped.state ? "" : "\n" + seen.state + "\n" + skipped.state));
 
   // asked, not imposed; saved; one at a time; old saves load
-  settled(2, 5);
+  settled(2, 5); setPrefs({ pause:"all" });
   let asked = 0;
   for(let d = 0; d < 60; d++){ staffed(); if(openNight()){ while(LIVE.S.m < LIVE.endM){ const x = stepNight(LIVE.endM).decision; if(x){ if(x.kind === "project-next") asked++; x.acts[x.safe ?? 0].fn(); } } closeNight(); } else advance(1, false); G.interrupt = null; }
   check("saying no is respected", asked >= 1 && asked <= 4 && !G.project, asked + " times asked in 60 nights");

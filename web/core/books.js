@@ -4,8 +4,8 @@
 "use strict";
 
 /* category -> [site ledger line, or null when it belongs to the company; words for the screen].
-   `taxed` company money goes straight into the tax base; loans, tax itself and money lent are neither
-   income nor cost. */
+   `taxed` company money goes straight into the tax base; loans, tax itself, money lent and deposits
+   (theirs until they have eaten) are neither income nor cost. */
 const BOOK = {
   sales:["revenue","Meals and drinks"], functions:["revenue","Parties, catering and extras"],
   food:["food","Food and drink bought"], wages:["labor","Wages"], rent:["rent","Rent"],
@@ -18,7 +18,7 @@ const BOOK = {
   milestone:[null,"Career rewards",true], referral:[null,"Parties sent by the rival",true],
   royalties:[null,"Franchise royalties",true], franchise:[null,"Franchise costs",true], fees:[null,"Franchise fees",true],
   sale:[null,"Restaurants sold",true], takeover:[null,"Restaurants bought",true],
-  tax:[null,"Tax"], loan:[null,"Bank loan"], repaid:[null,"Loan repaid"], lent:[null,"Lent to the rival"]
+  deposits:[null,"Deposits held for bookings"], tax:[null,"Tax"], loan:[null,"Bank loan"], repaid:[null,"Loan repaid"], lent:[null,"Lent to the rival"]
 };
 const newBooks = opened => ({ opened, by:{}, months:[] });
 
@@ -50,8 +50,17 @@ function closeTheBooks(){
   if(b.months.length > 24) b.months.shift();
 }
 
+const depositsHeld = () => (G.books && G.books.by.deposits) || 0;
+/* Catering, comps and event costs since the last time this was asked, for the night's row. */
+function otherMoney(){
+  const l = G.ledger, by = l.by || {}, now = (by.functions || 0) + (by.goodwill || 0) + (by.events || 0);
+  const since = now - (l.otherSeen || 0);
+  l.otherSeen = now;
+  return Math.round(since);
+}
+
 /* ---------- profit: what a month of trading makes at this restaurant ---------- */
-/* Food is what was cooked and binned, not what was delivered. One-off purchases are not in here. */
+/* Food is what was cooked and binned, not what was delivered. One-off purchases and fines are not in here. */
 function incomeStatement(){
   const days = G.metrics.slice(-30), n = days.length;
   if(!n) return null;
@@ -60,8 +69,8 @@ function incomeStatement(){
   const running = runningCosts().lines.reduce((a, [what, cost]) => a + cost * (grows.has(what) ? 30 / n : 1), 0);
   const out = { days:n, sales:sum("revenue"), food:sum("food"), spoiled:sum("spoiled"), wages:sum("labor"),
                 rent:Math.max(G.site.rent, sum("revenue") * RENT_SHARE), running,
-                licence:G.licence ? LICENCE_RENEWAL : 0, marketing:marketingSpend() };
-  out.profit = out.sales - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing;
+                other:sum("other"), licence:G.licence ? LICENCE_RENEWAL : 0, marketing:marketingSpend() };
+  out.profit = out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing;
   return out;
 }
 

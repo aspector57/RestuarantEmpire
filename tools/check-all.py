@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SLOW = {"probe-price.js"}
-PARTS = {"probe-conceptbar.js": 7, "probe-journey.js": 5, "probe-rival.js": 4, "probe-projects.js": 4}      # split into jobs that run side by side; the probe reads PART
+PARTS = {"probe-conceptbar.js": 7, "probe-journey.js": 5, "probe-rival.js": 4, "probe-projects.js": 4, "probe-choices.js": 3}      # split into jobs that run side by side; the probe reads PART
 FAILED = re.compile(r"\bFAIL\b|CHECK(S|\(S\))? FAILED|CONTRADICTIONS across|THROW")
 
 spec = importlib.util.spec_from_file_location("headless", ROOT / "tools/headless.py")

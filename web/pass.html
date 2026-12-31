@@ -601,6 +601,7 @@ body::before{
   <div class="main">
     <div id="tutorialSlot"></div>
     <div id="interruptSlot"></div>
+    <div id="situationSlot" aria-live="polite"></div>
 
     <div class="card advisor" id="advisorCard">
       <div class="fchead">
@@ -644,6 +645,8 @@ body::before{
 <script src="core/guests.js"></script>
 <script src="core/shifts.js"></script>
 <script src="core/events.js"></script>
+<script src="core/scenes.js"></script>
+<script src="core/openings.js"></script>
 <script src="core/people.js"></script>
 <script src="core/career.js"></script>
 <script src="core/projects.js"></script>
@@ -1232,21 +1235,89 @@ function render(){
         }
         G.interrupt = null; render(); resumeAfterPop();
       };
+      if(a.cost && a.cost > Math.max(0, G.cash)) b.disabled = true;
       acts.appendChild(b);
     });
     const dismiss = document.createElement("button");
     dismiss.className = "btn";
-    dismiss.textContent = i.event ? "Let them decide" : i.acts.length ? "Leave it for now" : "Carry on";
+    dismiss.textContent = i.desk ? "Decide later" : i.event ? (i.critical ? "Let them decide" : "Think about it while they carry on") : i.acts.length ? "Leave it for now" : "Carry on";
     dismiss.onclick = ()=>{ G.interrupt = null; render(); resumeAfterPop(); };
     acts.appendChild(dismiss);
     slot.appendChild(el);
   }
 
+  rememberOpening();
+  paintSituations();
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected", String(t.dataset.tab===TAB)));
   $("#panel").innerHTML = "";
   ({ service:panelService, menu:panelMenu, pantry:panelPantry, build:panelBuild, team:panelTeam, books:panelBooks })[TAB]();
   if(TAB === "service") panelRival();
   if(TAB === "service" || TAB === "menu") panelRegulars();
+}
+
+/* WHAT IS WAITING FOR YOU. Nothing here has stopped the clock: leave it and the staff will deal with it. */
+let TRAY = "";
+function paintSituations(){
+  const all = situations().filter(x => !(G.interrupt && G.interrupt.uid === x.uid)), slot = $("#situationSlot");
+  const left = x => x.until != null ? `${Math.max(0, x.until - G.day)} days to answer`
+                  : `${Math.max(0, x.expires - (LIVE ? LIVE.S.m : x.opened))} minutes, then the staff decide`;
+  const key = JSON.stringify(all.map(x => [x.uid, x.choices.map(c => c.affordable)]));
+  if(key === TRAY && slot.children.length === all.length){
+    all.forEach((x, i) => { const t = slot.children[i].querySelector(".left"); if(t) t.textContent = left(x); });
+    return;
+  }
+  TRAY = key;
+  slot.innerHTML = "";
+  for(const x of all){
+    const el = document.createElement("div");
+    el.className = "interrupt situation";
+    el.innerHTML = `<span class="eyebrow">${x.until != null ? "On your desk" : "Happening now"}${G.sites.length > 1 && x.restaurant ? " at " + x.restaurant : ""} · <span class="left">${left(x)}</span></span>
+      <h3>${x.title}</h3><p>${x.body}</p>${x.why ? `<p class="why">${x.why}</p>` : ""}<div class="acts"></div>`;
+    for(const c of x.choices){
+      const b = document.createElement("button");
+      b.className = "btn"; b.disabled = !c.affordable;
+      b.textContent = c.hint ? `${c.label} — ${c.hint}` : c.label;
+      b.onclick = ()=>{ const said = answerSituation(x.uid, c.index); if(LIVE && said) pushFeed(said); render(); if(LIVE) paintLive(); };
+      el.querySelector(".acts").appendChild(b);
+    }
+    if(x.routine){
+      const b = document.createElement("button");
+      b.className = "btn"; b.textContent = `Always: ${x.choices[x.safe].label.toLowerCase()}`;
+      b.title = "The staff stop asking about this. Undo it under Standing orders on the Service tab.";
+      b.onclick = ()=>{ setPolicy(x.id, x.safe); answerSituation(x.uid, x.safe); render(); };
+      el.querySelector(".acts").appendChild(b);
+    }
+    slot.appendChild(el);
+  }
+}
+/* A new game should not open the way the last few did. */
+const OPENINGS_KEY = "the-pass-openings";
+let STARTED = null;                            // the game begun on this page, if one was
+try { RECENT_OPENINGS = JSON.parse(localStorage.getItem(OPENINGS_KEY) || "[]"); } catch(e){}
+function rememberOpening(){
+  const id = STARTED === G ? openingSeen() : null;
+  if(!id || RECENT_OPENINGS[0] === id) return;
+  RECENT_OPENINGS = [id, ...RECENT_OPENINGS.filter(x => x !== id)].slice(0, 6);
+  try { localStorage.setItem(OPENINGS_KEY, JSON.stringify(RECENT_OPENINGS)); } catch(e){}
+}
+
+/* What stops the clock, and what your manager may settle without you. */
+const ORDER_NAMES = { "off-menu":"Off-menu requests", "birthday-table":"Birthdays", "wrong-plate":"Plates sent back", "unhappy-table":"Unhappy tables",
+  "supplier-deal":"Supplier deals", "late-table":"Late tables", "running-out":"Dishes running out", "gave-up":"People giving up on the wait",
+  "regular-friend":"Regulars bringing friends", "cannot-eat":"Diets" };
+const HAND_NAMES = { guests:"Guests", kitchen:"The kitchen", supplies:"Supplies", staff:"The crew", money:"Offers and events" };
+function interruptionsCard(){
+  const c = card("When to stop you", "Everything else waits on this page while the evening carries on. If you do not answer, the staff do the careful thing.");
+  const p = prefs(), seg = () => { const d = document.createElement("div"); d.className = "seg"; c.appendChild(d); return d; };
+  const add = (to, label, on, fn) => { const b = document.createElement("button"); b.className = "btn" + (on ? " on" : ""); b.textContent = label;
+    b.setAttribute("aria-pressed", String(on)); b.onclick = ()=>{ fn(); render(); }; to.appendChild(b); };
+  const row = seg();
+  for(const [k, label] of [["critical","Only for the big things"],["all","For everything"],["never","Never"]]) add(row, label, p.pause === k, () => setPrefs({ pause:k }));
+  const boss = managerOf(), h = document.createElement("p");
+  h.className = "hint";
+  h.textContent = boss ? `${boss.name} settles the routine things already. Let them settle all of these too:` : "With a manager, you can hand whole areas over to them.";
+  c.appendChild(h);
+  if(boss){ const r2 = seg(); for(const k in HAND_NAMES) add(r2, HAND_NAMES[k], !!p.hand[k], () => setPrefs({ hand:Object.assign({}, p.hand, { [k]:!p.hand[k] }) })); }
 }
 
 function card(title, note){
@@ -1365,13 +1436,13 @@ function panelService(){
     for(const e of orders){
       const b = document.createElement("button");
       b.className = "btn";
-      const what = { "off-menu":"Off-menu requests", "birthday-table":"Birthdays", "wrong-plate":"Plates sent back",
-                     "supplier-deal":"Supplier deals", "late-table":"Late tables" }[e.id] || e.id;
+      const what = ORDER_NAMES[e.id] || e.id;
       b.textContent = `${what}: ask me again`;
       b.onclick = ()=>{ setPolicy(e.id, null); render(); };
       o.appendChild(b);
     }
   }
+  interruptionsCard();
 
   const c = card("The rail",
     "Every night, and every decision you made. Newest first. Walkouts and balks are trade you never got — and your own moves are marked, so you can see what you did just before the numbers turned.");
@@ -2908,7 +2979,7 @@ function buildSitePicker(){
 function start(site, conceptId){
   const seed = (Date.now() ^ 0x9e3779b9) >>> 0;
   const concept = conceptId ? conceptById(conceptId) : null;
-  G = newGame(site, seed);
+  G = STARTED = newGame(site, seed);
   if(concept) G.concept = concept.id;
   fitOutOpening(concept);
   // THE NAME YOU TYPED, ON THE RESTAURANT. This set `G.house`, which nothing reads: it is not a
@@ -2979,6 +3050,7 @@ function liveTick(now){
     // that has already moved past it.
     const pop = stepNight(LIVE.S.m + steps).decision;
     paintLive();
+    paintSituations();
     if(pop){
       LIVE.resumeTo = LIVE.speed || 1;
       setLiveSpeed(0);

@@ -80,7 +80,7 @@ function rivalArrives(why, known){
   const pick = list => list[Math.floor(G.randRival() * list.length)];
   const concept = pick(CONCEPTS);
   G.rival = { type: pick(Object.keys(RIVAL_TYPES)), memory: [], grown: 0, name: pick(COMP_RIVAL_NAMES), site: G.site.id, concept: concept.id,
-              standing: 0.45 + G.randRival() * 0.2, health: RIVAL.health, regard: 0, since: G.day,
+              standing: 0.45 + G.randRival() * 0.2, health: RIVAL.health, regard: G.firstWord || 0, since: G.day,
               hello: G.day + RIVAL.answer, told: null,
               ask: null, askBy: 0, cut: null, lent: null, cover: null, owes: false };
   Object.assign(G.rival, known);                    // somebody you already knew

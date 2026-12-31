@@ -78,7 +78,7 @@ check("and leaves nothing behind in the value of the building", propertyAt(G.sit
 /* Profit means after every bill. */
 open(12); give(50000); advance(40, false);
 {
-  const m = incomeStatement(), cost = m.food + m.spoiled + m.wages + m.rent + m.running + m.licence + m.marketing;
+  const m = incomeStatement(), cost = m.food + m.spoiled + m.wages + m.rent + m.running + m.licence + m.marketing - m.other;
   check("monthly profit is sales less every bill", near(m.profit, m.sales - cost) && m.running > 0 && near(trailingMonthlyProfit(), m.profit), Math.round(m.profit));
 }
 {
@@ -89,7 +89,7 @@ open(12); give(50000); advance(40, false);
     advance(30, false);
     const stock = stockValue(G.sites[0]), was = Object.assign({}, G.ledger.by); advance(30, false);
     let moved = stockValue(G.sites[0]) - stock;
-    for(const k of ["sales", "food", "wages", "rent", "running"]) moved += (G.ledger.by[k] || 0) - (was[k] || 0);
+    for(const k of ["sales", "food", "wages", "rent", "running", "functions", "goodwill", "events"]) moved += (G.ledger.by[k] || 0) - (was[k] || 0);
     far = Math.max(far, Math.abs(moved - incomeStatement().profit));
   }
   check("and agrees with what the month really brought, stock included", far < 1500, `worst $${Math.round(far)}`);
@@ -108,6 +108,24 @@ check("a marketing campaign survives a save", !!campaign());
   for(const s of old.sites) delete s.ledger.by;
   loadState(old); advance(35, false);
   check("a save from before the books starts them from today", off() < 0.01 && G.books.months.length > 0);
+}
+
+/* A health inspector warns first, comes back, and fines a restaurant what it can feel but survive. */
+{
+  let fined = 0, unwarned = 0, worst = 0, cleared = 0;
+  for(let s = 60; s < 84; s++){
+    open(s); give(50000);
+    for(let i = 0; i < 240; i++){
+      const was = G.warned, fines = G.books.by.fines || 0;
+      if(i < 90 || s % 2) for(const id of menuIngredients()) if(i % 6 === 0) orderStock(id, 25);       // half of them learn
+      advance(1, false);
+      const paid = fines - (G.books.by.fines || 0);
+      if(paid > 0){ fined++; if(was == null) unwarned++; worst = Math.max(worst, paid / G.metrics.slice(-30).reduce((a, m) => a + m.revenue, 0)); }
+      else if(was != null && G.warned == null) cleared++;
+    }
+  }
+  check("nobody is fined without a warning, or more than they can bear", fined > 0 && !unwarned && worst < 0.25, `${fined} fines, worst ${Math.round(worst * 100)}% of a month's sales`);
+  check("and putting it right closes the file", cleared > 0, cleared);
 }
 
 /* A plate sent back by somebody who then walks out never cost you a meal you had not sold. */

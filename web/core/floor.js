@@ -169,8 +169,8 @@ function pickTables(S, size, m, forced){
 }
 
 function freeSeats(S, m){
-  if(!S.floor) return Math.max(0, servableSeats() - S.seatsBusy.length);
-  const served = servableSeats() - S.seatsBusy.filter(t => t > m).length;
+  if(!S.floor) return Math.max(0, S.seatCap - S.seatsBusy.filter(t => t > m).length);
+  const served = S.seatCap - S.seatsBusy.filter(t => t > m).length;
   const chairs = S.floor.tables.filter(t => tableOpen(S, t, m)).reduce((a,t) => a + t.seats, 0);
   return Math.max(0, Math.min(served, chairs));
 }
@@ -179,12 +179,12 @@ function freeSeats(S, m){
 function emit(S, t, type, data){
   if(S.events) S.events.push(Object.assign({ t:+t.toFixed(2), type, n:S.events.length }, data));
 }
-/* Which person the animation should move. Takes turns; it does not affect the night. */
+/* Who looks after this table: they take turns. */
 function serverFor(S){
-  if(!S.events || !G.servers.length) return null;
+  if(!G.servers.length) return null;
   S.serverTurn = (S.serverTurn || 0) + 1;
   const on = serversOn();
-  return G.servers.indexOf(on[(S.serverTurn - 1) % on.length]);
+  return on.length ? G.servers.indexOf(on[(S.serverTurn - 1) % on.length]) : null;
 }
 function emitCooking(S, party, plate, dish, booked, serveMinute){
   if(!S.events) return;
@@ -236,9 +236,8 @@ function openNight(options){
   if(!options || options.record !== false) S.events = [];
   S.m = span.from;
   S.watched = true;
-  LIVE = { S, before, startM:span.from, endM:span.to, fired:{}, popped:0, lastPopAt:null, feed:[],
+  LIVE = { S, before, startM:span.from, endM:span.to, feed:[],
            seen:{ covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 } };
-  LIVE.chance = rollTonightsOpportunity();
   return LIVE;
 }
 
@@ -252,8 +251,7 @@ function stepNight(toMinute){
   let decision = null;
   while(S.m < to && !decision){
     runMinutes(S, S.m, S.m + 1);
-    if(S.ask){ decision = S.ask; LIVE.popped++; LIVE.lastPopAt = S.m; }
-    else decision = onNight(S, () => checkServicePops(S));
+    if(S.ask) decision = S.ask;
   }
   onNight(S, readFeed);
   return { minute:S.m, events:drainEvents(S, S.m), decision, done:S.m >= LIVE.endM };
@@ -284,13 +282,12 @@ function saveState(){
     // THE ASKS STREAM HAS TO BE SAVED TOO, or reloading re-rolls every future guest ask from the
     // salt and the seed in the header stops describing the run. Same argument as rngState.
     asksState: G.randAsks && G.randAsks.state ? G.randAsks.state() : null,
-    popsState: G.randPops && G.randPops.state ? G.randPops.state() : null,
     // A WON INGREDIENT CAN NEVER BE RE-DERIVED from anything else in the save -- it is the record
     // of a night that happened. Same class as the payroll's hidden Potential, which went unsaved
     // and silently emptied every reloaded restaurant.
     secrets: G.secrets,
     staffSeq: G.staffSeq,
-    guestSeq: G.guestSeq, policies: G.policies, career: G.career, franchise: G.franchise, tax: G.tax,
+    guestSeq: G.guestSeq, policies: G.policies, eventSeq: G.eventSeq, prefs: G.prefs, firstWord: G.firstWord, career: G.career, franchise: G.franchise, tax: G.tax,
     wear: 2,                                  // which wear rates this save has lived under
     rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, books: G.books, name: G.name,
@@ -323,7 +320,6 @@ function loadState(save){
   G = newGame(first, save.seed);
   if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
   if(G.randAsks && G.randAsks.restore && save.asksState != null) G.randAsks.restore(save.asksState);
-  if(save.popsState != null) G.randPops.restore(save.popsState);
   if(save.rivalState != null) G.randRival.restore(save.rivalState);
   G.rival = save.rival || null;
   // An older save has no `secrets` at all, and falls back to the empty set newGame built: nothing
@@ -341,13 +337,19 @@ function loadState(save){
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
   G.lastAdvice = save.lastAdvice;
 
+  G.eventSeq = save.eventSeq || 0;
   G.sites = (save.sites || []).map(deserialiseSite);
   if(!G.sites.length) return false;
+  // Diary entries from before they had names of their own.
+  for(const s of G.sites) for(const t of s.threads){
+    const e = eventById(t.id);
+    if(!t.uid) Object.assign(t, { uid:"e" + (G.eventSeq = (G.eventSeq || 0) + 1), state:"waiting", must:!!(e && e.must), until:null, data:t.data || {} });
+  }
   if(!save.wear) for(const s of G.sites) slowerWear(s, G.day);
   // Saves from before staff had ids.
   G.staffSeq = save.staffSeq || 0;
   G.guestSeq = save.guestSeq || 0;
-  G.policies = save.policies || {};
+  G.policies = save.policies || {}; G.prefs = save.prefs || {}; G.firstWord = save.firstWord || 0;
   G.career = save.career || G.career;
   G.franchise = save.franchise || null;
   G.tax = save.tax || G.tax;

@@ -160,7 +160,7 @@ function startProject(id){
   if(!p) return false;
   p.was = { price:pricePosition(), ads:!!G.campaign };
   G.project = p;
-  G.threads = (G.threads || []).filter(t => t.id !== "project-next");
+  for(const t of (G.threads || []).filter(t => t.id === "project-next")) closeEntry(t, "done", null);
   Object.assign(G.projectsTried || (G.projectsTried = {}), { [id]:G.day, refused:0 });
   didThat(`${siteLabel()}New project: ${k.name}. ${k.pitch(p)} ${targetOf(k, p)[0].toUpperCase() + targetOf(k, p).slice(1)}.`);
   return true;
@@ -240,13 +240,15 @@ function endProject(won){
 
 const thisProject = f => G.project && G.project.from === f.from ? G.project : null;
 HOUSE_EVENTS.push(
-  { id:"project-next", follow:true, waits:true, safe:0,
-    when(S){
-      if(projectAnywhere()) return null;
+  { id:"project-next", follow:true, waits:true, safe:0, area:"plans", place:"pass",
+    lapse(){ askAgain(); return null; },
+    when(S, d){
+      if(projectAnywhere()) return { over:true };
+      if(d && d.offers) return d;
       const all = projectOffers(), offers = [];
       while(all.length && offers.length < 2) offers.push(all.splice(Math.floor(S.eventLuck() * all.length), 1)[0]);
       if(!offers.length) later("project-next", 10);
-      return offers.length ? { offers } : null;
+      return offers.length ? { offers } : { over:true };
     },
     tell: f => ({ title:"What should this place get better at?", safe:f.offers.length,      // the last answer, "nothing"
       body:"The room runs itself most nights now. The crew are asking what you want to work on next.",
@@ -254,8 +256,8 @@ HOUSE_EVENTS.push(
     choices: (S, f) => f.offers.map(o => ({ label:o.name, hint:`${o.says} ${o.target[0].toUpperCase() + o.target.slice(1)}.`,
         run(){ return startProject(o.id) ? `You are working on it: ${o.name.toLowerCase()}.` : "The moment had passed."; } }))
       .concat({ label:"Nothing just now", hint:"They will ask again some other time. You can always start one yourself.", run(){ askAgain(); return "No project for now."; } }) },
-  { id:"project-stakes", follow:true, safe:1,
-    when: (S, f) => thisProject(f) && !thisProject(f).loud ? { name:projectById(G.project.id).name, line:projectLine(projectById(G.project.id), G.project) } : null,
+  { id:"project-stakes", follow:true, safe:1, area:"plans", place:"phone",
+    when: (S, f) => thisProject(f) && !thisProject(f).loud ? { name:projectById(G.project.id).name, line:projectLine(projectById(G.project.id), G.project) } : { over:true },
     tell: f => ({ title:"The local paper has heard what you are trying to do.", body:`${f.name}. ${f.line} They would like to print it, and come back at the end.`,
       why:"You can see how it is going. How sure are you?" }),
     choices: (S, f) => [
@@ -263,8 +265,8 @@ HOUSE_EVENTS.push(
         run(){ const p = thisProject(f); if(p) p.loud = true; return "It is in the paper. Everybody knows now."; } },
       { label:"Keep it in the kitchen", hint:"No more to win, nothing to lose.", run(){ return "Kept it quiet."; } },
       { label:"Call it off", hint:"No harm done. Nothing gained.", run(){ dropProject(); return "Let it go for now."; } } ] },
-  { id:"project-tempt", follow:true, safe:2,
-    when(S, f){ const p = thisProject(f); return p ? { pid2:p.id, line:projectLine(projectById(p.id), p) } : null; },
+  { id:"project-tempt", follow:true, safe:2, area:"plans",
+    when(S, f){ const p = thisProject(f); return p ? { pid2:p.id, line:projectLine(projectById(p.id), p) } : { over:true }; },
     tell(f){ const t = projectById(f.pid2).tempt; return { title:t.title, body:t.body, why:`${projectById(f.pid2).name}: ${f.line}` }; },
     choices(S, f){ const t = projectById(f.pid2).tempt;
       return [t.yes, t.half, t.no].map(c => ({ label:c.label, hint:c.hint, run:() => c.run(S, thisProject(f) || { got:0 }) })); } }

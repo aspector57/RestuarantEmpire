@@ -1,16 +1,27 @@
-/* HOUSE EVENTS -- things that happen during a service and ask something of you.
-   The night itself raises them (rules.js calls runAgenda), so a watched night pauses to ask and a
-   skipped one takes your standing order for that kind, or the cautious choice, at the same minute.
-   Chance comes from S.eventLuck, a stream of its own. Choices can leave a thread that returns days
-   later. No page code. */
+/* EVENTS -- the machinery. What happens is in scenes.js, openings.js, people.js, career.js, projects.js.
+
+   THREE PIECES
+   The diary   G.threads: promises with a date. Nothing leaves it without an ending (G.diary).
+   A night     planTonight() decides roughly when; runAgenda() raises things only when what they are
+               about is really there: that table, that plate, that person, that oven.
+   Situations  what is waiting for an answer. Most do not stop the clock: they stay open a while and
+               then the staff deal with it. Only `critical` ones pause a watched night.
+
+   A watched night nobody answers is the same night as a skipped one: both settle a situation at the
+   minute it runs out. Chance comes from S.eventLuck, a stream of its own. No page code. */
 "use strict";
 
 const EVENTS_PACE = {
-  settleDays: 14,        // the opening fortnight is the busiest
+  settleDays: 14,                            // the opening fortnight is the busiest
   earlyDays: 60,
-  second: { opening:0.55, early:0.15 },     // chance of a second decision on a night
-  later: 0.4,                               // chance of any, once established
-  gap: 60                                   // minutes between two on one night
+  second: { opening:0.55, early:0.15 },      // chance of a second question on a night
+  later: 0.4,                                // chance of any, once established
+  wait: 45,                                  // minutes a slot waits for something real before trying anything else
+  gap: 15,                                   // minutes between two
+  stays: 25,                                 // how long a question stays open
+  most: 2,                                   // open at once
+  asks: 3,                                   // in one night, promises aside
+  desk: 7                                    // days a question can wait between nights
 };
 
 /* ---------- what a choice can do ---------- */
@@ -22,21 +33,10 @@ function talk(n){ G.rep.word = Math.max(0, (G.rep.word == null ? G.rep.meals : G
 function cheer(people, x){ for(const p of people) p.morale = clamp01((p.morale == null ? 0.8 : p.morale) + x); }
 function everyone(){ return [...G.cooks, ...G.servers]; }
 function hired(){ return everyone().filter(p => !(G.chefIsYou && p === G.cooks[0])); }
-function later(id, days, data){ (G.threads || (G.threads = [])).push({ id, due: G.day + days, data: data || {} }); }
-/* A table that was not going to walk in otherwise. `share` of its bill goes back to them. */
-function seatExtra(S, size, share){
-  const before = S.d.revenue, covers = S.d.covers;
-  partyArrives(S, S.m, size);
-  const bill = S.d.revenue - before;
-  if(share) spend(bill * share);        // comped: the bill is rung up and you pay it back
-  return { bill, seated: S.d.covers - covers };
-}
-function sour(S, x){ S.goodwill = Math.min(S.goodwill, x); }
-function faceFrom(S, kind, dish, extra){
-  const p = newGuest(Object.assign({ kind, size:2, taste:null, patience:30, dish, mood:"delighted",
-                                     occasion:null, why:null }, extra), S.eventLuck);
-  if(p) p.next = G.day + 5 + Math.floor(S.eventLuck() * 6);
-  return p;
+/* Who is working this minute, you aside. */
+function onShift(S){
+  const service = serviceNameAt(Math.floor(S.m / 60));
+  return service ? withDuty(service, () => [...cooksOn(), ...serversOn()]).filter(p => !(G.chefIsYou && p === G.cooks[0]) && !isAway(S, p)) : [];
 }
 function bestSeller(){
   const on = [...G.onMenu].map(id => RECIPES.find(r => r.id === id)).filter(r => r && !r.licence);
@@ -45,557 +45,393 @@ function bestSeller(){
 function kitchenSkill(){ return avgSkill(cooksOn()); }
 const pickFrom = (S, list) => list.length ? list[Math.floor(S.eventLuck() * list.length)] : null;
 
+/* The room is looked after a little worse, or better, for a while. */
+function sour(S, x, minutes = 60){ (S.strain || (S.strain = [])).push({ x, until:S.m + minutes }); }
+const strainAt = (S, m) => (S.strain || []).reduce((a, s) => s.until > m ? Math.min(a, s.x) : a, 1);
+/* Somebody is pulled off their work: a cook's share of the pass, or a server's tables. */
+function away(S, p, minutes){
+  if(!p) return;
+  (S.away || (S.away = [])).push({ id:p.id, until:S.m + minutes });
+  if(G.servers.includes(p)) return holdSeats(S, Math.round(SEATS_PER_SERVER * (0.7 + p.skill * 0.6)), S.m, S.m + minutes, "short of hands");
+  const hands = Math.min(S.cookFree.length - 1, Math.round(PLATES_PER_COOK * (0.7 + p.skill * 0.6)));
+  for(let i = 0; i < hands; i++){
+    const free = S.cookFree.indexOf(Math.min(...S.cookFree));
+    S.cookFree[free] = Math.max(S.cookFree[free], S.m) + minutes;
+  }
+}
+const isAway = (S, p) => (S.away || []).some(a => a.id === p.id && a.until > S.m);
+/* Seats a walk-in cannot have: promised to a booking, or nobody free to serve them. */
+function holdSeats(S, seats, from, to, why){ const h = { seats, from, to, why }; (S.holds || (S.holds = [])).push(h); return h; }
+const heldSeats = (S, m) => (S.holds || []).reduce((a, h) => m >= h.from && m < h.to ? a + h.seats : a, 0);
+
+/* ---------- the people in the room ---------- */
+/* Every seated party is kept in S.parties: who they are, where, what they were served and how it is going. */
+const inRoom = S => (S.parties || []).filter(p => p.until > S.m);
+const eating = S => inRoom(S).filter(p => p.served && p.foodAt <= S.m && p.until > S.m + 3);
+const guestOf = p => p && p.who ? G.guests.find(g => g.id === p.who) || null : null;
+const seatsLeft = S => Math.max(0, freeSeats(S, S.m) - heldSeats(S, S.m));
+const NUMBER = ["none","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
+const wordFor = n => NUMBER[n] || String(n);
+const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+function tableName(p){
+  const g = guestOf(p);
+  if(g) return g.name + (p.size > 1 ? "'s table" : "");
+  return (p.size === 1 ? "a guest eating alone" : `a table of ${wordFor(p.size)}`) + (p.tables ? ` (${p.tables.join(", ")})` : "");
+}
+/* An evening goes better or worse for one table. It moves tonight's rating, what they remember, what
+   they tell people, and your name, by as much as their plates count for. */
+function please(S, p, x){
+  if(!p || !p.served) return;
+  const seen = p.seen, was = seen.score || 0;
+  seen.score = +clamp01(was + x).toFixed(3);
+  const moved = seen.score - was;
+  S.d.satTotal = (S.d.satTotal || 0) + moved * p.served;
+  G.rep.standing = clamp01(G.rep.standing + moved * REP.good * p.served);
+  G.rep.word = Math.max(0, (G.rep.word || 0) + (wordOfMouthFrom(seen.score) - wordOfMouthFrom(was)) * p.served);
+  const mood = moodOf(seen.score);
+  if(mood !== seen.mood){
+    seen.mood = mood;
+    if(mood === "delighted" || mood === "content") seen.why = null;
+    emit(S, S.m, "mood", { party:p.party, mood, why:seen.why || null });
+  }
+}
+/* This table becomes somebody you know, from the evening they really had. */
+function befriend(S, p, warmth = 0.1, why){
+  if(!p || !p.served) return null;
+  let g = guestOf(p);
+  if(!g){
+    g = newGuest(Object.assign({}, p.seen, { mood:p.seen.mood || "content" }), S.eventLuck);
+    if(!g) return null;
+    p.who = g.id; p.seen.met = true;                     // tonight is already in their memory
+    g.next = G.day + 5 + Math.floor(S.eventLuck() * 6);
+  }
+  g.loyalty = +clamp01(g.loyalty + warmth).toFixed(3);
+  if(why) guestMoment(g, why);
+  return g;
+}
+/* A party that was not going to walk in otherwise. `share` of the bill goes back to them.
+   `guest` brings somebody you know at the head of it. */
+function seatExtra(S, size, share, more){
+  const before = S.d.revenue, covers = S.d.covers, from = (S.parties || []).length;
+  const guest = more && more.guest;
+  if(guest) S.expected = (S.expected || []).filter(e => e.id !== guest.id);     // not twice in one night
+  S.bringing = more || null;
+  try { partyArrives(S, S.m, size); } finally { S.bringing = null; }
+  const bill = S.d.revenue - before, party = (S.parties || []).slice(from)[0] || null;
+  if(share && bill) spend(bill * share, "goodwill");        // comped: the bill is rung up and you pay it back
+  return { bill, paid: bill * (1 - (share || 0)), seated: S.d.covers - covers, party };
+}
+
+/* ---------- the diary ---------- */
+function eventId(){ return "e" + (G.eventSeq = (G.eventSeq || 0) + 1); }
+/* Something that will happen. `must` things (a contract, a booking, a promise) wait as long as it takes;
+   the rest are let go once `keeps` days have passed. `after` waits for another one to finish. */
+function later(id, days, data, more){
+  const e = eventById(id) || {}, kept = Object.assign({}, data);
+  delete kept.party; delete kept.unit;                  // a table and a machine belong to tonight
+  const t = Object.assign({ uid:eventId(), id, due:G.day + days, data:kept, state:"waiting", must:!!e.must,
+                            until:e.must ? null : G.day + days + (e.keeps || 14) }, more);
+  (G.threads || (G.threads = [])).push(t);
+  return t;
+}
+/* The end of a diary entry, with a reason. The only way anything leaves. */
+function closeEntry(t, state, why){
+  G.threads = (G.threads || []).filter(x => x !== t);
+  (G.diary || (G.diary = [])).unshift({ uid:t.uid, id:t.id, state, day:G.day, why:why || null });
+  if(G.diary.length > 60) G.diary.pop();
+}
+function lapse(t, e, S){
+  const said = e && e.lapse ? e.lapse(t.data, S) : null;
+  closeEntry(t, "lapsed", said);
+  if(said) say("warn", siteLabel() + said);
+}
+/* Selling up or closing down: everybody with a promise is told, and paid back. */
+function clearDiary(why){
+  for(const t of (G.threads || []).slice()){
+    const e = eventById(t.id), said = e && e.undo ? e.undo(t.data) : null;
+    closeEntry(t, "cancelled", said || why);
+    if(said) say("", siteLabel() + said);
+  }
+}
+
 /* ---------- the events ----------
-   when(S)  -> what it is about, or null if it cannot happen tonight
-   tell(f)  -> { title, body, why }
-   choices(S, f) -> [{ label, hint, run() -> what happened }]
-   safe     -> the choice taken when nobody answers
-   routine  -> may be given a standing order                                                     */
-const HOUSE_EVENTS = [
-  {
-    id:"opening-friends", opening:true, once:true, safe:1,
-    when: () => ({}),
-    tell: () => ({ title:"Your old kitchen friends are at the door.",
-      body:"Six people you cooked beside for years, come to see your first night. They are expecting to be looked after.",
-      why:"They eat out constantly and they talk." }),
-    choices: (S) => [
-      { label:"Feed them on the house", hint:"No takings from six seats. They will remember it.",
-        run(){ const t = seatExtra(S, 6, 1); talk(500); later("friends-return", 7, { warmth:2 });
-               return `Your friends ate for nothing (${formatMoney(t.bill)} of food and seats).`; } },
-      { label:"Half price", hint:"Some takings, some goodwill.",
-        run(){ const t = seatExtra(S, 6, 0.5); talk(220); later("friends-return", 9, { warmth:1 });
-               return `Your friends paid half: ${formatMoney(t.bill / 2)}.`; } },
-      { label:"Charge them like anyone", hint:"Full takings tonight. Nothing after.",
-        run(){ const t = seatExtra(S, 6, 0); cheer(everyone(), -0.02);
-               return `Your friends paid the full ${formatMoney(t.bill)}, a little surprised.`; } }
-    ]
-  },
-  {
-    id:"friends-return", follow:true, safe:0,
-    when: () => ({}),
-    tell: (f) => ({ title:"Your friends are back, and they have brought colleagues.",
-      body: f.warmth > 1 ? "Eight of them this time. \"I told everyone at work.\"" : "Four of them, asking if there is room.",
-      why:"This is what that first night bought." }),
-    choices: (S, f) => [
-      { label:"Squeeze them all in", hint:"A big table now; the room is served a little worse.",
-        run(){ const t = seatExtra(S, f.warmth > 1 ? 8 : 4, 0); sour(S, 0.96); talk(250);
-               if(G.guests.length < GUESTS.most) faceFrom(S, "Local", t.seated ? (bestSeller() || {}).id : null);
-               return `Took the whole table: ${formatMoney(t.bill)}.`; } },
-      { label:"Seat four and apologize", hint:"Protect the service.",
-        run(){ const t = seatExtra(S, 4, 0); talk(80); return `Seated four of them: ${formatMoney(t.bill)}.`; } }
-    ]
-  },
-  {
-    id:"off-menu", minDay:1, cooldown:9, routine:true, safe:2,
-    when(S){
-      const r = pickFrom(S, RECIPES.filter(r => !G.onMenu.has(r.id) && !r.licence && (G.stations[r.station] || []).length));
-      if(r) return { dish:r.id, name:r.name, cost:Math.ceil(plateCost(r) * 2 + 4) };
-      return { dish:null, name:pickFrom(S, CRAVINGS), cost:14 };      // a kitchen that already cooks all it can
-    },
-    tell: (f) => ({ title:`A guest asks if you could make ${f.name}.`,
-      body:"It is not on the card. They say a place they used to love did it, and it has been years.",
-      why:"Get it right and you may have somebody for life. Get it wrong in front of them and they will say so." }),
-    choices: (S, f) => [
-      { label:"Cook it for them", hint:`About ${formatMoney(f.cost)} in ingredients. Depends on your kitchen.`,
-        run(){
-          spend(f.cost); sour(S, 0.98);
-          if(S.eventLuck() < 0.35 + kitchenSkill() * 0.6){
-            talk(300); nudge(0.004); faceFrom(S, "Local", f.dish || (bestSeller() || {}).id);
-            if(f.dish) later("asked-again", 8, f);
-            return `The ${f.name} came out beautifully. They have promised to be back.`;
-          }
-          nudge(-0.006);
-          return `The ${f.name} did not come out right, and they could tell.`;
-        } },
-      { label:"Offer your best dish instead", hint:"Costs a plate; safe.",
-        run(){ spend(6); talk(90); return "They took the recommendation, on the house, and seemed happy enough."; } },
-      { label:"Say it is not on the card", hint:"Costs nothing.",
-        run(){ return "They ordered from the card without much enthusiasm."; } }
-    ]
-  },
-  {
-    id:"asked-again", follow:true, safe:1,
-    when(S, f){ return G.onMenu.has(f.dish) ? null : f; },
-    tell: (f) => ({ title:`People are asking for the ${f.name}.`,
-      body:"Word of the plate you made has got round. Your server has been asked twice tonight.",
-      why:"Adding it puts another thing on the pass." }),
-    choices: (S, f) => [
-      { label:"Put it on the card", hint:"Another dish to stock and cook.",
-        run(){ G.onMenu.add(f.dish); talk(250); for(const k in RECIPES.find(r => r.id === f.dish).ing) orderStock(k, 12);
-               return `${f.name} is on the card now.`; } },
-      { label:"Keep it as a secret for regulars", hint:"Small, steady goodwill; no new work.",
-        run(){ nudge(0.004); talk(100); return `${f.name} stays off the card, for those who know to ask.`; } }
-    ]
-  },
-  {
-    id:"blogger", minDay:2, cooldown:30, safe:1,
-    when: () => G.onMenu.size ? { dish:(bestSeller() || {}).name } : null,
-    tell: () => ({ title:"A local food blogger is photographing the menu.",
-      body:"Their posts get read on this street. They have not asked for anything yet.",
-      why:"The write-up appears in a few days, and it will be about the food they actually got." }),
-    choices: (S) => [
-      { label:"Send out a tasting on the house", hint:"$35. A bigger story, good or bad.",
-        run(){ spend(35); later("post", 3, { reach:2 }); return "Sent three plates over. Now it is up to the food."; } },
-      { label:"Treat them like anyone", hint:"A smaller story.",
-        run(){ later("post", 3, { reach:1 }); return "They ate, paid and left, still typing."; } },
-      { label:"Ask them not to photograph the room", hint:"No story at all. Your guests appreciate it.",
-        run(){ sour(S, 1); nudge(0.002); return "They put the camera away, a little put out."; } }
-    ]
-  },
-  {
-    id:"post", follow:true, quiet:true, safe:0,
-    when: () => ({}),
-    tell: () => ({ title:"", body:"", why:"" }),
-    choices: (S, f) => [
-      { label:"Read it", run(){
-          const quality = clamp01(ingredientQuality() * 0.4 + kitchenSkill() * 0.6);
-          const good = quality >= 0.55;
-          nudge((good ? 0.008 : -0.008) * f.reach); talk(good ? 250 * f.reach : 0);
-          return good ? "The blogger's post is up: \"Worth crossing town for.\"" : "The blogger's post is up: \"Nice room. The food is not there yet.\"";
-        } }
-    ]
-  },
-  {
-    id:"birthday-table", minDay:1, cooldown:8, routine:true, safe:2,
-    when: () => ({}),
-    tell: () => ({ title:"Table three is celebrating a birthday.",
-      body:"One of them has just whispered it to your server.",
-      why:"A small thing now is the kind of evening people tell, and come back for." }),
-    choices: (S) => [
-      { label:"Dessert with a candle", hint:"$6.",
-        run(){ spend(GUESTS.treatCost); talk(120); faceFrom(S, "Local", (bestSeller() || {}).id, { occasion:"birthday" });
-               return "A candle, a dessert and a delighted table."; } },
-      { label:"Get the whole staff to sing", hint:"Free, but the floor stops for two minutes.",
-        run(){ sour(S, 0.97); talk(220); if(S.eventLuck() < 0.6) faceFrom(S, "Family", (bestSeller() || {}).id, { occasion:"birthday" });
-               return "The whole room joined in. Service fell a little behind."; } },
-      { label:"Just wish them well", hint:"Costs nothing.", run(){ return "Your server wished them a happy birthday."; } }
-    ]
-  },
-  {
-    id:"wrong-plate", minDay:1, cooldown:10, routine:true, safe:1,
-    when: () => { const r = bestSeller(); return r ? { name:r.name, price:G.prices[r.id], cost:plateCost(r) } : null; },
-    tell: (f) => ({ title:`A guest says their ${f.name} is not right.`,
-      body:"They are not rude about it, but the next table is listening.",
-      why:"What the room sees you do matters as much as the plate." }),
-    choices: (S, f) => [
-      { label:"Take it off the bill", hint:`Lose ${formatMoney(f.price)}. They leave happy.`,
-        run(){ spend(f.price); nudge(0.004); talk(80); return "Taken off the bill with an apology. They noticed."; } },
-      { label:"Cook it again", hint:"Food and pass time.",
-        run(){ spend(f.cost); sour(S, 0.985); return "A fresh plate went out. It set the pass back a little."; } },
-      { label:"Explain that is how it is served", hint:"Keep the money. It may come back on you.",
-        run(){ if(S.eventLuck() < 0.5) later("bad-review", 4, {}); return "They ate it, unconvinced."; } }
-    ]
-  },
-  {
-    id:"bad-review", follow:true, quiet:true, safe:0,
-    when: () => ({}), tell: () => ({ title:"", body:"", why:"" }),
-    choices: () => [ { label:"Read it", run(){ nudge(-0.015); return "The guest you argued with has left a sharp review."; } } ]
-  },
-  {
-    id:"recipe-idea", minDay:3, cooldown:25, safe:1,
-    when(S){
-      const who = pickFrom(S, hired());
-      const ideas = SECRETS.filter(s => G.onMenu.has(s.dish) && !secretOwned(s.id));
-      const idea = pickFrom(S, ideas);
-      return who && idea ? { who:who.name, id:who.id, secret:idea.id, idea:idea.name,
-                             dish:RECIPES.find(r => r.id === idea.dish).name } : null;
-    },
-    tell: (f) => ({ title:`${f.who} has an idea for the ${f.dish}.`,
-      body:`"${f.idea} on it. Let me try it this week — if it does not work, I will drop it."`,
-      why:"Saying yes costs a trial and tells them their ideas count." }),
-    choices: (S, f) => [
-      { label:"Run the trial", hint:"$60 of ingredients. It may not come off.",
-        run(){ spend(60); cheer(everyone().filter(p => p.id === f.id), 0.2); later("trial-result", 6, f);
-               return `${f.who} is working on ${f.idea.toLowerCase()} for the ${f.dish}.`; } },
-      { label:"Not just now", hint:"No cost.", run(){ return `Told ${f.who} to hold that thought.`; } },
-      { label:"Keep to your own recipes", hint:"They will not like it.",
-        run(){ cheer(everyone().filter(p => p.id === f.id), -0.15); return `${f.who} did not take that well.`; } }
-    ]
-  },
-  {
-    id:"trial-result", follow:true, safe:0,
-    when(S, f){ return everyone().some(p => p.id === f.id) && !secretOwned(f.secret) ? f : null; },
-    tell: (f) => ({ title:`${f.who} has the ${f.idea.toLowerCase()} ready.`,
-      body:`A plate of the new ${f.dish} is waiting on the pass for you to taste.`, why:"If it is good, it stays yours." }),
-    choices: (S, f) => [
-      { label:"Taste it", hint:"Better cooks, better odds.",
-        run(){
-          if(S.eventLuck() < 0.45 + kitchenSkill() * 0.55){
-            secretsOf().owned[f.secret] = G.day; nudge(0.004);
-            cheer(everyone().filter(p => p.id === f.id), 0.15);
-            return `It works. ${f.idea} can go on the ${f.dish} from now on (Menu tab).`;
-          }
-          return `It does not work yet. ${f.who} takes it better than expected.`;
-        } }
-    ]
-  },
-  {
-    id:"supplier-deal", minDay:2, cooldown:30, routine:true, safe:2,
-    when: () => G.deal && G.deal.until >= G.day ? null : { supplier:supplierOf().name },
-    tell: (f) => ({ title:`${f.supplier} is offering you a deal.`,
-      body:"Pay $220 now and everything you order is 15% cheaper for three weeks. Or take a crate of what you use, today, at half price.",
-      why:"The discount only pays if you are busy enough. The crate only pays if you use it before it turns." }),
-    choices: (S) => [
-      { label:"Buy the three-week discount", hint:"$220 up front.",
-        run(){ spend(220); G.deal = { until:G.day + 21, factor:0.85 }; return "Three weeks at 15% off."; } },
-      { label:"Take the half-price crate", hint:"More stock now; some may spoil.",
-        run(){ let cost = 0; for(const id of menuIngredients()){ const paid = orderStock(id, 15); bankIt("food", paid / 2); cost += paid / 2; }
-               return `Took the crate for ${formatMoney(cost)}.`; } },
-      { label:"No, thank you", hint:"Order as usual.", run(){ return "Passed on the offer."; } }
-    ]
-  },
-  {
-    id:"short-delivery", minDay:4, cooldown:25, safe:1,
-    when(S){
-      const dishes = menuFor(daypartAt(Math.floor(S.m / 60))).filter(r => !r.licence);
-      const r = dishes.length > 1 ? pickFrom(S, dishes) : null;
-      if(!r) return null;
-      const id = pickFrom(S, Object.keys(r.ing));
-      return { dish:r.id, name:r.name, id, what:id.replace(/-/g, " "), premium:Math.ceil(unitPrice(id) * 25 * 1.6) };
-    },
-    tell: (f) => ({ title:`The ${f.what} delivery has not turned up.`,
-      body:`Your supplier has let you down, and the ${f.name} needs it.`, why:"Every option costs something different." }),
-    choices: (S, f) => [
-      { label:"Buy from the market", hint:`About ${formatMoney(f.premium)}, well over the usual price.`,
-        run(){ const paid = orderStock(f.id, 25); spend(paid * 0.6); return `Bought ${f.what} at the market.`; } },
-      { label:`Take the dish off tonight`, hint:"Lose its sales; keep your standards.",
-        run(){ G.pulledTonight = (G.pulledTonight || []).concat([f.dish]); return `No ${f.name} tonight.`; } },
-      { label:"Make do with what is in", hint:"Nobody may notice.",
-        run(){ sour(S, 0.95); if(S.eventLuck() < 0.3) later("bad-review", 3, {}); return `Stretched the ${f.what} thin.`; } }
-    ]
-  },
-  {
-    id:"cold-oven", minDay:6, cooldown:35, safe:0,
-    when(S){
-      const st = pickFrom(S, Object.keys(G.stations).filter(k => !STORAGE_STATIONS_JS[k] && G.stations[k].some(u => !u.down)));
-      return st ? { st, what:st.replace(/-/g, " ") } : null;
-    },
-    tell: (f) => ({ title:`Something is wrong with the ${f.what}.`,
-      body:"It is running unevenly. It might last the night; it might not.", why:"A unit that dies mid-service runs at half pace." }),
-    choices: (S, f) => [
-      { label:"Call somebody out tonight", hint:"$150, and it is dealt with.",
-        run(){ spend(150); return `The engineer sorted the ${f.what} before the rush.`; } },
-      { label:"Nurse it through", hint:"Free if you are lucky.",
-        run(){ const u = G.stations[f.st].find(x => !x.down);
-               if(u && S.eventLuck() < 0.45){ u.down = true; return `The ${f.what} gave out mid-service. It needs repairing.`; }
-               return `The ${f.what} held.`; } },
-      { label:"Ask your cook to fix it after close", hint:"Unpaid evening; may not work.",
-        run(){ cheer(G.cooks, -0.08); if(S.eventLuck() < 0.5){ spend(150); return "They could not fix it, and the engineer came anyway."; }
-               return "Fixed with a spare part and a late night."; } }
-    ]
-  },
-  {
-    id:"booking", minDay:3, cooldown:16, safe:2,
-    when: () => G.seats >= 10 ? {} : null,
-    tell: () => ({ title:"Somebody wants to book a table for eight.",
-      body:"Three nights from now, for a leaving party.", why:"A promised table is a promise." }),
-    choices: (S) => [
-      { label:"Take it, with a $60 deposit", hint:"They might book elsewhere.",
-        run(){ if(S.eventLuck() < 0.25) return "They would not leave a deposit, and went elsewhere.";
-               earn(60); later("booked", 3, { sure:true }); return "Booked, deposit taken."; } },
-      { label:"Take it on trust", hint:"One in four do not turn up.",
-        run(){ later("booked", 3, { sure:false }); return "Booked."; } },
-      { label:"Keep the tables for walk-ins", hint:"No risk.", run(){ return "Turned the booking down."; } }
-    ]
-  },
-  {
-    id:"booked", follow:true, safe:0,
-    when: () => ({}),
-    tell: () => ({ title:"The party of eight is due.", body:"Their table has been waiting.", why:"" }),
-    choices: (S, f) => [
-      { label:"Seat them", run(){
-          if(!f.sure && S.eventLuck() < 0.25){ sour(S, 0.99); return "The party of eight never showed. The table sat empty."; }
-          const t = seatExtra(S, 8, 0); talk(120); if(S.eventLuck() < 0.5) faceFrom(S, "BusinessLuncher", (bestSeller() || {}).id);
-          return `The party of eight came: ${formatMoney(t.bill)}.`;
-        } }
-    ]
-  },
-  {
-    id:"proposal", minDay:8, cooldown:60, safe:1,
-    when: () => ({}),
-    tell: () => ({ title:"A guest wants to propose at their table tonight.",
-      body:"They have a ring, very little money left over, and no plan.", why:"People remember where it happened for the rest of their lives." }),
-    choices: (S) => [
-      { label:"Make an occasion of it", hint:"$45: flowers and a bottle.",
-        run(){ spend(45); talk(450); nudge(0.006); faceFrom(S, "RomanticCouple", (bestSeller() || {}).id);
-               return "They said yes. Half the room cried."; } },
-      { label:"Give them the quiet corner", hint:"Free.",
-        run(){ talk(120); if(S.eventLuck() < 0.5) faceFrom(S, "RomanticCouple", (bestSeller() || {}).id); return "They said yes, quietly."; } },
-      { label:"Stay out of it", hint:"Nothing risked.", run(){ return "It happened without you."; } }
-    ]
-  },
-  {
-    id:"late-table", minDay:2, cooldown:12, routine:true, safe:1,
-    when(S){ const w = serviceAt(Math.floor(S.m / 60)); return w ? {} : null; },
-    tell: () => ({ title:"A table of four wants in as the kitchen is slowing down.",
-      body:"Your staff have started wiping down.", why:"Takings against the crew's evening." }),
-    choices: (S) => [
-      { label:"Take them", hint:"Four more covers; the crew stay late.",
-        run(){ const t = seatExtra(S, 4, 0); cheer(hired(), -0.05); return `Took the late table: ${formatMoney(t.bill)}.`; } },
-      { label:"Turn them away kindly", hint:"Nothing changes.", run(){ return "Sent the late table on, politely."; } },
-      { label:"Offer drinks and dessert only", hint:"A little money, little fuss.",
-        run(){ earn(28); talk(40); return "They stayed for something sweet: $28."; } }
-    ]
-  },
-  {
-    id:"festival", minDay:9, cooldown:80, safe:2,
-    when: () => ({}),
-    tell: () => ({ title:"The street festival is in four days.",
-      body:"Stallholders are signing up tonight.", why:"More people than usual will be walking past." }),
-    choices: () => [
-      { label:"Take a stall", hint:"$200 and a tired crew; many more people hear of you.",
-        run(){ spend(200); later("festival-day", 4, { stall:true }); return "Signed up for a stall."; } },
-      { label:"Put tables out front", hint:"$40. More walk-ins that day.",
-        run(){ spend(40); later("festival-day", 4, { stall:false }); return "Tables are going out front for the festival."; } },
-      { label:"Carry on as usual", hint:"No cost.", run(){ return "You will let the festival pass by."; } }
-    ]
-  },
-  {
-    id:"festival-day", follow:true, safe:0,
-    when: () => ({}),
-    tell: (f) => ({ title:"Festival night.", body: f.stall ? "The stall has a queue." : "The pavement is packed.", why:"" }),
-    choices: (S, f) => [
-      { label:"Open the doors wide", run(){
-          if(f.stall){ talk(1400); earn(180); cheer(hired(), -0.08); return "The stall took $180 and a lot of people now know your name."; }
-          S.boost = 1.4; return "The festival crowd is spilling in.";
-        } }
-    ]
-  },
-  {
-    id:"rival-launch", minDay:12, cooldown:70, safe:2,
-    when: () => rivalOpen() && G.rival.site === G.site.id && G.rival.health > 0.25 ? { who:rivalFirst(), place:G.rival.name } : null,
-    tell: f => ({ title:`${f.who} has announced a big night this week.`,
-      body:"New dishes, music, the first glass free. There are posters all down the street.",
-      why:"Some of your guests will go and look. The question is what they come back to." }),
-    choices: (S, f) => [
-      { label:"Put on something better tonight", hint:"$130. Steal the talk. They will not like it.",
-        run(){ spend(130); S.boost = 1.2; talk(500); moveRegard(-6); rivalRemember("you upstaged their big night");
-               return `Your street was talking about you, not ${f.who}.`; } },
-      { label:"Send flowers and go along", hint:"$40. Good manners, and a look at their kitchen.",
-        run(){ spend(40); moveRegard(8); rivalRemember("you came to their big night"); S.boost = 0.94;
-               const p = pickFrom(S, hired().filter(p => p.role === "cook")); if(p) p.potential = Math.min(1, (p.potential || p.skill) + 0.02);
-               return p ? `${f.who} was touched, and ${p.name} came back with ideas.` : `${f.who} was touched that you came.`; } },
-      { label:"Mind your own room", hint:"A slightly quieter night.", run(){ S.boost = 0.94; return `Left ${f.who} to their big night.`; } }
-    ]
-  },
-  {
-    id:"holiday-parties", minDay:2, cooldown:300, safe:1,
-    when: () => seasonOf(G.day) === "winter" ? {} : null,
-    tell: () => ({ title:"The offices nearby are booking their holiday parties.",
-      body:"Big tables, set budgets, and everybody wants the same week.", why:"Groups fill the room. They also fill the kitchen all at once." }),
-    choices: () => [
-      { label:"Offer a set menu for groups", hint:"$90 for menus. Two big tables on their way, and a busy pass.",
-        run(){ spend(90); later("booked", 4, { sure:true }); later("booked", 9, { sure:true }); return "Two office parties are booked in."; } },
-      { label:"Keep the room for your regulars", hint:"No parties. The regulars notice.",
-        run(){ for(const p of G.guests.filter(isRegular)) p.loyalty = clamp01(p.loyalty + 0.04); nudge(0.004); return "The regulars had somewhere quiet to go."; } }
-    ]
-  },
-  {
-    id:"warm-week", minDay:2, cooldown:300, safe:2,
-    when: () => seasonOf(G.day) === "summer" ? {} : null,
-    tell: () => ({ title:"The first properly warm week of the year.",
-      body:"The whole street is out walking and nobody wants to sit indoors.", why:"People go where they can see other people eating." }),
-    choices: S => [
-      { label:"Put tables on the pavement", hint:"$110 and a stretched floor. A lot of passing trade tonight.",
-        run(){ spend(110); S.boost = 1.35; cheer(hired().filter(p => p.role === "server"), -0.05); talk(300); return "The tables outside never emptied."; } },
-      { label:"Close early and give the crew the evening", hint:"You lose the late trade. They will remember it.",
-        run(){ S.boost = 0.5; cheer(hired(), 0.18); return "The crew had an evening in the sun."; } },
-      { label:"Carry on as usual", hint:"A little quieter indoors.", run(){ S.boost = 0.92; return "It was a quiet, warm night."; } }
-    ]
-  },
-  {
-    id:"raise", minDay:14, cooldown:21, safe:1, waits:true,
-    when(S){
-      const p = pickFrom(S, hired().filter(p => p.wage < marketWage(p) * 1.08));
-      return p ? { who:p.name, id:p.id, to:Math.round(p.wage * 1.08 * 100) / 100 } : null;
-    },
-    tell: (f) => ({ title:`${f.who} asks for a word after the rush.`,
-      body:`"I have been carrying a lot lately. I would like to be on $${f.to.toFixed(2)}."`,
-      why:"Pay, a promise, or a no. Each is remembered." }),
-    choices: (S, f) => {
-      const one = () => everyone().filter(p => p.id === f.id);
-      return [
-        { label:"Agree", hint:"8% more, from tonight.",
-          run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.25); } return `${f.who} is on $${f.to.toFixed(2)} and visibly pleased.`; } },
-        { label:"Promise to look at it next month", hint:"Buys time. You will be asked.",
-          run(){ later("raise-due", 30, f); return `Told ${f.who} you would look at it in a month.`; } },
-        { label:"Say no", hint:"Saves the money.",
-          run(){ cheer(one(), -0.25); return `${f.who} went back to work without saying much.`; } }
-      ];
-    }
-  },
-  {
-    id:"raise-due", follow:true, safe:1, waits:true,
-    when(S, f){ const p = everyone().find(p => p.id === f.id); return p && p.wage < f.to ? f : null; },
-    tell: (f) => ({ title:`${f.who} has not forgotten.`, body:"\"You said a month.\"", why:"This is your word." }),
-    choices: (S, f) => {
-      const one = () => everyone().filter(p => p.id === f.id);
-      return [
-        { label:"Keep your word", hint:`$${f.to.toFixed(2)} an hour.`,
-          run(){ for(const p of one()){ p.wage = f.to; cheer([p], 0.3); } return `${f.who} got the raise you promised.`; } },
-        { label:"Not yet", hint:"They will take it personally.",
-          run(){ cheer(one(), -0.4); cheer(everyone(), -0.05); return `${f.who} feels strung along, and has told the others.`; } }
-      ];
-    }
-  }
-];
-
-/* What a loyal guest might bring. Named, so the answer is remembered by somebody. */
-const loyalOnes = brings => G.guests.filter(p => isRegular(p) && p.loyalty >= 0.7 && personaOf(p).brings === brings);
-const theOne = f => G.guests.find(p => p.id === f.pid);
-function warm(f, by, what){ const p = theOne(f); if(p){ p.loyalty = +clamp01(p.loyalty + by).toFixed(3); guestMoment(p, what); } }
-HOUSE_EVENTS.push(
-  {
-    id:"regular-catering", minDay:20, cooldown:30, safe:2, waits:true,
-    when(S){ const p = pickFrom(S, loyalOnes("catering"));
-             return p ? { pid:p.id, who:p.name, job:p.job, fee:Math.round(300 + p.budget * 12) } : null; },
-    tell: f => ({ title:`${f.who} asks if you would cater for them.`,
-      body:`A dinner for twelve at home, five days from now. They are a ${f.job} and they trust you with it.`,
-      why:"Good money, and a night when your best hands are somewhere else." }),
-    choices: (S, f) => [
-      { label:"Take the job", hint:`${formatMoney(f.fee)}. Your crew work the extra day.`,
-        run(){ later("catering-day", 5, f); warm(f, 0.1, "you agreed to cater their dinner"); return `Agreed to cater for ${f.who}.`; } },
-      { label:"Offer the room instead", hint:"Less money, nothing risked.",
-        run(){ if(S.eventLuck() < 0.5){ const t = seatExtra(S, 8, 0); warm(f, 0.04, "had their dinner in your room");
-                 return `${f.who} took the room: ${formatMoney(t.bill)}.`; }
-               warm(f, -0.05, "you would not come to them"); return `${f.who} went elsewhere for it.`; } },
-      { label:"Say you cannot", hint:"They will understand, mostly.",
-        run(){ warm(f, -0.04, "you turned down their dinner"); return `Told ${f.who} you cannot.`; } }
-    ]
-  },
-  {
-    id:"catering-day", follow:true, safe:0,
-    when: () => ({}),
-    tell: f => ({ title:`${f.who}'s dinner is today.`, body:"The boxes are packed.", why:"" }),
-    choices: (S, f) => [
-      { label:"Send it out", run(){
-          const good = S.eventLuck() < 0.4 + kitchenSkill() * 0.6;
-          earn(good ? f.fee : Math.round(f.fee / 2)); cheer(hired(), -0.04);
-          if(good){ talk(400); nudge(0.004); warm(f, 0.1, "you catered their dinner and it went beautifully");
-                    return `${f.who}'s dinner went beautifully: ${formatMoney(f.fee)}.`; }
-          warm(f, -0.12, "the dinner you catered went wrong");
-          return `${f.who}'s dinner went badly. They paid half.`;
-        } }
-    ]
-  },
-  {
-    id:"regular-party", minDay:14, cooldown:24, safe:1,
-    when(S){ const p = pickFrom(S, loyalOnes("party")); return p ? { pid:p.id, who:p.name, job:p.job } : null; },
-    tell: f => ({ title:`${f.who} has brought the whole family.`,
-      body:"Nine of them, no warning, and obviously proud to be showing you off.",
-      why:"They will remember how this went in front of their people." }),
-    choices: (S, f) => [
-      { label:"Make room and a fuss", hint:"$30 of extras; the room waits a little.",
-        run(){ const t = seatExtra(S, 9, 0); spend(30); sour(S, 0.97); talk(250); warm(f, 0.12, "you made a fuss of their family");
-               return `${f.who}'s family filled the room: ${formatMoney(t.bill)}.`; } },
-      { label:"Seat who you can", hint:"Less trouble, less warmth.",
-        run(){ const t = seatExtra(S, 5, 0); warm(f, 0, "you fitted in part of their family"); return `Seated five of them: ${formatMoney(t.bill)}.`; } },
-      { label:"Say you are full", hint:"Honest, and awkward.",
-        run(){ warm(f, -0.15, "you turned their family away"); return `${f.who} took the family somewhere else.`; } }
-    ]
-  },
-  {
-    id:"regular-friend", minDay:10, cooldown:20, safe:1,
-    when(S){ const p = pickFrom(S, loyalOnes("friend"));
-             return p ? { pid:p.id, who:p.name, job:p.job } : null; },
-    tell: f => ({ title:`${f.who} has brought somebody to meet you.`,
-      body:"\"I have been telling them about this place for weeks.\"", why:"A new face, if the welcome is right." }),
-    choices: (S, f) => [
-      { label:"Go out and welcome them", hint:"Your time, and a round on the house ($14).",
-        run(){ spend(14); warm(f, 0.08, "you welcomed their friend yourself");
-               const n = faceFrom(S, (theOne(f) || {}).kind || "Local", (theOne(f) || {}).favorite, {});
-               if(n) guestMoment(n, `was brought in by ${f.who}`);
-               return `${f.who}'s friend left already planning to come back.`; } },
-      { label:"Let the floor look after them", hint:"Costs nothing.",
-        run(){ if(S.eventLuck() < 0.3) faceFrom(S, "Local", (theOne(f) || {}).favorite, { mood:"content" });
-               return `${f.who} and their friend had a pleasant evening.`; } }
-    ]
-  }
-);
-
+   when(S, data)  what it is about, null for "not now", or { over:"why" } for "it never will"
+   tell(f)        { title, body, why }
+   choices(S, f)  [{ label, hint, cost, cue, run() -> what happened }]
+   live           needs something in the room, so it may turn up at any minute
+   critical       pauses a watched night, and is settled there and then
+   safe, best     what happens if nobody answers; what a good manager would do
+   routine        may be given a standing order; a manager handles it
+   waits          nobody has to answer tonight: it goes to the desk. lapse(f) is what silence costs
+   quiet          asks nothing. follow: only ever comes from the diary. must, keeps: see later()
+   f.party is the table, f.id or f.staff the people, f.unit the machine, f.dish the dish           */
+const HOUSE_EVENTS = [];
 function eventById(id){ return HOUSE_EVENTS.find(e => e.id === id); }
 
-/* ---------- the director ---------- */
-/* What tonight holds. Follow-ups that have come due, then one or two new things. */
-const CRAVINGS = ["their grandmother's chicken soup", "a plain omelet", "an onion tart from their honeymoon", "rice pudding", "a dish they can only half describe"];
+/* ---------- a night ---------- */
 /* The first day of a game is in spring. Ninety days to a season. */
 function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor(((day - 1) % 360) / 90)]; }
+const peopleIn = d => [d && d.pid, d && d.id].filter(Boolean);
+const metLately = e => {
+  const seen = G.eventsSeen || {};
+  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0)) return true;
+  return !!e.rare && G.sites.some(s => (s.eventsSeen || {})[e.id] != null && G.day - s.eventsSeen[e.id] < e.rare);
+};
+
 function planTonight(S){
-  const hours = openHoursRange();
-  if(!hours) return [];
-  const luck = S.eventLuck, at = openMinuteAt, doors = openMinuteList()[0];
-  const out = [];
-  const due = (G.threads || []).filter(t => t.due <= G.day);
-  G.threads = (G.threads || []).filter(t => t.due > G.day).concat(due.slice(2));      // a third waits for tomorrow
-  for(const t of due.slice(0, 2)) out.push({ id:t.id, data:t.data, at:at(0.25 + out.length * 0.3) });
-
-  const opening = G.day <= 2 && !Object.keys(G.eventsSeen || {}).length;
-  let want;
-  if(opening) want = 2;
-  else if(G.day <= EVENTS_PACE.settleDays) want = 1 + (luck() < EVENTS_PACE.second.opening ? 1 : 0);
-  else if(G.day <= EVENTS_PACE.earlyDays) want = 1 + (luck() < EVENTS_PACE.second.early ? 1 : 0);
-  else want = luck() < EVENTS_PACE.later ? 1 : 0;
-  want = Math.max(0, want - out.length);
-
-  const seen = G.eventsSeen || (G.eventsSeen = {});
-  const fresh = HOUSE_EVENTS.filter(e => !e.follow && !e.opening && G.day >= e.minDay &&
-    !(seen[e.id] != null && G.day - seen[e.id] < e.cooldown));
-  const picks = [];
-  if(opening && want){ picks.push(eventById("opening-friends")); want--; }
-  while(want-- > 0 && fresh.length){
-    // Ones not met before, or longest ago, are likelier: variety beats a fair die.
-    const weights = fresh.map(e => seen[e.id] == null ? 3 : Math.min(2, (G.day - seen[e.id]) / e.cooldown - 0.5));
-    let roll = luck() * weights.reduce((a, b) => a + b, 0), i = 0;
-    while(i < fresh.length - 1 && (roll -= weights[i]) >= 0) i++;
-    picks.push(fresh.splice(i, 1)[0]);
+  const luck = S.eventLuck, out = [];
+  if(!openHoursRange()) return out;
+  // Answers nobody gave, and things that waited too long.
+  for(const t of (G.threads || []).slice()){
+    const e = eventById(t.id);
+    if(!e) closeEntry(t, "cancelled", "no longer in the game");
+    else if((t.state === "asking" && G.day >= t.until) || (t.state !== "asking" && !t.must && t.until != null && G.day > t.until)) lapse(t, e, S);
   }
-  picks.forEach((e, i) => {
-    seen[e.id] = G.day;
-    const share = e.id === "opening-friends" ? 0.08 : e.id === "late-table" ? 0.82
-                : (i + out.length === 0 ? 0.15 + luck() * 0.2 : 0.55 + luck() * 0.2);
-    // The first question of the game comes within half an hour however long the doors are open.
-    out.push({ id:e.id, data:null, at: e.id === "opening-friends" ? Math.min(at(share), doors + 25) : at(share) });
-  });
-  out.sort((a, b) => a.at - b.at);
-  for(let i = 1; i < out.length; i++) out[i].at = Math.min(hours.to - 1, Math.max(out[i].at, out[i-1].at + EVENTS_PACE.gap));
-  return out;
+  const busy = new Set(), due = (G.threads || []).filter(t => t.state !== "asking" && t.due <= G.day &&
+    !(t.after && G.threads.some(x => x.uid === t.after)));
+  const rank = t => (t.must ? 0 : 10) - (eventById(t.id).priority || 0);
+  due.sort((a, b) => rank(a) - rank(b) || a.due - b.due || (a.uid < b.uid ? -1 : 1));
+  let asks = 0, n = 0;
+  for(const t of due){
+    const e = eventById(t.id);
+    // One thing at a time with any one person, and no more than two questions, unless it was promised.
+    if(!t.must && !e.quiet && (asks >= 2 || peopleIn(t.data).some(p => busy.has(p)))) continue;
+    peopleIn(t.data).forEach(p => busy.add(p));
+    if(!e.quiet) asks++;
+    const at = openMinuteAt(e.share != null ? e.share : Math.min(0.75, 0.2 + n++ * 0.18));
+    out.push({ thread:t.uid, id:t.id, at, until:t.must ? Infinity : at + EVENTS_PACE.wait });   // a promise waits all night
+    if(t.data.seats) holdSeats(S, t.data.seats, at - 30, at + EVENTS_PACE.wait, "booked");
+  }
+
+  const opening = G.day <= 1 && !Object.keys(G.eventsSeen || {}).length;
+  let want = opening ? 2
+           : G.day <= EVENTS_PACE.settleDays ? 1 + (luck() < EVENTS_PACE.second.opening ? 1 : 0)
+           : G.day <= EVENTS_PACE.earlyDays ? 1 + (luck() < EVENTS_PACE.second.early ? 1 : 0)
+           : luck() < EVENTS_PACE.later ? 1 : 0;
+  want = Math.max(0, want - asks);
+  if(opening && want){ const first = planOpening(S); if(first){ out.push(first); want--; } }
+  for(let i = 0; i < want; i++){
+    const at = openMinuteAt((out.length === 0 ? 0.12 : 0.45) + luck() * 0.25);
+    out.push({ slot:true, at, until:at + EVENTS_PACE.wait, order:shuffled(S, i) });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+/* What might come up, likeliest first: things not met before, or longest ago. */
+function shuffled(S){
+  const seen = G.eventsSeen || (G.eventsSeen = {}), luck = S.eventLuck;
+  return HOUSE_EVENTS.filter(e => !e.follow && !e.opening && !e.trouble && G.day >= (e.minDay || 0) && !metLately(e) &&
+                                  !(G.threads || []).some(t => t.id === e.id && t.state === "asking"))
+    .map(e => ({ id:e.id, w:Math.pow(luck(), 1 / (seen[e.id] == null ? 3 : Math.max(0.2, Math.min(2, (G.day - seen[e.id]) / (e.cooldown || 1) - 0.5)))) }))
+    .sort((a, b) => b.w - a.w).map(x => x.id);
 }
 
-function decide(S, ask, index, auto){
-  S.ask = null;
-  const e = eventById(ask.kind);
-  if(auto && e.waits && (G.policies || {})[ask.kind] == null){
-    if(e.follow) later(e.id, 7, ask.data);          // they will ask again
-    return;
-  }
-  const choice = ask.acts[index] || ask.acts[ask.safe];
-  const said = choice.run();
-  emit(S, S.m, "house_event_decided", { party:null, id:ask.kind, choice:index, auto });
-  S.happened.push({ id:ask.kind, title:ask.title, choice:choice.label, said, auto });
-  if(said) say(auto ? "" : "you", siteLabel() + (auto && ask.title ? `${ask.title} ${said}` : said));
-}
+const standingAnswer = kind => (G.policies || {})[kind];
+const PREFS = { pause:"critical", hand:{} };             // pause: critical | all | never.  hand: areas a manager decides
+const prefs = () => Object.assign({}, PREFS, G.prefs);
+function setPrefs(p){ G.prefs = Object.assign(prefs(), p); }
 
-/* Anything due at this minute. Returns true if the night has to wait for the player. */
+/* Anything due at this minute. Returns true if a watched night has to stop. */
 function runAgenda(S, m){
-  if(S.ask){ S.m = m; decide(S, S.ask, (G.policies || {})[S.ask.kind] ?? S.ask.safe, true); }   // asked and not answered
-  while(S.agenda.length && S.agenda[0].at <= m){
-    const due = S.agenda.shift(), e = eventById(due.id);
-    if(!e) continue;
-    S.m = m;
-    let found = e.when(S, due.data);
-    if(!found) continue;
-    found = Object.assign({}, due.data, found);        // what a follow-up remembers
-    const acts = e.choices(S, found);
-    const ask = Object.assign({ kind:e.id, data:due.data, event:true, routine:!!e.routine, safe:e.safe }, e.tell(found));
-    ask.acts = acts.map(a => ({ label:a.label, hint:a.hint || "", run:a.run }));
-    ask.acts.forEach((a, i) => a.fn = () => { if(S.ask === ask) onNight(S, () => decide(S, ask, i, false)); });
-    const standing = (G.policies || {})[e.id] ?? (e.routine && managerOf() ? e.safe : undefined);
-    if(!e.quiet) emit(S, m, "house_event", { party:null, id:e.id, title:ask.title,
-                                            choices:ask.acts.map(a => a.label), asked: !!S.watched && standing == null });
-    if(S.watched && !e.quiet && standing == null && ask.acts.length > 1){ S.ask = ask; return true; }
-    decide(S, ask, standing ?? e.safe, true);
+  S.m = m;
+  const closes = S.closes > m ? S.closes : S.closes = closingAfter(m);
+  if(S.ask){                                             // stopped here last time, and carried on
+    const a = S.ask; S.ask = null;
+    if(a.critical) decide(S, a, null, "nobody");
+    return false;
+  }
+  for(const g of (S.coming || []).filter(g => g.at <= m)){ g.run(); S.coming = S.coming.filter(x => x !== g); }
+  for(const a of (S.open || []).slice()){
+    if(a.staff.some(id => !everyone().some(p => p.id === id))) endSituation(S, a, "cancelled", null);
+    else if(m >= a.expires) decide(S, a, null, "nobody");
+  }
+  if((S.open || []).length >= EVENTS_PACE.most || m < (S.quietUntil || 0) || closes - m < 10) return false;
+
+  // Trouble in the room comes first, and at most once a night.
+  if(!S.troubled && m % 5 === 0){
+    for(const e of HOUSE_EVENTS){
+      if(!e.trouble || metLately(e)) continue;
+      const found = e.when(S, {});
+      if(found && !found.over){ S.troubled = true; return raise(S, e, found, null); }
+    }
+  }
+  for(const item of S.agenda.slice()){
+    if(item.at > m) break;
+    const over = () => S.agenda.splice(S.agenda.indexOf(item), 1);
+    if(item.thread){
+      const t = (G.threads || []).find(x => x.uid === item.thread), e = t && eventById(t.id);
+      if(!e){ over(); continue; }
+      const found = e.when(S, t.data);
+      if(found && found.over){ over(); closeEntry(t, "cancelled", found.over); if(found.over !== true) say("", siteLabel() + found.over); continue; }
+      if(found){ over(); return raise(S, e, Object.assign({}, t.data, found), t); }
+      if(m >= item.until){ over(); notTonight(t); }
+      continue;
+    }
+    if((S.asked || 0) >= EVENTS_PACE.asks){ over(); continue; }
+    for(const id of item.order){
+      const e = eventById(id);
+      if(!e.live && m < item.until) continue;            // give the room a chance to supply something
+      if(metLately(e)) continue;
+      const found = e.when(S, {});
+      if(found && !found.over){ over(); return raise(S, e, found, null); }
+    }
+    if(m >= item.until) over();                          // a quiet night, and nothing is made up to fill it
   }
   return false;
+}
+
+/* It stays in the diary for tomorrow. After a week of tomorrows the people concerned are told. */
+function notTonight(t){
+  t.due = G.day + 1; t.tries = (t.tries || 0) + 1;
+  if(t.tries < 7) return;
+  const e = eventById(t.id), said = e.undo ? e.undo(t.data) : null;
+  closeEntry(t, "cancelled", said || "there was never a night for it");
+  if(said) say("warn", siteLabel() + said);
+}
+
+/* The minute the doors next close. */
+function closingAfter(m){ let h = Math.floor(m / 60); while(h < 24 && isOpenAt(h)) h++; return h * 60; }
+
+/* What a screen needs to know about it, besides the words. */
+function raise(S, e, f, t){
+  if(!t) (G.eventsSeen || (G.eventsSeen = {}))[e.id] = G.day;
+  const p = f.party || null, g = guestOf(p) || (f.pid && G.guests.find(x => x.id === f.pid)) || null;
+  const stays = S.m + (e.stays || EVENTS_PACE.stays);
+  const ask = Object.assign({ uid:t ? t.uid : eventId(), kind:e.id, event:true, state:"open",
+    category: e.quiet ? "info" : e.critical ? "critical" : "interactive", critical:!!e.critical, area:e.area || "guests",
+    priority: e.critical ? 3 : e.priority || (e.trouble ? 2 : 1), routine:!!e.routine, waits:!!e.waits, safe:e.safe || 0,
+    site:G.sites[G.active].id, restaurant:G.name || "", partyId:p ? p.party : null, tables:p ? p.tables : null, guest:g ? { id:g.id, name:g.name } : null,
+    mood:p && p.seen ? p.seen.mood || null : null, staff:[f.id, ...(f.staff || [])].filter(id => id && everyone().some(x => x.id === id)), server:p ? p.server || null : null,
+    unit:f.unit ? { station:f.unit.station, index:f.unit.index } : null, dish:f.dish || null,
+    place:e.place || (p ? "table" : f.unit ? "station" : "door"), cue:e.cue || null,
+    day:G.day, opened:S.m, expires:e.critical ? S.m : Math.min(S.closes - 1, Math.max(S.m + 5, p && p.served ? Math.min(stays, p.until - 1) : stays)),
+    data:Object.assign({}, f), thread:t ? t.uid : null }, e.tell(f));
+  delete ask.data.party; delete ask.data.unit;
+  ask.acts = e.choices(S, f).map((a, i) => ({ label:a.label, hint:a.hint || "", cost:a.cost || 0, cue:a.cue || null, run:a.run,
+                                              fn:() => answerSituation(ask.uid, i) }));
+  if(e.start) e.start(S, f);
+  if(!e.quiet) S.asked = (S.asked || 0) + 1;
+  S.quietUntil = S.m + EVENTS_PACE.gap;
+
+  const order = standingAnswer(e.id), boss = managerOf();
+  const handled = e.quiet || ask.acts.length < 2 ? "nobody" : order != null ? "order"
+                : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
+  if(!e.quiet) emit(S, S.m, "house_event", Object.assign(situationView(ask), { asked:!!S.watched && !handled }));
+  if(handled){ decide(S, ask, handled === "order" ? order : handled === "manager" ? managersChoice(S, e, ask, boss) : null, handled); return false; }
+  if(e.critical && !S.watched){ decide(S, ask, null, "nobody"); return false; }
+  if(!e.critical) (S.open || (S.open = [])).push(ask);
+  const pause = prefs().pause;
+  // Only a critical one stops the clock, and the very first question of a new game.
+  const first = G.day <= 1 && S.asked === 1 && !e.quiet;
+  if(S.watched && pause !== "never" && (e.critical || pause === "all" || first)){ S.ask = ask; return true; }
+  return false;
+}
+/* Good managers see what the moment needs. Weaker ones do the cautious thing. */
+function managersChoice(S, e, ask, boss){
+  const best = typeof e.best === "function" ? e.best(S, ask.data) : e.best;
+  return best != null && ask.acts[best] && G.cash > ask.acts[best].cost * 10 && S.eventLuck() < 0.3 + boss.skill * 0.6 ? best : ask.safe;
+}
+
+/* by: you | order | manager | nobody */
+function decide(S, ask, index, by){
+  if(ask.state !== "open") return null;
+  const e = eventById(ask.kind), nobody = by === "nobody";
+  if(nobody && ask.waits && standingAnswer(ask.kind) == null){ toTheDesk(ask); endSituation(S, ask, "waiting", null); return null; }
+  const choice = ask.acts[index] || ask.acts[ask.safe] || ask.acts[0], i = ask.acts.indexOf(choice);
+  ask.state = "deciding";
+  const before = { cash:G.cash, standing:G.rep.standing, word:G.rep.word || 0 };
+  const here = (S.parties || []).length, said = choice.run();
+  const result = { by, choice:i, label:choice.label, cue:choice.cue, said,
+                   cash:Math.round((G.cash - before.cash) * 100) / 100, standing:+(G.rep.standing - before.standing).toFixed(4),
+                   word:Math.round((G.rep.word || 0) - before.word),
+                   seated:(S.parties || []).slice(here).map(p => p.party) };      // anybody it brought to a table
+  S.happened.push({ uid:ask.uid, id:ask.kind, title:ask.title, choice:choice.label, said, auto:by !== "you", by });
+  endSituation(S, ask, "resolved", result);
+  const boss = by === "manager" && managerOf();
+  if(said) say(by === "you" ? "you" : "", siteLabel() + (by !== "you" && ask.title ? `${ask.title} ${boss ? boss.name + " dealt with it: " : ""}${said}` : said));
+  return said;
+}
+function endSituation(S, ask, state, result){
+  ask.state = state; ask.result = result;
+  S.open = (S.open || []).filter(a => a !== ask);
+  if(S.ask === ask) S.ask = null;
+  const t = ask.thread && (G.threads || []).find(x => x.uid === ask.thread);
+  if(t && state !== "waiting") closeEntry(t, state === "resolved" ? "done" : state, result && result.said);
+  emit(S, S.m, "house_event_decided", { party:ask.partyId, uid:ask.uid, id:ask.kind, state, choice:result ? result.choice : null,
+                                        auto:!result || result.by !== "you", result });
+}
+/* Every question still open when the doors close. */
+function settleTheNight(S){
+  if(S.ask){ const a = S.ask; S.ask = null; if(a.critical) decide(S, a, null, "nobody"); }
+  for(const a of (S.open || []).slice()) decide(S, a, null, "nobody");
+  for(const g of S.coming || []) g.run();
+  S.coming = [];
+  for(const item of S.agenda || []){ const t = item.thread && (G.threads || []).find(x => x.uid === item.thread); if(t && t.state !== "asking") notTonight(t); }
+  if(S.agenda) S.agenda = [];
+}
+
+/* ---------- the desk: questions that can wait until morning ---------- */
+function toTheDesk(ask){
+  const t = (ask.thread && (G.threads || []).find(x => x.uid === ask.thread)) || later(ask.kind, 0, ask.data, { uid:ask.uid });
+  t.state = "asking"; t.until = G.day + EVENTS_PACE.desk; t.fresh = true;
+}
+/* An evening that is not one: enough for a choice made in the office. */
+function office(uid){
+  let salt = 0; for(const c of uid) salt = Math.imul(salt ^ c.charCodeAt(0), 16777619) >>> 0;
+  return { site:G.active, office:true, m:0, d:{ revenue:0, covers:0, walkouts:0 }, eventLuck:rng(nightSeed(G.seed ^ salt, G.active, G.day)),
+           luck:null, happened:[], parties:[], open:[], cookFree:[0], seatsBusy:[], visits:[], agenda:[] };
+}
+function deskItem(t){
+  const S = office(t.uid), e = eventById(t.id), f = e.when(S, t.data);
+  if(!f || f.over) return null;
+  const all = Object.assign({}, t.data, f, e.keep ? t.data : null), told = e.tell(all);
+  return { S, e, t, all, ask:Object.assign({ uid:t.uid, kind:t.id, event:true, state:"open", desk:true, category:e.critical ? "critical" : "interactive",
+    critical:!!e.critical, area:e.area || "guests", priority:e.critical ? 3 : 1, routine:!!e.routine, waits:true, safe:e.safe || 0, site:G.sites[G.active].id, restaurant:G.name || "",
+    partyId:null, tables:null, guest:t.data.pid ? { id:t.data.pid, name:t.data.who } : null, mood:null, staff:[all.id].filter(Boolean), unit:null, dish:all.dish || null,
+    place:"office", cue:null, day:G.day, opened:null, expires:null, until:t.until, thread:t.uid, data:t.data,
+    acts:e.choices(S, all).map((a, i) => ({ label:a.label, hint:a.hint || "", cost:a.cost || 0, cue:a.cue || null, run:a.run, fn:() => answerSituation(t.uid, i) })) }, told) };
+}
+
+/* ---------- for any screen ---------- */
+/* A situation as plain data: safe to save, send or draw. */
+function situationView(a){
+  return { uid:a.uid, id:a.kind, category:a.category, priority:a.priority, state:a.state, area:a.area, site:a.site, restaurant:a.restaurant,
+           title:a.title, body:a.body, why:a.why || null, party:a.partyId, tables:a.tables, guest:a.guest, staff:a.staff, unit:a.unit, dish:a.dish,
+           place:a.place, server:a.server || null, mood:a.mood, cue:a.cue, day:a.day, opened:a.opened, expires:a.expires, until:a.until || null, routine:a.routine, safe:a.safe,
+           choices:a.acts.map((c, i) => ({ index:i, label:c.label, hint:c.hint, cost:c.cost, affordable:c.cost <= Math.max(0, G.cash), cue:c.cue })),
+           result:a.result || null };
+}
+/* Everything waiting for an answer: in the room tonight, then on the desk, at every restaurant. */
+function situations(){
+  const out = [];
+  if(LIVE) onNight(LIVE.S, () => { for(const a of [LIVE.S.ask, ...(LIVE.S.open || [])]) if(a && !out.some(x => x.uid === a.uid)) out.push(situationView(a)); });
+  G.sites.forEach((s, i) => withSite(i, () => {
+    for(const t of (s.threads || []).filter(t => t.state === "asking")){ const d = deskItem(t); if(d) out.push(situationView(d.ask)); }
+  }));
+  return out.sort((a, b) => b.priority - a.priority);
+}
+/* Answer one by its uid. Returns what happened, or null if it is no longer there to answer. */
+function answerSituation(uid, index){
+  if(LIVE){
+    const S = LIVE.S, a = [S.ask, ...(S.open || [])].find(x => x && x.uid === uid);
+    if(a) return a.acts[index] ? onNight(S, () => decide(S, a, index, "you")) : null;
+  }
+  for(let i = 0; i < G.sites.length; i++){
+    const t = (G.sites[i].threads || []).find(t => t.uid === uid && t.state === "asking");
+    if(!t) continue;
+    return withSite(i, () => { const d = deskItem(t); return d && d.ask.acts[index] ? decide(d.S, d.ask, index, "you") : null; });
+  }
+  return null;
+}
+/* Something on a desk that should stop a player who is skipping days. Said once. */
+function urgentDesk(){
+  for(let i = 0; i < G.sites.length; i++) for(const t of G.sites[i].threads || [])
+    if(t.state === "asking" && t.fresh){ t.fresh = false; const d = (eventById(t.id).critical || eventById(t.id).stops) && withSite(i, () => deskItem(t)); if(d) return { site:i, ask:d.ask }; }
+  return null;
+}
+/* A standing order for a routine event; null clears it. */
+function setPolicy(id, index){
+  G.policies = G.policies || {};
+  if(index == null) delete G.policies[id]; else G.policies[id] = index;
 }
 
 /* THE END OF THE DAY, in a few lines: what happened, the biggest reason trade was lost, who is worth
@@ -625,10 +461,9 @@ function dayReport(){
     if(isRegular(p) && o.days === 0) tomorrow.push(`It is ${p.name}'s ${o.kind}.`);
     else if(isRegular(p) && p.next <= G.day) tomorrow.push(`${p.name} is likely in.`);
   }
-  for(const t of G.threads || []) if(t.due <= G.day){
-    const what = { booked:"A party of eight is booked.", "catering-day":`${t.data.who}'s dinner goes out.`,
-                   "trial-result":`${t.data.who}'s new plate is ready to taste.`, "raise-due":`${t.data.who} is waiting for an answer on pay.`,
-                   "festival-day":"The street festival." }[t.id];
+  const soon = (G.threads || []).filter(t => t.state !== "asking" && t.due - G.day <= 3).sort((a, b) => b.due - a.due);
+  for(const t of soon){
+    const e = eventById(t.id), what = e && e.ahead && e.ahead(t.data, t.due - G.day);
     if(what) tomorrow.unshift(what);
   }
   const due = taxOwed(), left = taxDay() - G.day;
@@ -641,9 +476,4 @@ function dayReport(){
     moments: moments.slice(0, 3), tomorrow: tomorrow.slice(0, 3)
   };
 }
-
-/* A standing order for a routine event; null clears it. */
-function setPolicy(id, index){
-  G.policies = G.policies || {};
-  if(index == null) delete G.policies[id]; else G.policies[id] = index;
-}
+const whenIs = days => days <= 0 ? "tonight" : days === 1 ? "tomorrow" : `in ${days} days`;

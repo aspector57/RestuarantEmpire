@@ -85,7 +85,7 @@ function newGuest(seen, luck){
   const every = Math.round(between(luck, GUESTS.every) * sort.every);
   // A vegetarian's favorite is never a steak: the diet has to fit what they just enjoyed.
   const diet = luck() < 0.18 ? roll(Object.keys(DIETS).filter(k => !fav || !DIETS[k].avoids(fav))) || null : null;
-  const server = G.servers.length ? roll(G.servers).id : null;
+  const server = seen.server || null;                     // whoever looked after them
   const p = {
     persona, job:roll(sort.jobs), diet, server,
     moments:[{ day:G.day, what: seen.occasion ? `first came for a ${seen.occasion.replace("_", " ")}` : "first came in" }],
@@ -127,7 +127,12 @@ function guestsExpected(S){
 
 /* Who this walk-in is: a face we know, a critic, somebody celebrating, or nobody in particular. */
 function guestArriving(S, m, forced, dp){
-  if(forced || !S.luck) return { occasion:null };
+  if(forced){                                 // somebody you know, bringing people with them
+    const p = S.bringing && S.bringing.guest;
+    return p ? { guest:p, occasion:celebrating(p, G.day), kind:p.kind, patience:p.patience, taste:p.taste,
+                 sensitivity: ARCHETYPES[p.kind].sens * p.picky * (1 - p.loyalty * 0.25) } : { occasion:null };
+  }
+  if(!S.luck) return { occasion:null };
   const i = S.expected.findIndex(e => e.at <= m);
   if(i >= 0){
     const p = G.guests.find(x => x.id === S.expected[i].id);
@@ -191,7 +196,7 @@ function guestsAfterService(S){
   for(const seen of S.visits){
     if(seen.critic){ criticVisited(seen, S.luck); continue; }
     if(seen.id){ rememberVisit(seen, S.luck); continue; }
-    if(G.guests.length >= GUESTS.most || !seen.dish) continue;
+    if(seen.met || G.guests.length >= GUESTS.most || !seen.dish) continue;
     const chance = (GUESTS.adopt[seen.mood] || 0) && CELEBRATIONS.has(seen.occasion)
                  ? GUESTS.adoptCelebration : (GUESTS.adopt[seen.mood] || 0) * habitAdopt();
     if(S.luck() < chance) newGuest(seen, S.luck);
@@ -213,7 +218,7 @@ function rememberVisit(seen, luck){
   const theirs = p.server && G.servers.find(x => x.id === p.server);
   if(p.server && !theirs){
     if(isRegular(p)){ shift -= 0.06; guestMoment(p, "missed the server who used to look after them"); }
-    p.server = G.servers.length ? G.servers[p.visits % G.servers.length].id : null;
+    p.server = seen.server || null;
   } else if(theirs && mood === "delighted"){
     theirs.morale = clamp01((theirs.morale == null ? 0.8 : theirs.morale) + 0.01 + 0.03 * personaOf(p).generosity);
   }
@@ -221,6 +226,7 @@ function rememberVisit(seen, luck){
   p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
+  if(!p.server) p.server = seen.server || null;
   p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty)));
 
   if(mood !== "turned_away"){

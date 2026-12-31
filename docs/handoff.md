@@ -4,6 +4,26 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Refinement sprint, part 2: events (2026-12-31). Breaking for the room
+
+| Change | What to do in 3D |
+|---|---|
+| **New files `core/scenes.js`, `core/openings.js`**, after `events.js` and before `people.js` | Load them |
+| **Most events no longer pause.** They stay open 10-25 minutes, then the staff settle them | Draw `situations()` as markers over tables, people and machines; answer with `answerSituation(uid, i)`. `step.decision` still works but is now rare |
+| `POPS`, `SERVICE_POPS`, `checkServicePops`, `LIVE.chance`, `LIVE.popped`, `G.randPops`, `S.goodwill` are gone | Remove any use. Their jobs are events now (running-out, gave-up, bad-night) |
+| Every situation names its party, tables, guest, server, staff, machine and dish, with a `cue` to animate | Payloads: `situation-examples.json`; fields: `interface.md`, "Situations" |
+| New `action` events: `greet_staff`, `photograph_food` | Ambient: animate, no text |
+| 16 first nights instead of one, picked by chef, street, concept and launch | Keep `RECENT_OPENINGS` between games as `pass.html` does (`rememberOpening`) |
+| Questions can wait on a desk for a week (raises, a restaurant for sale) | `place:"office"`, `until` is a day |
+| Saves gain `diary`, `warned`, `eventSeq`, `prefs`, `firstWord` | Older saves load |
+
+What you found, and what became of it: birthdays belong to a party that is really celebrating; the blogger's post is scored from the
+dinner they ate; more than two follow-ups on one night all happen; a deposit is held as theirs and comes off the bill;
+the opening differs from game to game. Also found on the way: a health fine of $1,200-3,600 with no warning hit half of
+new restaurants in their first month (now a warning, a month to put it right, then 5-12% of a month's sales); a celebrity's, a critic's
+or an influencer's opinion was fixed by your answer, whatever the food was like; the chance events only existed
+on nights somebody watched.
+
 ## Refinement sprint, part 1: the books (2026-12-31)
 
 | Change | What to do in 3D |
@@ -14,7 +34,7 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 | Saves gain `books`; `campaign` moved onto each restaurant | Nothing: older saves load |
 
 Restaurants used to look about 2-3x as profitable as they were: one that read $8,867 a month clears $3,277. So
-goodwill, "earning" checks and franchising are all harder than before. Your deposit finding is fixed in part 2.
+goodwill, "earning" checks and franchising are all harder than before. Your deposit finding is fixed in part 2, above.
 
 ## Sprint before that (2026-12-31)
 
@@ -121,14 +141,6 @@ Older multi-restaurant figures are out of date.
 
 - Three concepts opened with a dish their kit could not cook (`tools/probe-kit.js`).
 - Staff had no id, so the rival's covering cook leaving removed every cook. Fixed.
-
-## House events (new, `web/core/events.js`)
-
-26 decisions and 9 follow-ups. Own RNG stream (`S.eventLuck`), state per restaurant (`threads`, `eventsSeen`,
-`deal`, `lastNight`) and company (`policies`), all saved. Older crisis prompts now share the cap of two a
-night and do not repeat within 6 days. Probe: `tools/probe-events.js`. 3D: show `house_event` at a table or
-the pass and render `decision.acts` with their `hint`. Please check: whether choices are real trade-offs
-when played, and whether any text repeats too soon.
 
 ## Rival kinds, guests in depth, end of day
 

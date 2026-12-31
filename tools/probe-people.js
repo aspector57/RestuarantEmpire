@@ -34,7 +34,7 @@ check("a feud wears on them", moraleTarget(a) < before);
 G.bonds[0].kind = "friends"; b.morale = 0.9; letGo(a);
 check("a friend leaving is felt", b.morale < 0.75 && b.restless && !G.bonds.length, b.morale.toFixed(2));
 
-open(9); const m = hire("server", 0.6, "loyal"); G.managerId = m.id; let asked = 0;
+open(9); const m = hire("server", 0.6, "loyal"); G.managerId = m.id; setPrefs({ pause:"all" }); let asked = 0;
 for(let d = 0; d < 40; d++){ if(!openNight()) break;
   while(LIVE.S.m < LIVE.endM){ const x = stepNight(LIVE.S.m + 10).decision; if(x && x.routine) asked++; } closeNight(); }
 check("a manager takes the routine questions", asked === 0, asked);
