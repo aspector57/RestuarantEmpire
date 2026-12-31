@@ -10,7 +10,9 @@ Aaron asked for modern graphics ("Madden-like... NBA 2K-like"). `Restaurant3D.ht
 Your illustrated room is unchanged underneath and still used by `Dinner3D.html`. How it works: "How it is drawn" in `3d-sim-integration.md`.
 
 - Changed in your files: `view.js` (`illustrate` and `cam` can be replaced), `game.js` (`pose()` hands real people to `livePose`; staff sharing a spot stand apart).
-- **Please check:** frame rate on a real graphics card (I only had a software one), and whether the faces hold up close.
+- **Measured on an M1 Pro** (headless Chrome, 1440x900 at 2x, full quality): 26 seats runs at about 60 frames a second. 136 seats and a full crew runs at 43-60, with one pause of about half a second in the overhead view just after the room is built. No page errors.
+- **Not measured:** older or weaker laptops and real phones. Quality is meant to drop by itself there, which has only been seen on a software renderer.
+- **Weakest close up:** hair (flat strips on some heads) and faces, which barely change expression. Small white dots on heads show only in a software renderer, not on the M1.
 
 ## Since your 89f8c82 (2026-12-31)
 
