@@ -136,7 +136,7 @@ const SIM = Object.freeze({
   /* What can be bought or chosen at the restaurant being looked at, priced as it is today. */
   catalog:() => justData({ machines:EQUIPMENT, furniture:FURNITURE, suppliers:SUPPLIERS.map(s => ({ id:s.id, name:s.name })), hours:HOUR_PRESETS, concepts:CONCEPTS.map(c => ({ id:c.id, name:c.name })),
     streets:SITES.map(s => ({ id:s.id, name:s.name, key:siteKey(s), open:siteUnlocked(s) })), extend:{ area:EXTEND_BY, cost:extendCost(), can:canExtend(), most:G.site.maxArea } }),
-  applicants:() => justData((G.applicants || []).map(p => ({ id:p.id, name:p.name, role:p.role, wage:p.wage, claimed:p.claimed }))),
+  applicants:() => justData((G.applicants || []).map(p => ({ id:p.id, name:p.name, role:p.role, wage:p.wage, claimed:p.claim }))),
   report:() => justData(dayReport()),
   situations:() => justData(situations()),
   /* What the Advisor would mention, at the restaurant being looked at. Take an option with do("takeAdvice", {id, option}). */

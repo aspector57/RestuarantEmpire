@@ -17,7 +17,10 @@ function mapFromPlan(p){
 }
 function applyLayout(p){
  setDepth(p.depth,p.kitchen||2);
- if(drawnAs!==p.depth+'/'+kitchenRows){buildRoom();styleRoom()}
+ const look=p.look||{};
+ finishId=look.floor||0;wallId=look.wall||0;fabric=look.color||0;
+ if(drawnAs!==p.depth+'/'+kitchenRows)buildRoom();
+ styleRoom();
  plan=cloneLayout(p);map=mapFromPlan(plan);
  linkedTiles=plan.tables.map(t=>tileOf(t.at));
  tableTiles=new Map(plan.tables.map(t=>[t.id,tileOf(t.at)]));
@@ -180,6 +183,16 @@ function configurePartition(tile,kind){
  }
  p.blocked=Object.keys(p.decor).map(t=>coords(+t));return commitLayout(p);
 }
+/* The look is saved with the floor plan, so each restaurant keeps its own. It is free and changes nothing else. */
+const LOOKS={floor:['Floor',['Walnut','Marble','Oak']],wall:['Walls',['Forest','Merlot','Indigo']],color:['Awnings and cushions',collections.map(c=>c[0])]};
+function stylePanel(){
+ const now=plan.look||{};
+ return '<p>Free, and different for each restaurant.</p>'+Object.entries(LOOKS).map(([k,[name,list]])=>'<small>'+name+'</small><div class="plain">'+list.map((n,i)=>'<button class="'+((now[k]||0)===i?'on':'')+'" onclick="setLook(&quot;'+k+'&quot;,'+i+')">'+n+'</button>').join('')+'</div>').join('');
+}
+function setLook(k,i){
+ const p=cloneLayout(plan);p.look={...p.look,[k]:i};
+ showBuild(commitLayout(p)||'');
+}
 function choosePartition(kind){partitionTool=kind;buildTile=null;showBuild(kind==='remove'?'Select a divider to remove.':'Choose an empty dining-room tile.')}
 function selectLinkedTile(tile){
  if(tile==null)return;
@@ -199,10 +212,11 @@ function showBuild(message=''){
  $('title').textContent='Build & fit out';$('phase').textContent=restaurant.seats+' owned seats · '+restaurant.freeArea+' sq ft free';
  $('start').hidden=true;$('viewMode').disabled=true;
  const cat=engine.catalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile);
- const tabs=['layout','seats','equipment'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=null;showBuild()">'+({layout:'Layout',seats:'Tables',equipment:'Kitchen'}[k])+'</button>').join('');
+ const tabs=['layout','seats','equipment','look'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=null;showBuild()">'+({layout:'Layout',seats:'Tables',equipment:'Kitchen',look:'Style'}[k])+'</button>').join('');
  $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
  (message?'<p class="note">'+esc(message)+'</p>':'')+
  (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving or rotating owned furniture costs nothing.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+ '<p>Green entrance and central kitchen door must stay clear.</p><hr><small>Reconfigurable dividers</small><p>Free. Guests and staff walk around them.</p>'+[['Wall','Panel wall'],['Window','Glass divider'],['remove','Remove divider']].map(([k,n])=>'<button class="'+(partitionTool===k?'on':'')+'" onclick="choosePartition(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'<button onclick="partitionTool=null;showBuild()">Move furniture</button>' :
+ buildTab==='look'?stylePanel():
  buildTab==='seats'?'<p>Each purchase is ten seats, five small tables. A server can look after about fourteen seats.</p>'+(cat.extend.most>=restaurant.floorArea+cat.extend.area?'<button class="check" '+(cat.extend.can?'':'disabled ')+'onclick="extendLinked()"><span>Extend the building<em>'+cat.extend.area+' sq ft more</em></span><b>'+cash(cat.extend.cost)+'</b></button>':'<p>The building is as big as this street allows.</p>')+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)"><span>'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
  cat.machines.map(m=>'<button class="check" onclick="buyLinkedMachine(&quot;'+m.id+'&quot;)"><span>'+esc(m.name)+'<em>'+esc(m.station)+' · '+m.foot+' sq ft</em></span><b>'+cash(m.cost)+'</b></button>').join(''));
  $('hint').textContent=message||'Select a piece, then a destination tile.';

@@ -27,6 +27,6 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 ## Known limits
 - Tables seat two. Against the same restaurant with no floor plan, City Center served about 20% fewer covers over 60 days (one seed), and two suburban seeds ended about $1,000 lower.
   The balance numbers in `docs/audit.md` were measured without a plan, so the 3D game is somewhat harder.
-- Floors, wall colors and decor exist in the sandbox but cannot yet be chosen in the game.
+- Floors, walls and colors are chosen under Arrange the room, Style. Decor can be moved but not bought yet.
 - The kitchen stops at 15 machines; more cannot be drawn.
 - Events show who is at the door and which table is meant, not a performance for each one.

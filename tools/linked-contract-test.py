@@ -123,6 +123,7 @@ check(tiles.length===9*roomDepth,'floor redrawn');
 engine.do('sellMachine',{id:plan.stations.at(-1).id});layoutFromRestaurant();
 check(plan.stations.length===restaurant.machines.length&&!stored.length,'machines sold in the office leave the room');
 const grown=engine.save();check(engine.load(grown).ok,'grown save');layoutFromRestaurant();check(kitchenRows===3&&seatsPlaced()===restaurant.seats,'grown room reloads');
+setLook('floor',1);setLook('color',2);engine.load(engine.save());layoutFromRestaurant();check(finishId===1&&fabric===2&&marble.visible,'the look is kept');check(engine.applicants().every(p=>p.claimed>0),'a CV says something');
 // Going broke is an ending, not a dead end.
 const broke=engine.save();broke.cash=-300000;engine.load(broke);for(let i=0;i<40&&!engine.company().closed;i++)engine.skip(30);
 layoutFromRestaurant();showDesk();check(engine.company().closed&&$('panel').innerHTML.includes('newGame()')&&$('start').hidden,'an ending with a way on');
