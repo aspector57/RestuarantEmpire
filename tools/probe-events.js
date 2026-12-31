@@ -166,4 +166,14 @@ raise = function(S, e, f, t){
 }
 
 check("nothing anywhere was about something that was not there", !wrong.size, [...wrong].join("; ") || `${Object.values(raised).reduce((a, b) => a + b, 0)} events, ${Object.keys(raised).length} kinds`);
+// Two problems taking turns are still only two problems.
+{
+  const real = checkInterrupts; let night = 0, stops = 0, cards = 0;
+  checkInterrupts = () => ({ kind:night % 2 ? "price" : "room", title:`${night} parties`, body:"", why:"", acts:[] });
+  open(4); staffed(); rich(100000);
+  for(night = 0; night < 120; night++){ staffed(); G.interrupt = null; const m = rivalMove(); if(m && m.acts.length) m.acts.at(-1).fn(); advance(1, true); if(G.interrupt && /price|room/.test(G.interrupt.kind)) cards++; if(night === 60) reload(); }
+  check("the same two problems do not stop every day for four months", cards >= 4 && cards <= 8, cards + " stops in 120 days");
+  checkInterrupts = real;
+}
+
 print(failed ? `${failed} CHECKS FAILED` : "ALL CHECKS PASSED");

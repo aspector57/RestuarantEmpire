@@ -6211,7 +6211,9 @@ function checkInterrupts(d){
   // It also fired at 1.1x, which is not a dear restaurant by any reading. Balks at an ordinary price
   // position are a STANDING problem -- nobody has heard of you yet -- and cutting prices is the wrong
   // answer to that. So the dish is only named when it is genuinely out of step with its own card.
-  if(d.balkedPrice > 4){
+  // And a busy restaurant always loses some to price: that is what the right price does. It is only
+  // worth a word when it is a fair part of the evening.
+  if(d.balkedPrice > 4 && d.balkedPrice > d.covers * 0.3){
     const onCard = RECIPES.filter(r=>G.onMenu.has(r.id));
     const worst = onCard.slice().sort((a,b)=>markup(b)-markup(a))[0];
     const dear = worst && markup(worst) > 1.25;
@@ -6602,6 +6604,7 @@ function advance(days, stopOnInterrupt){
 
   let stoppedOn = null, stoppedOn_why = null;
   if(G.stoppedFor === undefined){ G.stoppedFor = null; G.stoppedOnDay = -999; }
+  if(!G.toldOf) G.toldOf = {};
 
   for(let i=0;i<days;i++){
     let interrupted = null;
@@ -6689,16 +6692,19 @@ function advance(days, stopOnInterrupt){
         // when it has been long enough that it counts as news again.
         const int_ = checkInterrupts(d);
         if(int_ && stopOnInterrupt !== false && !interrupted){
-          G.interrupt = int_;
-
           // `kind` is the stable one. Falling back to `title` made every interrupt look new,
           // because the title carries the nightly count -- "26 parties looked at the wait and
           // left" is a different string tomorrow for the identical problem.
           const kind = int_.kind || "interrupt";
-          const seenBefore = G.stoppedFor === kind;
-          const staleEnough = (G.day - (G.stoppedOnDay || -999)) >= INTERRUPT_QUIET_DAYS;
-
-          if(!seenBefore || staleEnough){
+          //
+          // Remembered for each problem at each restaurant, not only the last one: two problems taking
+          // turns used to stop every single day. Seen and left alone, it comes back after twice as
+          // long each time. Running out of money never gets quieter than a fortnight.
+          const key = G.site.id + "/" + siteIndex + "/" + kind, was = G.toldOf[key];
+          const over = !was || G.day - was.day > was.wait * 2;                // gone long enough to be a new problem
+          if(over || G.day - was.day >= was.wait){
+            G.toldOf[key] = { day:G.day, wait:over || kind === "cash" ? INTERRUPT_QUIET_DAYS : Math.min(120, was.wait * 2) };
+            G.interrupt = int_;
             G.stoppedFor = kind;
             G.stoppedOnDay = G.day;
             interrupted = { at: siteIndex, kind: int_ };

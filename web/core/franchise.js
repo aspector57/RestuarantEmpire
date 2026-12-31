@@ -351,7 +351,7 @@ function sensible(u, kind){
 }
 const TROUBLES = {
   broke:{ title:u => `${u.who} in ${u.town} is running out of money.`,
-    body:u => `They have made ${formatMoney(lately(u, 6))} in six months and owe ${formatMoney(u.owes)}. ${u.quality >= 0.6 ? "The food is good. The town, or the terms, may not be." : "The place has not been well run."}`,
+    body:u => `They have ${lately(u, 6) < 0 ? "lost" : "made"} ${formatMoney(Math.abs(lately(u, 6)))} in six months and owe ${formatMoney(u.owes)}. ${u.quality >= 0.6 ? "The food is good. The town, or the terms, may not be." : "The place has not been well run."}`,
     acts:[ u => ["Take no share for six months", "You give up about " + formatMoney(u.months.length ? u.months.at(-1)[1] * termOf(u.terms, "royalty") * 6 : 0) + ". It may only delay it.", 0],
            u => ["Buy it back", `${formatMoney(buyBackPrice(u))}. Yours to run, and yours to lose money on.`, buyBackPrice(u)],
            () => ["Let it close", "Nothing to pay. People will see your name come down.", 0] ] },

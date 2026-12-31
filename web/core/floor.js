@@ -302,7 +302,7 @@ function saveState(){
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
-    stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay,
+    stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay, toldOf: G.toldOf || {},
     lastAdvice: G.lastAdvice
   };
 }
@@ -334,7 +334,7 @@ function loadState(save){
   G.tutorial = save.tutorial || G.tutorial;
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
-  G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
+  G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
   G.lastAdvice = save.lastAdvice;
 
   G.eventSeq = save.eventSeq || 0;

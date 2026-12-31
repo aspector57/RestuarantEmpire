@@ -7,7 +7,7 @@ The rules decide what happens. The room supplies a floor plan and draws events.
 ## Load and start
 
 Load everything in `web/core/` in the order `web/pass.html` does (classic scripts, shared global scope):
-`rules`, `books`, `rival`, `guests`, `shifts`, `events`, `people`, `career`, `projects`, `floor`.
+`rules`, `books`, `rival`, `guests`, `shifts`, `events`, `scenes`, `openings`, `people`, `career`, `franchise`, `projects`, `floor`.
 
 ```js
 chosenChef = "cook"; LAUNCH_SPEND = 0;
@@ -173,6 +173,7 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 - `setStyle(id)` sets how you run the room (`STYLES`: even, exacting, teaching, warm); `G.style` reads it.
 - `letGo(person)` fires somebody. Use it rather than editing `G.cooks` / `G.servers`: friends react.
 - `G.managerId` is the manager. With one, `routine` events are answered with their `safe` choice.
+- `staffBook()[].story` is up to ten things that happened to them here, oldest first: their first day, a raise, a feud.
 - A former cook can return as the rival: `G.rival.former`.
 
 ## Career and the group
@@ -181,10 +182,25 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 
 - `careerBook()` returns six paths: `{id, name, goal, now, money, unit, reached[titles], next{title, need, gives},
   share (0-1), finished}`. New steps also appear in `dayReport().moments`.
+- Legend is one restaurant done superbly: 25 faithful regulars, 20 visits each, standing 90. Its last step needs no second site.
+- A competition opens by winning the one before it, or by stars. `compUnlocked(c)`.
 - `openSite(site, concept?)` opens a different kind of restaurant; check `canOpenSite(site, concept?)`.
 - `takeOver(site, concept, price, name, standing)` adds a trading but unloved restaurant.
-- Franchises: `franchiseBar()` (why not yet, or `null`), `startFranchising(pace)`, `setPace(id | "stop")`,
-  `G.franchise {units[{id, town, quality, since}], closed, last}`. They have no room to draw.
+
+## Franchises
+
+`core/franchise.js`. Other people's restaurants, in other towns. **No room to draw**: they belong on a map or a desk.
+
+- `franchiseBar()` is why not yet, or `null`. `startFranchising()` costs $50,000.
+- `franchiseBook()` has it all as plain data: `pace, managers, openings, watched (0-1), profitable, closed, last, worth, terms, appeal,
+  months[], units[], applicants[], towns[]`.
+- `units[]`: `id, town, region, operator, yours, since, ends, open, months[], total{sales, profit, paidToYou}, profitable, quality,
+  meetsStandard, reputation, mood, cash, owes, terms, concept, buyBack`. `quality` is as last seen, `null` if nobody has looked.
+- `applicants[]`: `id, name, town, capital, strength, checked, asks, until, traits`. `traits` only once checked.
+- `towns[]`: `name, region, people, income, rent, rivals, visitors, wages, likes, open, left`. Enough for a map.
+- Actions: `signFranchise(id, giveWhatTheyAsk)`, `checkReferences(id)`, `turnAway(id)`, `inspectUnit(id)`, `buyBack(id)`,
+  `setManagers(n)`, `setPace(id)`, `setTerm(name, index)`. A returned string is a refusal to show as it is.
+- Trouble with one arrives as a `franchise-trouble` situation, on the desk, with `data.unitId`.
 
 ## Projects
 
@@ -208,6 +224,12 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
   a worn or stopped oven. `wornOut()` is the worst machine and what could replace it.
 - Room comfort now fades over three years, not six. New save field `wear: 2`; a save without it keeps the
   condition it had.
+
+## The Advisor's buttons
+
+`advise()` returns suggestions, most urgent first: `{id, title, body, ...one of}` `buy, upgrade, seats, extend, repairAll, refurbish, needsWage + role,
+reprice, cardAt, campaign, stopCampaign, hours, keep, repay, enter`, and new: `addDish` (`putOnCard(id)`), `restock` (`restockNow()`),
+`acts[{label, fn, sure}]`. When `sure` is there, ask it before calling `fn`.
 
 ## Money
 
