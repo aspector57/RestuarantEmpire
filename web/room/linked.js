@@ -38,7 +38,29 @@ function linkedOpen(){
 function dispatch(a,t){
  if(!a)return;
  const path=route(map,a.pos,t);
- if(path){a.path=path.slice(0,-1);a.target=t}
+ if(path){if(path[0]!==a.path[0])a.fraction=0;a.path=path.slice(0,-1);a.target=t}
+}
+// Only a served plate authorizes a delivery. Keep the model clock independent
+// of animation speed, and discard visual jobs whose guests have already left.
+function serveNext(a){
+ if(a.job?.state==='ready'){
+   const p=a.job.guest;
+   if(!['exit','gone'].includes(p.state)){
+     if(p.food){people.remove(p.food);p.food=null}
+     (p.portions??=[]).push(...a.job.plates);
+     p.dish=a.job.dish;p.next='eat';if(p.state!=='walk')p.state='eat';
+     sim.log='Served · '+a.job.plates.map(d=>d.name).join(' & ');
+     $('hint').textContent=sim.log;
+   }
+   a.job=null;a.task=null;
+ }
+ const queue=a.deliveries;
+ while(queue?.length&&['exit','gone'].includes(queue[0].guest.state))queue.shift();
+ if(!queue?.length)return;
+ if(a.target!==4){dispatch(a,4);return}
+ const job=a.job=queue.shift();
+ job.state='ready';job.dish=job.plates[0];job.sideDish=job.plates[1]||null;
+ a.task=map[job.guest.table];dispatch(a,job.guest.table);
 }
 function acceptEvent(e){
  if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.known||e.guest,rows:[],orders:[]});
@@ -59,32 +81,53 @@ function acceptEvent(e){
  case 'ordered':
   group.orders=e.dishes.map(engine.dish).filter(Boolean);
   rows.forEach((p,i)=>{p.dishes=group.orders.slice(i*2,i*2+p.count);p.dish=p.dishes[0];p.next='cook';if(p.state==='read')p.state='cook';if(e.regular)p.name=e.regular});
-  if(rows.length)dispatch(waiter,rows[0].table);break;
+  if(rows.length&&waiter&&!waiter.job&&!waiter.deliveries?.length)dispatch(waiter,rows[0].table);break;
  case 'cook_started':
   if(cook){cook.cooking=1;dispatch(cook,e.station==='grill'?6:e.station==='oven'?5:3)}break;
  case 'plate_ready':
   if(cook){cook.cooking=0;dispatch(cook,4)}
-  dispatch(waiter,4);break;
+  if(waiter&&!waiter.job&&!waiter.deliveries?.length)dispatch(waiter,4);break;
  case 'plate_served':{
-  const p=rows.find(r=>r.dishes.some(d=>d.id===e.dish)&&(!r.portions||r.portions.length<r.count))||rows.find(r=>(r.portions?.length||0)<r.count);
+  const available=r=>(r.assigned||0)<r.count;
+  const p=rows.find(r=>available(r)&&r.dishes.some(d=>d.id===e.dish))||rows.find(available);
   if(!p)break;
-  const dish=engine.dish(e.dish);(p.portions??=[]).push(dish);
-  if(p.food){people.remove(p.food);p.food=null}
-  p.dish=dish;p.next='eat';if(p.state!=='walk')p.state='eat';
-  sim.log='Served · '+dish.name;dispatch(waiter,p.table);break}
+  p.assigned=(p.assigned||0)+1;
+  const dish=engine.dish(e.dish);
+  if(!waiter){
+   (p.portions??=[]).push(dish);p.dish=dish;p.state=p.next='eat';
+   if(p.food){people.remove(p.food);p.food=null}
+   break;
+  }
+  const queue=waiter.deliveries??=[];
+  const trip=queue.find(t=>t.guest===p&&t.plates.length<2);
+  if(trip)trip.plates.push(dish);
+  else queue.push({guest:p,plates:[dish]});
+  if(!waiter.job&&waiter.target!==4)dispatch(waiter,4);
+  break}
+ case 'action':
+  for(const p of rows){p.reaction=e.action;p.reactUntil=sim.minute+4}
+  break;
  case 'mood':for(const p of rows)p.mood=e.mood;break;
  case 'paid':sim.sales=Math.round((sim.sales+e.amount)*100)/100;sim.served+=group.size-(group.walked||0);sim.log='Paid · '+cash(e.amount);break;
  case 'guest_walked_out':group.walked=(group.walked||0)+1;sim.lost++;break;
  case 'party_left':for(const p of rows){
    if(p.food)people.remove(p.food);
-   p.state='exit';p.since=sim.minute;p.path=route(map,p.pos,entrance)||[];
+   p.state='exit';p.fraction=0;p.since=sim.minute;p.path=route(map,p.pos,entrance)||[];
  }break;
  }
+}
+function visitLinked(){
+ if(!inspected||['exit','gone'].includes(inspected.state))return;
+ const [x,z]=point(inspected.table);
+ setInside(true);
+ const direction=z>=1?-1:1;
+ eye.position.set(x+.08,1.015,z+direction*.89);
+ eye.lookAt(x,.73,z);eye.updateMatrixWorld();
 }
 function linkedPanel(){
  const p=inspected;
  $('hint').textContent=sim.log;
- $('checks').innerHTML=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p>'+esc(p.name)+' · '+esc(p.mood||stages[p.state])+'</p><p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>':'')+
+ $('checks').innerHTML=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p>'+esc(p.name)+' · '+esc(p.mood||stages[p.state])+'</p><p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>':''):'')+
  '<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button onclick="inspect('+i+')">Table '+(linkedTiles.indexOf(a.table)+1)+' · '+esc(a.mood||stages[a.state])+'</button>').join('');
 }
 function chooseLinked(i){
@@ -109,7 +152,15 @@ function linkedTick(){
   stats();linkedPanel();
  }
  for(const a of [...sim.staff,...sim.parties]){
-  if(a.path.length){a.pos=a.path.shift();a.xy=point(a.pos)}
+  if(a.path.length){
+    const from=point(a.pos),to=point(a.path[0]);
+    const step=a.fraction=(a.fraction||0)+1;
+    a.lastXY=a.xy=from.map((v,i)=>v+(to[i]-v)*(step-1)/3);
+    a.nextXY=from.map((v,i)=>v+(to[i]-v)*step/3);
+    a.steps=(a.steps||0)+1;
+    if(step===3){a.pos=a.path.shift();a.fraction=0}
+  }else a.lastXY=null;
+  if(a.role==='Server'&&!a.path.length)serveNext(a);
   if(!a.path.length&&a.state==='walk'){a.state=a.next;a.since=sim.minute}
   if(!a.path.length&&a.state==='exit')a.state='gone';
  }
@@ -119,7 +170,16 @@ function linkedFrame(now){
   const dt=Math.min(100,now-last)*speed;elapsed+=dt;
   while(elapsed>=100&&!sim.done&&!pending){elapsed-=100;linkedTick()}
   if(pending)elapsed=0;
-  motionBlend=1-Math.exp(-dt/65);if(!sim.done)paint(true);
+  if(!sim.done){
+   const f=elapsed/100;
+   for(const a of [...sim.staff,...sim.parties]){
+     if(!a.lastXY)continue;
+     const to=a.nextXY;
+     a.xy=a.lastXY.map((v,i)=>v+(to[i]-v)*f);
+     a.stride=((a.steps-1+f)*Math.PI*.65);
+   }
+   motionBlend=1-Math.exp(-dt/45);paint(true);
+  }
  }
  last=now;renderWorld(now);requestAnimationFrame(linkedFrame);
 }

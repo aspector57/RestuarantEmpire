@@ -30,19 +30,21 @@ function softwareRenderer(canvas,T){
        }
        depth[i]=z;
        const light=a.l+u*(b.l-a.l)+k*(c.l-a.l);
-       let l=light*.28+.72*(light<.54?.56:light<.8?.81:light<1.06?1.07:1.29);
+       let l=.11+.97*light;
        if(texture){
          const q=256/(a.w+u*(b.w-a.w)+k*(c.w-a.w));
          const tx=(q*(a.u+u*(b.u-a.u)+k*(c.u-a.u)))&255;
          const ty=(q*(a.v+u*(b.v-a.v)+k*(c.v-a.v)))&255;
          l*=texture[(ty*256+tx)*4]/255;
        }
-       if(skin)l=.17*l+.83*(.38+.68*light);
+       if(skin)l=.23+.84*light;
        if(mood)l*=mood===1?1.15:.84;
        const shadow=Math.max(0,Math.min(1,(.83-light)*2.8));
-       const r=(color>>16)*l*1.09+8*shadow;
-       const g=((color>>8)&255)*l*(.99-.14*shadow);
-       const blue=(color&255)*l*(mood===2?.72:mood===1?1:.93)+18*shadow;
+       const redTint=skin?a.r+u*(b.r-a.r)+k*(c.r-a.r):1;
+       const blueTint=skin?a.b+u*(b.b-a.b)+k*(c.b-a.b):1;
+       const r=(color>>16)*l*1.055*redTint+5*shadow;
+       const g=((color>>8)&255)*l*(1-.055*shadow);
+       const blue=(color&255)*l*blueTint*(mood===2?.72:mood===1?1:.93)+18*shadow;
        pixels[i]=0xff000000|Math.min(255,r)|Math.min(255,g)<<8|Math.min(255,blue)<<16;
      }
    }
@@ -97,10 +99,11 @@ function softwareRenderer(canvas,T){
          if(wy>.48&&wy<1.2)l+=night*.19*Math.max(0,1-2*Math.abs(wy-.76));
        }
        const q=mat[3]*x+mat[7]*y+mat[11]*z+mat[15];
-       if(tint)l*=Math.sqrt(tint.getY(i));
-       points.push({u:uv?uv.getX(i):0,v:uv?uv.getY(i):0,x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
+       const green=tint?Math.sqrt(tint.getY(i)):1;
+       l*=green;
+       points.push({r:tint?Math.sqrt(tint.getX(i))/green:1,b:tint?Math.sqrt(tint.getZ(i))/green:1,u:uv?uv.getX(i):0,v:uv?uv.getY(i):0,x:mat[0]*x+mat[4]*y+mat[8]*z+mat[12],y:mat[1]*x+mat[5]*y+mat[9]*z+mat[13],z:mat[2]*x+mat[6]*y+mat[10]*z+mat[14],q,l});
      }
-     const screen=p=>p.projected??=( {x:(1+p.x/p.q)*w/2,y:(1-p.y/p.q)*h/2,z:Math.max(-1,p.z/p.q),l:p.l,u:p.u/p.q,v:p.v/p.q,w:1/p.q} );
+     const screen=p=>p.projected??=( {x:(1+p.x/p.q)*w/2,y:(1-p.y/p.q)*h/2,z:Math.max(-1,p.z/p.q),l:p.l,r:p.r,b:p.b,u:p.u/p.q,v:p.v/p.q,w:1/p.q} );
      for(let i=0;i<idx.length;i+=3){
        const a=points[idx[i]],b=points[idx[i+1]],c=points[idx[i+2]];
        if(a.q>=cam.near&&b.q>=cam.near&&c.q>=cam.near){
@@ -111,7 +114,7 @@ function softwareRenderer(canvas,T){
        for(const p of [a,b,c]){
          if((last.q<cam.near)!==(p.q<cam.near)){
            const k=(cam.near-last.q)/(p.q-last.q),edge={q:cam.near};
-           for(const axis of ['x','y','z','l','u','v'])edge[axis]=last[axis]+k*(p[axis]-last[axis]);
+           for(const axis of ['x','y','z','l','u','v','r','b'])edge[axis]=last[axis]+k*(p[axis]-last[axis]);
            poly.push(screen(edge));
          }
          if(p.q>=cam.near)poly.push(screen(p));
@@ -131,7 +134,7 @@ function softwareRenderer(canvas,T){
      const d=depth[i],jump=Math.max(depth[i-1],depth[i+1],depth[i-w],depth[i+w])-d;
      const threshold=isPerspectiveCamera?Math.max(.024,d*.02):.32;
      if(jump>threshold){
-       const c=pixels[i],ink=(isPerspectiveCamera?.78:.35)*Math.min(1,jump/threshold-1);
+       const c=pixels[i],ink=(isPerspectiveCamera?.24:.21)*Math.min(1,jump/threshold-1);
        pixels[i]=0xff000000|((c&255)*(1-ink)+43*ink)|(((c>>8)&255)*(1-ink)+20*ink)<<8|(((c>>16)&255)*(1-ink)+31*ink)<<16;
      }
    }

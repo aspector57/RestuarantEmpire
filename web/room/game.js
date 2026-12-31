@@ -82,22 +82,39 @@ function gestures(g,a,time,seated,reading,walking){
  const t=time+g.offset,turn=Math.sin(time*.74+(a.id||0)),speaking=seated&&!reading&&turn*(g.seatSide||1)>.3;
  const bite=a.state==='eat'?Math.max(0,Math.sin(t*.94))**3:0;
  const blink=(t%8.7)<.24;
+ const reacting=seated&&a.reactUntil>(sim?.minute??0);
+ const annoyed=a.mood==='angry'||a.mood==='upset'||a.mood==='impatient';
+ const glance=.0018*Math.sin(Math.floor(t*.55)*2.47);
+ for(const {iris,pupil,glint,x} of g.gaze){
+   iris.position.x=pupil.position.x=x+glance;glint.position.x=-.003+glance;
+ }
  g.face.morphTargetInfluences[0]=seated&&!reading&&bite<.1?.63+.24*Math.sin(t*.72):.12;
- g.blink.forEach((o,i)=>o.scale.y=blink?.001:[.014,.014,.004][i%3]);
- g.teeth.visible=speaking&&bite<.1;
+ g.blink.forEach((o,i)=>o.scale.y=blink?.001:[.015,.015,.005,.012][i%4]);
+ if(annoyed)g.face.morphTargetInfluences[0]=0;
+ if(reacting&&a.reaction==='celebrate')g.face.morphTargetInfluences[0]=1;
+ g.teeth.visible=speaking&&bite<.1&&!annoyed;
  g.mouth.scale.y=g.teeth.visible?.011+.004*Math.sin(6*t):.002;
  if(seated){
    g.head.rotation.x=reading?.36:!speaking&&a.state==='eat'?.22-.14*bite:.04+.08*Math.sin(t*1.9);
    g.head.rotation.y=.08*Math.sin(.8*t);
    g.head.rotation.z=.054*Math.cos(.61*t);
  }else g.head.rotation.z=0;
- if(g.fork)g.fork.visible=a.state==='eat';
+ if(g.fork)g.fork.visible=a.state==='eat'&&!reacting;
  for(let i=0;i<2;i++){
    const arm=g.arms[i],side=i?1:-1;
    arm.rotation.y=arm.elbow.rotation.y=arm.elbow.rotation.z=0;
    arm.rotation.z=side*.085;
    if(g.tray?.visible)reach(arm,side,new T.Vector3(side*.121,.64,.275));
-   else if(reading)reach(arm,side,new T.Vector3(side*.132,.72,.259));
+   else if(reacting&&a.reaction==='celebrate'){
+     const clap=.025+.075*(1+Math.cos(t*7));
+     reach(arm,side,new T.Vector3(side*clap,.849,.224));
+   }else if(reacting&&a.reaction==='check_watch'){
+     g.head.rotation.x=.42;g.head.rotation.y=-.26;
+     reach(arm,side,new T.Vector3(side*.048-.03,.748,.192));
+   }else if(reacting&&a.reaction==='take_notes'){
+     g.head.rotation.x=.35;
+     reach(arm,side,new T.Vector3(side*.05,.65,.24+.018*Math.sin(t*9)));
+   }else if(reading)reach(arm,side,new T.Vector3(side*.132,.72,.259));
    else if(!i&&a.state==='eat'){
      const hand=new T.Vector3(-.125+.095*bite,.722+.142*bite,.171+.047*bite);
      reach(arm,side,hand);
@@ -126,7 +143,7 @@ function pose(g,a,dx=0){
  g.shadow.visible=!seated;
  const settling=a.state==='read'?Math.min(1,(sim.minute-a.since)/1.25):1;
  const leaving=a.state==='exit'?Math.max(0,1-(sim.minute-a.since)/.75):0;
- const walking=!!a.path.length,phase=(sim.minute+elapsed/400)*5+dx;
+ const walking=!!a.path.length,phase=(a.stride??(sim.minute+elapsed/400)*5)+dx;
  const reading=a.state==='read'||a.state==='order';
  const serving=a.job&&a.job.state==='ready'&&isDining(a.task);
  const chopping=a.cooking>0&&!walking;
@@ -150,7 +167,7 @@ function pose(g,a,dx=0){
  if(g.tray)g.tray.visible=!!serving||!!(a.job&&['Chef','Sous chef'].includes(a.role)&&a.task==='Pass');
  g.head.rotation.x=reading?.42:seated?.12+.09*Math.cos(phase*.16):chopping?.36:0;
  g.head.rotation.y=.12*Math.sin(phase*.16+dx);
- if(g.tray?.visible)fillTray(g.tray,a.job.dish);
+ if(g.tray?.visible)fillTray(g.tray,a.job.dish,a.job.sideDish);
  g.legs.forEach((l,j)=>{
    const swing=Math.sin(phase+j*Math.PI);
    l.rotation.x=seated?-1.45:walking?swing*.42:0;
