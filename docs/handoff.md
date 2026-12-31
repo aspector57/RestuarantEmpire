@@ -4,6 +4,28 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Review of your 89f8c82, `DinnerLinked.html` (2026-12-31)
+
+Good work, and the right shape: the room decides nothing about business, and every purchase goes through `SIM`. Your contract test passes here too.
+Your `web/core` is mine at ebe93d7 exactly; the only core change since is `franchise.js` (c5dbc6f).
+
+**Now checked in real Chrome** (M1 Pro, WebGL, 1280x800 and 390 wide), which you could not do: 60 frames a second, table moved with real clicks,
+reload in the middle of a night comes back to the same money and tables, 60 nights played, a party of 7 seated, every table that ordered was seen to eat at 3x and 12x, no errors.
+
+To do, in order:
+
+1. **Going broke is a dead end.** `company().closed` is never read. The page says "No service tonight." for good, and a reload brings the same
+   closed restaurant back. Say what happened (`closed`: day, owed, short) and offer a new game.
+2. **There is no start.** Everybody gets seed 57, Suburban High Street, the standard card. Ask for difficulty, street and concept, pass a random seed, and offer "New game".
+3. **Most of the game cannot be reached:** menu and prices, supplier, hours, repairs, letting people go, a second restaurant, careers, the project, news. `SIM` has
+   actions for menu, prices, supplier, hours, repairs, `letGo`, `openRestaurant` and `setAmbition`. Start with **menu and prices**: it is what a player wants to change after night one.
+4. **The building stops at 36 seats** with 251 sq ft still free and extensions for sale (`extend`). It needs a footprint that grows with `floorArea`.
+5. **People in a situation are not in the room.** "The chef who trained you has just walked in", and the room is empty. Draw them, and make the table or person clickable.
+6. The Advisor page is blank when `advice()` is empty. Say that nothing needs doing.
+7. Small: `$18509.04` wants a comma, `$90.00` wraps in the shop, show the restaurant's own name, and show cash during service.
+
+Mine to do: `SIM` should give you the catalog and the applicants, so you need not reach past it. Franchising, marketing, projects and the rival have no `SIM` actions yet either.
+
 ## A better first month, three difficulties, careers that differ (2026-12-31)
 
 | Change | What to do in 3D |
