@@ -148,9 +148,15 @@ check("a win eventually lands and pays", !!res && res.won && G.cash > feeBefore 
 check("the ladder latches the win", !!G.comps.won["local"], "day " + G.comps.won["local"]);
 check("a win lifts the kitchen", (function(){
   var m = G.cooks[0].morale; return m == null || m > 0.5; })(), "pride is morale");
-check("regional stays shut at zero stars",
-      (function(){ var cR = COMPETITIONS[1]; G.day = compNextOn(cR) - 10;
-                   return !enterCompetition("regional", "margherita"); })());
+// A tier opens by winning the one before it, or by the stars of a group.
+function tierOpens(i, won){
+  const c = COMPETITIONS[i], was = G.comps.won; G.comps.won = won; G.day = compNextOn(c) - 10;
+  const ok = !!enterCompetition(c.id, "margherita"); if(ok) G.comps.entry = null; G.comps.won = was; return ok;
+}
+G.comps.entry = null; G.cash += 100000;
+check("no stars and nothing won: regional is shut", starsEarned() < 1 && !tierOpens(1, {}));
+check("winning local opens regional", tierOpens(1, { local:1 }));
+check("but not the one after it", starsEarned() < 2 && !tierOpens(2, { local:1 }));
 
 // ------------------------------------------------- 2b. the basket is a reading test, not a coin
 console.log("");
