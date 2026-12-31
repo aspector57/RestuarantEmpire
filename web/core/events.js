@@ -524,8 +524,7 @@ function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor
 function planTonight(S){
   const hours = openHoursRange();
   if(!hours) return [];
-  const luck = S.eventLuck, span = hours.to - hours.from;
-  const at = share => Math.round(hours.from + span * share);
+  const luck = S.eventLuck, at = openMinuteAt, doors = openMinuteList()[0];
   const out = [];
   const due = (G.threads || []).filter(t => t.due <= G.day);
   G.threads = (G.threads || []).filter(t => t.due > G.day);
@@ -555,7 +554,8 @@ function planTonight(S){
     seen[e.id] = G.day;
     const share = e.id === "opening-friends" ? 0.08 : e.id === "late-table" ? 0.82
                 : (i + out.length === 0 ? 0.15 + luck() * 0.2 : 0.55 + luck() * 0.2);
-    out.push({ id:e.id, data:null, at:at(share) });
+    // The first question of the game comes within half an hour however long the doors are open.
+    out.push({ id:e.id, data:null, at: e.id === "opening-friends" ? Math.min(at(share), doors + 25) : at(share) });
   });
   out.sort((a, b) => a.at - b.at);
   for(let i = 1; i < out.length; i++) out[i].at = Math.min(hours.to - 1, Math.max(out[i].at, out[i-1].at + EVENTS_PACE.gap));

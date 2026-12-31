@@ -155,6 +155,7 @@ for(var day = 1; day <= DAYS; day++){
     if(top.enter)                 { enterCompetition(top.enter.tier, top.enter.dishId);
                                     did = "entered " + top.enter.tier; }
     else if(top.buy)              { buyEquip(top.buy);            did = "bought " + top.buy.name; }
+    else if(top.repairAll)        { repairAll(); did = "called the engineer"; }
     else if(top.upgrade)          { var went = swapEquip(top.upgrade.from, top.upgrade.to);
                                     check(day, went, "swap button does nothing", top.upgrade.to.name);
                                     did = "swapped in a " + top.upgrade.to.name; }

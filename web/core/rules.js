@@ -1995,7 +1995,8 @@ function roomFeel(occupancy){
  * And it gives "keep playing after five stars" something to mean, since ★5 wants three rooms at 4.0
  * on every axis and a room at 4.0 does not stay there by itself.
  */
-const FIT_AGE = { years:6, keeps:0.70 };
+// Three years, not six: at six a whole two-year game ended before anybody noticed the chairs.
+const FIT_AGE = { years:3, keeps:0.70 };
 function fittingAge(f){
   // Missing date means it predates this and is treated as opening-day stock.
   return Math.max(0, G.day - (f.installedOn || 0));
@@ -2077,9 +2078,13 @@ function modelUnits(equipId){
 const UPKEEP_TIERS = {
   patch:    { share:0.004, wear:1.35, label:"Patch it when it breaks" },
   standard: { share:0.008, wear:1.00, label:"Regular servicing" },
-  planned:  { share:0.016, wear:0.65, label:"Planned maintenance" }
+  // Also fixes what breaks the same morning, so a group of restaurants is not a round of repair calls.
+  planned:  { share:0.016, wear:0.65, sameDay:true, label:"Planned maintenance" }
 };
-const WEAR = { perYear:0.12, breakBelow:0.5, breakRate:0.15, repairShare:0.20, repairMin:150 };
+// PER YEAR WAS 0.12, which meant nothing could break for four years and the maintenance budget was a
+// setting with no consequence. Now ordinary servicing gives about twenty months before the first
+// breakdowns, patching about fifteen, planned maintenance about thirty.
+const WEAR = { perYear:0.30, warnBelow:0.58, breakBelow:0.5, breakRate:0.15, repairShare:0.20, repairMin:150 };
 
 function upkeepTier(){ return UPKEEP_TIERS[G.upkeepTier] || UPKEEP_TIERS.standard; }
 function unitCondition(u){
@@ -2847,8 +2852,15 @@ function beginService(){
       const cond = unitCondition(u);
       if(cond >= WEAR.breakBelow) continue;
       if(G.rand() < (WEAR.breakBelow - cond) * WEAR.breakRate){
-        u.down = true;
         const model = EQUIPMENT.filter(e => e.id === u.id)[0];
+        if(upkeepTier().sameDay){
+          const bill = repairCostOf(u);
+          G.cash -= bill; G.ledger.running = (G.ledger.running || 0) + bill;
+          say("warn", siteLabel() + `The ${model ? model.name : st} broke down during prep and the maintenance ` +
+              `contract had it working before service — ${formatMoney(bill)}.`);
+          continue;
+        }
+        u.down = true;
         say("bad", siteLabel() + `The ${model ? model.name : st} broke down during prep — it is limping at ` +
             `half pace until an engineer sees it. It is ${((G.day-(u.fitted||0))/360).toFixed(1)} years old` +
             `${G.upkeepTier === "patch" ? ", and the kitchen is on a patch-it-when-it-breaks budget" : ""}.`);
@@ -3516,6 +3528,27 @@ function upgradeFor(station){
   return better ? { from: owned, to: better, station } : null;
 }
 
+/* The most worn cooking machine, and the best thing that could replace it: a better model if there is
+   one the money and the floor allow, otherwise the same again, new. Null while nothing is near half. */
+function wornOut(){
+  let worst = null;
+  for(const st in G.stations){
+    if(STORAGE_STATIONS_JS[st]) continue;
+    for(const u of G.stations[st]){
+      const cond = unitCondition(u);
+      if((u.down || cond < WEAR.warnBelow) && (!worst || cond < worst.cond)) worst = { u, cond };
+    }
+  }
+  if(!worst) return null;
+  const from = EQUIPMENT.find(e => e.id === worst.u.id);
+  if(!from) return null;
+  const pull = e => e.speed * (e.holds || 1);
+  const to = EQUIPMENT.filter(e => e.station === from.station && pull(e) >= pull(from) && canSwap(from, e) &&
+                              G.cash + Math.round(from.cost * RESALE_RATE) - e.cost >= cashReserve(1))
+                      .sort((a, b) => pull(b) - pull(a))[0] || null;
+  return { from, to, cond:worst.cond, down:!!worst.u.down };
+}
+
 /* Affordable and fits ONCE the old unit is out. */
 function canSwap(from, to){
   return G.cash + Math.round(from.cost * RESALE_RATE) >= to.cost && freeArea() + from.foot >= to.foot;
@@ -3526,13 +3559,15 @@ function canSwap(from, to){
    second unit. A swap never leaves the station empty. */
 function swapEquip(from, to){
   const units = G.stations[from.station] || [];
-  const i = units.findIndex(u => u.id === from.id);
+  // The most worn one of that model goes, not whichever happens to be first.
+  let i = -1;
+  units.forEach((u, n) => { if(u.id === from.id && (i < 0 || (u.fitted || 0) < (units[i].fitted || 0))) i = n; });
   if(i < 0 || !canSwap(from, to)) return false;
   units.splice(i, 1);
   const back = Math.round(from.cost * RESALE_RATE);
   G.cash += back;
   G.ledger.capex -= back;
-  didThat(`Sold a ${from.name} — $${back.toLocaleString()} back, to make way for a better one.`);
+  didThat(`Sold a ${from.name} — $${back.toLocaleString()} back, to make way for a ${to.id === from.id ? "new" : "better"} one.`);
   buyEquip(to);
   return true;
 }
@@ -3833,6 +3868,12 @@ function setDevelopment(dishId, perMonth){
 const SAVE_KEY = "thepass.save.v1";
 const SAVE_VERSION = 1;
 
+/* A save from when things wore out slower keeps the condition it had, rather than waking up to a kitchen
+   full of wrecks. */
+function slowerWear(s, day){
+  for(const st in s.stations || {}) for(const u of s.stations[st]) u.fitted = Math.round(day - (day - (u.fitted || 0)) * 0.4);
+  for(const f of s.fittings || []) f.installedOn = Math.round(day - (day - (f.installedOn || 0)) * 0.5);
+}
 function serialiseSite(s){
   const out = {};
   for(const k in s) if(Object.prototype.hasOwnProperty.call(s, k)) out[k] = s[k];
@@ -4922,7 +4963,8 @@ function advise(){
     const asNew = G.fittings.reduce((a,f) => a + f.seats*f.comfort, 0) /
                   Math.max(1, G.fittings.reduce((a,f) => a + f.seats, 0));
     const worn = asNew - now;
-    const affordable = FURNITURE.filter(f => f.comfort > asNew + 0.05)
+    // A tired room can be refitted like for like; one that was never good enough needs better chairs.
+    const affordable = FURNITURE.filter(f => f.comfort > (worn > 0.06 ? asNew - 0.01 : asNew + 0.05))
                         .map(f => refurbishQuote(f.id))
                         .filter(q => q && G.cash - q.cost >= cashReserve(3))
                         .sort((a,b) => b.gain - a.gain)[0];
@@ -5073,7 +5115,7 @@ function advise(){
 
   // --- 1f2. SOMETHING IS BROKEN IN THE KITCHEN. Rank 1: it is costing covers every night it limps. ---
   {
-    const down = downUnits();
+    const down = downUnits(), old = wornOut();
     if(down.length){
       const bill = down.reduce((a,d) => a + repairCostOf(d.u), 0);
       const names = down.map(d => {
@@ -5090,7 +5132,16 @@ function advise(){
                 ? `and the kitchen is on the cheapest maintenance there is, so this will keep happening. ` +
                   `Either budget for servicing or start replacing the old units.`
                 : `a unit this old breaks again; replacing it is the move that resets the clock.`),
-        repairAll: bill });
+        repairAll: bill, upgrade: old && old.down && old.to ? { from:old.from, to:old.to } : null });
+    } else if(old){
+      // SAID BEFORE IT HAPPENS, or a breakdown is bad luck instead of a decision.
+      out.push({ rank:5, id:"wornkit",
+        head: `The ${old.from.name} is wearing out.`,
+        body: `It is at ${Math.round(old.cond*100)}% condition and below ${Math.round(WEAR.breakBelow*100)}% it starts ` +
+              `breaking down during prep. ` +
+              (old.to ? `A new ${old.to.name} settles it. Or keep it going and budget for the engineer.`
+                      : `There is not the money to replace it yet. Better maintenance, on the Build tab, slows it down.`),
+        upgrade: old.to ? { from:old.from, to:old.to } : null });
     }
   }
 
@@ -5608,7 +5659,7 @@ function advise(){
   if(G.sites.length < SITES.length){
     const spare = G.cash - (monthlyBurn() * 3);          // three months here, untouched
     const options = SITES.filter(s => !G.sites.some(x => x.site.id === s.id))
-                         .filter(s => spare >= siteKey(s) + fitOutCost())
+                         .filter(s => siteUnlocked(s) && spare >= siteKey(s) + fitOutCost())
                          .sort((a,b) => a.key - b.key);
     const fc = forecastDay();
 
@@ -5624,7 +5675,23 @@ function advise(){
     // And it has to be genuinely busy, or "finished" just means "small".
     const packed = d && (d.noTable > 4 || fc.demand > fc.covers * 1.15);
 
-    if(options.length && packed && builtOut){
+    // OR THE MONEY IS SITTING STILL. Waiting for the last square foot meant a restaurant with a million
+    // dollars banked and nothing left worth buying was never told there was anywhere else to go. Three
+    // times what the next one costs, half a year in, profitable, and nothing here asking for money.
+    // Said for ten days every two months: one good restaurant is a choice, and it should not be nagged.
+    const idle = options.length && G.day >= 180 && G.day % 60 < 10 && spare >= 3 * (siteKey(options[0]) + fitOutCost()) &&
+                 trailingMonthlyProfit() > 0 &&
+                 !out.some(a => a.rank <= 3 && (a.buy || a.seats || a.needsWage || a.extend || a.upgrade || a.repairAll));
+
+    if(!options.length && packed && builtOut && bestKnown() < GATES.siteKnown &&
+       SITES.some(s => !siteUnlocked(s) && !G.sites.some(x => x.site.id === s.id) && spare >= siteKey(s) + fitOutCost()))
+      out.push({ rank:4, id:"expand",
+        head:`This one is full, and nobody else has heard of you yet.`,
+        body:`There is nowhere left to put a table, a unit or another wall. The other streets lease to a name people ` +
+             `know: ${Math.round(GATES.siteKnown*100)}% known, and you are at ${Math.round(bestKnown()*100)}%. ` +
+             `Good nights get you there, and advertising gets you there about twice as fast.` });
+
+    if(options.length && ((packed && builtOut) || idle)){
       // The one whose crowd already likes what this restaurant is. Menu fit is the honest
       // predictor and it is already computed — a card that suits a street outperforms a
       // cheaper pitch that does not.
@@ -5635,15 +5702,23 @@ function advise(){
         return { site:s, fit };
       }).sort((a,b) => b.fit - a.fit)[0];
 
-      out.push({ rank:3, id:"expand",
+      const cost = `$${siteKey(best.site).toLocaleString()} in key money plus about ` +
+                   `$${Math.round(fitOutCost()).toLocaleString()} to fit it out`;
+      if(!(packed && builtOut)) out.push({ rank:5, id:"expand",
+        head:`The money is sitting still.`,
+        body:`${formatMoney(spare)} is spare after keeping three months of costs here, and nothing in this restaurant ` +
+             `needs it. ${best.site.name} would take you: your card reads ${Math.round(best.fit*100)}% for the crowd on ` +
+             `that street, for ${cost}. Staying one good restaurant is a fair answer too. A new one usually loses ` +
+             `money until it is built up.`,
+        openSite: best.site });
+      else out.push({ rank:3, id:"expand",
         head:`This one is about as big as the street will let it get.`,
         body:`${Math.round(Math.max(0, fc.demand - fc.covers))} covers a night want a table here and cannot have one, ` +
              `and there is nowhere left to put a table, a unit or another wall — ${G.floorArea.toFixed(0)} sq ft ` +
              `of a ${G.site.maxArea} sq ft site, all of it spoken for. ` +
              `**The next restaurant is the growth now, not this one.** ` +
              `${best.site.name} looks the most promising — your card reads ${Math.round(best.fit*100)}% for the ` +
-             `crowd on that street. $${siteKey(best.site).toLocaleString()} in key money plus about ` +
-             `$${Math.round(fitOutCost()).toLocaleString()} to fit it out, and you have ${formatMoney(G.cash)} ` +
+             `crowd on that street. ${cost}, and you have ${formatMoney(G.cash)} ` +
              `with ${formatMoney(spare)} spare after keeping three months here.`,
         openSite: best.site });
     }
@@ -7502,6 +7577,31 @@ function openHoursRange(){
   }
   return from === null ? null : { from, to };
 }
+/* THE DAY IN OPEN MINUTES. A bar that shuts at two and reopens at six has a day from midnight to
+   midnight with a hole in it, and anything planned into the hole used to go off all at once when the
+   doors reopened. The small hours belong to the end of the evening, so they are counted last. */
+function openMinuteList(){
+  const all = [];
+  for(let m = 0; m < 1440; m++) if(isOpenAt(Math.floor(m/60))) all.push(m);
+  const gap = all.findIndex((m, i) => i && m !== all[i-1] + 1);
+  return all.length < 1440 && all[0] === 0 && all[all.length-1] === 1439 && gap > 0
+       ? all.slice(gap).concat(all.slice(0, gap)) : all;
+}
+/* The minute that far through what is open: 0 is the doors, 1 is closing. */
+function openMinuteAt(share){
+  const all = openMinuteList();
+  return all[Math.min(all.length - 1, Math.max(0, Math.round(all.length * share)))];
+}
+function openMinutesBetween(from, to){
+  let n = 0;
+  for(let m = from; m < to; m = (Math.floor(m/60) + 1) * 60) if(isOpenAt(Math.floor(m/60) % 24)) n += Math.min(to, (Math.floor(m/60) + 1) * 60) - m;
+  return n;
+}
+/* The next minute the doors are open, or `end` if there is none before it. */
+function nextOpenMinute(m, end){
+  while(m < end && !isOpenAt(Math.floor(m/60) % 24)) m = (Math.floor(m/60) + 1) * 60;
+  return Math.min(m, end);
+}
 function hhmm(m){
   const h = Math.floor(m/60) % 24, mm = m % 60;
   return String(h).padStart(2,"0") + ":" + String(mm).padStart(2,"0");
@@ -7581,9 +7681,9 @@ function usualSales(id){
 }
 /* Minutes between two times when this dish can be ordered: a breakfast dish has no evening. */
 function minutesOnOffer(r, from, to){
-  if(!r.dayparts.length) return to - from;
+  if(!r.dayparts.length) return openMinutesBetween(from, to);
   let n = 0;
-  for(let m = from; m < to; m += 15) if(r.dayparts.includes(daypartAt(Math.floor(m / 60) % 24))) n += Math.min(15, to - m);
+  for(let m = from; m < to; m += 15) if(isOpenAt(Math.floor(m / 60) % 24) && r.dayparts.includes(daypartAt(Math.floor(m / 60) % 24))) n += Math.min(15, to - m);
   return n;
 }
 /* How many more of a dish tonight will ask for. Three sold in the first 45 minutes, stretched over the
@@ -7871,7 +7971,7 @@ function rollTonightsOpportunity(){
   return {
     id: pool[Math.floor(G.randPops()*pool.length)].id,
     // Never in the first or last fifth of service: too early to be interesting, too late to matter.
-    at: Math.round(LIVE.startM + span*0.2 + G.randPops()*span*0.6)
+    at: openMinuteAt(0.2 + G.randPops()*0.6)
   };
 }
 
@@ -7880,11 +7980,10 @@ function checkServicePops(S){
   if(LIVE.popped + (S.agenda || []).length >= SERVICE_POPS.maxPerNight) return null;
   if(LIVE.lastPopAt != null && S.m - LIVE.lastPopAt < SERVICE_POPS.minGapMinutes) return null;
 
-  const span = LIVE.endM - LIVE.startM;
+  const elapsed = openMinutesBetween(LIVE.startM, S.m), minutesLeft = openMinutesBetween(S.m, LIVE.endM);
   const c = {
-    elapsed: S.m - LIVE.startM,
-    minutesLeft: LIVE.endM - S.m,
-    left: span > 0 ? (LIVE.endM - S.m)/span : 0,
+    elapsed, minutesLeft,
+    left: elapsed + minutesLeft > 0 ? minutesLeft / (elapsed + minutesLeft) : 0,
     onNow: menuFor(daypartAt(Math.floor(S.m/60)))
   };
   if(c.left <= SERVICE_POPS.serviceLeftToCare) return null;

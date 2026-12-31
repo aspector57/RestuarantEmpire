@@ -175,7 +175,8 @@ const PLAYERS = {
 };
 for(const SITE of ["suburban-high-street", "nightlife-quarter"]){
  print("   " + SITE + ":");
- for(const who in PLAYERS){
+// check-all.py runs one player per job (PART); alone, this runs all four.
+ for(const who of Object.keys(PLAYERS).filter((n, i) => typeof PART === "undefined" || i === PART)){
   let worth = 0, profit = 0, covers = 0, offers = 0, regard = 0, asked = {}, closed = 0, bought = 0, sites = 0;
   for(let seed = 1; seed <= SEEDS; seed++){
     open(SITE, seed * 31); G.cash = 100000;

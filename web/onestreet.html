@@ -2199,7 +2199,7 @@ function panelBuild(){
       }
       b.textContent = `${t.label} — $${Math.round(worth * t.share).toLocaleString()}/mo`;
       b.title = key === "patch" ? "Cheapest. Machines age a third faster."
-              : key === "planned" ? "Dearest. Machines age a third slower."
+              : key === "planned" ? "Dearest. Machines age a third slower, and a breakdown is fixed before service (you still pay the repair)."
               : "The ordinary arrangement.";
       b.onclick = ()=>{ G.upkeepTier = key;
                         didThat(`Maintenance set to ${t.label.toLowerCase()}.`); render(); };

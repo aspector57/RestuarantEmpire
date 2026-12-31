@@ -123,3 +123,14 @@ three weeks across the whole company, not per restaurant.
 Two-year games, each quarter: 17-27 different decisions, 0.3-0.8 a night, repeats inside a week down from as
 many as 34 to 0-5, longest wait between decisions 5-13 days. Past day 90 it is quieter than the opening; not yet
 known whether that feels calm or empty, which only playing will settle.
+
+## Done since: neglect, and money with nowhere to go
+
+- **Machines** could not break for four years and chairs took six to fade, so the maintenance setting meant
+  nothing in a normal game. First breakdowns now come after about 15 months on "patch it", 20 on ordinary
+  servicing, 30 on planned maintenance, which also fixes breakdowns before service. The Advisor warns first and
+  offers a replacement (`tools/probe-wear.js`). It is a mild cost: a player who ignores everything ends two years
+  with 0-7% less cash, because a 16-seat room seldom needs its oven at full pace.
+- **The Advisor never mentioned a second restaurant** until the last square foot was used, so a player who followed
+  it sat on up to $1M with one site. It now also speaks when the money is idle, and no longer offers a street that
+  would refuse you. It says staying one good restaurant is a fair answer.

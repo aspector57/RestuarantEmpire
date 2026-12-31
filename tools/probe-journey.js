@@ -14,6 +14,7 @@ const names = Object.keys(STYLE).filter((n, i) => typeof PART === "undefined" ||
 function follow(top){
   if(top.enter) enterCompetition(top.enter.tier, top.enter.dishId);
   else if(top.buy) buyEquip(top.buy);
+  else if(top.repairAll) repairAll();
   else if(top.upgrade) swapEquip(top.upgrade.from, top.upgrade.to);
   else if(top.refurbish) refurbish(top.refurbish);
   else if(top.repay) repayLoan();

@@ -4,6 +4,24 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Latest: 2026-12-31, start here
+
+Rules only; nothing in `web/room/` was touched. What your side needs to do:
+
+| Change | What to do in 3D |
+|---|---|
+| Rent grows with sales; quarterly tax | Show `rentNow()`, never `site.rent`; show `taxOwed()` and `taxDay()` |
+| Ovens and chairs wear out inside two years | Draw `unit.down` as broken; `unitCondition(unit)` for worn; offer `repairAll()` |
+| Closed hours are skipped | `stepNight` can move `minute` by hours: clear the room when it does |
+| Fewer false alarms and repeats | Nothing. "Will not see the night out" is now rare; each celebrity, critic, big party or influencer comes at most every 21 days across the company |
+| First question within 25 minutes of opening | Nothing, but do not cover it with an intro |
+| New Advisor buttons | Handle `cardAt`, `repairAll` and `openSite` on advice, as `pass.html` does |
+| Saves | New fields `tax`, `taxedTo`, `wear`. Use `saveState` / `loadState`; older saves load |
+
+Details are in the two 2026-12-31 sections below and in `interface.md`. Checked: 66 probes and 300 C#
+tests pass; the Books panel, price button and a watched wine-bar night work in a real browser.
+Not checked: any of it inside your 3D room.
+
 ## What changed (2026-12-30)
 
 | Change | Where | Check it with |
@@ -30,7 +48,7 @@ button that buys a restaurant. Advice can carry `cardAt`: call `priceCardAt(a.ca
 ## Doubt these most
 
 - **Never run against your room.** The events and floor interface have only met my test plans.
-  I checked name clashes against your branch at `4302ef4`; later commits are unchecked.
+  No top-level names clash with your branch at `692c112`. That branch has no `web/core/` yet.
 - **Forecast with long walks** is 80-90% too high: it ignores guests giving up on the wait.
 - **Balance numbers come from a fixed player** who replaces leavers and takes the Advisor's top
   line, on a few seeds. Six seeds once reversed a result that twelve settled.
@@ -38,7 +56,7 @@ button that buys a restaurant. Advice can carry `cardAt`: call `priceCardAt(a.ca
   hours, buy storage) looked like broken balance.
 - **The $13.50 bartender and the price rises are judgment calls**, not derived.
 - **The C# engine** got the concept prices only; its other rules are behind the browser's.
-- **Not looked at on screen:** the new licence, setup and Advisor wording.
+- **Not looked at on screen:** the licence, setup and Advisor wording.
 
 ## Checking
 
@@ -116,3 +134,13 @@ when played, and whether any text repeats too soon.
 - Doubt: franchise figures are guesses checked only for reach. $100 million takes about 6 years of steady
   franchising after it starts. The six reward sizes are guesses too.
 - Probes: `probe-people.js`, `probe-career.js`.
+
+## Wear, idle money and late hours (2026-12-31)
+
+- Machines and chairs wear about twice as fast; details in `interface.md`. A broken machine (`unit.down`) and a
+  tired room are worth drawing. Older saves keep the condition they had.
+- New advice ids: `wornkit`, and `expand` in two more cases (idle money; full but not known elsewhere).
+- Doubt: three weeks between celebrities, and the wear rates, are judgments, not measured fun.
+- Restaurants open past midnight: `stepNight` now jumps the closed hours, so `minute` can leap. Before, a
+  watched wine-bar night sat through 16 closed hours and every question arrived at once at reopening
+  (`tools/probe-latehours.js`).

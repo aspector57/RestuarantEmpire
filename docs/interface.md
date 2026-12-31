@@ -170,6 +170,18 @@ morale, trait, character, says, days, manager, restless, ownDish, bonds[{kind, i
 - Franchises: `franchiseBar()` (why not yet, or `null`), `startFranchising(pace)`, `setPace(id | "stop")`,
   `G.franchise {units[{id, town, quality, since}], closed, last}`. They have no room to draw.
 
+## Late hours
+
+- A restaurant open past midnight has a day with a closed gap in it (for example 00:00-02:00, then 18:00-24:00).
+  `stepNight` jumps over the gap, so `minute` can move by hours in one call. Clear the room when it does.
+
+## Wear
+
+- `unitCondition(unit)` runs 1 to 0.15; `unit.down` means broken and working at half pace. Good things to show:
+  a worn or stopped oven. `wornOut()` is the worst machine and what could replace it.
+- Room comfort now fades over three years, not six. New save field `wear: 2`; a save without it keeps the
+  condition it had.
+
 ## Rent and tax
 
 - `rentNow()` is this month's rent: the lease, or `RENT_SHARE` of sales if that is more.

@@ -2,10 +2,10 @@
 let fails = 0;
 const check = (name, ok, note) => { if(!ok) fails++; console.log(`  ${ok?"PASS":"FAIL"}  ${name}  ${note||""}`); };
 
-function open(seed, sites){
+function open(seed, sites, concept){
   chosenChef = "cook"; LAUNCH_SPEND = 0; LIVE = null; LIVE_DONE = null;
   G = newGame(SITES.filter(s => s.id === "suburban-high-street")[0], seed);
-  fitOutOpening(CONCEPTS.filter(c => c.id === "neighborhood-standard")[0]);
+  fitOutOpening(CONCEPTS.filter(c => c.id === (concept || "neighborhood-standard"))[0]);
   if(sites === 2){ G.cash += 200000; openSite(SITES.filter(s => s.id === "city-center")[0]); G.active = 0; }
 }
 const state = () => JSON.stringify([G.day, +G.cash.toFixed(2), G.rand.state(),
@@ -27,12 +27,12 @@ function watch(chunk){
   return { events, row:end.day };
 }
 
-function compare(name, seed, days, sites, plan){
-  open(seed, sites); if(plan) setFloorPlan(starterFloorPlan());
+function compare(name, seed, days, sites, plan, concept){
+  open(seed, sites, concept); if(plan) setFloorPlan(starterFloorPlan());
   for(let i=0;i<days;i++) skip();
   const skipped = state();
   for(const chunk of [1, 7, 500]){
-    open(seed, sites); if(plan) setFloorPlan(starterFloorPlan());
+    open(seed, sites, concept); if(plan) setFloorPlan(starterFloorPlan());
     for(let i=0;i<days;i++) watch(chunk);
     check(`${name}: watched in steps of ${chunk} matches skipped`, state() === skipped);
   }
@@ -41,6 +41,7 @@ console.log("WATCHED VS SKIPPED");
 compare("one restaurant", 11, 45, 1, false);
 compare("with a floor plan", 12, 45, 1, true);
 compare("two restaurants", 13, 20, 2, false);
+compare("open past midnight", 14, 30, 1, true, "wine-bar");
 
 console.log("\nEVENTS");
 open(21); setFloorPlan(starterFloorPlan());

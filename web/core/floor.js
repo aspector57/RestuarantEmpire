@@ -247,6 +247,8 @@ function openNight(options){
 function stepNight(toMinute){
   if(!LIVE) return null;
   const S = LIVE.S, to = Math.min(LIVE.endM, toMinute);
+  // Nobody watches a locked room: closed hours are stepped over in one go.
+  S.m = Math.max(S.m, nextOpenMinute(S.m, LIVE.endM));
   let decision = null;
   while(S.m < to && !decision){
     runMinutes(S, S.m, S.m + 1);
@@ -289,6 +291,7 @@ function saveState(){
     secrets: G.secrets,
     staffSeq: G.staffSeq,
     guestSeq: G.guestSeq, policies: G.policies, career: G.career, franchise: G.franchise, tax: G.tax,
+    wear: 2,                                  // which wear rates this save has lived under
     rival: G.rival, rivalState: G.randRival.state(),
     day: G.day, minute: G.minute, cash: G.cash, name: G.name,
     active: G.active,
@@ -339,6 +342,7 @@ function loadState(save){
 
   G.sites = (save.sites || []).map(deserialiseSite);
   if(!G.sites.length) return false;
+  if(!save.wear) for(const s of G.sites) slowerWear(s, G.day);
   // Saves from before staff had ids.
   G.staffSeq = save.staffSeq || 0;
   G.guestSeq = save.guestSeq || 0;

@@ -29,16 +29,18 @@ console.log(pad("situation",34)+pad("cash",12)+"does it say expand?");
  ["packed but only just solvent", 9000, 32, 3, 2, 3],
  ["rich but the room is empty",  460000, 90, 3, 6, 4],
  ["rich, brand new, tiny",       460000, 12, 1, 1, 1],
- ["MAXED OUT: full site, packed", 460000, 150, 6, 8, 8]].forEach(function(c){
+ ["MAXED OUT: full site, packed", 460000, 30, 6, 3, 8]].forEach(function(c){
   build(c[1],c[2],c[3],c[4],c[5]);
   // The maxed case: the building is as big as the site allows and every foot is spoken for.
   if(c[0].indexOf("MAXED") === 0){
     G.floorArea = G.site.maxArea;
     G.seatSpend = G.floorArea - usedArea() + G.seatSpend - 4;   // leave 4 sq ft free
+    G.rep.floor = 1;                                            // and everybody has heard of it
     for(var n=0;n<10;n++){ runDay(); G.day++; }
   }
   var has = advise().some(function(a){ return a.id === "expand"; });
-  console.log("  "+pad(c[0],32)+pad(formatMoney(G.cash),12)+(has?"YES":"no"));
+  var want = c[0].indexOf("MAXED") === 0;
+  console.log("  "+pad(c[0],32)+pad(formatMoney(G.cash),12)+(has?"YES":"no") + (has === want ? "" : "   FAIL"));
 });
 
 console.log("");
