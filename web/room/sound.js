@@ -256,6 +256,15 @@ const SOUND = (() => {
       sizzle:cooking?Math.min(.18,.04*Math.sqrt(cooking))*mix:0,
       roomtone:(seated||cooking?.09:.035)*mix
     };
+    // A partial audition still stays audible at high occupancy, using the nearest
+    // available recording at its own level. Missing density remains visible in stats.
+    for(const [key,fallbacks] of [['crowd_full',['crowd_medium','crowd_quiet']],['crowd_medium',['crowd_quiet','crowd_full']],['crowd_quiet',['crowd_medium','crowd_full']]]){
+      if(!filesFor(key).length&&targets[key]>0){
+        const fallback=fallbacks.find(k=>filesFor(k).length);
+        if(fallback)targets[fallback]=Math.min(.68*mix,targets[fallback]+targets[key]);
+        targets[key]=0;
+      }
+    }
     for(const [key,value] of Object.entries(targets)){
       let v=beds.get(key);
       if(!v&&value>.001){

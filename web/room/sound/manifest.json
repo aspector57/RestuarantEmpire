@@ -25,8 +25,12 @@
     "refused": [],
     "glass": [],
     "plate": [],
-    "crowd_quiet": [],
-    "crowd_medium": [],
+    "crowd_quiet": [
+      "crowd_quiet_01.ogg"
+    ],
+    "crowd_medium": [
+      "crowd_medium_01.ogg"
+    ],
     "crowd_full": [],
     "sizzle": [],
     "roomtone": [],

@@ -1,6 +1,6 @@
 # Sound handoff to Claude
 
-Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/funny-darwin-vcvf5p`. The sound branch owns only the sound module, test page, sound asset directory, sound tooling, and sound docs. **Recording-only mixer is ready for a pack, but zero recordings were acquired. Do not integrate until this is audibly approved. No existing game files have been changed.**
+Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/funny-darwin-vcvf5p`. The sound branch owns only the sound module, test page, sound asset directory, sound tooling, and sound docs. **Recording-only mixer and two genuine ambience recordings are ready for a partial audition; most sound groups remain missing. Do not integrate until this is audibly approved. No existing game files have been changed.**
 
 ## What to add
 
@@ -98,7 +98,7 @@ Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/
 
 ## Recording bank: blocking work
 
-1. See `docs/sound-credits.md` for source pages, authors and licenses. The empty `web/room/sound/manifest.json` declares every group. Do not populate with filenames unless the corresponding licensed real recordings are actually available.
+1. See `docs/sound-credits.md` for source pages, authors and licenses. The partial `web/room/sound/manifest.json` declares every group and contains two 90-second CC0 ambience clips. Do not populate with filenames unless the corresponding licensed real recordings are actually available.
 2. Download original 44.1/48 kHz assets manually from source pages. BigSoundBank does not require a login for individual downloads. Audition by ear; retain a minimum of four separate takes per short cue, three unique music tracks per style, independent 60s+ loops for quiet/medium/full occupancy. Keep speech indistinct, no music in the ambience, no garbage-can transients.
 3. Prepare a recipe JSON array with one row for each actual clip, e.g. shape below (placeholders only; do not assume the suggested seconds include a good take):
    ```json
@@ -112,6 +112,6 @@ Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/
 
 `python3 tools/art/sound/test.py` — passed against pinned real SIM: identical full events, decisions, report and save; 12 consecutive clinks used different fixture takes; three-track music playlist cycled without repeats; all 24 cues, 5 styles and ambience exercised with test-double PCM; 15,000 rapid sim events and 15,000 UI cues peaked at 15 active sources (cap 24), 29,592 attempts rate limited; gesture, sliders, mute, storage and hidden-tab behavior passed. This verifies routing and state isolation, **not** actual sample fidelity, real browser playback or speaker audio.
 
-`python3 tools/art/sound/pack.py empty-recipe.json --partial --check-only` accepted a deliberately empty audition recipe; without `--partial` rejected it as expected. No actual encoding, real asset audition, browser playback, or integration verified.
+`python3 tools/art/sound/pack.py empty-recipe.json --partial --check-only` accepted a deliberately empty audition recipe; without `--partial` rejected it as expected. No actual ffmpeg encoding, integrated browser playback, speaker audition, or integration verified. The two actual Ogg files were losslessly trimmed with `tools/art/sound/ogg_prefix.py`; native sample-rate headers and durations inspected. Final seamless loops should be made using the full pack prep tool.
 
-Known: loader validates each recording and keeps music in compressed form, decoding the currently selected track on demand; ambience and short effects remain decoded. Measure memory and track transition quality in a real browser. The existing browser automation download timed out, DNS was unavailable to shell, and the sound test has zero packaged assets. Do not report finished sounds until the actual recordings are packaged and approved.
+Known: loader validates each recording and keeps music in compressed form, decoding the currently selected track on demand; ambience and short effects remain decoded. Measure memory and track transition quality in a real browser. Browser download eventually succeeded for two CC0 ambience files; DNS remains unavailable to shell. The test page now has quiet and medium crowd clips; the full room temporarily uses the nearest available real recording. Most groups are still absent. No independent audio verdict. Do not report finished sounds until the actual recordings are packaged and approved.

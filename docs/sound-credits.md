@@ -1,6 +1,6 @@
 # Sound credits — recording-only replacement
 
-**Status: source research complete for the first ambience/foley batch; zero recorded audio files acquired or packaged.** The manifest is deliberately empty. Do not read the candidate list as proof of delivery or listening approval. Do not ship or integrate the empty pack as a finished sound bank. No synthetic fallback, AI-generated audio, or unlicensed commercial tracks.
+**Status: two real crowd recordings acquired and trimmed to approximately 90 seconds each for a partial audition.** Do not read other candidates as proof of delivery or listening approval. Do not ship or integrate this incomplete pack as a finished sound bank. No synthetic fallback, AI-generated audio, or unlicensed commercial tracks.
 
 The following source pages were checked for public-domain dedication or CC0 and real-recording descriptions. Confirm the individual file, duration, sample rate, title, author, and license again at download. For multi-take recordings, select distinct real takes by ear; never obtain variants by copying one transient and pretending it is a different recording. Source pages are not runtime URLs.
 
@@ -9,7 +9,7 @@ The following source pages were checked for public-domain dedication or CC0 and 
 | Intended group | Source (candidate only) | Author | License | Notes |
 |---|---|---|---|---|
 | crowd_quiet | [Small Restaurant Conversations](https://bigsoundbank.com/small-restaurant-conversations-s3542.html) | Joseph SARDIN & Axeline T. | CC0 1.0 | 2:45, 15 people, stereo 48 kHz. |
-| crowd_quiet alternate | [Cafe ambiance](https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg) | Marble Toast | CC0 1.0 | 20-minute café ambience; source page verified, actual file not downloaded. [Original](https://upload.wikimedia.org/wikipedia/commons/5/54/Cafe_ambiance.ogg). |
+| crowd_quiet alternate | [Cafe ambiance](https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg) | Marble Toast | CC0 1.0 | 20-minute café ambience; source page verified and original downloaded. [Original](https://upload.wikimedia.org/wikipedia/commons/5/54/Cafe_ambiance.ogg). |
 | crowd_medium | [Restaurant #2](https://bigsoundbank.com/restaurant-2-s3376.html) | Joseph SARDIN & Axeline T. | CC0 1.0 | ~40 people, 2:38, stereo 48 kHz. |
 | crowd_full | [Restaurant ambience](https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg) | stephan | Public domain dedication | Busy mid-size restaurant, 76s, original 44.1 kHz; use 70–74s segment if suitable. |
 | crowd_full alternate | [Crowd of 50–60 People #1](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html) | Joseph SARDIN | CC0 1.0 | 1:49, conversation after choir performance, 48 kHz. Prefer the restaurant source if it sounds authentic. |
@@ -33,7 +33,7 @@ Still source physical chair slide, real oven door, single plate, paper slip/pen 
 
 ## Recorded instrumental music candidates
 
-No downloads or listening verification. These pages describe recordings or performances and CC0, but final selections need actual audition, confirmation of both the composition and recording dedication, sample rates, and absence of protected third-party material. Do not use existing copyrighted songs. Avoid stock music licenses that do not permit redistributing the raw files in a public repository.
+No music downloads or listening verification. These pages describe recordings or performances and CC0, but final selections need actual audition, confirmation of both the composition and recording dedication, sample rates, and absence of protected third-party material. Do not use existing copyrighted songs. Avoid stock music licenses that do not permit redistributing the raw files in a public repository.
 
 | Intended mood | Candidate | Artist | License status |
 |---|---|---|---|
@@ -49,4 +49,11 @@ The jazz album explicitly describes recording electric guitar and each listed tr
 
 ## Packaged files
 
-None. The previous synth engine is deliberately removed, and no audio files are checked in. The user could not log into Freesound; BigSoundBank states that individual CC0 files can be downloaded without an account. Shell DNS for Wikimedia was unavailable and the authorized Chrome media download timed out. Independent listening could not be performed.
+Two actual public-domain-dedicated recordings, cut at complete Ogg Vorbis page boundaries with no resampling or re-encoding. Source headers and file lengths checked; audible content and seam continuity still need audition. The naming is provisional quiet/medium; the true full-room recording is not acquired. Total: 2,789,344 bytes.
+
+| File | Author | Source | License | Edit |
+|---|---|---|---|---|
+| `crowd_quiet_01.ogg` | Marble Toast | [Cafe ambiance](https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg) | CC0 1.0 | First 90.060s, stereo, native 44.1 kHz |
+| `crowd_medium_01.ogg` | Joseph SARDIN & Axeline T. | [Small Restaurant Conversations](https://bigsoundbank.com/small-restaurant-conversations-s3542.html) | CC0 1.0 | First 90.103s, stereo, native 48 kHz |
+
+The former synthetic engine is removed. Missing groups are not falsely populated. The user could not log into Freesound; both files were actually obtained via the normal Chrome media download from the publicly available source pages. Other assets and music are still missing. Independent subjective listening was not performed.

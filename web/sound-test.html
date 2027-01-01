@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#171b18;color:#eee8dc}body{max-width:900px;margin:0 auto;padding:30px 18px}h1{font:600 35px Georgia,serif;margin:0 0 8px;color:#f5dfb1}h2{font:600 21px Georgia,serif;color:#f5dfb1}p{color:#bdbbb0}section{background:#232923;border:1px solid #434b3d;border-radius:13px;padding:18px;margin:16px 0}button,select{font:inherit;background:#3b4132;color:#f1eadb;border:1px solid #6c755b;border-radius:7px;padding:8px 13px;cursor:pointer}button:hover,button:focus-visible{background:#575d43}button.primary{background:#c8a76a;color:#211c13;font-weight:650}button:disabled{opacity:.5;cursor:default}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}.slider{display:grid;grid-template-columns:130px 1fr 48px;gap:12px;align-items:center;margin:12px 0}input{accent-color:#c8a76a;width:100%}output{font-variant-numeric:tabular-nums}progress{width:100%;accent-color:#c8a76a}.readout{font-size:14px;color:#b9c4ad}#status{font-weight:600;color:#f5dfb1}
 </style></head><body>
-<h1>Restaurant sound studio</h1><p>Recording-only audition · no synthetic fallback</p>
+<h1>Restaurant sound studio</h1><p>Recording-only audition · partial pack · no synthetic fallback</p>
 <div class="row"><button class="primary" id="enable">Enable sound</button><button id="settings">Sound settings</button><button id="recommended">Recommended mix</button><span id="status" role="status">Sound is off until you click.</span></div>
 <section><h2>Live room</h2><div class="row"><label for="recording">Load local recording pack (choose web/room/sound folder)</label><input id="recording" type="file" webkitdirectory multiple></div><p id="record-status" role="status">No audio loaded. Enable sound to load the bundled pack. For a file:// page, choose the local sound folder containing manifest.json and recordings.</p>
 <div id="pack-details" class="readout"></div>
@@ -24,8 +24,8 @@
   function refresh(){
     $('guestValue').textContent=$('guests').value;$('cookValue').textContent=$('cooking').value;
     SOUND.update({seated:+$('guests').value,cooking:+$('cooking').value,speed:+$('speed').value,paused:$('pause').checked,solo:$('solo').checked,inside:$('inside').value==='1',style});
-    const s=SOUND.stats();refreshTakes(s);
-    $('record-status').textContent=s.loading?'Loading recording pack…':s.packError?'Could not load pack: '+s.packError:s.files?'Loaded '+s.files+' recorded files.':'No recordings loaded — missing sounds are silent.';
+    const s=SOUND.stats();refreshTakes(s);$('full').textContent=s.groups.crowd_full?'Full room':'Full room (not yet recorded)';
+    $('record-status').textContent=s.loading?'Loading recording pack…':s.packError?'Could not load pack: '+s.packError:s.files?'Loaded '+s.files+' recorded files. Missing crowd densities use the nearest available real recording; all missing effects/music are silent.':'No recordings loaded — missing sounds are silent.';
     $('pack-details').textContent=(s.missing.length?'Missing options: '+s.missing.join(', '):'')+(s.errors.length?' | Errors: '+s.errors.join('; '):'');
     for(const b of $('effects').querySelectorAll('button')){const n=s.groups[b.dataset.name]||0;b.textContent=b.dataset.name.replaceAll('_',' ')+' ('+n+')';b.disabled=!n;}
     for(const b of $('styles').querySelectorAll('button')){const n=s.groups['music_'+b.dataset.name]||0;b.textContent=b.dataset.name.replaceAll('-',' ')+' ('+n+')';b.disabled=!n;}
