@@ -66,7 +66,7 @@ CHAPTERS.heir.beats.push(
       ],
       choices:[
         { label:"Match it", hint:"A tenth more every hour. Nico stops looking this year.", does:{ wage:{ who:"nico", by:1.1 }, settle:"nico", morale:{ who:"nico", by:0.15 }, remember:{ who:"nico", what:"was offered a job by the station, and you matched it" } }, then:"Nico asks whether that means coming in even earlier." },
-        { label:"\"Stay and Sal will teach you properly.\"", hint:"No more money, and Nico is pleased for now, but may still listen to the next offer.", does:{ morale:[{ who:"nico", by:0.10 }, { who:"sal", by:0.04 }] }, then:"Sal says he agreed to no such thing. There is already room made at the stove." },
+        { label:"\"Stay and Sal will teach you properly.\"", hint:"No more money, and Nico is pleased for now, but may still listen to the next offer.", does:{ morale:[{ who:"nico", by:0.10 }, { who:"sal", by:0.04 }] }, then:"Sal never agreed to any such thing. There is already room made at the stove." },
         { label:"\"I cannot ask you to turn down more money.\"", hint:"Nico is free to go, and will be looking.", does:{ restless:"nico", morale:{ who:"nico", by:-0.10 } }, then:"Nico says it needs thinking about, and thinks about it very loudly." }
       ] }
 );

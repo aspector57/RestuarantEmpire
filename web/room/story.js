@@ -49,7 +49,7 @@ const STORY=(()=>{
   /* who wants a word, and the one thing worth trying */
   card(){
    const s=engine.story();if(!s)return '';
-   return s.waiting.map(w=>'<button class="check" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('')+
+   return s.waiting.slice(0,3).map(w=>'<button class="check" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('')+
     (s.aim?'<div class="lesson"><small>Worth trying</small><h3>'+esc(s.aim.title)+'</h3><p>'+esc(s.aim.body)+'</p>'+(s.aim.where?'<button onclick="toOffice(&quot;'+s.aim.where+'&quot;)">Show me</button> ':'')+'<button onclick="STORY.pass(&quot;'+esc(s.aim.id)+'&quot;)">Not this one</button> <button onclick="STORY.quiet()">No more of these</button></div>':'');
   },
   pass(id){send('aimSkip',{id});keepLinked();showDesk()},quiet(){send('storyGuided',{on:false});keepLinked();showDesk()},
@@ -58,7 +58,7 @@ const STORY=(()=>{
   reset(){beat=null;after=null;report='';if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
   frame(){
    const t=Date.now();if(t-looked<400)return;looked=t;
-   if(staged&&!stand&&!titleUp){standIns(0);sceneAlive=true}          // a menu has been up in between
+   if(staged&&!stand&&!titleUp){standIns(0);sceneAlive=true;if(beat?.shots.length)CAMERA.play(beat.shots.slice(-1),{stay:true})}          // a menu has been up in between
    look();
    // Something worth noticing during dinner: a line over the room, to be looked at or not.
    const w=!talking()&&sim&&!sim.done&&engine.story()?.waiting.find(w=>w.at==='service');

@@ -9,14 +9,16 @@ Proof: `tools/probe-room.js` is a renderer without pictures that uses only `SIM`
 ## Load
 
 Classic scripts in one shared scope, in the order of `SIM.files`:
-`rules, difficulty, books, rival, guests, shifts, events, scenes, openings, people, career, franchise, projects, firsts, streets, years, advisor, floor, sim`.
+`rules, difficulty, backgrounds, books, rival, guests, shifts, events, scenes, openings, people, career, franchise, projects, firsts, streets, years, story, chapter_lessons, chapter_heir, chapter_heir_work, inherited, advisor, floor, sim`.
 They need no page and no renderer. Two of your top-level names may not match ours: check with `node` or load both and look for "already declared".
 
 ## Everything there is
 
 | Call | Gives |
 |---|---|
-| `SIM.start({street, concept, chef, seed, name, chefName, launch, difficulty})` | A new game. All optional |
+| `SIM.start({street, concept, chef, seed, name, chefName, launch, difficulty, background, guided})` | A new game. All optional. With a `background` it is a career: the restaurant comes with it |
+| `SIM.backgrounds()` · `SIM.difficulties()` | What can be chosen, as the menu shows it. A background can be started when `ready` |
+| `SIM.story()` | The conversation, people waiting and the one aim of a career; `null` in a sandbox game. [`story-handoff.md`](story-handoff.md) |
 | `SIM.company()` | Day, season, cash, worth, `difficulty`, `firsts` (small wins so far), restaurants, the desk, careers, project, streets, loan, franchises, `news` (something to read), `live`, `closed` |
 | `SIM.restaurant(i)` | One restaurant: `machines[{id, station, index, model, plates, condition, broken}]`, `cooks[]`, `servers[]`, `staff[]`, `menu[]`, `hours`, `seats`, `floorPlan`, `floorProblems`, `forecast` (tonight, this weekday), `small` (cheap things to buy, and which are owned) |
 | `SIM.catalog()` | What can be bought or chosen here at today's prices: `machines`, `furniture`, `suppliers`, `hours`, `concepts`, `streets`, `extend{area, cost, can, most}` |

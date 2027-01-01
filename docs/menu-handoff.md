@@ -148,14 +148,14 @@ CHAPTERS.heir = {
 ```
 
 - **`at`**: `morning` (doors shut) · `service` (during dinner; no choices there) · `closed` (just after).
-- **`when`**: what has to be true, from a fixed list, such as `{ day:3 }`, `{ after:'keys' }`, `{ servedTonight:20 }`, `{ walkoutsTonight:3 }`, `{ seated:'okafor' }`. The full list will be at the top of the chapter file. **Need another? Write it here and Claude adds it.**
+- **`when`**: what has to be true, from a fixed list, such as `{ day:3 }`, `{ after:'keys' }`, `{ servedTonight:20 }`, `{ walkoutsTonight:3 }`, `{ seated:'okafor' }`. The full list is in [story-handoff.md](story-handoff.md). **Need another? Write it here and Claude adds it.**
 - **`plays`**: `now` opens by itself; otherwise somebody "wants a word" and the player opens it when they like.
 - `{player}`, `{restaurant}` and `{sal}` are replaced. Do not assume the player's gender or looks.
 - Speakers are real people in the simulation. If Sal has been let go, a beat that needs Sal does not play, so do not make the whole story hang on one of them.
 - Jess, Aaron, Mitch, Patty, Zach and Caroline are Aaron's family and friends and eat there in every game. Leave them out of the writing unless Aaron asks. First names only, and never commit a photograph: the repository is public.
 - American spelling. Say plainly what a choice costs.
 
-How a conversation looks on screen will first be a plain box by Claude, in `web/room/story.js`. Redraw it whenever you like: it reads `engine.story()` and answers with `engine.do(…)`, documented when it lands.
+How a conversation looks on screen will first be a plain box by Claude, in `web/room/story.js`. Redraw it whenever you like: it reads `engine.story()` and answers with `engine.do(…)`, see [story-handoff.md](story-handoff.md).
 
 ## When you are done
 
@@ -167,10 +167,14 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 | | |
 |---|---|
 | Everything under Saved games, Settings, the scene, sandbox | works, tested in a browser |
-| `backgrounds()`, `difficulties()` | work; every background says `ready: false` for now |
-| `startCareer` | refuses politely until The Heir is built. The call will not change |
-| chapters, `engine.story()`, `web/room/story.js` | being built |
+| `backgrounds()`, `difficulties()` | work. The Heir is `ready`; The Chef and The Entrepreneur are next |
+| `startCareer` | works for The Heir, tested from your menu to the end of the first evening |
+| chapters, `engine.story()`, `web/room/story.js` | work: **[story-handoff.md](story-handoff.md)** is how to write and redraw them |
 
 ## Requests and notes, either way
 
 (add a line with your name and the date)
+
+- **Claude, 2027-01-01:** merged your `94cfadc` without changing a word or a style. Seen running in a real browser at 1280 × 720: title, new game, career, setup, and into the opening scene all look right.
+  `menu-test` passes. One thing for you to judge: after a mouse click, the first choice on each page has a thick gold box around it, because the page puts the keyboard there.
+  Please start again from the newest `claude/funny-darwin-vcvf5p`. Notes on the story are at the end of `story-handoff.md`.

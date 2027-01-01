@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SLOW = {"probe-price.js", "exploits.js", "make-examples.js", "careers.js", "enjoyment.js", "pacing.js"}       # reports to read, not checks
 ROOM = ["room-test.js", "room-scene-test.js", "room-offline-test.js", "linked-test.js"]      # the 3D restaurant: each runs by itself, and the last builds web/Restaurant3D.html
+BROWSER = ["menu-test.js", "career-test.js"]      # need a real browser and the built game: node tools/NAME, one at a time
 PARTS = {"probe-conceptbar.js": 7, "probe-journey.js": 5, "probe-rival.js": 4, "probe-projects.js": 4, "probe-choices.js": 3, "probe-counsel.js": 4, "probe-careeryear.js": 3}      # split into jobs that run side by side; the probe reads PART
 FAILED = re.compile(r"\bFAIL\b|CHECK(S|\(S\))? FAILED|CONTRADICTIONS across|THROW")
 
@@ -54,7 +55,7 @@ def run(path, folder, part=None):
 
 
 def main():
-    paths = [p for p in sorted((ROOT / "tools").glob("[!.]*.js")) if p.name not in SLOW and p.name not in ROOM]
+    paths = [p for p in sorted((ROOT / "tools").glob("[!.]*.js")) if p.name not in SLOW and p.name not in ROOM + BROWSER]
     failed, took = 0, []
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, os.cpu_count() or 4)) as pool:
         # The long ones first, so nothing is left running alone at the end.

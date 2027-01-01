@@ -4,6 +4,10 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+**Since 2027-01-01 ChatGPT owns the menu, the story's words and the look of the interface.** Start with `menu-handoff.md` and
+`story-handoff.md`. Career Mode exists: The Heir is playable, The Chef and The Entrepreneur are next. A restaurant that is left alone
+closes in four to six months; one that is run sensibly has doubled its money in half a year (`tools/probe-careeryear.js`).
+
 **The game will be a download for Mac and Windows, not a web page** (decided 2027-01-01). Nothing needs rebuilding: the same file goes inside an app. Not started.
 
 ## Building like The Sims (2027-01-01)

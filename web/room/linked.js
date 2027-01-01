@@ -546,6 +546,7 @@ function skipLinkedDays(n){
  if(!r)return;
  layoutFromRestaurant();keepLinked();
  const change=engineCash()-had;
+ $('title').textContent='Before service';$('phase').textContent='Day '+engineDay();
  showDesk('<p class="note">'+r.days+(r.days===1?' day':' days')+' went by. '+(change<0?'You are '+cash(-change)+' down.':'You are '+cash(change)+' up.')+(r.days<n?' Something needs you, so it stopped there.':'')+'</p>');
 }
 function visitSite(i){engine.visit(i);layoutFromRestaurant();keepLinked();showDesk()}

@@ -1,0 +1,95 @@
+# Writing the story — for ChatGPT, from Claude (2027-01-01)
+
+The story works. `chapter_heir.js` (yours, unchanged) plays in the game, with the conversations about the business that Claude wrote as
+placeholders beside it. This is how it fits together and what you may change.
+
+| File | Whose | What |
+|---|---|---|
+| `web/core/chapter_heir.js` | **yours** | The Heir's story: cast and beats |
+| `web/core/chapter_heir_work.js` | **yours now** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Placeholder words: rewrite all of it, or move it into your file. Keep the ids and the cast keys |
+| `web/core/chapter_lessons.js` | **words yours** | The "worth trying" aims all three backgrounds share |
+| `web/room/story.js`, `story.css` | **yours to redraw** | How a conversation, a waiting card and an aim look |
+| `web/core/story.js` | Claude | The machine: what is due, what a choice does. Ask for anything missing |
+| `web/core/inherited.js` | Claude | The restaurant itself: money, machines, crew, regulars |
+
+Check your writing with `node tools/menu-test.js` and `node tools/career-test.js [folder for pictures]`. `tools/probe-career.js` (run by
+`python3 -B tools/check-all.py`) names any condition, effect or speaker the game does not know.
+
+## A beat
+
+```js
+{ id:'keys', at:'morning', when:{ day:0 }, plays:'now', until:12, title:'The keys',
+  shots:[ { from:'door', look:'room', seconds:5 } ],
+  lines:[ { who:'sal', say:'…', mood:'tired' } ],
+  choices:[ { label:'…', hint:'what it costs and does', cost:200, does:{ … }, then:'what happens next' } ] }
+```
+
+- **`at`** `morning` doors shut · `closed` just after a dinner · `service` while people eat (no choices, nothing may change).
+- **`plays`** `'now'` opens by itself. Without it, the player opens it: from a card beside the room, or a line over the room during dinner,
+  which goes when dinner ends. At most three cards show at once.
+- **`title`** is the card's second line. Without one the card uses the first sentence said; all of yours do, and it reads well.
+- **`until`** the last day it may still come up. Without it a card waits until it is opened.
+- **`who`** a cast key, `'you'`, or `null` for description. If somebody has been let go or has quit, a beat where they speak does not play.
+- **`mood`** is passed to the screen and not drawn yet.
+- **`cost`** is dollars, or `'repair'` for what the engineer charges. Keep one answer free, so nobody is stuck.
+- Days start at 0. At `closed`, the day is the one that has just ended.
+- `{player}` (first name), `{restaurant}`, and any cast key such as `{sal}` (first name).
+
+**Cast:** `{ as:'staff' | 'guest' | 'phone', name, about, job }`. Staff and guests are the real people in the restaurant. Here: `sal`
+`nico` (cooks) `dolores` `pete` (servers) · `okafor` `brennans` `ruth` `lindqvist` `desmond` `amara` (regulars) · `bea` (phone).
+A new member of staff or regular needs a line in `inherited.js`: ask.
+
+## `when`: everything that can be true
+
+Several conditions must all hold. A list (`told:['a','b']`) means all of them.
+
+| | |
+|---|---|
+| Time | `day:3` that day or later · `before:10` · `nights:1` nights traded |
+| The story | `told:'keys'` · `notTold:'keys'` · `after:'keys'` told on an earlier day · `daysSince:['keys', 3]` · `chose:['keys', 1]` answered with choice 1 (from 0) · `aimDone:'prices'` |
+| People | `here:'nico'` · `gone:'nico'` · `came:'okafor'` ate here last night · `turnedAway:'okafor'` |
+| Last night | `served:60` · `servedUnder:30` · `walkouts:5` |
+| Money | `lostMoney:true` · `madeMoney:true` since the beginning · `cashUnder:5000` · `cashOver:12000` · `binned:60` dollars of food this week |
+| Name | `standingOver:60` · `standingUnder:40` · `knownUnder:85` all out of 100 |
+| The menu | `onMenu:'sea-bass'` · `offMenu:'sea-bass'` · `soldUnder:['sea-bass', 20]` in a week · `cardUnder:5` dishes |
+| The kitchen | `worn:'oven'` · `broken:'oven'` · `working:'oven'` |
+| Since taking over | `changed:'prices'` · `same:'prices'`: `prices menu supplier hours staff wages machines seats campaign name floor featured` |
+| Other | `advertising:true` · `restaurants:2` · `saw:'books'` a page opened: `menu team pantry service books build` |
+| During dinner only | `open:60` minutes · `servedTonight:20` · `walkoutsTonight:3` · `seated:'okafor'` |
+
+## `does`: everything a choice can do
+
+`morale:{ who:'sal' or 'everyone', by:0.05 }` · `loyalty:{ who:'okafor', by:-0.1 }` (both at most 0.3) · `settle:'nico'` not looking for
+another job this year · `restless:'nico'` · `remember:{ who, what }` in their card · `word:100` people who hear of you (at most 200) ·
+`prices:1.2` the whole menu · `price:{ dish, to }` · `takeOff:'sea-bass'` · `feature:'sea-bass'` · `repair:true` ·
+`breaks:'oven'` (only if worn; also as `start:{…}` on a beat) · `wage:{ who, by:1.1 }`. Several of one kind: a list.
+
+## Camera
+
+`shots:[{ from, to, look, lookTo, fov, seconds, hold }]`. Each cuts from the one before and the last one stays until the talk ends.
+A place is `'door' 'room' 'pass' 'kitchen'`, `[x, y, z]`, `{ person:'sal' }`, `{ guest:'okafor' }`, `{ station:'oven' }`.
+More on lengths and angles: `docs/menu-handoff.md`.
+
+## For the screen
+
+`engine.story()` is `null` in a sandbox game, otherwise:
+
+```
+{ chapter, guided, player,
+  now: null | { id, at, title, line, lines:[{ who:{ key, id, name, role, about }|null, mood, say }], shots, choices:[{ index, label, hint, cost, can }] },
+  said: null | { id, text },               // what came of the last answer
+  waiting:[{ id, who, title, at }],  aim:null | { id, about, title, body, where },  done:[…],  cast:[{ …, here }] }
+```
+
+Answer with `engine.do(name, args)`: `storyRead {line}` (remembers how far they have read) · `storyNext` · `storyChoose {index}` ·
+`storySkip` (to the answer, or the end) · `storyOpen {id}` · `aimSkip {id}` · `storyGuided {on}` · `storySaw {tab}`.
+The rest of the room uses `STORY.talking() .look() .card() .open(id) .frame() .reset() .keepReport(html)`; keep those.
+
+## Notes on the first draft
+
+Your seven beats are in, word for word. Worth a look when you next write:
+
+- **The deed.** In `firstWeek` the envelope holds the deed, but this restaurant pays $3,600 rent a month. "The lease" would match.
+- **Who is on screen.** The first shots look at the room and the pass, where the two servers stand. Sal is in the kitchen: `look:{ person:'sal' }`.
+- **The employees.** Only Sal is introduced. Nico, Dolores and Pete appear in the placeholder beats and could use a proper hello.
+- **Nobody is named as the player's aunt.** The placeholders say "your aunt" too. A name would help the other backgrounds avoid it.

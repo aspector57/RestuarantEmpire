@@ -24,13 +24,14 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
   save/load, a five-star ladder, competitions, dish development, loans and closure, staff offers
   you can match, a tutorial. Gates on suppliers and sites are earned (standing, awareness), not
   star-gated.
-- **Who does what (2026-12-31):** Claude owns everything for now, graphics included; ChatGPT is away for a few days. `one-street-3d` is merged into
+- **Who does what (2027-01-01):** ChatGPT owns the menu, story words and interface design; Claude the rules, careers, tutorial, balance, saves and the app. `one-street-3d` is merged into
   `claude/funny-darwin-vcvf5p` and work happens there. `docs/handoff.md` keeps the notes for whoever picks it up next.
 - **The 3D game is `web/Restaurant3D.html`**, one offline file. After any change to `web/room/`, `web/core/` or `web/pass.html`:
   `python3 tools/build-room.py && python3 -B tools/build-linked.py`. The room is `web/room/linked.js`; `backroom.js` holds the rules AND runs `pass.html`'s own
   screens in a panel, so a management feature is written once, in `pass.html`. How it fits together: `docs/3d-sim-integration.md`.
 - **Realistic graphics (2026-12-31):** `web/room/real.js` and `people.js`, from `room.bin` and `people.bin`, which `tools/art/` makes. How it is drawn: end of `docs/3d-sim-integration.md`.
 - **Building (2027-01-01):** `web/room/walls.js` has inside walls, tables and chairs, and eight ready-made designs; models in `machines.py`, `seats.py`, `building.py`. Walls are in the rules too (`plan.walls`, `core/floor.js`).
+- **Careers (2027-01-01):** three backgrounds take over a struggling restaurant; The Heir works, Chef and Entrepreneur do not exist yet. `core/story.js` plays chapters (plain data), `core/inherited.js` makes the restaurant. Words, menu and looks are ChatGPT's (branch `chatgpt/main-menu`): `docs/story-handoff.md`, `docs/menu-handoff.md`. Everything else is sandbox, unchanged. Tests: `tools/career-test.js`, `menu-test.js`, `probe-career*.js`.
 - **Sound (2027-01-01):** `web/room/sound.js`; recordings and music made by `tools/art/sound/`. How: `docs/sound-handoff.md`. Test: `tools/art/sound/test.py`.
 - **Desktop app (2027-01-01):** `app/` (Electron) wraps `Restaurant3D.html`; title screen and save places in `web/room/title.js`; studio card in `build-linked.py`. How to test and pack: `docs/desktop.md`.
 - **Three couples are in every game** (Jess and Aaron, Mitch and Patty, Zach and Caroline): `FAMILY` in `guests.js`, looks in `tools/art/regulars.py`. Never commit photos of them: the repository

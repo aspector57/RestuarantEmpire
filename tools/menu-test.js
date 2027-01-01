@@ -5,7 +5,7 @@ const file = 'file://' + path.resolve(__dirname, '../web/Restaurant3D.html'), sh
 const step = (ok, text) => { assert(ok, text); console.log('ok', text); };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } }), errors = [];
+  const page = await browser.newPage({ viewport: shots ? { width: 1280, height: 760 } : { width: 560, height: 340 } }), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const ready = () => page.waitForFunction(() => typeof GAME !== 'undefined' && typeof linkedFrame === 'function' && document.readyState === 'complete', null, { timeout: 60000 });
   const look = async name => { if (shots) { await page.waitForTimeout(2500); await page.screenshot({ path: path.join(shots, name + '.png') }); } };

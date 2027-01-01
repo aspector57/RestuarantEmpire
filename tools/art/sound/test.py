@@ -3,7 +3,7 @@
 No installed audio packages, no browser and no forked simulation rules.
 Run: python3 tools/art/sound/test.py [repository-root]
 """
-import pathlib, shutil, subprocess, sys, tempfile
+import re, pathlib, shutil, subprocess, sys, tempfile
 root = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv)>1 else pathlib.Path(__file__).resolve().parents[3]
 import json
 pack = json.loads((root/"web/room/sound/manifest.json").read_text())["groups"]
@@ -14,7 +14,7 @@ game = (root/"web/Restaurant3D.html").read_text()
 for name in listed:
     assert f'"{name}": "' in game, name + " is not in the game file"
 print(f"PASS: {len(listed)} recordings listed, on disk and in the game file")
-core = "rules difficulty books rival guests shifts events scenes openings people career franchise projects firsts streets years advisor floor sim".split()
+core = re.findall(r'src="core/(\w+)\.js"', (root / "web/pass.html").read_text())      # the order the game loads them in
 jsc = pathlib.Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc")
 node = shutil.which("node")
 runner = str(jsc) if jsc.exists() else node

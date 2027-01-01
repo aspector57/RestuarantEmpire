@@ -9,3 +9,4 @@
 body.titled #talk{display:none}
 #talknote{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6;max-width:min(520px,80%);background:#0c211ef0;color:#fff6e4;border:1px solid #ebbe84;border-radius:20px;padding:10px 18px;font:italic 15px/1.35 Georgia,serif}
 body.titled #talknote{display:none}
+#panel .check span{text-align:left}#panel .check em{margin-left:0;padding-left:0}
