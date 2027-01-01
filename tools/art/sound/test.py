@@ -17,4 +17,7 @@ bundle = prefix + stub + "\n" + "\n".join((root/"web/core"/(n+".js")).read_text(
 with tempfile.TemporaryDirectory() as tmp:
     file = pathlib.Path(tmp)/"sound-test.js"
     file.write_text(bundle)
-    subprocess.run([runner,str(file)],check=True)
+    result = subprocess.run([runner,str(file)],check=True,capture_output=True,text=True)
+    print(result.stdout,end="")
+    if "ALL SOUND CONTRACT CHECKS PASS" not in result.stdout:
+        raise SystemExit(result.stderr or "Test did not finish")
