@@ -3932,14 +3932,17 @@ function spendOnDevelopment(){
   if(refineLevel(r.on) >= RND.tiers.length) return;      // nothing left to find
 
   bankIt("development", -r.spend);
-  r.progress[r.on] = (r.progress[r.on] || 0) + r.spend * comesWith("develop");
-
-  const dish = RECIPES.filter(x => x.id === r.on)[0];
-  let lvl = refineLevel(r.on);
-  while(lvl < RND.tiers.length && r.progress[r.on] >= RND.tiers[lvl]){
+  developDish(r.on, r.spend * comesWith("develop"));
+}
+/* So many dollars' worth of work on a dish, and whatever it reaches. */
+function developDish(id, worth){
+  const r = rndState(), dish = RECIPES.filter(x => x.id === id)[0];
+  r.progress[id] = (r.progress[id] || 0) + worth;
+  let lvl = refineLevel(id);
+  while(lvl < RND.tiers.length && r.progress[id] >= RND.tiers[lvl]){
     lvl++;
-    r.level[r.on] = lvl;
-    say("good", `The ${dish ? dish.name : r.on} is ${RND.tiers_label[lvl-1]} — ` +
+    r.level[id] = lvl;
+    say("good", `The ${dish ? dish.name : id} is ${RND.tiers_label[lvl-1]} — ` +
                 `better on the plate, and worth more for it.`);
   }
 }

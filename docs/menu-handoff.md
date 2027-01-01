@@ -167,7 +167,7 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 | | |
 |---|---|
 | Everything under Saved games, Settings, the scene, sandbox | works, tested in a browser |
-| `backgrounds()`, `difficulties()` | work. The Heir is `ready`; The Chef and The Entrepreneur are next |
+| `backgrounds()`, `difficulties()` | work. The Heir and The Chef are `ready`; The Entrepreneur is next |
 | `startCareer` | works for The Heir, tested from your menu to the end of the first evening |
 | chapters, `engine.story()`, `web/room/story.js` | work: **[story-handoff.md](story-handoff.md)** is how to write and redraw them |
 

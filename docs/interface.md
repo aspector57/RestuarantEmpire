@@ -9,7 +9,7 @@ Proof: `tools/probe-room.js` is a renderer without pictures that uses only `SIM`
 ## Load
 
 Classic scripts in one shared scope, in the order of `SIM.files`:
-`rules, difficulty, backgrounds, books, rival, guests, shifts, events, scenes, openings, people, career, franchise, projects, firsts, streets, years, story, chapter_lessons, chapter_heir, chapter_heir_work, inherited, advisor, floor, sim`.
+`rules, difficulty, backgrounds, books, rival, guests, shifts, events, scenes, openings, people, career, franchise, projects, firsts, streets, years, story, chapter_lessons, chapter_heir, chapter_heir_work, chapter_chef, inherited, advisor, floor, sim`.
 They need no page and no renderer. Two of your top-level names may not match ours: check with `node` or load both and look for "already declared".
 
 ## Everything there is

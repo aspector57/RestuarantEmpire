@@ -119,6 +119,9 @@ const DOES = {
   breaks: st => { const u = (home().stations[st] || []).find(u => unitCondition(u) < WEAR.breakBelow); if(u) u.down = true; },
   repair: () => { repairAll(); },
   wage: ({ who, by }) => { const p = castMember(who); if(p) p.wage = Math.round(p.wage * Math.max(0.8, Math.min(1.4, by)) * 100) / 100; },
+  supplier: id => { switchSupplier(id); },
+  hours: name => { const h = HOUR_PRESETS.find(h => h.name === name); if(h){ G.windows = JSON.parse(JSON.stringify(h.w)); G.suggest = null; } },
+  develop: ({ dish, by }) => { developDish(dish, Math.max(0, Math.min(3000, by))); },      // dollars' worth of work on a dish, at most its first step
   hint: () => {}
 };
 const costOf = ch => ch.cost === "repair" ? withSite(0, () => downUnits().reduce((a, d) => a + repairCostOf(d.u), 0)) : ch.cost || 0;

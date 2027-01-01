@@ -28,6 +28,29 @@ const INHERITED = {
       desmond: { kind:"Local",           persona:"neighbor",   size:2, favorite:"margherita",      visits:63,  loyalty:0.70, every:8,  next:3, taste:"classic",    server:"pete",    room:1.45 },
       amara:   { kind:"Local",           persona:"neighbor",   size:2, favorite:"caprese-salad",   visits:27,  loyalty:0.64, every:10, next:5, taste:"vegetarian", server:null,      room:1.40 }
     }
+  },
+  /* Wonderful food, a good cellar, and a street that changed around it: hardly anybody passing knows it is there, half
+     of what it takes goes on ingredients, and it opens for a thin lunch. One month's rent in the bank. */
+  chef: {
+    street:"nightlife-quarter", concept:"fine-dining", supplier:"premium-harvest", licence:true,
+    cash:9000, standing:0.45, known:0.07,
+    card:["caprese-salad", "house-focaccia", "sea-bass", "truffle-risotto", "margherita", "house-wine", "cellar-wine"],
+    price:0.95,
+    hours:"Lunch + dinner",
+    seats:28, comfort:0.85, yearsOfChairs:2,
+    kitchen:[["saute-commercial", 0.9], ["grill-chargrill", 1.1], ["oven-secondhand", 1.5], ["gm-refrigerated", 1.0], ["bar-speedrail", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
+    staff:{
+      tomas:  { role:"cook",   skill:0.66, best:0.78, trait:"ambitious", pay:1.0,  years:8,   morale:0.50 },
+      wren:   { role:"cook",   skill:0.36, best:0.88, trait:"talented",  pay:1.0,  years:0.4, morale:0.66 },
+      celeste:{ role:"server", skill:0.70, best:0.80, trait:"steady",    pay:1.0,  years:11,  morale:0.62 },
+      hugo:   { role:"server", skill:0.48, best:0.62, trait:"loyal",     pay:1.0,  years:6,   morale:0.60 }
+    },
+    regulars:{
+      ilse:   { kind:"Local",          persona:"enthusiast", size:1, favorite:"sea-bass",        visits:12, loyalty:0.90, every:7,  next:0, taste:"refined", server:"celeste", room:1.60 },
+      marcus: { kind:"RomanticCouple", persona:"wealthy",    size:2, favorite:"truffle-risotto", visits:95, loyalty:0.74, every:10, next:3, taste:"rich",    server:"celeste", room:1.70 },
+      yun:    { kind:"Local",          persona:"enthusiast", size:2, favorite:"caprese-salad",   visits:38, loyalty:0.70, every:9,  next:1, taste:"refined", server:"celeste", room:1.60 },
+      frankie:{ kind:"Local",          persona:"neighbor",   size:1, favorite:"margherita",      visits:54, loyalty:0.68, every:6,  next:2, taste:"classic", server:"hugo",    room:1.50 }
+    }
   }
 };
 chefStart.push((id, b = backgroundById(id)) => b && INHERITED[id] ? { ...b, cash:INHERITED[id].cash } : null);
@@ -41,6 +64,7 @@ function inherit(id, { seed, player, name, guided }){
   renameSite(0, name || c.restaurant);
   G.concept = h.concept; G.supplier = h.supplier;
   for(const [model, years] of h.kitchen){ buyEquipSilent(model); const st = EQUIPMENT.find(e => e.id === model).station; G.stations[st][G.stations[st].length - 1].fitted = back(years); }
+  G.licence = !!h.licence;
   G.seats = h.seats; G.fittings = [{ seats:h.seats, comfort:h.comfort, installedOn:back(h.yearsOfChairs) }];
   G.onMenu = new Set(h.card);
   for(const r of RECIPES) G.prices[r.id] = Math.round(designedPrice(r) * h.price * 2) / 2;

@@ -32,6 +32,13 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   await page.waitForTimeout(500); await shot('heir-6');
   step(await ask(() => /wants a word/.test(document.getElementById('panel').textContent) && /Worth trying/.test(document.getElementById('panel').textContent)), 'somebody wants a word, and one thing is worth trying');
   await ask(() => toOffice('books')); step(await ask(() => engine.story().done.some(a => a.id === 'takings')), 'looking at the books is noticed');
+
+  await ask(() => { TITLE.show(); GAME.startCareer({ background:'chef', player:'Sam Reed', difficulty:'standard' }); });
+  await page.waitForTimeout(500); await page.waitForFunction(() => typeof GAME !== 'undefined' && typeof engine !== 'undefined' && engine.story()?.chapter === 'chef' && STORY.talking(), null, { timeout:90000 });
+  await page.waitForTimeout(2500); await shot('chef-1'); await page.waitForTimeout(folder ? 4500 : 0); await shot('chef-2');
+  step(await ask(() => GAME.latest().background === 'chef' && GAME.saves().filter(s => s.saved).length === 2), 'The Chef starts beside it, in its own place');
+  await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="0"]').click(); document.querySelector('#talk [data-go=done]').click(); });
+  step(await ask(() => !STORY.talking() && engine.company().cash === 9000), 'answered, with $9,000 and the keys'); await page.waitForTimeout(600); await shot('chef-3');
   step(!errors.length, 'no errors ' + errors.join('; '));
   await browser.close(); console.log('CAREER TEST PASS');
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

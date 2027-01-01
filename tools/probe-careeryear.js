@@ -15,7 +15,7 @@ const last = (now, ch) => ch[ch.length - 1].index;
 print("A YEAR, AND WHAT YOU DO WITH IT");
 const PLAYS = {
   "nothing at all": () => {},
-  "sensible":       (i, id) => { if(i === 1) putUp(1.25); if(i === 3) SIM.do("setHours", { name:"Dinner only" }); if(i === 5) SIM.do("takeOffMenu", { dish:"truffle-risotto" });
+  "sensible":       (i, id) => { if(i === 1) putUp(id === "chef" ? 1.2 : 1.25); if(i === 3) SIM.do("setHours", { name:"Dinner only" }); if(i === 5) SIM.do("takeOffMenu", { dish:id === "chef" ? "house-focaccia" : "truffle-risotto" }); if(i === 2 && id === "chef") SIM.do("setSupplier", { id:"valley-produce" });
                                  if(i > 3) SIM.do("repairAll"); },
   "the Advisor":    i => { SIM.do("repairAll"); if(i % 3) return; const a = SIM.advice()[0], o = a && a.options.find(o => o.recommended) || a && a.options[0]; if(o && !o.sure) SIM.do("takeAdvice", { id:a.id, option:o.id }); }
 };
