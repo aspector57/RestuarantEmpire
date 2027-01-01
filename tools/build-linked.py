@@ -58,11 +58,15 @@ header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-widt
 </style>''')
 swap('<div><small>Dinner</small><b id="clock">', '<div><small>Bank</small><b id="bank">—</b></div><div><small>Time</small><b id="clock">')
 swap('<div><small>The Pass</small><strong>One Street</strong></div>', '<div><small id="streetName">One Street</small><strong id="houseName">The Pass</strong></div>')
+swap('<button id="nextCam" onclick="turn(1)">Rotate ↷</button>', '<button id="nextCam" onclick="turn(1)">Rotate ↷</button><button id="soundButton" onclick="SOUND.start();SOUND.settings()">Sound</button>')
 boot = 'edit();requestAnimationFrame(frame);'
-linked = ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + (web / 'room/linked.js').read_text()
+linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
 # Shapes, pictures and motion travel as text the scripts unpack.
+sounds = {f.name: base64.b64encode(f.read_bytes()).decode() for f in sorted((web / 'room/sound').glob('*.mp3'))}
+sounds['manifest.json'] = base64.b64encode((web / 'room/sound/manifest.json').read_bytes()).decode()
+html = html.replace('<script>', '<script type="text/plain" id="sound-pack">' + json.dumps(sounds) + '</script>\n<script>', 1)
 for name in ('room', 'people'):
     art = base64.b64encode((web / f'room/{name}.bin').read_bytes()).decode()
     html = html.replace('<script>', f'<script type="text/plain" id="{name}-art">{art}</script>\n<script>', 1)

@@ -141,12 +141,14 @@ function buyLinkedSeats(kind){
   else layoutFromRestaurant();
   keepLinked();
  }
+ SOUND.play(r.ok?'purchase':'refused');
  showBuild(r.ok?'New tables placed. Move them wherever you like.':r.why);
  return r.ok;
 }
 function extendLinked(){
  const r=engine.do('extend');
  if(r.ok){layoutFromRestaurant();keepLinked()}
+ SOUND.play(r.ok?'purchase':'refused');
  showBuild(r.ok?'The builders have finished. The room is longer.':r.why);
  return r.ok;
 }
@@ -156,10 +158,12 @@ function buyLinkedMachine(model){
   if(placeMachine(p,u)||deepenKitchen(p)&&placeMachine(p,u))return;
   throw Error('No accessible kitchen tile is free. Rearrange the existing stations first.');
  });
+ SOUND.play(problem?'refused':'purchase');
  showBuild(problem||'Machine installed. Select it to reposition.');return !problem;
 }
 function sellLinkedMachine(id){
  const problem=buildTransaction('sellMachine',{id},p=>{p.stations=p.stations.filter(u=>u.id!==id)});
+ SOUND.play(problem?'refused':'purchase');
  showBuild(problem||'Machine sold. The proceeds are in your restaurant account.');return !problem;
 }
 let buildTile=null,buildTab='layout',partitionTool=null;
@@ -182,7 +186,7 @@ function rotateLinked(){
  const p=cloneLayout(plan),item=[...p.tables,...p.stations].find(t=>tileOf(t.at)===buildTile);
  if(!item)return showBuild('Select furniture or a machine to rotate.');
  item.rotation=((item.rotation||0)+1)%4;
- const problem=commitLayout(p);showBuild(problem||'Rotated.');
+ const problem=commitLayout(p);SOUND.play(problem?'refused':'putdown');showBuild(problem||'Rotated.');
 }
 function configurePartition(tile,kind){
  const p=cloneLayout(plan);p.decor={...decorAt(p)};
@@ -198,10 +202,11 @@ function configurePartition(tile,kind){
 function choosePartition(kind){partitionTool=kind;buildTile=null;showBuild(kind==='remove'?'Select a divider to remove.':'Choose an empty dining-room tile.')}
 function selectLinkedTile(tile){
  if(tile==null)return;
- if(partitionTool){const problem=configurePartition(tile,partitionTool);showBuild(problem||'Divider layout saved.');return}
- if(map[tile]){if(tile===tileOf(plan.pass)){showBuild('The service pass is fixed.');return}buildTile=tile;showBuild('Select an empty tile to move this piece.');return}
+ if(partitionTool){const problem=configurePartition(tile,partitionTool);SOUND.play(problem?'refused':partitionTool==='remove'?'wall_remove':'wall_build');showBuild(problem||'Divider layout saved.');return}
+ if(map[tile]){if(tile===tileOf(plan.pass)){showBuild('The service pass is fixed.');return}buildTile=tile;SOUND.play('pickup');showBuild('Select an empty tile to move this piece.');return}
  if(buildTile==null){showBuild('Select a table, machine, or decoration first.');return}
  const problem=moveLinked(buildTile,tile);
+ SOUND.play(problem?'refused':'putdown');
  if(!problem)buildTile=tile;
  showBuild(problem||'Layout saved.');
 }
@@ -240,10 +245,11 @@ function linkedOpen(){
  layoutFromRestaurant();
  openingCash=engineCash();night=engine.open();
  if(!night){$('hint').textContent='The restaurant has no opening hours. Set some under Service.';return}
- beginLinked(night);
+ beginLinked(night);SOUND.play('opening');
  keepLinked();
 }
 function beginLinked(room){
+ SOUND.reset();
  people.clear();inspected=null;elapsed=subtick=0;pending=null;seenKeys=new Set();
  restaurant=engine.restaurant();
  sim={inspectPanel:linkedPanel,minute:room.minute-1020,staff:[...restaurant.cooks.map(p=>({...p,role:'Chef'})),...restaurant.servers.map(p=>({...p,role:'Server'}))].map(p=>({...actor(p.role==='Chef'?staffEntry:serviceAisle),...p})),
@@ -254,7 +260,7 @@ function beginLinked(room){
 }
 function restoreLinked(room){
  beginLinked(room);
- engine.eventsAfter(null).forEach(acceptEvent);
+ engine.eventsAfter(null).forEach(e=>acceptEvent(e,true));      // already happened: shown, not heard
  for(const a of sim.parties){if(a.state==='exit'){a.state='gone';continue}a.pos=a.table;a.xy=point(a.table);a.path=[];a.state=a.next||a.state}
  for(const a of sim.staff){a.path=[];a.deliveries=[];a.job=null}
  const live=engine.room();
@@ -296,8 +302,9 @@ function serveNext(a){
  job.state='ready';job.dish=job.plates[0];job.sideDish=job.plates[1]||null;
  a.task=map[job.guest.table];dispatch(a,job.guest.table);
 }
-function acceptEvent(e){
+function acceptEvent(e,quiet){
  if(seenKeys.has(e.key))return; if(e.key)seenKeys.add(e.key);
+ if(quiet!==true)SOUND.event(e);      // forEach passes a number here
  if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.name||e.guest,profile:e.profile,portrait:visualSeed(e.name||e.party),look:e.look,kind:e.guest,knownId:e.known?.id,rows:[],orders:[],server:null});
  const group=sim.groups.get(e.party);
  if(!group)return;
@@ -436,6 +443,7 @@ function finishLinked(){
  const end=engine.close();if(!end)return;
  end.events.forEach(acceptEvent);sim.done=true;people.clear();stageSituations([]);layoutFromRestaurant();keepLinked();
  const day=end.day;
+ SOUND.play('closing');SOUND.play(engineCash()>=openingCash?'good_night':'bad_night');
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Dinner report';
  showDesk(row('Takings',cash(day.revenue))+row('Guests served',day.covers)+row('Change in the bank',cash(engineCash()-openingCash))+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''));
@@ -445,6 +453,7 @@ function advanceLinked(ms,rate){
  const step=engine.tick(ms,rate);if(!step)return;
  sim.minute=step.minute-1020;step.events.forEach(acceptEvent);
  pending=step.stopped||null;
+ if(pending)SOUND.event({...pending,type:'house_event',asked:true});
  updateLinked(engine.room());
  if(step.done&&!pending)finishLinked();
 }
@@ -464,7 +473,17 @@ function linkedTick(){
   if(!a.path.length&&a.state==='exit')a.state='gone';
  }
 }
+/* What the room sounds like follows who is sitting in it, twice a second. */
+let heard=-Infinity;
+function listen(now){
+ if(now-heard<500)return;
+ heard=now;
+ const room=sim&&!sim.done?engine.room():null,parties=room?.parties||[];
+ SOUND.update({seated:parties.filter(p=>p.stage!=='arriving').reduce((n,p)=>n+p.size,0),cooking:parties.reduce((n,p)=>n+p.plates.filter(x=>x.state==='cooking').length,0),
+  speed:room?speed:0,paused:!room||!speed||!!pending,inside,style:restaurant?.concept});
+}
 function linkedFrame(now){
+ listen(now);
  if(sim&&!sim.done&&!pending&&speed){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
@@ -484,6 +503,7 @@ function linkedFrame(now){
 }
 function buyLinked(id){
  const result=engine.do('buyTouch',{id},'touch-'+engine.company().active+'-'+id+'-'+(++requestSeq));
+ SOUND.play(result.ok?'purchase':'refused');
  if(result.ok){drawTouches();keepLinked();showDesk('<p class="note">Purchased. Look around the room to see your improvement.</p>')}
  else showDesk('<p class="quote">'+esc(result.why)+'</p>');
 }
@@ -603,6 +623,8 @@ function boot(){
  resumeEvening(r.room);
 }
 boot();
+// A page may make no sound until somebody has touched it.
+for(const k of ['click','keydown'])document.addEventListener?.(k,e=>{if(e.isTrusted)SOUND.start()},true);
 canvas.onpointerdown=wallDown;canvas.onpointermove=wallMove;canvas.onpointerup=wallUp;canvas.onpointercancel=canvas.onpointerleave=()=>{if(!dragging)wallGhost.clear()};
 canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
 window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){if(wallTool)chooseWall(wallTool);else endLinkedBuild()}else rotateLinked()}},true);

@@ -1,0 +1,166 @@
+{
+ "version": 1,
+ "groups": {
+  "door": [
+   "door_1.mp3",
+   "door_2.mp3",
+   "door_3.mp3",
+   "door_4.mp3"
+  ],
+  "chair": [
+   "chair_1.mp3",
+   "chair_2.mp3",
+   "chair_3.mp3"
+  ],
+  "cutlery": [
+   "cutlery_1.mp3",
+   "cutlery_2.mp3",
+   "cutlery_3.mp3",
+   "cutlery_4.mp3",
+   "cutlery_5.mp3",
+   "cutlery_6.mp3"
+  ],
+  "chop": [
+   "chop_1.mp3",
+   "chop_2.mp3",
+   "chop_3.mp3",
+   "chop_4.mp3",
+   "chop_5.mp3",
+   "chop_6.mp3"
+  ],
+  "oven": [
+   "oven_1.mp3",
+   "oven_2.mp3"
+  ],
+  "pass": [
+   "pass_1.mp3",
+   "pass_2.mp3"
+  ],
+  "ticket": [
+   "ticket_1.mp3",
+   "ticket_2.mp3",
+   "ticket_3.mp3"
+  ],
+  "order": [
+   "order_1.mp3",
+   "order_2.mp3",
+   "order_3.mp3",
+   "order_4.mp3"
+  ],
+  "food": [
+   "food_1.mp3",
+   "food_2.mp3",
+   "food_3.mp3",
+   "food_4.mp3",
+   "food_5.mp3",
+   "food_6.mp3"
+  ],
+  "paid": [
+   "paid_1.mp3",
+   "paid_2.mp3"
+  ],
+  "walkout": [
+   "walkout_1.mp3",
+   "walkout_2.mp3"
+  ],
+  "pickup": [
+   "pickup_1.mp3",
+   "pickup_2.mp3",
+   "pickup_3.mp3",
+   "pickup_4.mp3"
+  ],
+  "putdown": [
+   "putdown_1.mp3",
+   "putdown_2.mp3",
+   "putdown_3.mp3",
+   "putdown_4.mp3"
+  ],
+  "wall_build": [
+   "wall_build_1.mp3",
+   "wall_build_2.mp3",
+   "wall_build_3.mp3",
+   "wall_build_4.mp3"
+  ],
+  "wall_remove": [
+   "wall_remove_1.mp3",
+   "wall_remove_2.mp3",
+   "wall_remove_3.mp3",
+   "wall_remove_4.mp3"
+  ],
+  "alert": [
+   "alert_1.mp3"
+  ],
+  "opening": [
+   "opening_1.mp3"
+  ],
+  "closing": [
+   "closing_1.mp3"
+  ],
+  "good_night": [
+   "good_night_1.mp3"
+  ],
+  "bad_night": [
+   "bad_night_1.mp3"
+  ],
+  "purchase": [
+   "purchase_1.mp3",
+   "purchase_2.mp3"
+  ],
+  "refused": [
+   "refused_1.mp3"
+  ],
+  "glass": [
+   "glass_1.mp3",
+   "glass_2.mp3",
+   "glass_3.mp3",
+   "glass_4.mp3",
+   "glass_5.mp3"
+  ],
+  "plate": [
+   "plate_1.mp3",
+   "plate_2.mp3",
+   "plate_3.mp3",
+   "plate_4.mp3",
+   "plate_5.mp3",
+   "plate_6.mp3"
+  ],
+  "crowd_quiet": [
+   "crowd_quiet_1.mp3"
+  ],
+  "crowd_medium": [
+   "crowd_medium_1.mp3"
+  ],
+  "crowd_full": [
+   "crowd_full_1.mp3"
+  ],
+  "sizzle": [
+   "sizzle_1.mp3"
+  ],
+  "roomtone": [],
+  "music_trattoria": [
+   "music_trattoria_1.mp3",
+   "music_trattoria_2.mp3",
+   "music_trattoria_3.mp3"
+  ],
+  "music_bistro": [
+   "music_bistro_1.mp3",
+   "music_bistro_2.mp3",
+   "music_bistro_3.mp3"
+  ],
+  "music_diner": [
+   "music_diner_1.mp3",
+   "music_diner_2.mp3",
+   "music_diner_3.mp3"
+  ],
+  "music_fine-dining": [
+   "music_fine-dining_1.mp3",
+   "music_fine-dining_2.mp3",
+   "music_fine-dining_3.mp3"
+  ],
+  "music_coffee": [
+   "music_coffee_1.mp3",
+   "music_coffee_2.mp3",
+   "music_coffee_3.mp3"
+  ]
+ }
+}

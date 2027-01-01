@@ -71,7 +71,13 @@ function edgesFrom(a,b,shape='line'){
  return out.filter(insideEdge);
 }
 /* Builds on a copy of the plan. A wall that would shut something in is given a way through. Returns what to tell the player. */
+/* Build, and let it be heard: something went up or came down only if the plan took it. */
 function buildWalls(edges,kind){
+ const before=Object.keys(plan.walls||{}).length,old=plan,said=raiseWalls(edges,kind);
+ SOUND.play(plan===old?'refused':Object.keys(plan.walls||{}).length<before?'wall_remove':'wall_build');
+ return said;
+}
+function raiseWalls(edges,kind){
  if(engine.company().live)return 'Close service before building.';
  const p=cloneLayout(plan),walls=p.walls={...p.walls};
  if(!edges.length)return 'The outside walls stay. Extend the building to make the room longer.';

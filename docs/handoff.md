@@ -14,17 +14,7 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - How it works, and limits: `3d-sim-integration.md`.
 - **Speed: settled, no slowdown from the walls, models or designs.** Old (`b3f6b0d`) and new (`e52bef0`) run alternately on the M1 Pro, twice each, full quality, on battery with other apps open: inside, 26 seats 57-60 frames a second in both; 136 seats 49-50 in both (30-31 ms a picture in both). Overhead 54-61 in all. The earlier 46 and 38 were a busy Mac. Overhead at 136 seats has single pauses of 30-120 ms in both versions.
 - The one-file game is 57.5 MB. GitHub warns above 50 and refuses at 100.
-- **Sound is ChatGPT's** (branch `chatgpt/sound`): new files only. Claude connects it once Aaron likes how it sounds.
-  Looked at commit `1a1acd9` on 2027-01-01: its tests pass and its test page loads both recordings, but 32 of 34 groups are still empty (all music, all effects).
-  `crowd_quiet_01` is 9 dB louder on average (-20 dB) than `crowd_medium_01` (-30 dB), so the room would get quieter as it fills: swap or level them.
-  Clinks cannot be lifted out of the crowd recordings: of 37 found, 3 are even slightly louder than the voices under them.
-  Separate CC0 recordings that fill some empty groups, in two npm packages (`game-sound-effects` 0.2.6, `media-cut-workbench-sounds-sfx` 0.1.0, which lists authors):
-  cutlery `dishes-2..4`, `impactMetal_light_*`; plate `dishes-1`, `impactPlate_light_*`; glass `170-cup-clink`; chop `chop_food-4..7`; sizzle `frying_sizzle-1..4`;
-  door `147..152`; pass `bell-1,5`; order `165..167-pencil-write`. Still missing: music, chairs, a full crowd. The first package does not name the author of each file:
-  get that from its `more-sounds.json` before shipping. Aaron has a 45-second sample mix to judge; nothing is connected.
-
-## Faces, hair, names, and three couples (2027-01-01)
-
+- **Sound is in the game** (2027-01-01): ChatGPT's player, real recordings, music on real instruments. All of it: `docs/sound-handoff.md`, credits in `docs/sound-credits.md`.
 - **Aaron's friends and family are in the game:** Jess and Aaron, Mitch and Patty, Zach and Caroline. They are in every guest book, come on the first nights and every few days after, always as themselves,
   and their looks are used for nobody else. Rules: `FAMILY` in `web/core/guests.js`. Looks: `tools/art/regulars.py`, where each person is one line of `WHO`.
 - **The repository is public. Never add their photographs, or a texture made from one.** Looks are built from the free library people, recolored and reshaped by rule.

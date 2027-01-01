@@ -27,3 +27,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Sound
+
+Piano: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), cut and mixed.
+Guitar: nylon guitar from tonejs-instruments by Nicholaus P. Brosowsky, CC BY 3.0, cut, tuned and mixed.
+Everything else is CC0: Marble Toast, Joseph SARDIN & Axeline T., Kenney (kenney.nl), Ben Burnes, The Motion Monkey and the contributors of OpenGameArt and Freesound.
