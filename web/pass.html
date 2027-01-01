@@ -497,6 +497,56 @@ body::before{
 @media (prefers-color-scheme: light){ .btn.primary{ color:#fffcf4; } }
 :root[data-theme="light"] .btn.primary{ color:#fffcf4; }
 :root[data-theme="dark"]  .btn.primary{ color:#14120f; }
+/* Management and Sandbox. Shared by the standalone page and the room's office. */
+.desktop .pagebody{--faint:#606c63;--muted:#51625a;--cool:#176356;--heat:#a43d23;--ground:#f1ebdf;--line:#dbd1bf;--ink:#17372f;--surface:#fffdf7;--good:#206343;--warn:#855513}
+.desktop .deskbar{padding:10px clamp(12px,3vw,36px);background:#102b27;box-shadow:0 3px 12px #1727201a}
+.desktop .deskbar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desktop .deskbar .btn.primary{flex:none;background:#edc48a;border-color:#edc48a;color:#132e27;box-shadow:none}
+.desktop .deskbar .btn.primary:hover{background:#ffdbab}
+.desktop .deskbar .btn:focus-visible{outline-color:white}
+.desktop .wrap{padding-top:18px}
+.wrap .btn,.deskbar .btn,.wrap .tab,.wrap .site,.wrap :is(input[type=text],input[type=number],select){border-radius:8px;font-family:var(--sans);letter-spacing:normal}
+.wrap .btn,.deskbar .btn,.wrap .tab{font-size:13px;font-weight:600;line-height:1.3;min-height:36px;text-transform:none;padding:8px 12px}
+.wrap .btn,.deskbar .btn,.wrap .site,.wrap .tab{transition:background-color .15s,border-color .15s,box-shadow .15s;cursor:pointer}
+.wrap .controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wrap .controls .grid .btn{padding-inline:4px}
+.wrap .btn.tiny{min-height:29px;padding:5px 8px;font-size:12px}
+.wrap .btn:disabled,.wrap .site:disabled{cursor:not-allowed;opacity:.55}
+.wrap .btn:enabled:hover,.wrap .tab:hover,.wrap .site:enabled:hover{background:color-mix(in srgb,var(--cool) 8%,var(--surface));border-color:var(--cool);color:var(--ink)}
+.wrap .btn.primary:enabled:hover{background:var(--heat);color:var(--ground);filter:brightness(1.08)}
+.desktop .wrap .btn.primary{color:#fffdf7}
+.wrap .tab[aria-selected=true],.wrap .seg .btn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.wrap .tabs{padding:4px;gap:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.wrap .tab{flex:auto;color:var(--muted)}
+.wrap .card,.wrap .pass{border-radius:12px;box-shadow:0 3px 9px #261b0907}
+.wrap .card h3{font-size:20px;font-weight:500}
+.wrap .site{border:1px solid var(--line);padding:15px 18px;gap:12px;min-width:0;scroll-margin-top:85px}
+.wrap .site h3{font:500 20px/1.2 var(--serif)}
+.wrap .site .fig{font:13px/1.5 var(--sans);font-variant-numeric:tabular-nums;max-width:240px}
+.wrap .site.picked{background:color-mix(in srgb,var(--cool) 7%,var(--surface));border-color:var(--cool);box-shadow:inset 3px 0 var(--cool)}
+.wrap .site.picked h3:before{content:"✓ ";font-family:var(--sans);color:var(--cool)}
+.wrap .steph{font:400 25px/1.2 var(--serif);letter-spacing:-.02em;text-transform:none;opacity:1;margin:28px 0 12px}
+.wrap .who label{flex:1;min-width:175px}
+.wrap .who input{width:100%;padding:12px;font-size:16px}
+.wrap .sites{gap:8px}
+.wrap #sites{scroll-margin-top:100px}
+.wrap #sites .site h3:after{content:" →";color:var(--heat)}
+.wrap input[type=range],.wrap input[type=checkbox]{accent-color:var(--cool)}
+.wrap :is(input,select,button):focus-visible{outline:3px solid var(--heat);outline-offset:2px}
+@media(min-width:720px){
+ .wrap #levels{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .wrap #levels .site{display:block;align-self:stretch;text-align:left}
+ .wrap #levels .site p+p{margin-top:10px}
+}
+@media(max-width:600px){
+ .wrap .site{grid-template-columns:1fr}
+ .wrap .site .fig{text-align:left;max-width:none}
+ .wrap .tab{padding:8px 10px}
+ .desktop .deskbar b{font-size:17px}
+ .desktop .deskbar button{max-width:55%}
+ .wrap .who{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){.wrap button,.deskbar button{transition:none}}
 </style>
 
 <div class="wrap">
@@ -509,37 +559,24 @@ body::before{
 </div>
 
 <div id="setup" class="setup">
-  <p class="lede">
-    You have <b>$30,000</b> and a decision to make. Every site takes key money before you have
-    sold a thing, so the pitch you choose decides how much you have left to trade with — and
-    the busiest streets leave you the least room to grow.
-  </p>
+  <p class="lede">Choose your starting conditions. Selecting a location opens your restaurant.</p>
   <div class="who">
     <label>Your name <input id="yourname" type="text" maxlength="28" placeholder="Chef"></label>
     <label>The restaurant <input id="housename" type="text" maxlength="34" placeholder="name it later if you like"></label>
   </div>
 
-  <h2 class="steph">How hard should it be?</h2>
+  <h2 class="steph">Difficulty</h2>
   <div class="sites" id="levels"></div>
 
-  <h2 class="steph">First — who are you?</h2>
+  <h2 class="steph">Your background</h2>
   <div class="sites" id="chefs"></div>
 
-  <h2 class="steph">Then — what are you building?</h2>
+  <h2 class="steph">Restaurant concept</h2>
   <div class="sites" id="concepts"></div>
 
-  <h2 class="steph">And — where do you put it?</h2>
+  <h2 class="steph">Choose a location to start</h2>
   <div class="sites" id="sites"></div>
-  <p class="hint" style="margin-top:18px">
-    Nothing here is winnable by accident. A new restaurant loses money until it is big enough
-    not to — the question is whether you can get there before the cash runs out.
-  </p>
-  <p class="hint">
-    <b>This is a prototype and the numbers are still moving.</b> If something feels wrong,
-    unfair, or just dull, that is the useful part — play until it does, then open
-    <b>Service &rarr; Copy the whole run</b> and send the transcript back. It carries every
-    decision you made, everything the Advisor told you, and what happened next.
-  </p>
+  <p class="hint">Opening cash also covers your kitchen, furniture, and initial supplies.</p>
 </div>
 
 <div id="game" class="console" hidden>
@@ -581,10 +618,10 @@ body::before{
     <div class="controls">
       <span class="eyebrow">Advance</span>
       <div class="grid">
-        <button class="btn" data-adv="1">1d</button>
-        <button class="btn" data-adv="7">1w</button>
-        <button class="btn" data-adv="30">1m</button>
-        <button class="btn" data-adv="90">3m</button>
+        <button class="btn" data-adv="1">1 day</button>
+        <button class="btn" data-adv="7">1 week</button>
+        <button class="btn" data-adv="30">30 days</button>
+        <button class="btn" data-adv="90">90 days</button>
       </div>
       <button class="btn wide" id="untilBtn">Run until something happens</button>
     </div>
@@ -2742,17 +2779,23 @@ function buildSetup(){
 
 /* Who you are comes first, because the first cook on the payroll is you and your ability IS
    the kitchen until you can afford somebody better. */
+function markSetupChoice(box,selected){
+  for(const option of box.children){
+    option.classList.toggle("picked",option===selected);
+    option.setAttribute("aria-pressed",String(option===selected));
+  }
+}
 function buildLevelPicker(){
   const box = $("#levels");
   if(!box) return;
   for(const d of DIFFICULTIES){
     const b = document.createElement("button");
     b.className = "site" + (d.id === chosenDifficulty ? " picked" : "");
+    b.setAttribute?.("aria-pressed",String(d.id === chosenDifficulty));
     b.innerHTML = `<span><h3>${d.name}</h3><p>${d.says}</p><p>${d.means.join(" ")}</p></span>`;
     b.onclick = ()=>{
       chosenDifficulty = d.id;
-      for(const other of box.children) other.classList.remove("picked");
-      b.classList.add("picked");
+      markSetupChoice(box,b);
     };
     box.appendChild(b);
   }
@@ -2766,13 +2809,13 @@ function buildChefPicker(){
     const b = document.createElement("button");
     b.className = "site";
     if(c.id === chosenChef) b.classList.add("picked");
+    b.setAttribute?.("aria-pressed",String(c.id === chosenChef));
     b.innerHTML = `<span><h3>${c.name}</h3><p>${c.blurb}</p></span>
       <span class="fig"><b>${formatMoney(c.cash)}</b>to start with<br>you cook at ${(c.skill*5).toFixed(1)}/5<br>` +
       `and ${c.fame >= 0.1 ? "people know the name" : c.fame >= 0.05 ? "a few people know you" : "nobody has heard of you"}</span>`;
     b.onclick = ()=>{
       chosenChef = c.id;
-      for(const other of box.children) other.classList.remove("picked");
-      b.classList.add("picked");
+      markSetupChoice(box,b);
       buildSitePicker();                       // the money left per pitch just changed
     };
     box.appendChild(b);
@@ -2846,7 +2889,7 @@ function buildLaunchPicker(after){
 
   const h = document.createElement("h2");
   h.className = "steph";
-  h.textContent = "How loudly do you open?";
+  h.textContent = "Opening publicity";
   const box = document.createElement("div");
   box.className = "sites"; box.id = "launches";
 
@@ -2854,14 +2897,14 @@ function buildLaunchPicker(after){
     const b = document.createElement("button");
     b.className = "site";
     if(L.spend === LAUNCH_SPEND) b.classList.add("picked");
+    b.setAttribute?.("aria-pressed",String(L.spend === LAUNCH_SPEND));
     b.innerHTML = `<span><h3>${L.label}</h3><p>${L.note}</p></span>` +
       `<span class="fig"><b>${L.spend ? "-" + formatMoney(L.spend) : "free"}</b>` +
       `${L.spend ? "out of your opening money" : "nothing to pay"}<br>` +
-      `opens known ${Math.round(openingBuzz(L.spend)*100)}%</span>`;
+      `Local awareness · ${Math.round(openingBuzz(L.spend)*100)}%</span>`;
     b.onclick = ()=>{
       LAUNCH_SPEND = L.spend;
-      for(const other of box.children) other.classList.remove("picked");
-      b.classList.add("picked");
+      markSetupChoice(box,b);
       if(typeof buildSitePicker === "function") buildSitePicker();
     };
     box.appendChild(b);
@@ -2877,6 +2920,8 @@ function buildConceptPicker(){
   for(const c of CONCEPTS){
     const b = document.createElement("button");
     b.className = "site";
+    b.setAttribute?.("aria-pressed",String(c === chosenConcept));
+    if(c === chosenConcept) b.classList.add("picked");
     const hours = c.windows.map(w => `${w.from}:00–${w.to}:00`).join(", ");
     const check = c.card.reduce((a,id)=>{
       const r = RECIPES.filter(x=>x.id===id)[0];
@@ -2887,11 +2932,10 @@ function buildConceptPicker(){
       <span class="fig"><b>${c.seats} covers</b>to open with<br>~$${check.toFixed(0)} a head<br>${hours}</span>`;
     b.onclick = ()=>{
       chosenConcept = c;
-      for(const other of box.children) other.classList.remove("picked");
-      b.classList.add("picked");
+      markSetupChoice(box,b);
       buildSitePicker();
       const sites = $("#sites");
-      if(sites) sites.scrollIntoView({behavior:"smooth", block:"nearest"});
+      if(sites) sites.scrollIntoView({behavior:typeof matchMedia==="function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"nearest"});
     };
     box.appendChild(b);
   }
@@ -2911,7 +2955,7 @@ function buildSitePicker(){
     if(chosenConcept){
       const draw = conceptFitAt(chosenConcept, s);
       const cls = draw >= 1.05 ? "good" : draw < 0.90 ? "bad" : "warn";
-      fit = `<br><span class="${cls}">card suits this street ${Math.round(draw*100)}%</span>`;
+      fit = `<br><span class="${cls}">Menu fit · ${Math.round(draw*100)}%</span>`;
 
       // THE HOURS ARE THE EXPENSIVE HALF, and nothing said a word about them.
       //
@@ -2941,7 +2985,7 @@ function buildSitePicker(){
     }
 
     b.innerHTML = `<span><h3>${s.name}</h3><p>${s.blurb}</p></span>
-      <span class="fig"><b>${formatMoney(chefById(chosenChef).cash-s.key)}</b>left to trade<br>$${s.rent.toLocaleString()}/mo rent<br>${s.maxArea.toLocaleString()} sq ft ceiling${fit}</span>`;
+      <span class="fig"><b>${formatMoney(chefById(chosenChef).cash-s.key-LAUNCH_SPEND)}</b>after location and publicity, before setup<br>$${s.rent.toLocaleString()}/mo rent<br>${s.maxArea.toLocaleString()} sq ft ceiling${fit}</span>`;
     b.onclick = ()=>start(s, chosenConcept ? chosenConcept.id : null);
     box.appendChild(b);
   }

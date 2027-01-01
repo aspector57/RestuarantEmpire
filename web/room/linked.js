@@ -211,6 +211,7 @@ function selectLinkedTile(tile){
  showBuild(problem||'Layout saved.');
 }
 function showBuild(message=''){
+ if(!building)$('panel').scrollTop=0;
  if(engine.company().live)return;
  sim=null;building=true;grid.visible=true;selected=buildTile;drawRoom();
  if(inside)setInside(false);
@@ -219,7 +220,7 @@ function showBuild(message=''){
  $('title').textContent='Build & fit out';$('phase').textContent=restaurant.seats+' owned seats · '+restaurant.freeArea+' sq ft free';
  $('start').hidden=true;$('viewMode').disabled=true;
  const cat=engine.catalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile),seated=plan.tables.find(t=>tileOf(t.at)===buildTile);
- const tabs=['layout','walls','look','seats','equipment'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=wallTool=null;showBuild()">'+({layout:'Move',walls:'Walls',seats:'Tables',equipment:'Kitchen',look:'Style'}[k])+'</button>').join('');
+ const tabs=['layout','walls','look','seats','equipment'].map(k=>'<button aria-pressed="'+(buildTab===k)+'" class="'+(buildTab===k?'on':'')+'" onclick="$(&quot;panel&quot;).scrollTop=0;buildTab=&quot;'+k+'&quot;;partitionTool=wallTool=null;showBuild()">'+({layout:'Move',walls:'Walls',seats:'Tables',equipment:'Kitchen',look:'Style'}[k])+'</button>').join('');
  $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button><button onclick="undoBuild()" '+(undoList.length?'':'disabled')+'>Undo ↶</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
  (message?'<p class="note">'+esc(message)+'</p>':'')+
  (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving and turning things is free. Click a table to change its top or its chairs.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+(seated?seatPanel(seated):'')+'<p>Keep the entrance clear, and a way to every table and machine.</p>' :
@@ -248,15 +249,20 @@ function linkedOpen(){
  beginLinked(night);SOUND.play('opening');
  keepLinked();
 }
+function setRoomSpeed(rate){
+ setSpeed(rate);
+ for(const b of $('tools').children)b.setAttribute?.('aria-pressed',String(+b.value===rate));
+}
 function beginLinked(room){
  SOUND.reset();
  people.clear();inspected=null;elapsed=subtick=0;pending=null;seenKeys=new Set();
  restaurant=engine.restaurant();
  sim={inspectPanel:linkedPanel,minute:room.minute-1020,staff:[...restaurant.cooks.map(p=>({...p,role:'Chef'})),...restaurant.servers.map(p=>({...p,role:'Server'}))].map(p=>({...actor(p.role==='Chef'?staffEntry:serviceAisle),...p})),
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
- $('phase').textContent='Dinner '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
- $('panel').innerHTML='<div id="tools">'+[0,1,3,6,12].map(n=>'<button value="'+n+'" onclick="setSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
- $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setSpeed(3);lastPanel='';
+ $('phase').textContent='Day '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
+ $('panel').scrollTop=0;
+ $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
+ $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setRoomSpeed(3);lastPanel='';
 }
 function restoreLinked(room){
  beginLinked(room);
@@ -407,7 +413,7 @@ function linkedPanel(){
  if(naming!==p)naming=null;
  $('hint').textContent=sim.log;
  const html=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p><b>'+esc(p.name)+'</b> · '+esc(p.mood||stages[p.state])+'</p>'+(naming?'<p><input id="guestName" maxlength="30" aria-label="Guest name" value="'+esc(p.name)+'"> <button onclick="nameDone(true)">Save name</button></p>':'')+guestCard(p)+'<p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>'+(p.profile?.friend||naming?'':'<button onclick="nameLinked()">Rename</button>'):''):'')+
- '<hr><small>Team on duty</small>'+sim.staff.map(a=>row(esc(a.name),esc(a.role))).join('')+'<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button onclick="inspect('+i+')">Table '+(linkedTiles.indexOf(a.table)+1)+' · '+esc(a.name)+' · '+esc(a.mood||stages[a.state])+'</button>').join('');
+ '<hr><small>Team on duty</small>'+sim.staff.map(a=>row(esc(a.name),esc(a.role))).join('')+'<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button class="tableTicket" aria-pressed="'+(p===a)+'" onclick="inspect('+i+')"><b>Table '+(linkedTiles.indexOf(a.table)+1)+'</b> '+esc(a.name)+'<em>'+esc(a.mood||stages[a.state])+'</em></button>').join('');
  if($('checks').innerHTML!==html)$('checks').innerHTML=html;
 }
 function chooseLinked(i,uid){
@@ -445,7 +451,10 @@ function stageSituations(open){
 function showSituations(room){
  const open=engine.situations();stageSituations(open);
  const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+(s.tables?.length?(/^table$/i.test(s.place||'')?'':esc(s.place||'Restaurant')+' · ')+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):esc(s.place||'Restaurant'))+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
- if(html!==lastPanel){$('story').innerHTML=html;lastPanel=html}
+ if(html!==lastPanel){
+  $('story').innerHTML=html;lastPanel=html;
+  if(pending&&html)$('panel').scrollTop=0;
+ }
 }
 function updateLinked(room){
  if(!room)return;
@@ -458,8 +467,9 @@ function finishLinked(){
  const day=end.day;
  SOUND.play('closing');SOUND.play(engineCash()>=openingCash?'good_night':'bad_night');
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
- $('phase').textContent='After hours';$('title').textContent='Dinner report';
- showDesk(row('Takings',cash(day.revenue))+row('Guests served',day.covers)+row('Change in the bank',cash(engineCash()-openingCash))+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''));
+ $('phase').textContent='After hours';$('title').textContent='Service report';
+ const change=engineCash()-openingCash;
+ showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;
@@ -518,11 +528,35 @@ function linkedFrame(now){
 function buyLinked(id){
  const result=engine.do('buyTouch',{id},'touch-'+engine.company().active+'-'+id+'-'+(++requestSeq));
  SOUND.play(result.ok?'purchase':'refused');
- if(result.ok){drawTouches();keepLinked();showDesk('<p class="note">Purchased. Look around the room to see your improvement.</p>')}
+ if(result.ok){
+  const item=restaurant.small.find(t=>t.id===id);
+  drawTouches();keepLinked();
+  showDesk('<p class="note" role="status"><b>'+esc(item?.name||'Improvement')+' added.</b> '+esc(item?.does||'')+'</p>');
+ }
  else showDesk('<p class="quote">'+esc(result.why)+'</p>');
 }
 /* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
-const ROOMS=[['menu','Menu & prices','What you sell, and marketing'],['team','Staff','Hiring, shifts and wages'],['pantry','Supplies','Suppliers and stock'],['service','The street','Hours, rivals and regulars'],['books','Money & goals','Books, loans and ambitions'],['build','The building','Machines, name, new sites']];
+const ROOMS=[
+ ['menu','Menu & prices','Dishes, marketing','M5 3h14v18H5z M9 3v18 M12 8h4 M12 12h4'],
+ ['team','Staff','Hiring, shifts, pay','M15 20v-2a6 6 0 0 0-12 0v2 M9 4a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M16 5a3 3 0 0 1 0 6 M17 14q4 1 4 6'],
+ ['pantry','Supplies','Stock, suppliers','M3 5h18v4H3z M5 9v11h14V9 M10 13h4'],
+ ['service','Service','Hours, guests, rivals','M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l4 2'],
+ ['books','Finances','Books, loans, goals','M3 20h18 M6 16v-4 M12 16V5 M18 16V9'],
+ ['build','Properties','Equipment, sites','M4 10v11h16V10 M3 10l2-7h14l2 7q-3 4-6 0-3 4-6 0-3 4-6 0 M9 21v-6h6v6']
+];
+function deskButton([tab,name,what,path]){
+ return '<button onclick="toOffice(&quot;'+tab+'&quot;)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>'+name+'<em>'+what+'</em></button>';
+}
+function prepareRoomControls(){
+ if(typeof document.createElement!=='function')return;
+ for(const b of document.querySelectorAll('footer button')){
+  const label={'−':'Zoom out','+':'Zoom in','Center':'Reset camera'}[b.textContent];
+  if(label){b.title=label;b.setAttribute('aria-label',label)}
+ }
+ $('covers').previousElementSibling.textContent='Served';
+ $('lost').previousElementSibling.textContent='Lost guests';
+ $('hint').setAttribute('role','status');
+}
 function toOffice(tab){if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
 /* Whatever was done in the office, the room catches up. */
 function backToRoom(){
@@ -536,7 +570,7 @@ function enterRoom(){
 function resumeEvening(room){
  if(!room)return showDesk();
  const kept=engine.back.evening();
- openingCash=kept.openingCash??engineCash();restoreLinked(room);setSpeed(kept.speed??3);
+ openingCash=kept.openingCash??engineCash();restoreLinked(room);setRoomSpeed(kept.speed??3);
 }
 function newGame(){engine.back.setup()}
 function keepNow(){if(engine.back.entered())keepLinked()}
@@ -550,16 +584,17 @@ function skipLinkedDays(n){
 function visitSite(i){engine.visit(i);layoutFromRestaurant();keepLinked();showDesk()}
 function lessonCard(){
  const s=engine.back.lesson();if(!s)return '';
- return '<div class="lesson"><small>First steps · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><p>'+s.body+'</p>'+(s.id==='open'?'':'<button onclick="toOffice(&quot;'+s.tab+'&quot;)">Show me</button> ')+'<button onclick="engine.back.skipLesson();showDesk()">Skip these</button></div>';
+ return '<div class="lesson"><small>First steps · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><p>'+s.body+'</p>'+(s.id==='open'?'':'<button onclick="toOffice(&quot;'+s.tab+'&quot;)">Show me</button> ')+'<button onclick="engine.back.skipLesson();showDesk()">Skip tutorial</button></div>';
 }
 function newsCard(news){
- return news?'<div class="quote"><small>Needs you</small><h3>'+esc(news.title)+'</h3><p>'+esc(news.body)+'</p><button onclick="toOffice()">Deal with it</button></div>':'';
+ return news?'<div class="quote"><small>Needs you</small><h3>'+esc(news.title)+'</h3><p>'+esc(news.body)+'</p><button onclick="toOffice()">Review now</button></div>':'';
 }
-function showDesk(summary=''){
+function showDesk(summary='',report=false){
  const c=engine.company();restaurant=engine.restaurant();
  building=false;grid.visible=false;$('viewMode').disabled=false;
  $('houseName').textContent=restaurant.name;$('streetName').textContent=restaurant.streetName;stats();
- if(!summary){$('title').textContent='Before service';$('phase').textContent=['Spring','Summer','Autumn','Winter'].includes(c.season)?c.season+' · day '+engineDay():'Day '+engineDay()}
+ $('panel').scrollTop=0;
+ if(!report){$('title').textContent='Before service';$('phase').textContent=['Spring','Summer','Autumn','Winter'].includes(c.season)?c.season+' · day '+engineDay():'Day '+engineDay()}
  if(c.closed){
   $('title').textContent='It is over';$('phase').textContent='Closed on day '+c.closed.day;
   $('start').hidden=true;$('hint').textContent='The restaurant has closed.';
@@ -571,16 +606,17 @@ function showDesk(summary=''){
  const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
  $('panel').innerHTML=summary+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
  (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+
- row('In the bank',cash(engineCash()))+(f?row('Expected tonight','about '+Math.round(f.covers)+' guests'):'')+row('Reputation',restaurant.standing+' of 100')+
+ '<div class="outlook">'+(f?row('Expected guests','~'+Math.round(f.covers)):'')+row('Reputation',restaurant.standing+' / 100')+'</div>'+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
- '<div class="desk">'+ROOMS.map(([tab,name,what])=>'<button onclick="toOffice(&quot;'+tab+'&quot;)">'+name+'<em>'+what+'</em></button>').join('')+'</div>'+
- '<div class="plain"><button onclick="showBuild()">Arrange the room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
- (small.length?'<hr><small>Small improvements</small>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join(''):'')+
- '<hr><small>Let time pass</small><div class="plain"><button onclick="skipLinkedDays(1)">A day</button><button onclick="skipLinkedDays(7)">A week</button><button onclick="skipLinkedDays(30)">A month</button><button onclick="TITLE.start()">New game</button></div>';
- $('hint').textContent='Open for service when you are ready.';lastPanel='';showSituations(null);
+ '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
+ '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
+ (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
+ '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>';
+ $('hint').textContent='';lastPanel='';showSituations(null);
 }
 let adviceView=[];
 function showLinkedAdvice(){
+ $('panel').scrollTop=0;
  adviceView=engine.advice();
  $('title').textContent='The Advisor';
  $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+(adviceView.length?'':'<p class="note">Nothing needs changing right now. Open the doors.</p>')+adviceView.map((x,i)=>'<div class="quote"><h3>'+esc(x.head)+'</h3><p>'+esc(x.body)+'</p>'+(x.teach?'<p>'+esc(x.teach)+'</p>':'')+x.options.map((o,j)=>'<div><button onclick="takeLinkedAdvice('+i+','+j+')">'+esc(o.label)+'</button><p>'+esc(o.effect)+' '+esc(o.but)+'</p></div>').join('')+'<button onclick="dismissLinkedAdvice('+i+')">Not now</button></div>').join('');
@@ -640,6 +676,7 @@ function boot(){
  if(fromOld&&old.openingCash!=null)engine.back.keep({openingCash:old.openingCash,speed:old.speed});
  resumeEvening(r.room);if(title)TITLE.show();
 }
+prepareRoomControls();
 boot();
 // A page may make no sound until somebody has touched it.
 for(const k of ['click','keydown'])document.addEventListener?.(k,e=>{if(e.isTrusted)SOUND.start()},true);

@@ -56,3 +56,100 @@
  #title-screen .later{float:none;display:block;margin:0 0 4px}
  #title-screen .folio{margin-left:8vw}
 }
+
+/* Service. Keep the room visible while the middle of the ledger scrolls. */
+body{--pine:#143b33;--deep:#102b27;--cream:#faf6ed;--brass:#edc48a;--edge:#dcd3bf;--rust:#a43d23;--quiet:#53645b}
+header{background:var(--deep);border-color:#b69260;padding:10px clamp(14px,2vw,36px);gap:16px;font-variant-numeric:tabular-nums}
+header>div:first-child{min-width:0;flex:1}
+header>div:not(:first-child){padding-left:clamp(10px,1.45vw,28px);border-left:1px solid #fff2}
+header small{color:var(--brass);letter-spacing:.13em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header strong{font:400 clamp(20px,2vw,32px) Georgia,serif;letter-spacing:-.025em;max-width:100%}
+header b{font-size:clamp(15px,1.35vw,22px);font-weight:550}
+main{grid-template-columns:minmax(0,1fr) clamp(336px,27vw,412px)}
+main>aside{min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--cream);color:var(--deep);padding:20px 0 0;box-shadow:-6px 0 30px #091f1a24;z-index:1}
+#phase,#title{padding-inline:20px}
+#phase,aside small{font-size:10px;color:#904327;letter-spacing:.15em}
+#title{font:400 30px/1.12 Georgia,serif;letter-spacing:-.035em;padding-bottom:14px;border-bottom:1px solid var(--edge)}
+#panel{margin:0;padding:13px 18px 18px;min-height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#beb6a3 transparent;overflow-wrap:anywhere}
+#panel p{line-height:1.48;font-size:13px}
+#panel em{color:var(--quiet);line-height:1.4}
+#panel .row{font-size:13px;font-variant-numeric:tabular-nums}
+main button,main summary,#restaurant-sound-settings button{font:600 13px/1.28 system-ui;cursor:pointer;border:1px solid var(--edge);background:#fffdf7;border-radius:9px;min-height:38px;padding:9px 12px;transition:background-color .15s,border-color .15s,box-shadow .15s,transform .12s}
+main button:enabled:hover,main summary:hover{background:#eee7d7;border-color:#ac9c7d}
+main button:enabled:active,main summary:active{transform:scale(.98)}
+main button:disabled{cursor:not-allowed;opacity:.58}
+main :is(button,summary,input):focus-visible,#restaurant-sound-settings :focus-visible{outline:3px solid #bf7029;outline-offset:2px}
+main button.on,#panel .on:hover,#panel .buildSwitch,#panel .lesson button:first-of-type,#story button{background:var(--pine);border-color:var(--pine);color:#fffaf0}
+#panel .buildSwitch:hover,#panel .lesson button:first-of-type:hover,#story button:enabled:hover{background:#225848;color:white}
+#panel button.on em{color:#fff5de}
+#start{position:static;flex:none;align-self:center;width:calc(100% - 36px);margin:12px 0 16px;border:1px solid #88381f;border-radius:11px;padding:14px;background:var(--rust);box-shadow:0 3px 8px #6d2c181a;font:650 15px system-ui}
+#start:hover{background:#88321d}
+aside:has(#tools) #start{background:transparent;color:var(--pine);border-color:#a9b3a6;box-shadow:none}
+aside:has(#tools) #start:hover{background:#ede9dc}
+#panel .outlook{display:flex;justify-content:space-between;gap:10px;padding:0 2px}
+.outlook .row{display:grid;justify-items:start;gap:3px;margin:2px 0;color:var(--quiet)}
+.outlook .row:last-child{justify-items:end}
+.outlook b{color:var(--pine);font:400 22px Georgia,serif}
+#panel .desk{gap:7px;margin:14px 0 8px}
+#panel .desk button{padding:11px 10px;background:#fffdf8;color:var(--pine);font-size:14px;box-shadow:0 2px 3px #3a251006}
+#panel .desk button:hover{background:#eef3eb;border-color:#719488;box-shadow:0 3px 7px #122b2310}
+.desk svg{width:17px;height:17px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+#panel .desk em{font-size:12px;font-weight:400}
+.shortcuts button{flex:1;white-space:nowrap;padding-inline:6px}
+#panel details{border-top:1px solid var(--edge);margin-top:7px}
+#panel summary{display:flex;gap:8px;align-items:center;padding:13px 3px;border:0;background:none;list-style:none}
+#panel summary::-webkit-details-marker{display:none}
+#panel summary span{font:12px system-ui;color:var(--quiet)}
+#panel summary:after{content:'+';margin-left:auto;font:18px system-ui}
+#panel details[open] summary:after{content:'−'}
+#panel summary:hover{color:var(--rust)}
+#panel .check{gap:9px;padding:11px 10px;margin:7px 0}
+#panel .check span{min-width:0;white-space:normal}
+#panel .check b{font-variant-numeric:tabular-nums}
+#panel .quote,#panel .lesson,#panel .note{border-radius:10px;padding:13px;background:#f6ead3;border:1px solid #dfc59c}
+#panel .lesson,#panel .note{background:#e5eee5;border-color:#cbdccc}
+#panel .lesson button+button{background:none;border-color:transparent;font-weight:500}
+#panel .lesson h3,#panel .quote h3{font:400 21px/1.2 Georgia,serif;margin:6px 0}
+#panel .receipt{padding:10px 14px;background:#fffdf8;border-block:1px dashed #b5a17b;margin:0 0 14px}
+.receipt .row:last-child{border-top:1px solid var(--edge);padding-top:10px}
+.receipt .row:last-child b{font:20px Georgia,serif}
+#tools,#panel>.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;background:#ebe5d8;gap:2px;border-radius:11px}
+#tools{position:sticky;top:-13px;margin:0 0 12px;z-index:2;box-shadow:0 -5px 0 var(--cream)}
+#tools button,#panel>.tabs button{min-width:0;padding:8px 1px;border:0;background:none;font-size:12px}
+#tools button:hover,#panel>.tabs button:hover{background:#fffaf0}
+#tools button.on,#panel>.tabs button.on{background:var(--pine);color:white}
+#checks .tableTicket b{margin-right:6px;color:#904327}
+#checks .tableTicket[aria-pressed=true]{border-color:var(--pine);background:#e2ede5;box-shadow:inset 3px 0 var(--pine)}
+#guestName{width:100%;padding:9px;border:1px solid var(--edge);border-radius:6px;font:16px system-ui}
+main footer,#hint{background:#102b27f5;color:#fffaf0;border:1px solid #f3d29e55;box-shadow:0 5px 18px #09141038}
+main footer{gap:2px;justify-content:center;flex-wrap:wrap;width:max-content;padding:5px;border-radius:13px;max-width:96%}
+main footer button{padding:7px 10px;color:inherit;background:none;border:0;font-size:12px;min-width:34px}
+main footer button:enabled:hover{background:#ffffff20}
+#viewMode{background:var(--brass);color:#202e25}
+#viewMode:enabled:hover{background:#ffdaa4}
+#hint{padding:10px 16px;border-radius:12px}
+#hint:empty{display:none}
+#restaurant-sound-settings::backdrop{background:#0a1b18a8}
+#restaurant-sound-settings input[type=range]{flex:1;min-width:0}
+#restaurant-sound-settings output{min-width:45px;text-align:right;font-variant-numeric:tabular-nums}
+#restaurant-sound-settings button:hover{filter:brightness(1.2)}
+@media(max-width:1050px){
+ main footer button{padding:6px;font-size:11px}
+ header{gap:9px}
+}
+@media(max-width:760px){
+ body:not(.titled) main{display:grid;grid-template-columns:100%;grid-template-rows:minmax(260px,43dvh) minmax(350px,1fr);height:calc(100dvh - 64px)}
+ main section{height:100%}
+ main>aside{padding-top:10px}
+ #title{font-size:23px;padding-bottom:8px}
+ header{padding:8px;gap:6px}
+ header>div:not(:first-child){padding-left:6px}
+ header b{font-size:13px}
+ #start{padding:11px;margin:7px 0}
+}
+@media(max-width:540px){
+ header>div:nth-child(4){display:none}
+ #hint{font-size:12px;top:6px}
+ #panel{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){main button,main summary{transition:none;transform:none!important}}
