@@ -182,6 +182,7 @@ def style(z, name, head_at, number=(330, 120), seed=5):
     tensor = (flow[:, :, None] * flow[:, None]) * sure[:, None, None]
 
     floor = at[:, 1].min()
+    long = floor < head_at[1] - .14                      # down the back, not ending at the collar
     def near(p, r):
         k = np.exp(-((at - p) ** 2).sum(1) / (2 * r * r))
         return k, k.sum()
@@ -239,15 +240,25 @@ def style(z, name, head_at, number=(330, 120), seed=5):
             for _ in range(3): line = [ease(a) for a in line]
             path = [(q, o / np.linalg.norm(o), d / np.linalg.norm(d)) for q, o, d in zip(*line)]
             q, o, d = path[-1]
-            if d[1] < -.8 and q[1] < middle[1] - .03 and near(q + d * .014, .009)[1] < 1.2:       # a tip that hangs past the edge, never below the longest hair
+            if not long and d[1] < -.8 and q[1] < middle[1] - .03 and near(q + d * .014, .009)[1] < 1.2:       # a tip that hangs past the edge, never below the longest hair
                 while len(path) < 40 and q[1] > floor + .012:
                     d = d * .8 + np.array([0, -.2, 0]); d /= np.linalg.norm(d)
                     q = q + d * .012
                     if near(q, .02)[1] < 2: break
                     path.append((q, o, d))
+            if long and d[1] < -.6 and q[1] < middle[1] - .03:     # the old hair ends in layers, one a little further in than the other: fall over the edge onto the next, down to the last
+                for _ in range(14):
+                    q2, o2 = q + d * .012, o
+                    k, m = near(q2, .016)
+                    if m < 2.5 or q2[1] < floor + .01: break
+                    rise = (q2 - (at * k[:, None]).sum(0) / m) @ o
+                    q2 = q2 - o * np.clip(rise - .001, -.002, .003)
+                    d = (q2 - q) * .5 / .012 + d * .5 + np.array([0, -.1, 0]); d /= np.linalg.norm(d)
+                    q = q2
+                    path.append((q, o, d))
             paths.append((path, None))
             ends = path[-1][0]                            # hair that hangs free ends in fine tips, no two the same length
-            if ends[1] < middle[1] - .09 and path[-1][2][1] < -.6 and near(ends + path[-1][2] * .02, .009)[1] < 1.2:
+            if ends[1] < middle[1] - .09 and path[-1][2][1] < -.6 and (near(ends + path[-1][2] * .03, .014)[1] < 3 if long else near(ends + path[-1][2] * .02, .009)[1] < 1.2):
                 for _ in range(2 if level == 0 else 1):
                     tail = path[-min(len(path), int(dice.integers(7, 12))):]
                     q, o, d = tail[-1]
