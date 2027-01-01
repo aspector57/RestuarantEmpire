@@ -139,6 +139,12 @@ const TITLE=(()=>{
     if(r.ok&&!r.reloading)go('saves','Restaurant deleted.');else result(r);
    },'danger link'));
  }
+ // Preserve keyboard navigation without moving focus to a new button after a pointer click.
+ let keyboard=false;
+ if(real){
+  window.addEventListener('pointerdown',()=>{keyboard=false},true);
+  window.addEventListener('keydown',()=>{keyboard=true},true);
+ }
  function draw(){
   box=el('div',null,'folio '+page);root.replaceChildren(box);
   if(notice){const n=el('p',notice,'message');n.role='status';box.append(n)}
@@ -157,7 +163,7 @@ const TITLE=(()=>{
   }
   if(page!=='home')box.append(button('← Back',back,'back'));
   root.scrollTop=0;
-  box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
+  if(keyboard)box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
  }
  function show(){
   if(!real||titleUp)return;
@@ -194,7 +200,9 @@ const TITLE=(()=>{
    if(page!=='home')back();else if(GAME.playing())hide(true);
   }else if(['ArrowUp','ArrowDown'].includes(e.key)&&e.target.tagName!=='INPUT'){
    const items=[...box.querySelectorAll('button:not(:disabled)')];
-   e.preventDefault();items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();
+   e.preventDefault();
+   const at=items.indexOf(document.activeElement),down=e.key==='ArrowDown';
+   items[at<0?(down?0:items.length-1):(at+(down?1:-1)+items.length)%items.length]?.focus();
   }
  });
  return Object.freeze({show,hide,wanted,start});
