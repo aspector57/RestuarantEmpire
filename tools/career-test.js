@@ -27,7 +27,7 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   step(await ask(() => engine.room().minute) === minute, 'and dinner waits while they talk');
   await ask(() => { for (let i = 0; i < 9; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); });
   await ask(() => skipLinked()); await page.waitForFunction(() => !engine.company().live); await page.waitForTimeout(800); await shot('heir-5');
-  step(await ask(() => /Takings/.test(document.getElementById('panel').textContent)), 'then the report');
+  step(await ask(() => /Sales.*Guests served.*Closing balance/.test(document.querySelector('.receipt')?.textContent) && document.getElementById('title').textContent === 'Service report'), 'then the report');
   await ask(() => { for (let i = 0; i < 9; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); });
   await page.waitForTimeout(500); await shot('heir-6');
   step(await ask(() => /wants a word/.test(document.getElementById('panel').textContent) && /Worth trying/.test(document.getElementById('panel').textContent)), 'somebody wants a word, and one thing is worth trying');

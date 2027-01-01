@@ -74,7 +74,7 @@ CHAPTERS.entrepreneur = {
       choices:[
         { label:"Charge what it is worth", hint:"Every price up by a fifth. Some people will mind.", does:{ prices:1.2 }, then:"Walter Finch does not look at the menu, and so does not find out until Thursday." },
         { label:"Buy good, not best", hint:"Food costs about a third less, and is not quite as good. The best supplier only takes back a restaurant with a strong name.", does:{ supplier:"valley-produce" }, then:"Priya tries the new mozzarella and shrugs. From Priya, that is a good sign." },
-        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Pantry and Menu pages.", then:"\"It is your money,\" says Priya." }
+        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Supplies and Menu pages.", then:"\"It is your money,\" says Priya." }
       ] },
     { id:"six-wages", at:"morning", when:{ day:5, here:"kit" }, plays:"waits", title:"More hands than work", until:14,
       lines:[
@@ -92,7 +92,7 @@ CHAPTERS.entrepreneur = {
       ],
       choices:[
         { label:"Buy a brewer and put coffee on", hint:"Coffee joins the menu. It only sells at breakfast and lunch.", cost:{ machine:"coffee-filter" }, does:{ buy:"coffee-filter", putOn:"flat-white" }, then:"Omar has the first cup. Omar also has the second and third." },
-        { label:"Not yet", hint:"Nothing changes. You can buy one any time, on The building page.", then:"The line for the cart goes past the window. Somebody in it waves." }
+        { label:"Not yet", hint:"Nothing changes. You can buy one any time, on the Properties page.", then:"The line for the cart goes past the window. Somebody in it waves." }
       ] },
     { id:"priya-asks", at:"morning", when:{ day:6, here:"priya" }, plays:"waits", title:"Priya asks what you are for", until:20,
       lines:[

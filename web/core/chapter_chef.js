@@ -44,7 +44,7 @@ CHAPTERS.chef = {
       choices:[
         { label:"Buy from somebody less expensive", hint:"Food costs about a third less, and is not quite as good. Ilse's supplier only takes back a restaurant with a strong name.", does:{ supplier:"valley-produce" }, then:"The new driver does not know which door to use. Wren draws a map." },
         { label:"Keep the best, and make the menu say so", hint:"The same food, and every price up 15%.", does:{ prices:1.15 }, then:"Celeste reads the new prices aloud, slowly, to hear whether they sound reasonable." },
-        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Pantry and Menu pages.", then:"Wren signs for the crates." }
+        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Supplies and Menu pages.", then:"Wren signs for the crates." }
       ] },
     { id:"the-rent", at:"morning", when:{ day:2 }, plays:"now", title:"Dana calls about the rent",
       lines:[

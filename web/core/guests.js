@@ -394,11 +394,12 @@ function guestAtRisk(){
     const gripe = guestComplaint(p);
     if(!gripe) continue;
     const r = dishOf(p.favorite), acts = [];
+    if(changedLately(r.id) || (G.onMenu.has(r.id) && changedLately("__card"))) continue;      // not to undo this month what was decided this month
     if(!G.onMenu.has(r.id) && cookable(r))
-      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); didThat(`Put the ${r.name} back for ${p.name}.`); return true; } });
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); noteDecision(r.id, `put back for ${p.name}`); return true; } });
     else if(G.onMenu.has(r.id) && G.prices[r.id] > p.budget){
       const to = Math.floor(p.budget * 100) / 100;               // down, so it clears the line
-      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; didThat(`Brought the ${r.name} down to $${to.toFixed(2)} for ${p.name}.`); return true; } });
+      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; noteDecision(r.id, `brought down to $${to.toFixed(2)} for ${p.name}`); return true; } });
     }
     return { name:p.name, gripe, days:Math.max(0, p.next - G.day), acts };
   }

@@ -47,7 +47,7 @@ CHAPTERS.heir.beats.push(
       ],
       choices:[
         { label:"Get the engineer out today", hint:"Everything working by tonight. It is still an old oven.", cost:"repair", does:{ repair:true }, then:"It lights on the fourth try. Sal pats it when nobody is looking." },
-        { label:"Open without it, and think about a new one", hint:"No pizza or focaccia until you repair it or buy another (The building).", then:"Dolores turns the menu over and crosses out the front." }
+        { label:"Open without it, and think about a new one", hint:"No pizza or focaccia until you repair it or buy another (Properties).", then:"Dolores turns the menu over and crosses out the front." }
       ] },
     { id:"risotto", at:"morning", when:{ day:4, onMenu:"truffle-risotto", soldUnder:["truffle-risotto", 90], here:"okafor" }, plays:"waits", title:"The risotto", until:20,
       lines:[
