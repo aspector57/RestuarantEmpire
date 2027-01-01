@@ -1,7 +1,10 @@
 // The rules and every management screen of the original game, private to this closure.
 // The screens are web/pass.html itself, drawn in a panel of its own, so there is only one copy of them.
 const engine=((outer,store)=>{
- const real=typeof outer.createElement==='function',shelf='one-street-3d:';
+ const real=typeof outer.createElement==='function',SLOT_KEY='one-street-3d-slot';
+ // Three restaurants can be kept, each in its own drawer. The first drawer has the name it always had.
+ const drawer=n=>n===1?'one-street-3d:':'one-street-3d-'+n+':';
+ const slot=(()=>{const n=+(store()?.getItem(SLOT_KEY)||1);return [1,2,3].includes(n)?n:1})(),shelf=drawer(slot);
  // Without a browser (tests) the screens talk to something that swallows everything.
  const hush=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k===Symbol.iterator?function*(){}:k==='length'?0:hush,set:()=>true,apply:()=>hush,construct:()=>hush});
  let host=null,root=hush,entered=false;
@@ -33,16 +36,36 @@ const engine=((outer,store)=>{
   back:Object.freeze({
    shown,
    listen(onLeave,onEntered){left=onLeave;began=onEntered},
-   open(tab){if(LIVE)return false;TAB=tab||TAB;wanted=null;$('#setup').hidden=true;$('#game').hidden=false;if(real)root.querySelector('.deskbar button').hidden=false;show(SIM.restaurant().name);render();return true},
+   open(tab){if(LIVE)return false;TAB=tab||TAB;wanted=null;$('#setup').hidden=true;$('#game').hidden=false;if(real){const b=root.querySelector('.deskbar button');b.hidden=false;b.textContent='Back to the restaurant'}show(SIM.restaurant().name);render();return true},
    setup(){
     $('#setup').hidden=false;$('#game').hidden=true;
-    if(real){$('#continuebox')?.remove();buildContinue($('#chefs'));buildSitePicker();root.querySelector('.deskbar button').hidden=!entered}
+    if(real){$('#continuebox')?.remove();buildContinue($('#chefs'));buildSitePicker();const b=root.querySelector('.deskbar button');b.hidden=false;b.textContent=entered?'Back to the restaurant':'Back to the title'}
     show('Open a restaurant');
    },
    wanted(){const t=wanted;wanted=null;return t},
    lesson(){tutorialAdvanceIfDone();const t=G.tutorial,s=t&&t.active&&TUTORIAL_STEPS[t.step];return s?{at:t.step+1,of:TUTORIAL_STEPS.length,tab:s.tab,id:s.id,title:s.title,body:typeof s.body==='function'?s.body():s.body}:null},
    skipLesson:()=>tutorialSkip(),
    saved:()=>hasSave(),
+   slot,
+   entered:()=>entered,
+   slots:()=>[1,2,3].map(n=>{
+    const text=store()?.getItem(drawer(n)+SAVE_KEY);if(!text)return {n,saved:false};
+    try{const s=JSON.parse(text),at=s.sites[s.active]||s.sites[0];return {n,saved:true,name:at.name,day:s.closed?s.closed.day:s.day,cash:s.cash,stars:s.goals?.stars||0,closed:!!s.closed}}
+    catch{return {n,saved:false,broken:true}}
+   }),
+   choose(n){store()?.setItem(SLOT_KEY,String(n))},
+   forget(n){
+    if(n===slot)entered=false;                           // or leaving the page would write it back
+    store()?.removeItem(drawer(n)+SAVE_KEY);store()?.removeItem(drawer(n)+'evening');
+    if(n===1)store()?.removeItem('one-street-sim-v1');
+   },
+   copy:n=>JSON.stringify({game:'The Pass',save:JSON.parse(store().getItem(drawer(n)+SAVE_KEY)),evening:JSON.parse(store().getItem(drawer(n)+'evening')||'{}')}),
+   bring(n,text){
+    let f;try{f=JSON.parse(text)}catch{return {ok:false,why:'That file is not a saved restaurant.'}}
+    if(!f||f.game!=='The Pass'||!f.save||!Array.isArray(f.save.sites)||!f.save.sites.length)return {ok:false,why:'That file is not a saved restaurant.'};
+    store().setItem(drawer(n)+SAVE_KEY,JSON.stringify(f.save));store().setItem(drawer(n)+'evening',JSON.stringify(f.evening||{}));
+    return {ok:true};
+   },
    keep(extra){if(!entered)return;saveGame();if(extra)localStorage.setItem('evening',JSON.stringify(extra))},
    evening(){try{return JSON.parse(localStorage.getItem('evening'))||{}}catch{return {}}},
    resume(old){
@@ -51,4 +74,5 @@ const engine=((outer,store)=>{
    }
   })
  });
-})(document,()=>{try{return localStorage}catch{return null}});
+// The desktop app keeps saves as files and hands the page a store of its own.
+})(document,()=>{try{return globalThis.DESK?.store||localStorage}catch{return null}});

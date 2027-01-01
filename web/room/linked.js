@@ -498,7 +498,7 @@ function listen(now){
 }
 function linkedFrame(now){
  listen(now);
- if(sim&&!sim.done&&!pending&&speed){
+ if(sim&&!sim.done&&!pending&&speed&&!titleUp){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
   while(elapsed>=100&&!sim.done&&!pending){elapsed-=100;linkedTick()}
@@ -526,6 +526,7 @@ const ROOMS=[['menu','Menu & prices','What you sell, and marketing'],['team','St
 function toOffice(tab){if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
 /* Whatever was done in the office, the room catches up. */
 function backToRoom(){
+ if(!engine.back.entered()){TITLE.show();return}
  buildTile=null;partitionTool=null;layoutFromRestaurant();keepLinked();showDesk();
 }
 function enterRoom(){
@@ -538,6 +539,7 @@ function resumeEvening(room){
  openingCash=kept.openingCash??engineCash();restoreLinked(room);setSpeed(kept.speed??3);
 }
 function newGame(){engine.back.setup()}
+function keepNow(){if(engine.back.entered())keepLinked()}
 function skipLinkedDays(n){
  const had=engineCash(),r=engine.skip(n);
  if(!r)return;
@@ -574,7 +576,7 @@ function showDesk(summary=''){
  '<div class="desk">'+ROOMS.map(([tab,name,what])=>'<button onclick="toOffice(&quot;'+tab+'&quot;)">'+name+'<em>'+what+'</em></button>').join('')+'</div>'+
  '<div class="plain"><button onclick="showBuild()">Arrange the room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
  (small.length?'<hr><small>Small improvements</small>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join(''):'')+
- '<hr><small>Let time pass</small><div class="plain"><button onclick="skipLinkedDays(1)">A day</button><button onclick="skipLinkedDays(7)">A week</button><button onclick="skipLinkedDays(30)">A month</button><button onclick="newGame()">New game</button></div>';
+ '<hr><small>Let time pass</small><div class="plain"><button onclick="skipLinkedDays(1)">A day</button><button onclick="skipLinkedDays(7)">A week</button><button onclick="skipLinkedDays(30)">A month</button><button onclick="TITLE.start()">New game</button></div>';
  $('hint').textContent='Open for service when you are ready.';lastPanel='';showSituations(null);
 }
 let adviceView=[];
@@ -628,13 +630,14 @@ $('title').textContent='Opening night';
 engine.back.listen(backToRoom,enterRoom);
 function boot(){
  // A game saved by the first 3D build lives under its own key. It is read once and kept.
- let old=null;try{old=JSON.parse(localStorage.getItem('one-street-sim-v1'))}catch(_){}
- if(!engine.back.saved()&&!old){showDesk();newGame();return}
+ let old=null;if(engine.back.slot===1)try{old=JSON.parse(localStorage.getItem('one-street-sim-v1'))}catch(_){}
+ const title=TITLE.wanted();
+ if(!engine.back.saved()&&!old){showDesk();if(title)TITLE.show();else newGame();return}
  const fromOld=!engine.back.saved(),r=engine.back.resume(fromOld?old.save||old:null);
- if(!r.ok){layoutFromRestaurant();showDesk();newGame();$('hint').textContent=r.why;return}
+ if(!r.ok){layoutFromRestaurant();showDesk();if(title)TITLE.show();else newGame();$('hint').textContent=r.why;return}
  layoutFromRestaurant();
  if(fromOld&&old.openingCash!=null)engine.back.keep({openingCash:old.openingCash,speed:old.speed});
- resumeEvening(r.room);
+ resumeEvening(r.room);if(title)TITLE.show();
 }
 boot();
 // A page may make no sound until somebody has touched it.
@@ -642,5 +645,7 @@ for(const k of ['click','keydown'])document.addEventListener?.(k,e=>{if(e.isTrus
 canvas.onpointerdown=wallDown;canvas.onpointermove=wallMove;canvas.onpointerup=wallUp;canvas.onpointercancel=canvas.onpointerleave=()=>{if(!dragging)wallGhost.clear()};
 canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
 window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){if(wallTool)chooseWall(wallTool);else endLinkedBuild()}else rotateLinked()}},true);
-window.addEventListener('pagehide',keepLinked);
+window.addEventListener('pagehide',keepNow);
+// An evening in progress is written down every minute, in case the power goes.
+if(typeof setInterval==='function')setInterval(()=>{if(sim&&!sim.done&&!titleUp)keepNow()},60000)?.unref?.();
 requestAnimationFrame(linkedFrame);

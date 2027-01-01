@@ -2,6 +2,7 @@
 
 - **People and their movement** (`people.bin`): Microsoft Rocketbox avatars and animations, MIT license, below. Converted by `tools/art/people.py`; six of them altered by `tools/art/regulars.py`, with no photographs used.
 - **Furniture, building, food, finishes and pictures** (`room.bin`): made for this game by `tools/art/models.py` and `tools/art/surfaces.py`. Nothing downloaded.
+- **Studio card** (`studio.webp`): Spector Brothers Studios.
 - **three.js** (`three.min.js`): MIT license, in `LICENSE`.
 
 ## Microsoft Rocketbox
