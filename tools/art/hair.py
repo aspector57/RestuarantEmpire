@@ -96,7 +96,7 @@ def locks(tone, dark, pale, dice):
             k = (1.15 - abs(x - path) / thick).clip(0, 1) * ((y > start) & (y < end))[:, None]
             band = sum(a * np.sin(root * f + clump[i % 3] * f) for i, (f, a) in enumerate(((7, 1), (19, 1), (41, 1.1), (67, .8))))      # hairs gather in lighter and darker strands
             r = (.075 * band + dice.normal(0, .05)) * (y / .55).clip(.05, 1)[:, None, None]       # quiet at the root, where it disappears into the rest
-            c = tone * (1 + r) * (.95 - (.16 - .22 * inner ** .5) * (y / .5).clip(0, 1))[:, None, None]                       # the edges of a lock turn away from the light
+            c = tone * (1 + r) * (.95 - (.16 - .22 * inner ** .5) * (y / .5).clip(0, 1) * ((1 - y) / .35).clip(.25, 1))[:, None, None]                       # the edges of a lock turn away from the light
             if dice.random() < .1: c = c * .8 + pale * .2
             color = color * (1 - k[..., None]) + c * k[..., None]
             cover = np.maximum(cover, k)
@@ -216,7 +216,7 @@ def style(z, name, head_at, number=(330, 120), seed=5):
     bones = v[np.unique(tri[strip])]
     fine = np.concatenate([bones[:, :3] / 1e4, v[np.unique(head)][:, :3] / 1e4]), np.concatenate([bones[:, 8:16], v[np.unique(head)][:, 8:16]])
     for level, count in enumerate(number):
-        rows, tris = [], []
+        rows, tris, paths = [], [], []
         seeds = []
         order = dice.permutation(len(at))
         gap = .0095 if level == 0 else .017
@@ -226,13 +226,13 @@ def style(z, name, head_at, number=(330, 120), seed=5):
         for i in seeds:
             k, _ = near(at[i], .016)                     # from here both ways, so that its root is up at the parting, out of sight
             first = np.linalg.eigh((tensor * k[:, None, None]).sum(0))[1][:, 2]
-            a, b = trace(at[i], first, 24), trace(at[i], -first, 24)
+            a, b = trace(at[i], first, 44), trace(at[i], -first, 44)      # long enough to reach the ends of the longest hair
             if not a or not b: continue
             fall = lambda w: w[0][0][1] - w[-1][0][1] + .25 * .014 * len(w)
             if fall(b) > fall(a): a, b = b, a
             up = [(q, o, -d) for q, o, d in b[:0:-1]]
             path = (up + a)[dice.integers(0, 3):]
-            path = path[:max(8, int(len(path) * dice.uniform(.84, 1.04)))]
+            path = path[:max(8, int(len(path) * dice.uniform(.9, 1.04)))]
             if len(path) < 5: continue
             ease = lambda a: np.concatenate([a[:1], (a[:-2] + 2 * a[1:-1] + a[2:]) / 4, a[-1:]])
             line = [np.array(x) for x in zip(*path)]
@@ -245,15 +245,29 @@ def style(z, name, head_at, number=(330, 120), seed=5):
                     q = q + d * .012
                     if near(q, .02)[1] < 2: break
                     path.append((q, o, d))
-            keep = np.linspace(0, len(path) - 1, min(len(path), 11 if level == 0 else 5)).round().astype(int)
-            lane, wide = int(dice.integers(LANES)), dice.uniform(.008, .0125) * (1 if level == 0 else 1.7)
+            paths.append((path, None))
+            ends = path[-1][0]                            # hair that hangs free ends in fine tips, no two the same length
+            if ends[1] < middle[1] - .09 and path[-1][2][1] < -.6 and near(ends + path[-1][2] * .02, .009)[1] < 1.2:
+                for _ in range(2 if level == 0 else 1):
+                    tail = path[-min(len(path), int(dice.integers(7, 12))):]
+                    q, o, d = tail[-1]
+                    tail = list(tail)
+                    for _ in range(int(dice.integers(1, 5))):
+                        d = d + np.array([0, -.15, 0]) + o * dice.normal(-.02, .03); d = d / np.linalg.norm(d)
+                        q = q + d * .009
+                        tail.append((q, o, d))
+                    paths.append((tail, dice.uniform(-.012, .012)))
+        for path, aside in paths:
+            fringe = aside is not None
+            keep = np.linspace(0, len(path) - 1, min(len(path), (6 if fringe else 11) if level == 0 else (3 if fringe else 5))).round().astype(int)
+            lane, wide = int(dice.integers(LANES)), dice.uniform(.008, .0125) * (1 if level == 0 else 1.7) * (.6 if fringe else 1)
             lift, flip, base = dice.uniform(0, .0085), dice.random() < .5, len(rows)
             sway = dice.normal(0, .12)
             for j, k in enumerate(keep):
                 q, o, d = path[k]
                 f = j / (len(keep) - 1)
                 side = np.cross(d, o); side /= np.linalg.norm(side)
-                c = q + o * (.001 + lift * min(1, .3 + f * 4))          # every lock has its own height, so they lie over each other and do not cross
+                c = q + o * (.001 + lift * min(1, .3 + f * 4)) + side * (aside or 0)          # every lock has its own height, so they lie over each other and do not cross
                 own = fine[1][((fine[0] - c) ** 2).sum(1).argmin()]
                 for s in (-1, 1):
                     m = o + side * (s * .38 + sway) * min(1, f * 3); m /= np.linalg.norm(m)

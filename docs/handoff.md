@@ -4,6 +4,8 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+**The game will be a download for Mac and Windows, not a web page** (decided 2027-01-01). Nothing needs rebuilding: the same file goes inside an app. Not started.
+
 ## Building like The Sims (2027-01-01)
 
 - **Every machine has its own model**, cheap to top of the line, with a picture in the shop. 11 tables and 13 kinds of chair, chosen table by table within the grade that was paid for.
@@ -24,6 +26,8 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Guests work the way RollerCoaster Tycoon's do:** a few bodies, many people. 22 bodies are drawn in other colors of clothes (`dressed` in `people.js`; the usual color of each top, trousers and skin is measured by `cloth` in
   `people.py`), chosen from `look.key`, so whoever comes back looks the same. The player can rename anybody at a table or in the guest book (`renameGuest`); they keep the name if they come back. Renaming changes nothing else about a night.
   The three couples keep their own names and clothes.
+- **Hair ends and shirt hems:** locks now run to the real ends of the hair and finish in a fringe of uneven tips (`aside` in `hair.py`). In `shirts.py` the old turned-in lip is cut off first (`lip`), the bottom edge is level and may not
+  stand out further than the cloth above it (`limit`), and a check is woven along the body, not drawn on the flat pattern. Do not run `linked-contract-test.py` beside another test that builds `Restaurant3D.html`: they write the same file.
 - **Long hair is laid in locks** (`tools/art/hair.py`, run by `people.py --pack` for the nine in `LOCKS`, about 80 seconds). The originals have some twenty flat strips. It reads from the picture which way the hair is combed, lays 330
   narrow locks along it from the parting down (120 from far away), puts scalp and strips in one color, and lights everything as hanging hair, not as a ball. The band of shine is in `lifelike` in `people.js`; it starts at `.5716` of the
   picture's width, where the new locks begin, so change both together. Curls, buns, ponytails and men's hair are as they came.
@@ -32,10 +36,14 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Fixed on the way:** if anything else stopped the clock on the day a competition was judged, its result was never shown. It now waits for the next free day.
 - `probe-poaching` judged on about seven approaches, which luck could turn round. It now makes the monthly roll 4,000 times at each wage.
 - **Zach's and Aaron's shirts are cloth of their own** (`tools/art/shirts.py`, a fifth part called `shirt`; who wears one: `shirt=` in `WHO`). It lifts the torso and sleeves off the body, hangs them loose with folds and turned-in
-  hems, adds a collar, and throws away the skin beneath. Any other body needs its own look at where the torso and sleeves lie on the picture. Everybody else's clothes are still painted on the body.
+  hems, adds a collar, and throws away the skin beneath. Any other body needs its own look at where the torso and sleeves lie on the picture. 
+- **Everybody else's clothes stand off the skin** (`tools/art/garments.py`, run by `people.py --pack`; the files in the work folder are not changed). Where the body's picture goes from skin to cloth it cuts the surface,
+  lifts the cloth 4 to 8 mm, gives the edge a rolled hem and a shadow, deepens the folds, and rounds the shoulders. `BARE` says where each body shows skin, because some cloth is the color of skin. The picture places stay, so dyeing works.
+- **Jess, Caroline and Mitch wear bodies that came with modeled clothes** (`worn=` in `WHO`, recolored by `dye`; Jess has the legs of another body, `legged`). Aaron and Zach keep their made shirts.
+- **Across a big room** (past 7.5 m) the simpler body is drawn even in the inside view, which pays for most of the new triangles.
 - **Short hair** (`MATCH` in `people.py`): the strips take the shade and the light of the scalp under them. Male_Adult_08 and Female_Adult_09 still show an edge where strips begin.
 - Faces move: brows, lids, lips, cheeks, a smile with teeth, chewing. Hair is lit as strands.
-- **Weakest close up:** hair is still flat strips, so its ends look cut. Likenesses are a resemblance, not a portrait. Jess has a thin black strap at the collar.
+- **Weakest close up:** hair is still flat strips, so its ends look cut. Likenesses are a resemblance, not a portrait.
 
 ## The room is drawn realistically now (2026-12-31)
 

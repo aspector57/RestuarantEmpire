@@ -269,7 +269,8 @@ def cloth(z):
 def pack(work, out):
     from concurrent.futures import ProcessPoolExecutor
     from hair import style, match
-    from regulars import PAIRS, CLOSED             # six more, made by regulars.py
+    from garments import worn
+    from regulars import PAIRS, CLOSED, WHO             # six more, made by regulars.py
     p = Pack()
     short = lambda q: np.round(np.asarray(q) * 32767).astype("<i2")
     m = np.load(work / "moves.npz")
@@ -283,6 +284,7 @@ def pack(work, out):
     for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
         if name in done: z = done[name]
+        z = worn(z, name, JOINTS) if name in STAFF + GUESTS or "worn" in WHO[name] else z
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z), **({"short": 1} if name in MATCH else {})}
         for i in (0,) if name.startswith("Regular") else (0, 1):      # six people can always be drawn in full
             v = z[f"v{i}"]

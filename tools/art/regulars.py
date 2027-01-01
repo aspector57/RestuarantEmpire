@@ -16,11 +16,11 @@ HAT = (.74, .99, .77, .985)                              # an unused corner of e
 
 WHO = {
     "Regular_Male_1": dict(head="Sports_Male_04", body="Male_Adult_09", top=("plain", (226, 215, 192)), words="pesto", shirt=dict(collar=False, check=0, color=(226, 215, 192)), legs=(150, 128, 98), beard=((50, 38, 31), (104, 80, 64), .0006, .72), short=True, brows=.55, hat="cap", eyes=(82, 62, 42), shape=dict(neck=.07, jaw=.1, cheek=.1, nose=.1, long=-.05), stout=.45),
-    "Regular_Female_1": dict(head="Female_Adult_15", body="Female_Adult_08", top=("fleece", (72, 97, 142)), sleeves=True, legs=(34, 35, 40), hair=(80, 58, 44), eyes=(104, 102, 78), fair=(1.05, 1.07, 1.1), blush=.5, brows=.42, shape=dict(jaw=.1, cheek=.13, nose=.05, long=-.07)),
-    "Regular_Male_2": dict(head="Male_Adult_05", body="Male_Adult_09", top=("plain", (34, 32, 33)), sleeves=True, legs=(88, 90, 94), bald=True, shape=dict(neck=.14, jaw=.12, cheek=.1, nose=.14, long=-.03), stout=1.),
+    "Regular_Female_1": dict(head="Female_Adult_15", body="Female_Adult_02", legged="Female_Adult_05", worn=dict(top=(64, 88, 132), under=(200, 199, 195), legs=(40, 42, 50)), hair=(80, 58, 44), eyes=(104, 102, 78), fair=(1.05, 1.07, 1.1), blush=.5, brows=.42, shape=dict(jaw=.1, cheek=.13, nose=.05, long=-.07)),
+    "Regular_Male_2": dict(head="Male_Adult_05", body="Male_Adult_02", worn=dict(top=(27, 26, 27), under=(18, 18, 19), legs=(88, 90, 94)), bald=True, shape=dict(neck=.14, jaw=.12, cheek=.1, nose=.14, long=-.03), stout=1.),
     "Regular_Female_2": dict(head="Business_Female_02", body="Business_Female_02", jacket=("marl", (34, 33, 34)), hair=(206, 180, 138), shape=dict(jaw=.12, cheek=.08, nose=.1), stout=.6),
     "Regular_Male_3": dict(head="Business_Male_03", body="Male_Adult_09", cropped=.088, top=("gingham", (34, 44, 82)), shirt=dict(collar=True, pocket=True, check=6, color=(36, 46, 84)), legs=(128, 108, 80), hair=(52, 40, 33), eyes=(112, 116, 102), fair=(1.06, 1.06, 1.12), blush=.45, beard=((70, 54, 44), (120, 96, 78), .0003, .5), short=True, shape=dict(neck=.28, jaw=.17, cheek=.11, nose=.16, long=-.04), stout=.55),
-    "Regular_Female_3": dict(head="Female_Adult_08", body="Female_Adult_08", top=("leather", (226, 219, 205)), under=("flowers", (112, 138, 74)), sleeves=True, legs=(28, 28, 32), hair=(84, 56, 40), eyes=(108, 116, 112), fair=(1.03, 1.04, 1.07), blush=.38, shape=dict(neck=.05, jaw=.12, cheek=.13, nose=.06, long=-.03)),
+    "Regular_Female_3": dict(head="Female_Adult_08", body="Female_Adult_09", worn=dict(top=(222, 214, 198), under=("flowers", (112, 138, 74)), legs=(34, 34, 38)), hair=(84, 56, 40), eyes=(108, 116, 112), fair=(1.03, 1.04, 1.07), blush=.38, shape=dict(neck=.05, jaw=.12, cheek=.13, nose=.06, long=-.03)),
 }
 # The three couples, by the id each has in the guest book (web/core/guests.js, FAMILY).
 PAIRS = {"jess-aaron": ["Regular_Female_1", "Regular_Male_1"], "mitch-patty": ["Regular_Male_2", "Regular_Female_2"], "zach-caroline": ["Regular_Male_3", "Regular_Female_3"]}
@@ -149,6 +149,78 @@ def along(p, at, a, b):
     return t, np.linalg.norm(p - at[a] - t[..., None] * d, axis=-1)
 
 
+def below(uv, far=.335):
+    """Is this place on the picture trousers or shoes? The women's bodies all have theirs in the same corners."""
+    x, y = uv[..., 0], (1 - uv[..., 1]) % 1.0001
+    side = np.minimum(x, 1 - x)
+    return (y > .5) & (side < far) | (y < .3) & (side > .165) & (side < far)
+
+
+def legged(a, b):
+    """The top of one body and the legs of another: every body of one sex has the same bones."""
+    out = {k: a[k] for k in a.files if not k.startswith(("v", "i"))}
+    for i in (0, 1):
+        va, vb = a[f"v{i}"], b[f"v{i}"]
+        ta, tb = (z[f"i{i}_body"].reshape(-1, 3).astype(int) for z in (a, b))
+        mid = [v[t][..., 6:8].mean(1) / 16384 for v, t in ((va, ta), (vb, tb))]
+        lining = ((1 - mid[0][:, 1]) % 1.0001 > .865) & (np.abs(mid[0][:, 0] - .5) < .2)           # the inside of a skirt
+        out[f"v{i}"] = np.concatenate([va, vb])
+        out[f"i{i}_head"] = a[f"i{i}_head"]
+        out[f"i{i}_body"] = np.concatenate([ta[~below(mid[0]) & ~lining], tb[below(mid[1]) & (vb[tb][..., 1].mean(1) < 10300)] + len(va)]).ravel()
+    for k in ("body", "body-n"):
+        pa, pb = read(a, k, SKIN), read(b, k, SKIN)
+        y, x = np.mgrid[:SKIN, :SKIN] / SKIN
+        on = below(np.stack([x, 1 - y], 2), .318)[..., None]
+        out["t_" + k] = write(pa * ~on + pb * on, 92)
+    return out
+
+
+def redye(color, mask, to, size, strong=1.):
+    """The same cloth in another color: every thread and fold stays. `to` can be a pattern."""
+    light = color @ (.3, .59, .11)
+    usual = np.median(light[mask > .9])
+    k = np.clip((light + 6) / (usual + 6), .2, 1.9) ** strong
+    new = (cloth(*to, size)[0] if isinstance(to[0], str) else np.array(to, float)) * k[..., None]
+    return np.where(new > 190, 190 + 50 * np.tanh((new - 190) / 50), new)                         # white cloth keeps its folds
+
+
+def dye(w, z, bodies, art):
+    """Somebody in clothes that came modeled: only their colors change."""
+    color, normal = read(z, "body", SKIN), read(z, "body-n", SKIN)
+    _, hit = spread(bodies[0], bodies[0][0], SKIN)
+    r, g, b = color.transpose(2, 0, 1)
+    y, x = np.mgrid[:SKIN, :SKIN] / SKIN
+    side = np.minimum(x, 1 - x)
+    man = "Female" not in w["body"]
+    skin = (r - b > 34) & (r > 120) & (r - g > 16)
+    if man:
+        place = spread(bodies[0], bodies[0][0], SKIN)[0]
+        legs = (y < .42) & (side < .28)
+        top = ((side > .33) | (y > .42) & (y < .815)) & ~legs
+        under = (side > .42) & (y > .41) & (y < .53) & (r < 105)        # the tee under it
+        top &= ~under
+        skin &= (y > .8) & (side < .245)                    # not the brown shoes
+    else:
+        legs = (y > .5) & (side < .31)
+        arms = (y > .285) & (y < .51)
+        trunk = side > .31
+        cool = soft(((b - r > 4) | (y > .778)).astype(float), 2) > .5 if w["body"] == "Female_Adult_02" else (np.abs(r - b) < 16) & (color.mean(2) > 105)
+        under = (trunk | arms) & cool & ~skin
+        if w["body"] == "Female_Adult_09": under |= (y < .28) & (side > .28) & (side < .37) & cool & (color.mean(2) > 90)
+        else: under &= (y > .33) | (side < .1)
+        top = (trunk | arms) & ~under & ~skin & ~(legs & ~trunk)
+        if w["body"] == "Female_Adult_09": top &= ~((y > .88) & (side < .36))
+    for name, mask in (("top", top), ("under", under), ("legs", legs)):
+        if mask.sum() < 50: continue
+        on = soft(soft(mask.astype(float), 1.5) > .5, .8)
+        new = redye(color, soft(mask.astype(float), 1), w["worn"][name], SKIN)
+        color = color * (1 - on[..., None]) + new * on[..., None]
+    bare = soft((skin & hit).astype(float), 1.5)
+    if (bare > .9).sum() > 500:
+        color *= 1 + bare[..., None] * (np.clip(w["flesh"] / np.median(color[bare > .9], 0), .7, 1.4) - 1)
+    art["body"], art["body-n"] = write(color), write(normal, 82)
+
+
 def dress(w, z, at, bodies, art):
     p = bodies[0]
     place, hit = spread(p, p[0], SKIN)
@@ -231,7 +303,7 @@ def dress(w, z, at, bodies, art):
                     q[0] += q[1] * (arm * np.where(t > 0, .004 + .0095 * step(.95, .5, t), np.where(under, .0105 + .003 * step(.5, .8, u), .003)))[:, None]
                 trunk = np.isin(q[3][np.arange(len(q[3])), q[4].argmax(1)], [J[n] for n in ("Spine", "Spine1", "Spine2", "L Clavicle", "R Clavicle")])
                 q[0] += q[1] * (trunk * .004 * step(at[J["Neck"]][1], at[J["Neck"]][1] - .12, q[0][:, 1]))[:, None]
-    bare = soft(((color[..., 0] - color[..., 2] > 30) & (color[..., 0] > 110) & (color[..., 0] - color[..., 1] > 14) & hit & (y > .75)).astype(float), 1.5)
+    bare = soft(((color[..., 0] - color[..., 2] > 30) & (color[..., 0] > 110) & (color[..., 0] - color[..., 1] > 14) & hit & (y > .75) & (legs[..., 0] < .1)).astype(float), 1.5)
     if (bare > .9).sum() > 500 and "jacket" not in w:    # arms and chest in the same skin as the face
         color *= 1 + bare[..., None] * (np.clip(w["flesh"] / np.median(color[bare > .9], 0), .7, 1.4) - 1)
     art["body"], art["body-n"] = write(color), write(normal, 82)
@@ -663,11 +735,12 @@ def paint_neck(art, ends, BAND=BAND):
 def make(work, name):
     w = WHO[name]
     zh, zb = (np.load(next(d / f"{w[k]}.npz" for d in (work, work / "base") if (d / f"{w[k]}.npz").exists())) for k in ("head", "body"))
+    if "legged" in w: zb = legged(zb, np.load(work / f"{w['legged']}.npz"))
     at, rot = zb["at"].copy(), zb["rot"].copy()
     move = at[J["Neck"]] - zh["at"][J["Neck"]]
     for n in ["Head", "MJaw", "LEyeBlinkTop", "REyeBlinkTop"] + FACE:
         at[J[n]], rot[J[n]] = zh["at"][J[n]] + move, zh["rot"][J[n]]
-    heads, bodies, hairs = ([part(z, i, k) for i in (0, 1)] if f"i0_{k}" in z.files else [] for z, k in ((zh, "head"), (zb, "body"), (zh, "opacity")))
+    heads, bodies, hairs = ([part(z, i, k) for i in (0, 1)] if f"i0_{k}" in z else [] for z, k in ((zh, "head"), (zb, "body"), (zh, "opacity")))
     if "hat" in w or "bald" in w or "cropped" in w: hairs = []       # cropped: only the hair painted on the scalp
     for q in heads + hairs:
         q[0] += move
@@ -680,7 +753,7 @@ def make(work, name):
     if w["head"] != w["body"]:                            # the neck down to the collar belongs to the body: keep it, in this face's own skin
         chin = (at[J["MUpperLip"]] + at[J["MBottomLip"]])[1] / 2 - .072
         old = read(zb, "head", HEAD)
-        short = w["body"] == "Male_Adult_09"              # this body starts at the shirt: these necks are made new
+        short = "Female" not in w["body"]                 # the men's bodies start at the shirt: these necks are made new
         under = lambda p: chin + np.clip(at[J["Neck"]][2] + .03 - p[:, 2], 0, .05)
         skin = soft(((old[..., 0] - old[..., 2] > 30) & (old[..., 0] > 105)).astype(float), 5) > .3
         for i in (0, 1):
@@ -697,7 +770,7 @@ def make(work, name):
             q[2] = np.stack([.5 + np.arctan2(q[0][:, 0], q[0][:, 2] - at[J["Neck"]][2] + .01) * .045, 1 - ((.63 if short else .585) + np.maximum(0, chin - q[0][:, 1]) * .1)], 1)
             heads[i] = [*(np.concatenate([a, b]) for a, b in zip(h[:5], q[:5])), np.concatenate([h[5], q[5] + len(h[0])])]
     art = {}
-    dress(w, zb, at, bodies, art)
+    (dye(w, zb, bodies, art) if "worn" in w else dress(w, zb, at, bodies, art))
     eye = face(w, zh, at, heads, art)
     if "shape" in w:
         reshape(dict(w["shape"], neck=0) if necks else w["shape"], at, eye, heads + hairs)

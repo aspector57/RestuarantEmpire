@@ -56,7 +56,7 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 - **A frame:** the floor's mirror image (eye level only), the room at 4x smoothing, soft shade in corners, bloom, focus, then film color. All in `develop()`.
 - **Slow machines** lose the mirror first, then soft shade and smoothing (`quality.level` 2, 1, 0). Set `quality.pinned=true` to hold a level.
 - **Every `pow` on a tint needs `max(...,0.)`.** Without it single pixels turn to NaN and the mirror spreads them into colored specks.
-- **People:** `python people.py <rocketbox checkout> <work folder> [NAME...]` converts them, `python regulars.py <work folder>` makes the three couples, and
+- **People:** `python people.py <rocketbox checkout> <work folder> [NAME...]` converts them, `python regulars.py <work folder>` makes the three couples, and `garments.py` lifts the clothes off the skin while packing, and
   `python people.py --pack <work folder> ../../web/room/people.bin` packs both (needs `bpy`). The Rocketbox checkout is not in this repository.
 - **Faces** are posed by rule at the end of `people.js`: `joy`, `cross`, `sad`, talking and chewing. Skin, hair and cloth each get their own light in `lifelike()`.
 - Credits: `web/room/CREDITS.md`.

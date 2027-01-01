@@ -168,7 +168,10 @@ def shirt(body, at, J, kind):
     mid = uv[tri].mean(1)
     torso = (mid[:, 0] > .35) & (mid[:, 0] < .65) & (mid[:, 1] > .14)
     sleeve = ((mid[:, 0] < .28) | (mid[:, 0] > .72)) & (mid[:, 1] > .436) & (mid[:, 1] < .56)
-    used, t = np.unique(tri[torso | sleeve], return_inverse=True); t = t.reshape(-1, 3)
+    a, b, c = (p[tri[:, k]] for k in range(3))            # the old hem has a lip turned up inside it, which is not the edge
+    out = np.cross(b - a, c - a); middle = (a + b + c) / 3 - (0, 0, .01)
+    lip = torso & (middle[:, 1] < at[J["Pelvis"]][1] + .06) & ((out * middle * (1, 0, 1)).sum(1) <= .25 * np.linalg.norm(out, axis=1) * np.linalg.norm(middle * (1, 0, 1), axis=1))
+    used, t = np.unique(tri[(torso & ~lip) | sleeve], return_inverse=True); t = t.reshape(-1, 3)
     q, w = p[used].copy(), dense(joint[used], weight[used], len(at))
     old = uv[used]
     arm = ((old[:, 0] < .3) | (old[:, 0] > .7)).astype(float)
@@ -197,18 +200,34 @@ def shirt(body, at, J, kind):
     out = unit(start - axis)
     lean = np.stack([np.zeros(len(ids)), np.where(side, 1, np.where(flat[ids][:, 1] > 768, 1, -1))], 1)
     last, n = ids, len(q)
-    far = np.where(side, .016, .058)
+    far = np.where(side, .016, .02)
     bare, bw = p[solid], dense(joint[solid], weight[solid], len(at))
+    # The hips are wider than the waist. The shirt widens towards them over a hand's breadth, and its bottom edge is level.
+    turn = lambda a: np.arctan2(a[:, 0], a[:, 2] - .01)
+    waves = lambda a: np.stack([np.ones(len(a))] + [f(k * a) for k in (1, 2) for f in (np.sin, np.cos)], 1)
+    low = np.flatnonzero(~side)
+    bottom = np.linalg.lstsq(waves(turn(start[low])), start[low][:, 1], rcond=None)[0]
+    ring = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+    ray = np.stack([np.sin(ring), np.cos(ring)], 1)
+    edge_y = waves(ring) @ bottom
+    def reach(points, y0, y1):                            # how far out the body goes each way, between two heights
+        o = points[:, [0, 2]] - (0, .01)
+        return np.array([max([0.] + list((o @ d)[(points[:, 1] > y - y1) & (points[:, 1] < y - y0) & (np.abs(o[:, 0] * d[1] - o[:, 1] * d[0]) < .03) & (o @ d > 0)])) for y, d in zip(edge_y, ray)])
+    have = np.array([np.median(np.sort(np.linalg.norm(start[low][:, [0, 2]] - (0, .01), axis=1)[np.argsort(np.abs((turn(start[low]) - a + np.pi) % (2 * np.pi) - np.pi))[:4]])) for a in ring])
+    push = np.clip(reach(bare, -.01, .075) - have, 0, .05)
+    push = np.max([np.roll(push, k) for k in (-2, -1, 0, 1, 2)], 0)
+    push = sum(np.roll(push, k) * g for k, g in zip(range(-4, 5), (1, 4, 8, 11, 12, 11, 8, 4, 1))) / 60
+    wider = lambda a: np.interp(turn(a), np.r_[ring, np.pi], np.r_[push, push[0]])
+    above = (arm < .5) & (q[:, 1] < bottom[0] + .24)
+    grow = np.zeros(len(q)); grow[above] = wider(q[above]) * step(.2, .05, q[above][:, 1] - waves(turn(q[above])) @ bottom)
+    q += unit(q * (1, 0, 1) - (0, 0, .01) + 1e-9) * grow[:, None]
+    under[0] = q; start = q[ids]
+    level = waves(turn(start)) @ bottom
+    level -= max(0, (level[low] - .02 + .012 - start[low][:, 1]).max())       # below the lowest point of the old edge, or the cloth would fold back up
     for f, turned in ((.34, 0), (.67, 0), (1, 0), (1.0, 1), (.72, 2)):
         now = start + down * (far * f)[:, None]
-        if not turned:                                    # outside whatever is under it there: the hips, or the arm
-            for i in np.flatnonzero(~side):
-                k = np.abs(bare[:, 1] - now[i, 1]) < .035
-                d = (bare[k] - now[i] * (0, 1, 0)) * (1, 0, 1)
-                along = d @ out[i]
-                near = (np.abs(d - along[:, None] * out[i]).sum(1) < .05) & (along > 0)
-                if near.any(): now[i] += out[i] * max(0, along[near].max() - (now[i] - axis[i]) @ out[i])
-        else: now -= out * (.002 if turned == 1 else .006)
+        now[low, 1] = start[low, 1] * (1 - f) + (level[low] - .02) * f
+        if turned: now -= out * np.where(side, (.002, .006)[turned - 1], (.005, .016)[turned - 1])[:, None]
         ww = w[ids].copy()
         for i in np.flatnonzero(~side):
             near = np.argsort(((bare - now[i]) ** 2).sum(1))[:4]
@@ -238,7 +257,17 @@ def shirt(body, at, J, kind):
     h *= 1 - arm[:, 0] * step(0, .25, edge[:, 0])
     turned = edge[:, 0] > 1.01
     move = (loose + h * .001 * ~turned) * step(0, .05, gap)
-    q = q + face * np.where(turned, loose, move)[:, None]
+    q = q + face * np.where(turned, loose + np.minimum(h, 0) * .001, move)[:, None]      # the turned-in part stays behind the folds of the outside
+    # The bottom edge hangs straight down from the cloth above it and never stands out like a brim.
+    body_part = arm[:, 0] < .5
+    o = q - (0, 0, .01); far_out, goes = np.hypot(o[:, 0], o[:, 2]), turn(q)
+    above_hem = q[:, 1] - np.interp(goes, ring, waves(ring) @ bottom)
+    belt = np.flatnonzero(body_part & (edge[:, 0] == 0) & (above_hem > .012) & (above_hem < .05))
+    near = np.abs((ring[:, None] - goes[belt][None] + np.pi) % (2 * np.pi) - np.pi)
+    wide = (np.exp(-(near / .09) ** 2) * far_out[belt]).sum(1) / np.exp(-(near / .09) ** 2).sum(1)
+    limit = np.interp(goes, np.r_[ring, np.pi], np.r_[wide, wide[0]]) + .001 - .003 * np.clip(edge[:, 0] - 1, 0, 2)
+    down_here = body_part & (above_hem < .012)
+    q[:, [0, 2]] = np.where(down_here[:, None], o[:, [0, 2]] * (np.minimum(far_out, limit) / np.maximum(far_out, 1e-6))[:, None] + (0, .01), q[:, [0, 2]])
     face = normals(q, t, m)
     parts = [[q, face, flat / SIZE, w, t, h, np.zeros(len(q)), np.zeros(len(q))]]
     if kind["collar"]:
@@ -265,7 +294,12 @@ def shirt(body, at, J, kind):
     cell = kind["check"]
     thread = dice.random((SIZE, SIZE)) - .5
     if cell:
-        sx = gx + 3 * pocket; sy = gy + 4 * pocket
+        # On the body the check is woven level and upright. The flat pattern is stretched, and a check drawn on it swims.
+        body_part = (gx < 700) & (C < .5)
+        ridge = step(1.28, 1.5, Y)                        # over the shoulder the rows go on counting along the cloth, not up
+        rows = Y + ridge * np.where(Z > -.02, .1 - Z, Z + .14) * .4
+        sx = np.where(body_part, 4096 + np.arctan2(X, Z - .01) * .165 * PX, gx) + 3 * pocket
+        sy = np.where(body_part, 4096 - rows * PX, gy) + 4 * pocket
         over = ((sx // cell) % 2 + (sy // cell) % 2) / 2
         twill = ((gx + gy) % 3 == 0) * .5 - .16
         cloth = np.array((222, 223, 224.)) * (1 - over[..., None]) + np.array(kind["color"]) * over[..., None]
