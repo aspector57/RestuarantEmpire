@@ -13,8 +13,12 @@ GUESTS = """Female_Adult_02 Male_Adult_08 Female_Adult_11 Business_Male_05 Femal
 Female_Adult_09 Male_Adult_07 Business_Female_03 Business_Male_02 Female_Adult_06 Male_Adult_13 Female_Adult_14 Male_Adult_02
 Female_Adult_05 Male_Adult_14 Business_Female_02 Female_Adult_03 Female_Adult_17 Female_Adult_08""".split()
 FINGERS = [f"{s} Finger{d}{k}" for s in "LR" for d in range(5) for k in ("", "1")]
-JOINTS = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head", "MJaw", "LEyeBlinkTop", "REyeBlinkTop"] + \
+BODY = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head", "MJaw", "LEyeBlinkTop", "REyeBlinkTop"] + \
     [f"{s} {p}" for s in "LR" for p in ("Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0")] + FINGERS
+# The face moves by rule, not by recording: lids, brows, lips and cheeks are posed in web/room/people.js. They come last, so recorded motion keeps its order.
+FACE = ["LEye", "REye", "MBottomLip", "MUpperLip", "MMiddleEyebrow"] + [s + p for s in "LR" for p in
+    ("MouthBottom", "Upperlip", "MouthCorner", "Caninus", "Cheek", "EyeBlinkBottom", "InnerEyebrow", "OuterEyebrow")]
+JOINTS = BODY + FACE
 MOVES = {"walk": "walk_neutral", "stand": "idle_neutral_01", "wait": "idle_waiting_01", "talk": "gestic_talk_neutral_01", "write": "documents_note",
          "sit": "sit_table_idle_neutral_01", "sit2": "sit_table_breathe_01", "shrug": "sit_table_gestic_shrug_01", "think": "sit_table_gestic_thoughtful",
          "look": "sit_table_idle_look_around", "clap": "claphands_01"}
@@ -46,9 +50,9 @@ def fbx(path):
     return bpy, next(o for o in bpy.data.objects if o.type == "ARMATURE")
 
 
-def parents(arm):
+def parents(arm, names=JOINTS):
     up = []
-    for n in JOINTS:
+    for n in names:
         b = arm.data.bones["Bip01 " + n].parent
         while b and b.name[6:] not in JOINTS:
             b = b.parent
@@ -62,7 +66,7 @@ def moves(root, out):
         for name, clip in MOVES.items():
             path = next((root / "Assets/Animations").glob(f"*/{sex}_{clip}.max.fbx"))
             bpy, arm = fbx(path)
-            up, scene = parents(arm), bpy.context.scene
+            up, scene = parents(arm, BODY), bpy.context.scene
             first, last = map(int, max((a.frame_range for a in bpy.data.actions), key=lambda r: r[1] - r[0]))
             step = 30 / RATE
             loop = name == "walk"
@@ -72,8 +76,8 @@ def moves(root, out):
             for i in range(count):
                 at = first + i * (last - first) / count if loop else first + i * step
                 scene.frame_set(int(at), subframe=at % 1)
-                f = frames(arm, JOINTS)
-                rot.append([quat(f[p][0].T @ f[j][0] if (p := up[j]) >= 0 else f[j][0]) for j in range(len(JOINTS))])
+                f = frames(arm, BODY)
+                rot.append([quat(f[p][0].T @ f[j][0] if (p := up[j]) >= 0 else f[j][0]) for j in range(len(BODY))])
                 hip.append(f[0][1])
             rot, hip = np.array(rot), np.array(hip)
             for i in range(1, len(rot)):
@@ -93,11 +97,24 @@ def moves(root, out):
 
 
 def picture(path, size, quality, alpha=False):
-    from PIL import Image
+    from PIL import Image, ImageFilter
     im = Image.open(path).convert("RGBA" if alpha else "RGB")
-    im = im.resize((size, size), Image.LANCZOS)
+    if alpha:          # carry the strands' color out into the empty parts, or their edges pick up a dark rim
+        cut = im.getchannel("A")
+        solid = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), cut.point(lambda v: 255 * (v > 100)))
+        color, weight = np.zeros((size, size, 3)), np.zeros((size, size, 1))
+        for r in (0, 2, 6, 20, 60, 200):
+            a = np.asarray(solid.filter(ImageFilter.GaussianBlur(r)).resize((size, size), Image.BOX), float)
+            w = np.asarray(cut.point(lambda v: 255 * (v > 100)).filter(ImageFilter.GaussianBlur(r)).resize((size, size), Image.BOX), float)[..., None]
+            left = (1 - weight) * (w > 2)
+            color += left * np.minimum(255, a * 255 / np.maximum(w, 1)) * np.minimum(1, w / 90)
+            weight += left * np.minimum(1, w / 90)
+        color /= np.maximum(weight, 1e-3)
+        im = Image.merge("RGBA", [*Image.fromarray(color.clip(0, 255).astype("u1")).split(), cut.resize((size, size), Image.LANCZOS)])
+    else:
+        im = im.resize((size, size), Image.LANCZOS)
     b = io.BytesIO()
-    im.save(b, "WEBP", quality=quality, method=6)
+    im.save(b, "WEBP", quality=quality, method=6, exact=True, alpha_quality=55)
     return b.getvalue()
 
 
@@ -128,11 +145,18 @@ def body(mesh, arm):
         skin.append(([j for j, _ in top] + [0] * 4)[:4] + (b + [0] * 4)[:4])
     uv = me.uv_layers.active.data
     normals = me.corner_normals
+    strands = {i for i, m in enumerate(me.materials) if "opacity" in m.name.lower()}
+    middle = np.array(arm.matrix_world @ arm.data.bones["Bip01 Head"].matrix_local)[:3, 3] + (0, -.01, .09)
     seen, rows, parts = {}, [], {}
     for t in me.loop_triangles:
         for v, l in zip(t.vertices, t.loops):
             n = turn @ np.array(normals[l].vector)
-            n = TURN @ (n / np.linalg.norm(n))
+            n /= np.linalg.norm(n)
+            if t.material_index in strands:       # hair is flat strips: light them as the round shape they cover
+                out = (co[v] - middle) / np.linalg.norm(co[v] - middle)
+                n = out * .72 + n * .28 * (1 if n @ out >= 0 else -1)
+                n /= np.linalg.norm(n)
+            n = TURN @ n
             row = (*np.round(TURN @ co[v] * 10000).astype(int), *np.round(n * 127).astype(int),
                    *(round(x * 16384) for x in uv[l].uv), *skin[v])
             i = seen.setdefault(row, len(rows))
@@ -163,11 +187,11 @@ def person(root, out, name):
     for part in levels[0][1]:
         kind = next(k for k in ("glasses", "opacity", "head", "body") if k in part.lower())
         kinds[part] = kind
-        color = next(p for p in files if f"_{kind}" in p.name and "color" in p.name)
-        art[kind] = picture(color, {"body": 1024, "head": 768}.get(kind, 512), 84, kind in ("opacity", "glasses"))
-        bump = [p for p in files if f"_{kind}" in p.name and "normal" in p.name]
+        color = next(p for p in files if f"_{kind}" in p.name and "color" in p.name and (kind == "glasses") == ("glasses" in p.name))
+        art[kind] = picture(color, {"body": 1024, "head": 1280, "opacity": 1024}.get(kind, 512), 84, kind in ("opacity", "glasses"))
+        bump = [p for p in files if f"_{kind}" in p.name and "normal" in p.name and "glasses" not in p.name]
         if bump and kind != "glasses":
-            art[kind + "-n"] = picture(bump[0], 512, 78)
+            art[kind + "-n"] = picture(bump[0], 1024 if kind == "head" else 512, 80)
     np.savez_compressed(out / f"{name}.npz", up=parents(arm), rot=[quat(r) for r, _ in f], at=[p for _, p in f],
         **{f"v{i}": l[0] for i, l in enumerate(levels)}, **{f"i{i}_{kinds[k]}": v for i, l in enumerate(levels) for k, v in l[1].items()},
         **{"t_" + k: np.frombuffer(v, np.uint8) for k, v in art.items()})
@@ -205,14 +229,15 @@ def without(z, name, key):
 
 
 def pack(work, out):
+    from regulars import PAIRS, CLOSED             # six more, made by regulars.py
     p = Pack()
     short = lambda q: np.round(np.asarray(q) * 32767).astype("<i2")
     m = np.load(work / "moves.npz")
-    p.index = {"joints": JOINTS, "rate": RATE, "moves": {}, "people": {}, "staff": STAFF, "guests": GUESTS}
+    p.index = {"joints": JOINTS, "rate": RATE, "moves": {}, "people": {}, "staff": STAFF, "guests": GUESTS, "pairs": PAIRS, "closed": CLOSED}
     for k in m.files:
         if k.endswith("_rot"):
             p.index["moves"][k[:-4]] = {"frames": len(m[k]), "rot": p.add(short(m[k])), "hip": p.add(m[k[:-4] + "_hip"].astype("<f4"))}
-    for name in STAFF + GUESTS:
+    for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}}
         for i in (0, 1):

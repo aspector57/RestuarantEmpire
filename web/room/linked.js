@@ -295,7 +295,7 @@ function serveNext(a){
 }
 function acceptEvent(e){
  if(seenKeys.has(e.key))return; if(e.key)seenKeys.add(e.key);
- if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.known?.name||e.guest,portrait:visualSeed(e.known?.id||e.party),rows:[],orders:[],server:null});
+ if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.name||e.guest,profile:e.profile,portrait:visualSeed(e.name||e.party),knownId:e.known?.id,rows:[],orders:[],server:null});
  const group=sim.groups.get(e.party);
  if(!group)return;
  const rows=group.rows;
@@ -307,7 +307,7 @@ function acceptEvent(e){
   for(const id of e.tables||[]){
    const table=tableTiles.get(id),count=Math.min(2,e.size-rows.length*2);
    if(count<1||table==null)break;
-   const p={...actor(entrance),table,count,name:group.name,avatarSeed:group.portrait+rows.length*2,arrival:sim.minute,since:sim.minute,state:'walk',next:'read',path:route(map,entrance,table)||[],dishes:[]};
+   const p={...actor(entrance),table,count,name:group.name,profile:group.profile,lead:!rows.length,knownId:rows.length?null:group.knownId,avatarSeed:group.portrait+rows.length*2,arrival:sim.minute,since:sim.minute,state:'walk',next:'read',path:route(map,entrance,table)||[],dishes:[]};
    rows.push(p);sim.parties.push(p);
   }
   sim.log='Party of '+e.size+' seated';break;
@@ -357,11 +357,19 @@ function visitLinked(){
  eye.position.set(x+.08,1.015,z+direction*.89);
  eye.lookAt(x,.73,z);eye.updateMatrixWorld();
 }
+/* A few lines about who is at the table. */
+function guestCard(p){
+ const q=p.profile;if(!q)return '';
+ const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+ const line=[q.sort[0].toUpperCase()+q.sort.slice(1),q.job].filter(Boolean).join(' · ');
+ return '<p>'+esc(line)+'<br>'+(q.visits?esc(nth(q.visits+1))+' visit':'First time here')+'</p>'+(q.favorite?row('Usually has',esc(q.favorite)):'')+(q.server?row('Asks for',esc(q.server)):'')+(q.diet?row('Diet',esc(q.diet)):'')+
+  (q.next?row(q.next.kind[0].toUpperCase()+q.next.kind.slice(1),q.next.days?'in '+q.next.days+(q.next.days===1?' day':' days'):'today'):'');
+}
 function linkedPanel(){
  const p=inspected;
  $('hint').textContent=sim.log;
- const html=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p>'+esc(p.name)+' · '+esc(p.mood||stages[p.state])+'</p><p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>':''):'')+
- '<hr><small>Team on duty</small>'+sim.staff.map(a=>row(esc(a.name),esc(a.role))).join('')+'<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button onclick="inspect('+i+')">Table '+(linkedTiles.indexOf(a.table)+1)+' · '+esc(a.mood||stages[a.state])+'</button>').join('');
+ const html=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p><b>'+esc(p.name)+'</b> · '+esc(p.mood||stages[p.state])+'</p>'+guestCard(p)+'<p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>':''):'')+
+ '<hr><small>Team on duty</small>'+sim.staff.map(a=>row(esc(a.name),esc(a.role))).join('')+'<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button onclick="inspect('+i+')">Table '+(linkedTiles.indexOf(a.table)+1)+' · '+esc(a.name)+' · '+esc(a.mood||stages[a.state])+'</button>').join('');
  if($('checks').innerHTML!==html)$('checks').innerHTML=html;
 }
 function chooseLinked(i,uid){

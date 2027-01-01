@@ -3,16 +3,43 @@
 const cast=artFile('people-art');
 const TALL=.665;                       // room units in a meter
 const joints=cast?.index.joints||[],J=Object.fromEntries(joints.map((n,i)=>[n,i])),bodies=new Map(),moves={};
+/* Light spreads a little through skin and hair, red furthest, so shade arrives softly. Eyes are wet. Hair fades out at the ends
+   of its strands by covering part of a pixel, which needs the 4-sample picture real.js draws into. */
+function lifelike(m,kind){
+ const plain=m.onBeforeCompile,chunk=T.ShaderChunk,hair=kind==='hair';
+ m.customProgramCacheKey=()=>'people-'+kind;
+ m.onBeforeCompile=s=>{
+  plain(s);
+  const put=(a,b)=>{s.fragmentShader=s.fragmentShader.replace(a,b)};
+  if(kind==='cloth'){put('#include <opaque_fragment>','if(!gl_FrontFacing)outgoingLight=max(outgoingLight,diffuseColor.rgb*.16);\n#include <opaque_fragment>');return}  // inside a collar is shade, not a hole
+  put('#include <lights_physical_pars_fragment>',chunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+   `vec3 through=${hair?'vec3(.4,.34,.3)':'vec3(.32,.12,.06)'};
+    reflectedLight.directDiffuse+=clamp((dot(geometryNormal,directLight.direction)+through)/(1.+through),0.,1.)*directLight.color*BRDF_Lambert(material.diffuseColor);`));
+  // Dark hair does not shine like wet skin: most of the gray veil comes off.
+  put('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n{float dull='+(hair?'.3':'mix(.35,1.,smoothstep(.01,.06,dot(diffuseColor.rgb,vec3(.3,.6,.1))))')+';if(roughnessFactor>.2){material.specularColor*=dull;material.specularF90*=dull;}}');
+  if(!hair){
+   put('#include <map_fragment>',`#include <map_fragment>
+    if(vMapUv.x<.14&&vMapUv.y<.4){float tooth=smoothstep(.09,.2,diffuseColor.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.77,.68)*min(1.,diffuseColor.g*3.2),tooth);}`);
+   put('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vMapUv.x>.205&&vMapUv.x<.35&&vMapUv.y<.155)roughnessFactor=.1;');return}
+  put('#include <normal_fragment_begin>',chunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0'));       // both sides of a strip are the outside of the hair
+  put('#include <alphatest_fragment>',`float blur=max(0.,log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*1024.));
+   diffuseColor.a*=1.+.22*blur;
+   float cover=clamp((diffuseColor.a-.4)/max(fwidth(diffuseColor.a),.001)+.5,0.,1.);if(cover<.14)discard;`);
+  put('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a=cover;');
+ };
+ return m;
+}
 function bodyOf(name){
  if(bodies.has(name))return bodies.get(name);
  const who=cast.index.people[name],get=cast.get,n=joints.length;
  const map=k=>who.art[k]&&picture(get(who.art[k]),!k.endsWith('-n'));
  const looks={};
  for(const part of Object.keys(who.levels[0].parts)){
-  const hair=part==='opacity'||part==='glasses';
-  looks[part]=new T.MeshStandardMaterial({map:map(part),normalMap:map(part+'-n')||null,roughness:part==='head'?.58:hair?.62:.82,metalness:0,
-   ...(hair?{side:T.DoubleSide,alphaTest:.42}:{})});
+  const hair=part==='opacity',cut=hair||part==='glasses';
+  looks[part]=new T.MeshStandardMaterial({map:map(part),normalMap:map(part+'-n')||null,roughness:part==='head'?.5:cut?.62:.82,metalness:0,
+   ...(cut?{side:T.DoubleSide,alphaTest:.42,alphaToCoverage:hair}:part==='body'?{side:T.DoubleSide}:{})});      // a collar has an inside
   plainCoats.add(steady(looks[part]));
+  if(part!=='glasses')lifelike(looks[part],hair?'hair':part==='head'?'skin':'cloth');
  }
  const levels=who.levels.map(l=>{
   const g=new T.BufferGeometry(),f=(a,by)=>Float32Array.from(a,v=>v/by);
@@ -36,19 +63,18 @@ function bodyOf(name){
   if(u>=0){up.fromArray(rot,u*4).invert();o.fromArray(pos,u*3);p.sub(o).applyQuaternion(up);q.premultiply(up)}
   p.toArray(offset,j*3);q.toArray(own,j*4);
  }
- const body={name,up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
+ const body={name,level:new T.Quaternion().fromArray(rot,J.Head*4).invert(),up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
  bodies.set(name,body);return body;
 }
 function move(body,name){
  const key=(body.female?'f_':'m_')+name;
  return moves[key]??=(m=>({frames:m.frames,rot:cast.get(m.rot,Int16Array),hip:cast.get(m.hip,Float32Array)}))(cast.index.moves[key]);
 }
-const FACE=new Set([J.MJaw,J.LEyeBlinkTop,J.REyeBlinkTop]);
 function sample(body,name,time,rot,hip){
- const m=move(body,name),n=joints.length,x=((time*cast.index.rate)%m.frames+m.frames)%m.frames,a=Math.floor(x),b=(a+1)%m.frames,t=x-a;
- for(let j=0;j<n;j++){
+ const m=move(body,name),n=m.rot.length/4/m.frames,x=((time*cast.index.rate)%m.frames+m.frames)%m.frames,a=Math.floor(x),b=(a+1)%m.frames,t=x-a;
+ for(let j=0;j<joints.length;j++){
   let i=j*4;
-  if(FACE.has(j)){for(let k=0;k<4;k++)rot[i+k]=body.own[i+k];continue}
+  if(j>=n||j===J.MJaw||j===J.LEyeBlinkTop||j===J.REyeBlinkTop){for(let k=0;k<4;k++)rot[i+k]=body.own[i+k];continue}
   let p=(a*n+j)*4,q=(b*n+j)*4,dot=0,len=0;
   for(let k=0;k<4;k++)dot+=m.rot[p+k]*m.rot[q+k];
   const s=dot<0?-t:t;
@@ -62,7 +88,7 @@ const vec=()=>new T.Vector3(),qt=()=>new T.Quaternion();
 const _q=qt(),_q2=qt(),_v=vec(),_v2=vec(),_v3=vec(),_one=new T.Vector3(1,1,1),_m=new T.Matrix4();
 function realPerson(name,job){
  const g=group(people),body=bodyOf(name),n=joints.length;
- g.real=true;g.offset=visualSeed(name)%97+g.id*1.7;g.userData.lift=0;
+ g.real=true;g.regular=name.startsWith('Regular');g.closed=cast.index.closed?.includes(name);g.offset=visualSeed(name)%97+g.id*1.7;g.userData.lift=0;
  g.shadow=new T.Object3D();
  const form=g.form=group(g);form.scale.setScalar(TALL);
  g.rig=new T.Skeleton(body.inverse.map(()=>new T.Bone()),body.inverse);
@@ -151,6 +177,41 @@ function finishPose(g){
  for(let j=0;j<g.Q.length;j++){_m.compose(g.P[j],g.Q[j],_one).multiply(g.body.inverse[j]);_m.toArray(out,j*16)}
  g.dirty=true;
 }
+/* A face: how somebody feels, whether they are talking or chewing, where they look, and blinks. Distances are meters from rest. */
+const FEELING={delighted:{joy:.95,lift:.3},content:{joy:.5},angry:{cross:1},upset:{cross:.6,sad:.35},impatient:{cross:.5},disappointed:{sad:.9}};
+const swing=x=>{const v=Math.sin(x*12.9898)*43758.5453;return v-Math.floor(v)};          // a steady random number for each whole x
+function express(g,mood,{t,talk,chew,bite,down,ease}){
+ const {P,Q}=g,face=g.face??={joy:.2,cross:0,sad:0,lift:0,open:0,wide:0,yaw:0,pitch:0};
+ const tilt=_fq.copy(Q[J.Head]).multiply(g.body.level),back=_fq2.copy(tilt).invert();       // the head's turn from looking straight ahead
+ const shift=(name,x,y,z=0)=>P[J[name]].add(_fv.set(x,y,z).applyQuaternion(tilt));
+ const both=(name,x,y,z=0)=>{shift('L'+name,x,y,z);shift('R'+name,-x,y,z)};
+ const turn=(name,x,y)=>{_fe.set(x,y,0,'YXZ');Q[J[name]].premultiply(back).premultiply(_fq3.setFromEuler(_fe)).premultiply(tilt)};
+ const to=(k,v,e=ease)=>face[k]+=(v-face[k])*e,now=FEELING[mood]||{};
+ const passing=Math.max(0,Math.sin(t*.43)*Math.sin(t*.171+g.offset))*(now.cross||now.sad?0:.45);      // a smile that comes and goes
+ to('joy',g.closed&&!now.cross&&!now.sad?.72:(g.regular&&now.joy?1.05:now.joy??(now.cross||now.sad?0:g.regular?.8:.24))+passing,ease*.5);to('cross',now.cross||0,ease*.5);to('sad',now.sad||0,ease*.5);
+ const beat=Math.floor(t*7.5),mid=t*7.5-beat;                                              // talking: a new mouth shape about seven times a second
+ const shape=k=>T.MathUtils.lerp(swing(beat+k),swing(beat+1+k),mid*mid*(3-2*mid)),phrase=Math.sin(t*1.1+g.offset)>-.75?1:0;
+ to('open',talk?phrase*Math.max(0,shape(0)*1.25-.2):bite,.6);to('wide',talk?phrase*(shape(40)*2-1):0,.5);
+ to('lift',(now.lift||0)+(talk?phrase*.7*Math.max(0,Math.sin(t*1.7+g.offset)):0));
+ const spot=Math.floor(t*.8),drift=down?.4:1;                                              // eyes jump from place to place, they do not slide
+ to('yaw',(swing(spot+g.offset)-.5)*.34*drift,.55);to('pitch',down+(swing(spot+g.offset+9)-.5)*.1*drift,.45);
+ const grind=chew?Math.sin(t*8.4):0,{joy,cross,sad,lift,open,wide}=face;
+ const grin=talk||bite||chew?0:Math.min(1,Math.max(0,joy-.72)*3);                   // a broad smile parts the lips
+ const jaw=open*.17+grin*.034+(chew?.028*(1+grind):0);
+ if(jaw>.001){turn('MJaw',jaw,chew?grind*.02:0);below(g,J.MJaw)}
+ if(chew){const close=.0016*(1+grind);shift('MBottomLip',0,close);both('MouthBottom',0,close)}   // lips stay together over the food
+ both('MouthCorner',.0055*joy+.003*wide-.002*cross+.0012*grind*chew,.0068*joy-.0035*cross-.0055*sad-.003*open,-.0035*joy);
+ both('Upperlip',.001*joy,.0012*joy+.0012*open+.0026*grin,-.0012*joy);both('Caninus',.0015*joy,.0028*joy,0);
+ if(grin)both('MouthCorner',.0042*grin,.0036*grin,-.002*grin);
+ both('Cheek',.001*joy,.0045*joy,.0022*joy);
+ both('InnerEyebrow',-.0028*cross-.001*sad,-.0048*cross+.005*sad+.005*lift,.001*cross);
+ both('OuterEyebrow',0,.0015*cross-.002*sad+.0045*lift);shift('MMiddleEyebrow',0,-.0035*cross+.002*sad+.003*lift);
+ for(const s of 'LR')turn(s+'Eye',face.pitch,face.yaw);
+ const a=(t%4.3)/.17,b=(t%7.9)/.16,wink=Math.max(a<1?Math.sin(Math.PI*a):0,b<1?Math.sin(Math.PI*b):0);
+ const lid=Math.max(wink,Math.min(.55,Math.max(0,face.pitch)*1.1+.06+.14*cross+.1*sad)-.12*lift);
+ both('EyeBlinkTop',0,-.0125*lid,.0022*Math.sin(Math.PI*Math.min(1,lid)));both('EyeBlinkBottom',0,.0018*joy+.0018*wink);
+}
+const _fq=qt(),_fq2=qt(),_fq3=qt(),_fv=vec(),_fe=new T.Euler();
 let lifeClock=0;                                   // seconds of movement, never more than twice real speed
 function livePose(g,a,s){
  const t=lifeClock+g.offset,{seated,walking,reading,serving,carrying,chopping,working,moved}=s;
@@ -183,12 +244,11 @@ function livePose(g,a,s){
  g.nod+=((reading?.34:chopping?.42:eating?.2:0)-g.nod)*ease;
  turnBy(g,J.Neck,g.nod*.4,g.gaze*.35,0);turnBy(g,J.Head,g.nod*.6,g.gaze*.5,0);
  g.head.rotation.y=0;
+ const cycle=(t*.23)%1;
  if(near){
-  const blink=(t%4.3)<.13||(t%7.9)<.12;
-  if(speaking){Q[J.MJaw].premultiply(_q.setFromAxisAngle(_v.set(1,0,0).applyQuaternion(Q[J.Head]),0));}
-  g.jaw=speaking?.07*Math.max(0,Math.sin(t*9)*Math.sin(t*5.3+1)):0;
-  if(g.jaw)P[J.MJaw].y-=g.jaw*.16;
-  if(blink){P[J.LEyeBlinkTop].y-=.0105;P[J.REyeBlinkTop].y-=.0105}
+  express(g,reacting==='celebrate'?'delighted':reacting?'impatient':a.mood||(serving||!seated&&g.book==null&&!chopping&&!working?'content':''),
+   {t,talk:!reacting&&(speaking||want==='talk'),chew:eating&&cycle>.25&&cycle<.94?1:0,bite:eating?Math.max(0,1-Math.abs(cycle-.19)/.06):0,
+    down:reading?.34:chopping?.3:eating&&(cycle<.1||cycle>.32&&cycle<.6)?.3:0,ease});
  }
  g.grip??=1;
  if(g.book){
@@ -213,8 +273,8 @@ function livePose(g,a,s){
  if(g.fork){
   g.fork.visible=eating;
   if(eating){
-   const cycle=(t*.23)%1,bite=Math.sin(Math.PI*Math.min(1,cycle/.42))**2*(cycle<.42?1:0);
-   const mouth=_v3.set(0,-.02,.135).applyQuaternion(Q[J.Head]).add(P[J.Head]).clone();
+   const bite=Math.sin(Math.PI*Math.min(1,cycle/.42))**2*(cycle<.42?1:0);
+   const mouth=_v3.set(0,.022,.14).applyQuaternion(_fq.copy(Q[J.Head]).multiply(g.body.level)).add(P[J.Head]).clone();
    const plate=new T.Vector3(-.06,.845,.4),tip=plate.lerp(mouth,bite),hand=tip.clone().add(_v.set(-.11-.02*bite,.03-.13*bite,-.13+.21*bite));     // beside the plate, then in front of the mouth
    reachTo(g,'R',hand.x,hand.y,hand.z,g.mix);
    grip(g,'R',1);
@@ -235,6 +295,18 @@ if(cast){
   for(let i=0;i<list.length;i++){const name=list[(n+i)%list.length];if(!seen.has(name))return name}
   return list[n%list.length];
  };
- person=(c,chef=false,id=0,staffIndex=0,look=null)=>look||office==='Street'?drawn(c,chef,id,staffIndex,look):
-  id?realPerson(free(guests,id-1),'guest'):realPerson(free(chef?cooks:servers,staffIndex),chef?'cook':'server');
+ /* The three couples in the guest book (FAMILY in web/core/guests.js) always look like themselves. */
+ const pairs=cast.index.pairs||{},seat=seatGuests;let only=null;
+ const WOMEN=new Set('Priya Nell Iris Sofia Aoife Marta Nadia Lena Clara Mei'.split(' ')),MEN=new Set('Marco Tomas Kwame Yusuf Elias Bruno Hugo Otto'.split(' '));
+ seatGuests=(p,i)=>{
+  const two=p.count===2&&pairs[p.knownId];
+  if(two)return two.map(n=>realPerson(n,'guest'));
+  /* Whoever gave the name looks like it: the first at the table is a man or a woman as the name says. */
+  const first=p.lead&&String(p.name).split(' ')[0],her=WOMEN.has(first),him=MEN.has(first);
+  if(her||him)only=guests.filter(n=>n.includes('Female')===her);
+  const seated=seat(p,i);only=null;return seated;
+ };
+ person=(c,chef=false,id=0,staffIndex=0,look=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
+  if(id){const g=realPerson(free(only||guests,id-1),'guest');only=null;return g}
+  return realPerson(free(chef?cooks:servers,staffIndex),chef?'cook':'server')};
 }

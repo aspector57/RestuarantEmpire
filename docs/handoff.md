@@ -4,6 +4,16 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Faces, hair, names, and three couples (2027-01-01)
+
+- **Aaron's friends and family are in the game:** Jess and Aaron, Mitch and Patty, Zach and Caroline. They are in every guest book, come on the first nights and every few days after, always as themselves,
+  and their looks are used for nobody else. Rules: `FAMILY` in `web/core/guests.js`. Looks: `tools/art/regulars.py`, where each person is one line of `WHO`.
+- **The repository is public. Never add their photographs, or a texture made from one.** Looks are built from the free library people, recolored and reshaped by rule.
+- **They are no advantage.** My first version let them lift reputation and staff morale, and a good name took 30 days instead of about 85. Code that counts regulars should use `wonRegular`, not `isRegular`.
+- **Everybody has a name and a card** (`name`, `profile` on `arrived`). Whoever gives the name looks like a man or a woman to match.
+- Faces move: brows, lids, lips, cheeks, a smile with teeth, chewing. Hair is lit as strands.
+- **Weakest close up:** hair is still flat strips, so its ends look cut. Likenesses are a resemblance, not a portrait. Jess has a thin black strap at the collar.
+
 ## The room is drawn realistically now (2026-12-31)
 
 Aaron asked for modern graphics ("Madden-like... NBA 2K-like"). `Restaurant3D.html` has real people, new furniture, food, finishes, lighting and a camera lens.
@@ -12,7 +22,7 @@ Your illustrated room is unchanged underneath and still used by `Dinner3D.html`.
 - Changed in your files: `view.js` (`illustrate` and `cam` can be replaced), `game.js` (`pose()` hands real people to `livePose`; staff sharing a spot stand apart).
 - **Measured on an M1 Pro** (headless Chrome, 1440x900 at 2x, full quality): 26 seats runs at about 60 frames a second. 136 seats and a full crew runs at 43-60, with one pause of about half a second in the overhead view just after the room is built. No page errors.
 - **Not measured:** older or weaker laptops and real phones. Quality is meant to drop by itself there, which has only been seen on a software renderer.
-- **Weakest close up:** hair (flat strips on some heads) and faces, which barely change expression. Small white dots on heads show only in a software renderer, not on the M1.
+- Small white dots on heads show only in a software renderer, not on the M1.
 
 ## Since your 89f8c82 (2026-12-31)
 

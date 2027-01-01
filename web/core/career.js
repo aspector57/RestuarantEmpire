@@ -55,13 +55,13 @@ function takeOver(site, c, price, name, standing){
 
 /* ---------- the six ambitions ---------- */
 const trophies = () => Object.keys(G.comps.won || {}).length + (G.comps.defended || 0);
-const regularsBest = () => Math.max(...G.sites.map((s, i) => withSite(i, () => G.guests.filter(isRegular).length)));
+const regularsBest = () => Math.max(...G.sites.map((s, i) => withSite(i, () => G.guests.filter(wonRegular).length)));
 const kindsEarning = () => new Set(G.sites.map((s, i) => siteProven(s) && kindOf(s)).filter(Boolean)).size;
 const locations = () => G.sites.filter((s, i) => siteProven(s)).length + profitableUnits();
 const rescued = () => Object.keys(G.career.rescued).length;
 /* Coming back for years is the point, not having been counted once. */
 const LEGEND = { faithful:25, visits:30, standing:0.75 };
-const faithful = () => G.guests.filter(p => isRegular(p) && p.visits >= LEGEND.visits).length;
+const faithful = () => G.guests.filter(p => wonRegular(p) && p.visits >= LEGEND.visits).length;
 const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => Math.min(faithful() / LEGEND.faithful, G.rep.standing / LEGEND.standing))));
 /* What a calling is worth once people take you for one: third step reached, kept for good. Read by the rules. */
 const PERKS = {

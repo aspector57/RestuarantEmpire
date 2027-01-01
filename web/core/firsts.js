@@ -35,12 +35,12 @@ function weekKept(w){
 }
 const FIRSTS = [
   { id:"hundred", is: () => companyMeals() >= 100 && "Your hundredth guest ate here tonight. Nobody told them." },
-  { id:"again",   is: () => { const p = G.guests.find(x => x.visits >= 2); return p && `${p.name} came back. The first person who has.`; } },
+  { id:"again",   is: () => { const p = G.guests.find(x => x.visits >= 2 && !isFamily(x)); return p && `${p.name} came back. The first person who has.`; } },
   { id:"dish",    is: () => { const sold = [...G.onMenu].map(id => [id, (G.dishHistory[id] || []).slice(-7).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
                               return G.metrics.length >= 14 && sold.length > 2 && sold[0][1] >= 20 && sold[0][1] >= sold[1][1] * 1.3 && `People are coming in and asking for the ${dishOf(sold[0][0]).name}. This place has a dish now.`; } },
   { id:"loved",   is: m => m.covers >= 10 && m.sat >= 0.76 && "The room rated tonight close to four stars. The best yet, and people said so on the way out." },
   { id:"full",    is: m => m.noTable >= 3 && "Every table was taken and people had to be turned away. That has not happened before." },
-  { id:"regular", is: () => { const p = G.guests.find(isRegular); return p && `${p.name} has started calling this place theirs. Your first regular.`; } },
+  { id:"regular", is: () => { const p = G.guests.find(wonRegular); return p && `${p.name} has started calling this place theirs. Your first regular.`; } },
   { id:"black",   is: () => { const w = G.metrics.slice(-7), kept = w.length === 7 ? weekKept(w) : 0;
                               return kept > 0 && `The week paid for itself, rent and all, with ${formatMoney(kept)} left over. The first one that has.`; } },
   { id:"machine", is: () => Object.values(G.stations).some(us => us.some(u => (EQUIPMENT.find(e => e.id === u.id) || {}).speed > 1.05)) &&

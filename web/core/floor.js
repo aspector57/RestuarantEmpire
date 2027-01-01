@@ -479,6 +479,7 @@ function restoreState(save){
 
   G.eventSeq = save.eventSeq || 0;
   G.sites = (save.sites || []).map(deserialiseSite);
+  inviteFamily(G);
   // Diary entries from before they had names of their own.
   for(const s of G.sites) for(const t of s.threads){
     const e = eventById(t.id);

@@ -71,10 +71,11 @@ function newGuest(seen, luck){
   const taken = new Set(G.guests.map(p => p.name));
   let name = roll(FIRST) + " " + roll(LAST);
   for(let i = 0; taken.has(name) && i < 20; i++) name = roll(FIRST) + " " + roll(LAST);
+  if(seen.name && !taken.has(seen.name)) name = seen.name;      // the name they gave tonight
   if(taken.has(name)) return null;
   if(G.guests.length >= GUESTS.most){
     // Room for a newcomer only by forgetting somebody who came once and made no impression.
-    const faded = G.guests.filter(p => p.visits <= 1).sort((a, b) => a.loyalty - b.loyalty)[0];
+    const faded = G.guests.filter(p => p.visits <= 1 && !isFamily(p)).sort((a, b) => a.loyalty - b.loyalty)[0];
     if(!faded) return null;
     G.guests.splice(G.guests.indexOf(faded), 1);
   }
@@ -102,6 +103,47 @@ function newGuest(seen, luck){
   };
   G.guests.push(p);
   return p;
+}
+
+/* FAMILY: three couples who were always going to come. They turn up in the first nights, come back every few
+   days, and never give up on the place. They take a walk-in's seat and pay like anybody, but friends are company,
+   not an advantage: they do nothing for the restaurant's name, its servers' spirits, or any goal that counts regulars.
+   The 3D room knows them by id (`pairs` in people.bin). */
+const FAMILY = [
+  { id:"jess-aaron",    name:"Jess",  with:"Aaron",    taste:"classic", birthday:96,  anniversary:263 },
+  { id:"mitch-patty",   name:"Mitch", with:"Patty",    taste:"rich",    birthday:187, anniversary:141 },
+  { id:"zach-caroline", name:"Zach",  with:"Caroline", taste:"pizza",   birthday:318, anniversary:222 }
+];
+const isFamily = p => FAMILY.some(f => f.id === p.id);
+const wonRegular = p => isRegular(p) && !isFamily(p);      // a regular the restaurant earned
+const fullName = p => p.with ? `${p.name} and ${p.with}` : p.name;
+/* Whoever of them is not in anybody's book yet goes into the first restaurant's. */
+function inviteFamily(G){
+  FAMILY.forEach((f, i) => {
+    if(G.sites.some(s => (s.guests || []).some(p => p.id === f.id))) return;
+    G.sites[0].guests.push({ ...f, persona:"neighbor", job:"friends from the start", diet:null, server:null, servedBy:{}, moments:[],
+      kind:"RomanticCouple", size:2, patience:40, picky:0.9, favorite:null, tally:{}, price:null, food:null,
+      budget:+(ARCHETYPES.RomanticCouple.ph * 1.5).toFixed(2), loyalty:0.6, visits:0, since:G.day, every:4, next:G.day + i, history:[] });
+  });
+  return G;
+}
+
+/* Everybody has a name, also the first time. It comes from the night and the table and uses up no luck, so it
+   changes nothing that happens; whoever comes back keeps it. */
+function strangerName(S, party){
+  const luck = rng(nightSeed(G.seed ^ 0x1f83d9ab, S.site || 0, G.day * 512 + party)), taken = new Set(G.guests.map(p => p.name));
+  for(let i = 0; i < 5; i++) luck();
+  for(let i = 0; ; i++){
+    const name = FIRST[Math.floor(luck() * FIRST.length)] + " " + LAST[Math.floor(luck() * LAST.length)];
+    if(!taken.has(name) || i > 40) return name;
+  }
+}
+/* What the house knows about whoever just walked in, for a card on the screen. */
+function profileOf(p, kind, size){
+  if(!p) return { sort:kind === "RomanticCouple" && size !== 2 ? size === 1 ? "on their own" : "table of friends" : ARCHETYPES[kind].label, job:null, visits:0, favorite:null, diet:null, server:null, next:null };
+  const o = daysToOccasion(p), fav = p.favorite && dishOf(p.favorite);
+  return { sort:isFamily(p) ? "couple" : personaOf(p).label, job:p.job || null, visits:p.visits, favorite:fav ? fav.name : null, diet:p.diet ? DIETS[p.diet].label : null,
+           server:(G.servers.find(x => x.id === p.server) || {}).name || null, next:o.days <= 30 ? o : null };
 }
 
 /* ---------- a night ---------- */
@@ -141,7 +183,7 @@ function guestArriving(S, m, forced, dp){
         || (dp === "dinner" && p.kind === "RomanticCouple" ? "date_night" : null)
         || (dp === "dinner" && p.kind === "BusinessLuncher" ? "business_dinner" : null);
       return { guest:p, occasion, kind:p.kind, patience:p.patience, taste:p.taste,
-               size: p.size + (occasion === "birthday" ? 2 : 0),
+               size: p.size + (occasion === "birthday" && !isFamily(p) ? 2 : 0),
                sensitivity: ARCHETYPES[p.kind].sens * p.picky * (1 - p.loyalty * 0.25) };
     }
   }
@@ -228,11 +270,11 @@ function rememberVisit(seen, luck){
   if(p.server && !theirs){
     if(isRegular(p)){ shift -= 0.06; guestMoment(p, "missed the server who used to look after them"); }
     p.server = null;
-  } else if(theirs && mood === "delighted"){
+  } else if(theirs && mood === "delighted" && !isFamily(p)){
     theirs.morale = clamp01((theirs.morale == null ? 0.8 : theirs.morale) + 0.01 + 0.03 * personaOf(p).generosity);
   }
   if(CELEBRATIONS.has(seen.occasion) && mood !== "turned_away") guestMoment(p, `had their ${seen.occasion} here and was ${mood}`);
-  p.loyalty = +clamp01(p.loyalty + shift).toFixed(3);
+  p.loyalty = +Math.max(isFamily(p) ? 0.5 : 0, clamp01(p.loyalty + shift)).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
   p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1)));
@@ -271,7 +313,7 @@ function rememberVisit(seen, luck){
   if(seen.gripe && was) guestMoment(p, `complained: ${seen.gripe}`);
   if(!was && isRegular(p))
     say("good", `${siteLabel()}${p.name} has become a regular${p.favorite ? `. They come for the ${dishOf(p.favorite).name}` : ""}.`);
-  if(was && (mood === "delighted" || mood === "content") && !seen.gripe){
+  if(was && !isFamily(p) && (mood === "delighted" || mood === "content") && !seen.gripe){
     G.rep.standing = Math.min(1, G.rep.standing + GUESTS.visit);
     if(p.visits % GUESTS.friends === 0){
       G.rep.standing = Math.min(1, G.rep.standing + GUESTS.friendsStanding);
@@ -333,7 +375,7 @@ function guestBook(){
     persona:p.persona || null, sort:personaOf(p).label, job:p.job || null, generosity:personaOf(p).generosity,
     diet:p.diet ? DIETS[p.diet].label : null, server:(G.servers.find(x => x.id === p.server) || {}).name || null,
     moments:p.moments || [],
-    id:p.id, name:p.name, kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
+    id:p.id, name:fullName(p), kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
     favorite:p.favorite, budget:p.budget, patience:p.patience, taste:p.taste,
     mood:p.history[0] ? p.history[0].mood : null, why:p.history[0] ? p.history[0].why : null,
     expected:Math.max(0, p.next - G.day), occasion:daysToOccasion(p), history:p.history

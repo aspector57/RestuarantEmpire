@@ -13,8 +13,11 @@ const picturesLeft=new Set();
 function picture(bytes,color=true,repeat=false){
  const tex=new T.Texture();tex.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;tex.flipY=true;tex.anisotropy=8;
  if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping;
- const img=new Image(),url=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
+ const img=new Image(),phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600,url=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
  picturesLeft.add(tex);
- img.onload=()=>{tex.image=img;tex.needsUpdate=true;URL.revokeObjectURL(url);picturesLeft.delete(tex)};
+ img.onload=()=>{
+  tex.image=img;
+  if(phone&&img.width>600){const c=document.createElement('canvas');c.width=img.width>>1;c.height=img.height>>1;c.getContext('2d').drawImage(img,0,0,c.width,c.height);tex.image=c}   // a phone has less memory
+  tex.needsUpdate=true;URL.revokeObjectURL(url);picturesLeft.delete(tex)};
  img.src=url;return tex;
 }

@@ -229,7 +229,7 @@ tale({
 /* -- people who eat there -- */
 tale({
   id:"last-dinner", from:400, area:"guests", safe:2,
-  find(){ const p = G.guests.filter(p => isRegular(p) && p.visits >= 8).sort((a, b) => b.visits - a.visits)[0], r = p && p.favorite && dishOf(p.favorite);
+  find(){ const p = G.guests.filter(p => wonRegular(p) && p.visits >= 8).sort((a, b) => b.visits - a.visits)[0], r = p && p.favorite && dishOf(p.favorite);
           return p ? { pid:p.id, name:p.name, visits:p.visits, dish:r && G.onMenu.has(r.id) ? r.id : (bestSeller() || {}).id, cost:neat(300 + daySales() * 0.3) } : null; },
   still: f => G.guests.some(p => p.id === f.pid), gone: f => `${f.name} has already left town.`,
   tell: f => ({ title:`${f.name} is moving away.`, body:`${f.visits} dinners, always the same corner. The house is sold. "I worked out I have eaten here more than I have eaten at home."`, why:"They would like to come once more before they go." }),
@@ -470,7 +470,7 @@ function tenField(n){
 }
 function tenScore(i){
   return withSite(i, () => { const m = G.metrics.slice(-60).filter(x => x.covers > 0); if(m.length < 40) return null;
-    const parts = { name:0.55 * G.rep.standing, plate:0.27 * (m.reduce((a, x) => a + x.sat, 0) / m.length), regulars:0.12 * Math.min(1, G.guests.filter(isRegular).length / 15), prizes:0.06 * Math.min(1, trophies() / 4) };
+    const parts = { name:0.55 * G.rep.standing, plate:0.27 * (m.reduce((a, x) => a + x.sat, 0) / m.length), regulars:0.12 * Math.min(1, G.guests.filter(wonRegular).length / 15), prizes:0.06 * Math.min(1, trophies() / 4) };
     return { score:Object.values(parts).reduce((a, b) => a + b, 0), weakest:[["your name in the city", 0.55 - parts.name], ["what people said about the food on the night", 0.27 - parts.plate], ["how few people come back", 0.12 - parts.regulars], ["an empty trophy shelf", 0.06 - parts.prizes]].sort((a, b) => b[1] - a[1])[0][0] }; });
 }
 tale({

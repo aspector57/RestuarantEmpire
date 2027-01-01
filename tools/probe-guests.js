@@ -83,12 +83,42 @@ const types = new Set(events.map(e => e.type));
 check("the room is told how people feel", types.has("mood") && types.has("action"));
 check("every party that arrives has a mood", events.filter(e => e.type === "arrived")
       .every(a => events.some(e => e.type === "mood" && e.party === a.party)));
+const names = events.filter(e => e.type === "arrived");
+check("everybody gives a name, and has a card", names.every(e => / /.test(e.name) && e.profile && e.profile.sort) && new Set(names.map(e => e.name)).size > names.length * 0.8);
+open(5); const given = newGuest(stranger({ name:"Tomas Pike" }), rng(3));
+check("and keeps it when they come back", given.name === "Tomas Pike");
 check("known guests are named on arrival", events.some(e => e.type === "arrived" && e.known), "");
 
 open(9);
 loadState((() => { const s = saveState(); delete s.sites[0].guests;
   s.sites[0].regulars = [{ name:"Old Friend", dish:"margherita", price:18, food:3, every:7, next:9, since:1, visits:6 }]; return s; })());
-check("old saves keep their regulars", G.guests.length === 1 && isRegular(G.guests[0]) && !G.sites[0].regulars);
+const friend = G.guests.filter(p => !isFamily(p));
+check("old saves keep their regulars", friend.length === 1 && friend[0].name === "Old Friend" && isRegular(friend[0]) && !G.sites[0].regulars);
+check("and the three couples join an old save", G.guests.filter(isFamily).length === 3);
+
+/* THE THREE COUPLES: always themselves, always two, never lost, and no help to the restaurant's fortunes. */
+const family = () => G.guests.filter(isFamily);
+open(5);
+check("a new game knows the three couples", family().map(fullName).sort().join() === "Jess and Aaron,Mitch and Patty,Zach and Caroline");
+for(let i = 0; i < 12; i++) night(family().map(f => stranger({ id:f.id, mood:"upset" })));
+check("no run of bad nights loses them", family().length === 3);
+const nameWas = G.rep.standing, wordWas = G.rep.word, spirits = G.servers.map(x => x.morale).join();
+for(let i = 0; i < 20; i++) night(family().map(f => stranger({ id:f.id, mood:"delighted", server:G.servers[0].id })));
+check("they become regulars", family().every(isRegular));
+check("and it is no advantage: not to your name, your servers or a goal", G.rep.standing === nameWas && G.rep.word === wordWas &&
+      G.servers.map(x => x.morale).join() === spirits && regularsBest() === 0);
+open(5); const sizes = {}, metAt = {};
+for(let d = 0; d < 30; d++){
+  const keep = [G.cooks.slice(), G.servers.slice()];
+  openNight(); const seen = [];
+  for(let i = 0; i < 400 && LIVE && LIVE.S.m < LIVE.endM; i++) seen.push(...stepNight(LIVE.S.m + 5).events);
+  seen.push(...closeNight().events);
+  [G.cooks, G.servers] = keep; G.interrupt = null;
+  for(const e of seen) if(e.type === "arrived" && e.known && FAMILY.some(f => f.id === e.known.id)){ (sizes[e.known.id] = sizes[e.known.id] || []).push(e.size); metAt[e.known.id] = metAt[e.known.id] || d; }
+}
+check("all three come in within a month, and always as two", Object.keys(sizes).length === 3 && Object.values(sizes).flat().every(n => n === 2), JSON.stringify(sizes));
+const kept = JSON.stringify(family()); loadState(JSON.parse(JSON.stringify(saveState())));
+check("a saved game keeps them as they were", JSON.stringify(family()) === kept);
 
 for(const site of ["suburban-high-street", "nightlife-quarter"]){
   let cash = 0, kept = 0, regulars = 0, lost = 0, stand = 0;

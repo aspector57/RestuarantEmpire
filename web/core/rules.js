@@ -618,7 +618,7 @@ function newGame(site, seed){
   };
 
   Object.assign(G.sites[0].ledger, { capex:site.key, by:{ keymoney:-site.key } });
-  return bindActiveSite(G);
+  return inviteFamily(bindActiveSite(G));
 }
 
 /* Everything the company owns, rolled up across its restaurants. */
@@ -3010,13 +3010,13 @@ function seatParty(S, m, forced){
     // Decided before they set off, not at the door.
     const party = ++S.partySeq;
     const occasion = occasionFor(who, arch, dp), known = who.guest;
-    const label = {};
-    if(known) label.known = { id:known.id, name:known.name, visits:known.visits, loyalty:known.loyalty, regular:isRegular(known) };
+    const label = { name: known ? fullName(known) : strangerName(S, party), profile: profileOf(known, arch, size) };
+    if(known) label.known = { id:known.id, name:fullName(known), visits:known.visits, loyalty:known.loyalty, regular:isRegular(known) };
     if(occasion) label.occasion = occasion;
     emit(S, m, "arrived", Object.assign({ party, size, guest:arch }, label));
     emit(S, m, "mood", { party, mood: ARRIVING_MOOD[occasion] || "hopeful", why:null });
     if(known) emit(S, m, "action", { party, action:"greet" });
-    const seen = { id: known ? known.id : null, critic: !!who.critic, occasion, kind:arch, size, patience, dish:null };
+    const seen = { id: known ? known.id : null, name:label.name, critic: !!who.critic, occasion, kind:arch, size, patience, dish:null };
     const leaves = reason => {
       emit(S, m, "turned_away", { party, reason });
       emit(S, m, "mood", { party, mood:"disappointed", why:reason });
@@ -3347,7 +3347,7 @@ function seatParty(S, m, forced){
 
     if(S.events){
       emit(S, fireAt, "ordered", Object.assign({ party, dishes:ordered, server },
-                                               known && isRegular(known) ? { regular:known.name } : {}));
+                                               known && isRegular(known) ? { regular:fullName(known) } : {}));
       const leave = served ? m + dwellFor(dp) + longest : m + patience;
       if(served) emit(S, leave, "paid", { party, amount: +(d.revenue - revenueBefore).toFixed(2) });
       if(served && (mood === "delighted" || mood === "upset"))
@@ -6970,6 +6970,7 @@ function sellSite(i){
   bankIt("property", v.building);
   withSite(i, () => clearDiary("the restaurant was sold"));
   G.sites.splice(i, 1);
+  inviteFamily(G);
   if(G.active >= G.sites.length) G.active = G.sites.length - 1;
 
   didThat(`Sold ${s.name} for ${formatMoney(v.total)} — ${formatMoney(v.fitOut)} for the fit-out${v.building ? `, ${formatMoney(v.building)} for the building` : ""}` +

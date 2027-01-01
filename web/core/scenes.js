@@ -4,7 +4,7 @@
    openings.js. Load after events.js. No page code. */
 "use strict";
 
-const loyalOnes = brings => G.guests.filter(p => isRegular(p) && p.loyalty >= 0.7 && personaOf(p).brings === brings);
+const loyalOnes = brings => G.guests.filter(p => wonRegular(p) && p.loyalty >= 0.7 && personaOf(p).brings === brings);
 const theOne = f => G.guests.find(p => p.id === f.pid);
 function warm(f, by, what){ const p = theOne(f); if(p){ p.loyalty = +clamp01(p.loyalty + by).toFixed(3); guestMoment(p, what); } }
 const oneMain = p => p.plates.filter(x => dishOf(x.dish).cat !== "drink")[0] || p.plates[0];
@@ -455,7 +455,7 @@ HOUSE_EVENTS.push(
       { label:"Offer a set menu for groups", hint:"$90 for menus. Two tables of eight, who pay $12 a head more than usual, and those seats held for them.", cost:90,
         run(){ spend(90); takeBooking(S, 4, 8, 60, "an office party", { menu:12 }); takeBooking(S, 9, 8, 60, "an office party", { menu:12 }); return "Two office parties are booked in, deposits paid."; } },
       { label:"Keep the room for your regulars", hint:"No parties. The regulars notice.",
-        run(){ const r = G.guests.filter(isRegular); for(const p of r) p.loyalty = clamp01(p.loyalty + 0.04); if(r.length) nudge(0.004);
+        run(){ const r = G.guests.filter(wonRegular); for(const p of r) p.loyalty = clamp01(p.loyalty + 0.04); if(r.length) nudge(0.004);
                return r.length ? "The regulars had somewhere quiet to go." : "No office parties this year."; } }
     ]
   },
@@ -592,7 +592,7 @@ HOUSE_EVENTS.push(
   },
   {
     id:"regular-friend", live:true, minDay:10, cooldown:20, safe:1, best:0, area:"guests", routine:true, cue:"introduce_friend",
-    when(S){ const p = eating(S).find(p => { const g = guestOf(p); return g && p.size >= 2 && isRegular(g) && personaOf(g).brings === "friend"; }), g = guestOf(p);
+    when(S){ const p = eating(S).find(p => { const g = guestOf(p); return g && p.size >= 2 && wonRegular(g) && personaOf(g).brings === "friend"; }), g = guestOf(p);
              return g ? { party:p, pid:g.id, who:g.name } : null; },
     tell: f => ({ title:`${f.who} has brought somebody to meet you.`, body:"\"I have been telling them about this place for weeks.\"", why:"A new face, if the welcome is right." }),
     choices: (S, f) => [

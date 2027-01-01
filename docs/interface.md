@@ -108,7 +108,7 @@ Each has `key` (unique), `t` (minute of the day), `type`, `party`; delivered in 
 
 | type | also has |
 |---|---|
-| `arrived` | `size`, `guest` (archetype), sometimes `known`, `occasion` |
+| `arrived` | `size`, `guest` (archetype), `name`, `profile`, sometimes `known`, `occasion` |
 | `turned_away` | `reason`: price, no_table, menu, wait |
 | `seated` | `size`, `tables` (ids, or null), `server` |
 | `ordered` | `dishes[]`, `server`, sometimes `regular` (a regular's name) |
@@ -150,6 +150,13 @@ minute; take them in list order.
 `known` is `{ id, name, visits, loyalty (0–1), regular }`. `occasion` is `birthday`,
 `anniversary`, `date_night`, `business_dinner` or `critic`. The player is not told who the critic
 is before the review, so do not label them on screen.
+
+Everybody has a `name`, also on a first visit, and a stranger who comes back keeps it. `profile` is for a card:
+`{ sort, job, visits, favorite (dish name), diet, server (name), next ({days, kind} or null) }`.
+
+Three couples are in every guest book: `jess-aaron`, `mitch-patty` and `zach-caroline` (`FAMILY` in
+`web/core/guests.js`). They always come as two, are never lost, and do nothing for reputation, staff morale
+or any goal that counts regulars. `people.bin` has a look for each of them.
 
 `guestBook()` returns everyone remembered at the current restaurant, for a list or a profile
 card: the `known` fields plus `kind`, `size`, `favorite` (dish id), `budget`, `patience`, `taste`,

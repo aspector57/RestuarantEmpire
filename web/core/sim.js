@@ -26,7 +26,7 @@ function roomNow(){
   for(const e of S.events || []) if(e.type === "plate_ready") ready[e.plate] = e.t;
   for(const e of (S.told || [])){
     const p = parties[e.party];
-    if(e.type === "arrived") parties[e.party] = { party:e.party, size:e.size, guest:e.guest, known:e.known || null, occasion:e.occasion || null,
+    if(e.type === "arrived") parties[e.party] = { party:e.party, size:e.size, guest:e.guest, name:e.name, profile:e.profile, known:e.known || null, occasion:e.occasion || null,
       stage:"arriving", since:e.t, mood:null, why:null, tables:null, server:null, plates:[], drinks:0 };
     else if(e.type === "table_free") for(const t of e.tables || []) if(taken[t] === e.party) delete taken[t];
     if(!p) continue;
