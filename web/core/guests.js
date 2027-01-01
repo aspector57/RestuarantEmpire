@@ -26,7 +26,7 @@ const PERSONAS = {
   family:    { label:"family",          kinds:["Family"],                              budget:1.0,  picky:1.0,  generosity:0.4, every:1.0, brings:"party",
                jobs:["nurse","electrician","schoolteacher","bus driver"] },
   executive: { label:"business executive", kinds:["BusinessLuncher"],                  budget:1.35, picky:1.05, generosity:0.7, every:0.8, brings:"catering",
-               jobs:["sales director","solicitor","bank manager","architect"] },
+               jobs:["sales director","attorney","bank manager","architect"] },
   bargain:   { label:"bargain hunter",  kinds:["Local","Family"],                      budget:0.95, picky:1.0,  generosity:0.1, every:0.9, brings:"friend",
                jobs:["student","market trader","pensioner","delivery rider"] },
   tourist:   { label:"tourist",         kinds:["RomanticCouple","Family","Local"],     budget:1.2,  picky:0.9,  generosity:0.5, every:4.0, brings:null,

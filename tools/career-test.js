@@ -39,6 +39,12 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   step(await ask(() => GAME.latest().background === 'chef' && GAME.saves().filter(s => s.saved).length === 2), 'The Chef starts beside it, in its own place');
   await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="0"]').click(); document.querySelector('#talk [data-go=done]').click(); });
   step(await ask(() => !STORY.talking() && engine.company().cash === 9000), 'answered, with $9,000 and the keys'); await page.waitForTimeout(600); await shot('chef-3');
+  await ask(() => { TITLE.show(); GAME.startCareer({ background:'entrepreneur', player:'Sam Reed', difficulty:'standard' }); });
+  await page.waitForTimeout(500); await page.waitForFunction(() => typeof GAME !== 'undefined' && typeof engine !== 'undefined' && engine.story()?.chapter === 'entrepreneur' && STORY.talking(), null, { timeout:90000 });
+  await page.waitForTimeout(folder ? 7000 : 500); await shot('owner-1');
+  step(await ask(() => GAME.latest().background === 'entrepreneur' && GAME.saves().filter(s => s.saved).length === 3 && GAME.backgrounds().every(b => b.ready)), 'The Entrepreneur in the third place, and nobody is left to come');
+  await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="1"]').click(); document.querySelector('#talk [data-go=done]').click(); });
+  step(await ask(() => !STORY.talking() && engine.company().cash === 38000), 'answered, with $38,000 and six people waiting'); await page.waitForTimeout(600); await shot('owner-2');
   step(!errors.length, 'no errors ' + errors.join('; '));
   await browser.close(); console.log('CAREER TEST PASS');
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

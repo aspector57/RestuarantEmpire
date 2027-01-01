@@ -9,7 +9,7 @@ CHAPTERS.chef = {
     ilse:    { as:"guest", name:"Ilse Maren",      job:"retired chef",        about:"Taught you to cook. Her knees gave out before she did." },
     tomas:   { as:"staff", name:"Tomas Reyes",     about:"Ran the kitchen for Ilse these last years. Thought it would be his." },
     wren:    { as:"staff", name:"Wren Adeyemi",    about:"Started in the spring. Writes everything down." },
-    celeste: { as:"staff", name:"Celeste Roy",     about:"Runs the floor, and the cellar." },
+    celeste: { as:"staff", name:"Celeste Roy", body:"woman", about:"Runs the floor, and the cellar." },
     hugo:    { as:"staff", name:"Hugo Lind",       about:"Server. Came for a summer, six years ago." },
     marcus:  { as:"guest", name:"Marcus Bell",     job:"gallery owner",       about:"Has had the same table since the street had a theater." },
     yun:     { as:"guest", name:"Yun Park",        job:"wine importer",       about:"Sells Celeste half the cellar, and drinks some of it." },
@@ -18,7 +18,7 @@ CHAPTERS.chef = {
   },
   beats:[
     { id:"handover", at:"morning", when:{ day:0 }, plays:"now",
-      shots:[ { from:"door", look:"room", seconds:5 }, { from:"room", look:{ person:"tomas" }, seconds:6 } ],
+      shots:[ { from:"door", look:"room", seconds:5 }, { from:{ person:"tomas", off:[1.5,.15,-.6] }, look:{ person:"tomas" }, seconds:6 } ],
       lines:[
         { who:null,    say:"Ilse has left her knives on the pass, rolled in the same gray cloth. There is no note. There is a key." },
         { who:"tomas", say:"She said you would be early." },

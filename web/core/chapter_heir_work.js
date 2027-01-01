@@ -6,8 +6,8 @@
 CHAPTERS.heir.restaurant = CHAPTERS.heir.restaurant || "Rosalba's";
 Object.assign(CHAPTERS.heir.cast, {
     nico:     { as:"staff", name:"Nico Farrow",      about:"Cook. New, quick, and not very good yet." },
-    dolores:  { as:"staff", name:"Dolores Quinn",    about:"Runs the floor. Knows everybody's birthday." },
-    pete:     { as:"staff", name:"Pete Lamb",        about:"Server. Four years, never late." },
+    dolores:  { as:"staff", name:"Dolores Quinn", body:"woman", about:"Runs the floor. Knows everybody's birthday." },
+    pete:     { as:"staff", name:"Pete Lamb", body:"man", about:"Server. Four years, never late." },
     okafor:   { as:"guest", name:"Grace Okafor",     job:"retired schoolteacher", about:"Has eaten here since it opened." },
     brennans: { as:"guest", name:"Joan Brennan",     job:"bus driver",            about:"Brings the whole family." },
     ruth:     { as:"guest", name:"Ruth Abbott",      job:"pensioner",             about:"Focaccia, a glass of water, the window." },

@@ -172,7 +172,7 @@ HOUSE_EVENTS.push({
     if(d && d.price) return SITES.some(x => x.id === d.site && siteUnlocked(x)) ? d : { over:"The restaurant that was for sale has gone to somebody else." };
     const site = pickFrom(S, SITES.filter(siteUnlocked)), c = pickFrom(S, CONCEPTS);
     if(!site) return null;
-    const price = Math.round(takeoverPrice(site, c) * TAKEOVER.askShare * (perk("investor") ? 0.88 : 1) / 500) * 500;
+    const price = Math.round(takeoverPrice(site, c) * TAKEOVER.askShare * (perk("investor") ? 0.88 : 1) * comesWith("deals") / 500) * 500;
     return G.cash >= price * 1.1 ? { site:site.id, where:site.name, concept:c.id, kind:c.name.toLowerCase(), price, flaw:pickFrom(S, Object.keys(FLAWS)) } : null;
   },
   tell: f => ({ title:`A restaurant on ${f.where} is going under.`,

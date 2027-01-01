@@ -8,6 +8,7 @@ placeholders beside it. This is how it fits together and what you may change.
 | `web/core/chapter_heir.js` | **yours** | The Heir's story: cast and beats |
 | `web/core/chapter_heir_work.js` | **yours now** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Placeholder words: rewrite all of it, or move it into your file. Keep the ids and the cast keys |
 | `web/core/chapter_chef.js` | **yours now** | The Chef, all of it: cast, story and the first week's decisions. Claude's placeholder words. Keep the ids and the cast keys |
+| `web/core/chapter_entrepreneur.js` | **yours now** | The Entrepreneur, the same |
 | `web/core/chapter_lessons.js` | **words yours** | The "worth trying" aims all three backgrounds share |
 | `web/room/story.js`, `story.css` | **yours to redraw** | How a conversation, a waiting card and an aim look |
 | `web/core/story.js` | Claude | The machine: what is due, what a choice does. Ask for anything missing |
@@ -30,6 +31,7 @@ Check your writing with `node tools/menu-test.js` and `node tools/career-test.js
   which goes when dinner ends. At most three cards show at once.
 - **`title`** is the card's second line. Without one the card uses the first sentence said; all of yours do, and it reads well.
 - **`until`** the last day it may still come up. Without it a card waits until it is opened.
+- Staff are drawn as a man or a woman by first name. If the game does not know the name, add `body:"woman"` or `body:"man"` to the cast entry.
 - **`who`** a cast key, `'you'`, or `null` for description. If somebody has been let go or has quit, a beat where they speak does not play.
 - **`mood`** is passed to the screen and not drawn yet.
 - **`cost`** is dollars, or `'repair'` for what the engineer charges. Keep one answer free, so nobody is stuck.
@@ -64,6 +66,8 @@ Several conditions must all hold. A list (`told:['a','b']`) means all of them.
 another job this year · `restless:'nico'` · `remember:{ who, what }` in their card · `word:100` people who hear of you (at most 200) ·
 `prices:1.2` the whole menu · `price:{ dish, to }` · `takeOff:'sea-bass'` · `feature:'sea-bass'` · `repair:true` ·
 `supplier:'valley-produce'` · `hours:'Dinner only'` · `develop:{ dish, by:3000 }` dollars' worth of work on a dish, free; 3000 is the first step ·
+`advertise:{ channel:'influencer', claim:'ingredients' }`, or `null` to stop · `putOn:'flat-white'` · `letGo:'kit'` ·
+`buy:'coffee-filter'` pays for itself; write `cost:{ machine:'coffee-filter' }` on the choice as well, to show the price ·
 `breaks:'oven'` (only if worn; also as `start:{…}` on a beat) · `wage:{ who, by:1.1 }`. Several of one kind: a list.
 
 ## Camera
@@ -101,6 +105,23 @@ Your mentor's fine-dining room in the Nightlife Quarter. These are true in the s
 Cast: `ilse` the mentor, who eats there as a guest about once a week · `tomas` (cook, expected to be given the place) · `wren` (cook, new) ·
 `celeste` `hugo` (servers) · `marcus` `yun` `frankie` (regulars) · `dana` (phone). Beats: `handover` `ilse-eats` `the-order` `the-rent` `lunch`
 `tomas` `notebook` `across-the-street` `chef-week`.
+
+## The Entrepreneur
+
+A restaurant in the Business District, bought from somebody who sold it well. True in the simulation:
+
+- **The player cannot cook**, and nobody in the building knows them. Priya runs the kitchen; losing her hurts.
+- **Several ordinary mistakes at once.** It opens for lunch and an empty evening and is shut at breakfast, when the street is busiest. Six
+  people are on payroll. It buys the best ingredients and charges less than others do. Putting one right is not enough; most of them is.
+- **The advertising is a trap the other way.** It promises a beautiful room, which this is not, but it brings in more than its $1,300 a month.
+  Stopping it is the mistake; changing what it says is better.
+- **$38,000 in the bank; rent is $6,400 every 30 days, and a share of sales.** Left alone it is out of money in two to three months, and closes by about day 120.
+- **Business advantages:** another restaurant costs 15% less to lease or take over, and the bank charges half the interest. Nobody can ask for a
+  loan: the bank covers the account once, if it runs dry.
+- The eggs Benedict is on the menu and has never been sold, because breakfast is the only time anybody orders it.
+
+Cast: `priya` `sol` `kit` (cooks) · `lena` `omar` `bridget` (servers) · `walter` `jo` (regulars) · `vince` who sold it, `nadia` at the bank (phone).
+Beats: `signing` `walter-eats` `wrong-hours` `the-bank` `the-promise` `best-of-everything` `six-wages` `coffee` `priya-asks` `owner-week`.
 
 ## Notes on the first draft
 

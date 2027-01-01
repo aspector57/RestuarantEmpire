@@ -412,7 +412,9 @@ if(cast){
    here.add(name);return realPerson(name,'guest',mix(base+k*977)>>>4);
   });
  };
- person=(c,chef=false,id=0,staffIndex=0,look=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
+ person=(c,chef=false,id=0,staffIndex=0,look=null,body=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
   if(id){return realPerson(free(guests,id-1),'guest')}
-  return realPerson(free(chef?cooks:servers,staffIndex),chef?'cook':'server')};
+  /* As the name says while there is such a body to spare; after that, anybody rather than twins. */
+  const list=chef?cooks:servers,taken=new Set(people.children.map(g=>g.body?.name)),fit=body?list.filter(n=>n.includes('Female')===(body==='woman')&&!taken.has(n)):[];
+  return realPerson(free(fit.length?fit:list,staffIndex),chef?'cook':'server')};
 }

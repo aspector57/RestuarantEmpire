@@ -64,7 +64,7 @@ function rivalSite(){ return SITES.find(s => s.id === G.rival.site); }
 /* Key money for a pitch today: dearer for a year if they outbid you for it. */
 function siteKey(site){
   const b = G.rival && G.rival.bid;
-  return b && b.lost && b.site === site.id && G.day < b.until ? Math.round(site.key * RIVAL.bidPremium) : site.key;
+  return b && b.lost && b.site === site.id && G.day < b.until ? Math.round(site.key * RIVAL.bidPremium * comesWith("deals")) : Math.round(site.key * comesWith("deals"));
 }
 function orderingTogether(){ return !!(rivalOpen() && G.rival.together && G.day < G.rival.together.until); }
 

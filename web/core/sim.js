@@ -56,7 +56,7 @@ function restaurantNow(i){
   if(!G.sites[i]) return null;
   nameTheMachines();
   return withSite(i, () => {
-    const machines = [], person = p => ({ id:p.id, name:p.name, you:!!(G.chefIsYou && p === G.cooks[0]) });
+    const machines = [], person = p => ({ id:p.id, name:p.name, body:p.body || looksOf(p.name).body, you:!!(G.chefIsYou && p === G.cooks[0]) });
     for(const st in G.stations) G.stations[st].forEach((u, index) => machines.push({ id:u.uid, station:st, index, model:u.id, name:(EQUIPMENT.find(e => e.id === u.id) || u).name || u.id,
       plates:u.holds || 1, condition:+unitCondition(u).toFixed(2), broken:!!u.down, size:u.foot }));
     return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
@@ -112,7 +112,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
