@@ -29,7 +29,7 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
   The balance numbers in `docs/audit.md` were measured without a plan, so the 3D game is somewhat harder.
 - Decor can be moved but not bought yet.
 - A wall stands between two tiles, not at any angle, and outside walls stay where the building is. There is one floor.
-- Ready-made designs against no inside walls, 8 seeds, 25 days, two streets: five change nothing, bistro and diner serve about 2% fewer covers, salon and garden 3-4% fewer, because staff walk round.
+- Ready-made designs against no inside walls, 8 seeds, 25 days, two streets: house, trattoria, loft and coast change nothing, bistro and diner serve about 2% fewer covers, salon and garden 3-4% fewer, because staff walk round.
 - The kitchen stops at 15 machines; more cannot be drawn.
 - Events show who is at the door and which table is meant, not a performance for each one.
 
