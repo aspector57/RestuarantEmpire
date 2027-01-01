@@ -329,7 +329,7 @@ function livePose(g,a,s){
  if(reacting==='celebrate'){const c=.03+.07*(1+Math.cos(t*9));reachTo(g,'L',c,1.12,.33);reachTo(g,'R',-c,1.12,.33)}
  else if(reacting==='check_watch'){reachTo(g,'L',.02,1.06,.3);turnBy(g,J.Head,.3,.1,0)}
  finishPose(g);
- const far=!near;g.levels[0].visible=!far;g.levels[1].visible=far;
+ const far=!near&&g.levels.length>1;g.levels[0].visible=!far;if(g.levels[1])g.levels[1].visible=far;      // the three couples are always drawn in full
 }
 if(cast){
  const drawn=person,{staff,guests}=cast.index,cooks=staff.slice(0,3),servers=staff.slice(3);

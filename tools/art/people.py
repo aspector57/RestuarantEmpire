@@ -275,7 +275,7 @@ def pack(work, out):
     for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z)}
-        for i in (0, 1):
+        for i in (0,) if name.startswith("Regular") else (0, 1):      # six people can always be drawn in full
             v = z[f"v{i}"]
             who["levels"].append({"n": len(v), "xyz": p.add(v[:, :3].astype("<i2")), "nrm": p.add(v[:, 3:6].astype("i1")), "uv": p.add(v[:, 6:8].astype("<i2")),
                 "joint": p.add(v[:, 8:12].astype("u1")), "weight": p.add(v[:, 12:16].astype("u1")),

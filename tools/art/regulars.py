@@ -544,12 +544,13 @@ def reach(line, y):
     return r.max() if len(r) else np.nan
 
 
-def neck(h, q, b, at, wide, sides=64, rows=18):
-    """One new neck. It leaves the head just under the jaw, follows the body's own neck, and meets the edge of the chest exactly."""
+def neck(h, q, b, at, wide, fine, sides=64, rows=18):
+    """One new neck. It leaves the head just under the jaw, follows the body's own neck, and meets the edge of the chest exactly.
+    `fine` is the detailed head: the simpler one, for far away, has the same neck."""
     mid = at[J["Neck"]]
     angles = np.linspace(-np.pi, np.pi, sides, False)
     top = .016 + .036 * step(.25, 1.1, np.abs(angles))
-    lh, lq, lb = (slices(x, mid, angles) for x in (h, q, b))
+    lh, lq, lb = (slices(x, mid, angles) for x in (fine, q, b))
     around = lambda v, n=3: np.stack([np.roll(v, i) for i in range(-n, n + 1)]).mean(0)
     def fill(v):
         bad = ~np.isfinite(v)
@@ -561,8 +562,6 @@ def neck(h, q, b, at, wide, sides=64, rows=18):
         edge.append(e[e[:, 1].argmax()] if len(e) else (np.nan, np.nan))
     edge = np.stack([fill(k) for k in np.array(edge).T], 1)
     start = fill(np.array([reach(l, y) for l, y in zip(lh, top)]))
-    low_h = np.array([reach(l, y + .006) for l, y in zip(lh, top)])
-    lean = around(np.nan_to_num(start - low_h)) / .006
     at_top = fill(np.array([reach(l, y) for l, y in zip(lq, top)]))
     place = []
     for t in np.linspace(0, 1, rows):
@@ -578,8 +577,11 @@ def neck(h, q, b, at, wide, sides=64, rows=18):
     for _ in range(3):
         place[1:-1, :, 0] = (place[:-2, :, 0] + 2 * place[1:-1, :, 0] + place[2:, :, 0]) / 4
     place[..., 0] *= 1 + wide * .25 * np.sin(np.pi * np.linspace(0, 1, rows))[:, None] ** 2
-    tuck = place[0] + np.stack([-lean * .008 - .002, np.full(sides, .008)], 1)      # the upper edge goes up inside the head
-    place = np.concatenate([tuck[None], place])
+    tucks = []                                            # the upper edge goes up inside the head, as far as the head is there to hide it
+    for up in (.024, .008):
+        r = np.array([reach(l, y + up) for l, y in zip(lh, top)])
+        tucks.append(np.stack([fill(r) - .0035, top + up], 1))
+    place = np.concatenate([tucks, place])
     n = len(place)
     xyz = np.stack([place[..., 0] * np.sin(angles), place[..., 1], place[..., 0] * np.cos(angles)], 2) + mid
     down, along_ = np.gradient(xyz, axis=0), (np.roll(xyz, -1, 1) - np.roll(xyz, 1, 1))
@@ -587,8 +589,8 @@ def neck(h, q, b, at, wide, sides=64, rows=18):
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     if (normal[n // 2] * (xyz[n // 2] - mid)).sum() < 0: normal = -normal
     near = lambda p, to: np.linalg.norm(p[:, None] - to[None], axis=2).argmin(1)
-    t = np.r_[0, np.linspace(0, 1, n - 1)]
-    a, c = near(xyz[1], h[0]), near(xyz[-1], b[0])
+    t = np.r_[0, 0, np.linspace(0, 1, n - 2)]
+    a, c = near(xyz[2], h[0]), near(xyz[-1], b[0])
     for i in range(n):                                    # lit like the head at one end and like the chest at the other
         normal[i] += 3 * step(.3, 0, t[i]) * h[1][a] + 3 * step(.75, 1, t[i]) * b[1][c]
     joint, weight = np.zeros((n, sides, 4), int), np.zeros((n, sides, 4), int)
@@ -705,8 +707,9 @@ def make(work, name):
         stout(w["stout"], at, bodies)
     if "hat" in w: flatten(eye, heads)
     if "bald" in w: round_skull(eye, heads)
+    fine = heads[0]
     for i, q in enumerate(necks):
-        heads[i], ends = neck(heads[i], q, bodies[i], at, w["shape"].get("neck", 0))
+        heads[i], ends = neck(heads[i], necks[0], bodies[i], at, w["shape"].get("neck", 0), fine)
         if i == 0: paint_neck(art, ends)
     data = {}
     for i in (0, 1):
