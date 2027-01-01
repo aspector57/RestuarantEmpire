@@ -3286,12 +3286,13 @@ function lifelike(m,kind){
      float like=step(apart(from,was[2]),.16);loose=mix(loose,min(loose,.75),like);          // cloth near the color of skin: be strict
      float k=light(c)/light(from),same=(1.-smoothstep(.1*loose,.17*loose,apart(c,from)))*(1.-smoothstep(4.*loose*loose,7.*loose*loose,k));
      same*=mix(1.,smoothstep(.05,.1,apart(c,was[2])),step(.16,apart(from,was[2])));          // not their arms and knees
+     same=max(same,loose>1.2?0.:smoothstep(.2,.28,apart(c,was[2]))*smoothstep(.07,.14,apart(c,vec3(1.)))*(1.-smoothstep(.3,.42,apart(c,from))));   // a print in another shade goes with the cloth
      same=max(same,1.-smoothstep(.012,.03,light(c)));                                       // deep folds have no color of their own
      return mix(c,to*clamp(pow(k,.75),.12,2.),same*smoothstep(.35,.6,here));
     }`);
    put('#include <map_fragment>',`#include <map_fragment>
     {vec3 c=diffuseColor.rgb;float on=vZone.x+vZone.y;
-     bool hem=vZone.x>vZone.y||apart(c,was[0])<.1&&apart(c,was[1])>.14&&vZone.x>.02&&light(c)>.02;      // a top comes down over the hips
+     bool hem=vZone.x>vZone.y||apart(c,was[0])<(apart(c,was[1])>.35?.3:.1)&&apart(c,was[1])>.14&&vZone.x>.02&&light(c)>.02;      // a top comes down over the hips
      diffuseColor.rgb=hem?dyed(c,was[0],now[0],on,1.):dyed(c,was[1],now[1],on,1.7);}`);
   }
   if(kind==='cloth'){put('#include <opaque_fragment>','if(!gl_FrontFacing)outgoingLight=max(outgoingLight,diffuseColor.rgb*.16);\n#include <opaque_fragment>');return}  // inside a collar is shade, not a hole
@@ -3332,8 +3333,9 @@ function dressed(body,look){
  if(body.coats.has(key))return body.coats.get(key);
  const plain=body.levels[0].mats[body.levels[0].coat],color=h=>new T.Color(h),vec3=a=>new T.Vector3(...a),as=c=>new T.Vector3(c.r,c.g,c.b);
  const coat=new T.MeshStandardMaterial({map:plain.map,normalMap:plain.normalMap,roughness:.82,metalness:0,side:T.DoubleSide});
+ const bare=legs[1]/legs[0]<.5&&sum(legs)>.3;           // those are legs, not trousers: look for a blue nobody wears
  const upper=color(suit?SUITS[pick%SUITS.length]:TOPS[pick]);
- coat.dye={was:[vec3(top),vec3(legs),vec3(skin)],now:[as(upper),as(suit?upper:color(LEGS[bottom]))]};
+ coat.dye={was:[vec3(top),vec3(bare?[0,0,9]:legs),vec3(skin)],now:[as(upper),as(suit?upper:color(LEGS[bottom]))]};
  plainCoats.add(steady(coat));lifelike(coat,'cloth');
  body.coats.set(key,coat);return coat;
 }
