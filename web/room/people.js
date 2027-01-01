@@ -87,7 +87,7 @@ const streaked=body=>body.name==='Business_Female_02';     // her light streaks 
 function haired(body,look){
  if(look==null||!body.hair)return null;
  const pick=(look>>>14)%(HAIR.length+2),light=c=>c[0]*.3+c[1]*.6+c[2]*.1;
- if(pick>=HAIR.length||streaked(body)&&pick>2||light(HAIR[pick])>light(body.hair)*1.5)return null;
+ if(pick>=HAIR.length||streaked(body)&&pick>2||light(HAIR[pick])>light(body.hair)*1.5||light(HAIR[pick])<light(body.hair)*.14)return null;      // fair hair is too near skin to go black
  if(body.dyes.has(pick))return body.dyes.get(pick);
  const tint=new T.Color(...HAIR[pick].map((v,i)=>Math.min(2,v/body.hair[i]))),out={};
  for(const part of ['head','opacity']){

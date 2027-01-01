@@ -280,6 +280,19 @@ function dispatch(a,t){
  const path=route(map,a.pos,t);
  if(path){if(path[0]!==a.path[0])a.fraction=0;a.path=path.slice(0,-1);a.target=t}
 }
+// A cook with nothing on the stove steps back to a place of their own, instead of everybody waiting at the staff door.
+function restCook(a){
+ if(a.cooking||a.path.length||a.resting===a.pos)return;
+ const [dx]=point(staffEntry),free=[];
+ for(let t=9;t<kitchenEnd;t++)if(!map[t]&&t!==staffEntry&&route(map,staffEntry,t))free.push(t);
+ if(!free.length)return;
+ const far=t=>Math.abs(point(t)[0]-dx)+Math.floor(t/9)*.1;
+ free.sort((x,y)=>far(x)-far(y)||x-y);
+ const i=sim.staff.filter(b=>b.role==='Chef').indexOf(a),post=free[i%free.length];
+ a.resting=post;
+ if(a.pos!==post){a.path=route(map,a.pos,post)||[];a.fraction=0}
+ a.target=i%4===3&&post%9<8?post+1:post-9;      // most face the counter, some face whoever is next to them
+}
 // Only a served plate authorizes a delivery. Keep the model clock independent
 // of animation speed, and discard visual jobs whose guests have already left.
 function serveNext(a){
@@ -327,9 +340,9 @@ function acceptEvent(e,quiet){
   rows.forEach((p,i)=>{p.dishes=group.orders.slice(i*2,i*2+p.count);p.dish=p.dishes[0];p.next='cook';if(p.state==='read')p.state='cook';if(e.regular&&!group.called)p.name=e.regular});
   if(rows.length&&waiter&&!waiter.job&&!waiter.deliveries?.length)dispatch(waiter,rows[0].table);break;
  case 'cook_started':
-  if(cook){cook.cooking=1;dispatch(cook,machineTiles.get(e.machine)??3)}break;
+  if(cook){cook.cooking=1;cook.resting=null;dispatch(cook,machineTiles.get(e.machine)??3)}break;
  case 'plate_ready':
-  if(cook){cook.cooking=0;dispatch(cook,4)}
+  if(cook){cook.cooking=0;cook.resting=null;dispatch(cook,4)}
   if(waiter&&!waiter.job&&!waiter.deliveries?.length)dispatch(waiter,4);break;
  case 'plate_served':{
   const available=r=>(r.assigned||0)<r.count;
@@ -469,6 +482,7 @@ function linkedTick(){
     if(step===3){a.pos=a.path.shift();a.fraction=0}
   }else a.lastXY=null;
   if(a.role==='Server'&&!a.path.length)serveNext(a);
+  if(a.role==='Chef')restCook(a);
   if(!a.path.length&&a.state==='walk'){a.state=a.next;a.since=sim.minute}
   if(!a.path.length&&a.state==='exit')a.state='gone';
  }

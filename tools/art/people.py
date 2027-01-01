@@ -25,6 +25,7 @@ MOVES = {"walk": "walk_neutral", "stand": "idle_neutral_01", "wait": "idle_waiti
 RATE, LONGEST = 15, 8                                    # frames a second, seconds
 TURN = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # Blender's Z up to Y up
 
+TWO_TONE = ("Female_Adult_02",)
 
 def quat(m):
     """Rotation matrices to x, y, z, w."""
@@ -266,6 +267,20 @@ def cloth(z):
     return out + [[round(float(x), 4) for x in skin]]
 
 
+def two_tone(z):
+    """A white shirt under a pale gray sweater is so near it in color that a new color for the sweater catches the shirt in
+    patches. The shirt becomes chambray blue, which nothing mistakes for the sweater."""
+    from PIL import Image, ImageFilter
+    a = np.asarray(Image.open(io.BytesIO(z["t_body"].tobytes())).convert("RGB"), float) / 255
+    soft = np.asarray(Image.fromarray((a * 255).astype("u1")).filter(ImageFilter.GaussianBlur(5)), float) / 255     # the picture's color is in blocks
+    shirt = (soft[..., 2] - soft[..., 0] > .005) & (soft.sum(-1) > 1.2)
+    m = np.asarray(Image.fromarray((shirt * 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None] / 255
+    gray = .35 * a.mean(-1, keepdims=True) + .65 * soft.mean(-1, keepdims=True)
+    a = a * (1 - m) + gray * [.56, .78, 1.04] * m
+    b = io.BytesIO(); Image.fromarray((a.clip(0, 1) * 255).astype("u1")).save(b, "WEBP", quality=82)
+    return {**{k: z[k] for k in z}, "t_body": np.frombuffer(b.getvalue(), "u1")}
+
+
 def scalp(z, sure):
     """Where the hair is on the picture of a head, small and soft, and its color. Every head is laid out alike: the face in the
     middle, the sides of the head left and right of it, loose pieces of hair at the bottom."""
@@ -280,6 +295,8 @@ def scalp(z, sure):
         m = np.maximum(m, np.clip((abs(u - .5) - .27) * 25, 0, 1) * np.clip((.36 - v) * 25, 0, 1) + np.clip((.13 - v) * 30, 0, 1))
     m *= np.clip((np.hypot((u - .5) / .17, (v - .34) / .215) - 1) * 9, 0, 1)                                    # not the eyebrows and lips
     m *= np.clip((.5 - v) * 25, 0, 1) + np.clip((v - .62) * 40, 0, 1) * (u > .36)                          # nor necklaces, eyes and teeth
+    bun = np.clip((v - .86 + (u - .5) * .63) * 30, 0, 1) * (u > .5) * (a.sum(-1) > .25) * (a[..., 0] > a[..., 2])     # a bun is hair all over, but not its band
+    if sure: m = np.maximum(m, bun)
     b = io.BytesIO(); Image.fromarray((m * 255).astype("u1")).filter(ImageFilter.GaussianBlur(1)).save(b, "WEBP", quality=70)
     return b.getvalue(), [round(float(x), 4) for x in hair ** 2.2]
 
@@ -302,6 +319,7 @@ def pack(work, out):
     for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
         if name in done: z = done[name]
+        if name in TWO_TONE: z = two_tone(z)
         z = worn(z, name, JOINTS) if name in STAFF + GUESTS or "worn" in WHO[name] else z
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z), **({"short": 1} if name in MATCH else {})}
         for i in (0,) if name.startswith("Regular") else (0, 1):      # six people can always be drawn in full

@@ -66,7 +66,11 @@ const SOUND = (() => {
     try{
       const inside=!local.size&&globalThis.document?.getElementById?.('sound-pack')?.textContent;
       if(inside)for(const [name,text] of Object.entries(JSON.parse(inside)))
-        local.set(name,{arrayBuffer:async()=>Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer});
+        local.set(name,{arrayBuffer:async()=>{
+          const raw=atob(text),out=new Uint8Array(raw.length);
+          for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+          return out.buffer;
+        }});
       const base=local.size?null:new URL('room/sound/',globalThis.document.baseURI);
       const read=async name=>{
         if(local.size){const f=local.get(name);if(!f)throw Error('File missing: '+name);return f.arrayBuffer();}
@@ -75,6 +79,16 @@ const SOUND = (() => {
       const manifest=JSON.parse(new TextDecoder().decode(await read('manifest.json')));
       if(manifest.version!==1||!manifest.groups)throw Error('Unsupported sound manifest');
       const next=new Map(), decoded=new Map(), compressed=new Map(), packAttempts=[], packMissing=[];let totalBytes=0;
+      // Short sounds and crowds open side by side. Songs inside the game were checked when it was built and are opened when
+      // their turn comes: fifteen of them at once would keep the room silent for seconds.
+      const open=new Map();
+      for(const key of groups)for(const file of Array.isArray(manifest.groups[key])?manifest.groups[key]:[]){
+        const job=(async()=>{
+          const bytes=await read(file),size=bytes.byteLength,isMusic=key.startsWith('music_');
+          return {bytes,size,b:isMusic&&inside?null:await ctx.decodeAudioData(isMusic?bytes.slice(0):bytes)};
+        })();
+        job.catch(()=>{});open.set(file,job);
+      }
       for(const key of groups){
         const names=manifest.groups[key]||[];
         if(!Array.isArray(names)||names.length>maxCount(key)||new Set(names).size!==names.length)throw Error('Invalid variations for '+key);
@@ -84,10 +98,10 @@ const SOUND = (() => {
           try{
             const isMusic=key.startsWith('music_');
             if(decoded.has(file)||compressed.has(file))throw Error('File already assigned to another group');
-            const bytes=await read(file);
-            totalBytes+=bytes.byteLength;
+            const {bytes,size,b}=await open.get(file);
+            totalBytes+=size;
             if(totalBytes>40_000_000)throw Error('Pack exceeds 40 MB');
-            const b=await ctx.decodeAudioData(isMusic?bytes.slice(0):bytes);
+            if(isMusic&&inside){compressed.set(file,bytes);valid.push(file);continue;}
             if(!b||!b.duration||b.sampleRate<44100)throw Error('Invalid decoded audio');
             if(key.startsWith('crowd_')&&b.duration<60)throw Error('Crowd recording shorter than 60 seconds');
             if(isMusic&&b.duration<30)throw Error('Music shorter than 30 seconds');
@@ -317,7 +331,7 @@ const SOUND = (() => {
     if(!doc?.createElement)return {...prefs};
     const existing=doc.getElementById('restaurant-sound-settings');if(existing){existing.focus();return existing;}
     const node=doc.createElement('dialog');node.id='restaurant-sound-settings';
-    node.style.cssText='max-width:320px;width:85%;padding:22px;border:1px solid #b8996c;border-radius:14px;background:#201e1b;color:#fff;font:16px system-ui';
+    node.style.cssText='max-width:320px;width:85%;padding:22px;border:1px solid #ba9359;border-radius:14px;background:#fff9ec;color:#193e36;accent-color:#1c5246;font:16px system-ui';
     const h=doc.createElement('h2');h.textContent='Sound';node.append(h);
     for(const k of ['music','room','effects']){
       const row=doc.createElement('label');row.style.cssText='display:flex;align-items:center;gap:12px;margin:14px 0';
@@ -328,7 +342,7 @@ const SOUND = (() => {
     }
     const label=doc.createElement('label'),mute=doc.createElement('input');mute.type='checkbox';mute.checked=prefs.mute;mute.addEventListener('change',()=>settings({mute:mute.checked}));label.append(mute,' Mute all');node.append(label);
     const thanks=doc.createElement('p');thanks.style.cssText='font-size:12px;line-height:1.4;opacity:.7;margin:18px 0 0';thanks.textContent='Piano: Salamander Grand by Alexander Holm. Guitar: tonejs-instruments by N. P. Brosowsky. Both CC BY 3.0.';node.append(thanks);
-    const done=doc.createElement('button');done.textContent='Done';done.style.cssText='display:block;margin:20px 0 0 auto;padding:8px 18px';done.onclick=()=>node.close();node.append(done);
+    const done=doc.createElement('button');done.textContent='Done';done.style.cssText='display:block;margin:18px 0 0 auto;padding:10px 22px;background:#1c5246;color:#fff9ec;border:0;border-radius:8px;font-weight:600';done.onclick=()=>node.close();node.append(done);
     node.addEventListener('close',()=>node.remove());doc.body.append(node);
     if(node.showModal)node.showModal();else{node.open=true;done.onclick=()=>node.remove();}
     return node;

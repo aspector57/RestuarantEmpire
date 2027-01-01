@@ -1918,7 +1918,7 @@ function renderWorld(now){
    updatePartition();
    const hidden=[];
    if(inside)for(const root of [furniture,people])for(const g of root.children){
-     if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<.49){
+     if(g.visible&&Math.hypot(g.position.x-eye.position.x,g.position.z-eye.position.z)<(root===people&&eye.position.z<point(kitchenEnd)[1]-.5?.85:.49)){
        g.visible=false;hidden.push(g);
      }
    }

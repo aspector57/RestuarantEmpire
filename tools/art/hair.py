@@ -334,6 +334,28 @@ def style(z, name, head_at, number=(330, 120), seed=5):
     return z
 
 
+def faded(v, tri, n, wide=.045):
+    """Hair pieces end where their mesh ends, which shows as a cut edge. This thins them out toward it."""
+    from PIL import ImageDraw
+    _, same = np.unique(v[:, :3], axis=0, return_inverse=True)            # corners in the same spot are one corner
+    same = same.ravel()
+    edges = {}
+    for t in {tuple(sorted(same[t])): t for t in tri}.values():           # a piece is modeled from both sides
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            edges.setdefault(tuple(sorted((same[a], same[b]))), []).append((a, b))
+    im = Image.new("L", (n, n)); pen = ImageDraw.Draw(im)
+    uv = v[:, 6:8] / 16384
+    at = lambda k: (uv[k, 0] % 1 * n, (1 - uv[k, 1]) % 1 * n)
+    for pair in edges.values():
+        if len(pair) == 1: pen.line([at(pair[0][0]), at(pair[0][1])], fill=255, width=3)
+    line = np.asarray(im) > 0
+    y, x = np.nonzero(line)
+    print("   loose edges", sum(len(e) == 1 for e in edges.values()), "of", len(edges))
+    if not len(y): return np.ones((n, n))
+    near = np.exp(-(soft(line.astype(float), n * wide / 4) * n * wide / 3) ** 2)
+    return np.clip(near, 0, 1)
+
+
 def match(z, name, head_at):
     """Short hair: the strips as they are, in the one shade of the hair painted on the head under them."""
     z = dict(z)
@@ -368,6 +390,7 @@ def match(z, name, head_at):
     np.add.at(used, (((1 - uv3[:, 1]) % 1 * n).astype(int).clip(0, n - 1), (uv3[:, 0] % 1 * n).astype(int).clip(0, n - 1)), 1)
     lash = soft(used, n / 100) > .01 * max(used.max(), 1)
     flat = np.where(lash[..., None], pic, flat)
+    flat[..., 3] *= np.where(lash, 1, faded(v, tri[strip], n))
     b = io.BytesIO(); Image.fromarray(flat.round().clip(0, 255).astype("u1"), "RGBA").save(b, "WEBP", quality=86, exact=True)
     z["t_opacity"] = np.frombuffer(b.getvalue(), np.uint8)
     for i in (0, 1):                                      # and facing the way the head under them faces, so the light falls the same
