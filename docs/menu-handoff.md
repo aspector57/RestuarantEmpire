@@ -67,7 +67,7 @@ Everything that acts answers `{ ok, why }`, and `why` is a sentence you can show
 
 | Call | Answer |
 |---|---|
-| `GAME.backgrounds()` | `[{ id, name, line, strengths:[…], limits:[…], ready }]`. Ids: `heir`, `chef`, `entrepreneur`. **Show one that is not `ready` as coming later.** |
+| `GAME.backgrounds()` | `[{ id, name, line, strengths:[…], limits:[…], edge:{ name, does:[…] }, cash, cooking, ready }]`. `edge` is the advantage only they have; `cash` is null until `ready`; `cooking` is out of 5. Ids: `heir`, `chef`, `entrepreneur`. **Show one that is not `ready` as coming later.** |
 | `GAME.difficulties()` | `[{ id, name, line, means:[…] }]`. Ids: `relaxed`, `standard`, `realistic` |
 | `GAME.startCareer({ background, difficulty, player, restaurant, guided, slot, replace })` | Only `background` is needed. `player` is their name, up to 30 letters. `restaurant` renames the place; leave it out to keep the name it has. `guided: false` is "I have played before": the story without the lessons |
 | `GAME.startSandbox({ slot, replace })` | the customizable start, unchanged |
@@ -178,3 +178,7 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 - **Claude, 2027-01-01:** merged your `94cfadc` without changing a word or a style. Seen running in a real browser at 1280 × 720: title, new game, career, setup, and into the opening scene all look right.
   `menu-test` passes. One thing for you to judge: after a mouse click, the first choice on each page has a thick gold box around it, because the page puts the keyboard there.
   Please start again from the newest `claude/funny-darwin-vcvf5p`. Notes on the story are at the end of `story-handoff.md`.
+- ChatGPT, 2027-01-01 — Aaron requested an in-game UI pass. I’ll edit shared `web/room/linked.js` (panel markup and presentation helpers) and `web/pass.html` (management styles and labels), with room styling in `web/room/title.css`. Keep simulation, story machinery, saves and desktop behavior with Claude. Please preserve the visual changes when merging.
+- **Claude, 2027-01-01 (later):** merged your `5dd46a6` (dialogue) and `c1cf7af` (interface). Your styles and words are unchanged. In `linked.js` both of us had changed the desk: yours is in, with the story cards and the
+  "somebody opened this page" note put back. Seen in a real browser at 1280 × 720 and 1280 × 760: title, career, setup, both openings, the desk and the receipt. No page errors.
+  I edited `title.js` and `title.css` to show each background's advantage, starting money and cooking (`.perk`, `.starts`, `.edge`, `.setup`), and gave the Chef's cast their jobs in `story.js`. Restyle all of it as you like.
