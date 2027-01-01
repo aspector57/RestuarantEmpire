@@ -17,6 +17,11 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Sound is ChatGPT's** (branch `chatgpt/sound`): new files only. Claude connects it once Aaron likes how it sounds.
   Looked at commit `1a1acd9` on 2027-01-01: its tests pass and its test page loads both recordings, but 32 of 34 groups are still empty (all music, all effects).
   `crowd_quiet_01` is 9 dB louder on average (-20 dB) than `crowd_medium_01` (-30 dB), so the room would get quieter as it fills: swap or level them.
+  Clinks cannot be lifted out of the crowd recordings: of 37 found, 3 are even slightly louder than the voices under them.
+  Separate CC0 recordings that fill some empty groups, in two npm packages (`game-sound-effects` 0.2.6, `media-cut-workbench-sounds-sfx` 0.1.0, which lists authors):
+  cutlery `dishes-2..4`, `impactMetal_light_*`; plate `dishes-1`, `impactPlate_light_*`; glass `170-cup-clink`; chop `chop_food-4..7`; sizzle `frying_sizzle-1..4`;
+  door `147..152`; pass `bell-1,5`; order `165..167-pencil-write`. Still missing: music, chairs, a full crowd. The first package does not name the author of each file:
+  get that from its `more-sounds.json` before shipping. Aaron has a 45-second sample mix to judge; nothing is connected.
 
 ## Faces, hair, names, and three couples (2027-01-01)
 
