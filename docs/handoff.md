@@ -10,6 +10,8 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Inside walls** go up by drag or click and come down with a sledgehammer, the kitchen wall included: full, glass, half, arch, swinging doors. Guests and staff really walk round them. Undo steps back through changes, but not past a purchase.
 - **Eight ready-made restaurants** under Style; a new restaurant starts with the one that suits its concept.
 - How it works, and limits: `3d-sim-integration.md`.
+- **Speed needs measuring again.** One run on the M1 Pro read 46 frames a second inside with 26 seats and 38 with 136 (was about 60 and 50). Counted without a graphics card, the new room needs no more draws or triangles than the old, so the Mac may only have been busy. Not settled: run old and new one after the other.
+- The one-file game is 57.5 MB. GitHub warns above 50 and refuses at 100.
 - **Sound is ChatGPT's** (branch `chatgpt/sound`, if Aaron sends it on): new files only. Claude connects it.
 
 ## Faces, hair, names, and three couples (2027-01-01)
