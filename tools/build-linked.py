@@ -45,6 +45,7 @@ title_css = re.sub(r'/\*.*?\*/', '', (web / 'room/title.css').read_text(), flags
 lost = set(re.findall(r'url\(menu/([^)]+)\)', title_css)) - set(menu_art)
 assert not lost, f'title.css names pictures that are not in web/room/menu: {lost}'
 title_css = re.sub(r'url\(menu/([^)]+)\)', lambda m: f'url({menu_art[m[1]]})', title_css)
+title_css += re.sub(r'/\*.*?\*/', '', (web / 'room/story.css').read_text(), flags=re.S)       # conversations
 assert '</style' not in title_css
 def swap(old, new):
     global html
@@ -73,7 +74,7 @@ swap('<button id="nextCam" onclick="turn(1)">Rotate ↷</button>', '<button id="
 # The credits as the title screen shows them: the same file, without its marks.
 plain = re.sub(r'\*\*|`|^#+ ', '', (web / 'room/CREDITS.md').read_text(), flags=re.M)
 boot = 'edit();requestAnimationFrame(frame);'
-linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
+linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'story', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
 # The studio's card comes first in the page, so it is on screen while everything after it is still being read.

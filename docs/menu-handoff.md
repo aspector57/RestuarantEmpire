@@ -105,7 +105,7 @@ The room is always drawn on `#roomCanvas` under your menu: just leave part of yo
 | Call | |
 |---|---|
 | `GAME.scene.alive(true, { tables: 6 })` | people sit and eat behind the menu. They are only for show: no rule knows about them. If a real dinner is waiting, its own guests are used. `alive(false)` when the menu goes |
-| `GAME.scene.play(shots, { loop })` | moves the camera; answers a promise, `'done'` or `'stopped'` |
+| `GAME.scene.play(shots, { loop, stay })` | moves the camera; `stay` rests on the last shot until `stop()`. Answers a promise, `'done'` or `'stopped'` |
 | `GAME.scene.stop()` · `.playing()` · `.place(p)` · `.depth()` | stop and give the player's own view back · … · where a named place is · how many tiles deep the room is |
 
 A shot: `{ from, to, look, lookTo, fov, seconds, hold }`. `to` and `lookTo` make it move; without them it stands still. `fov` is 45 unless given.

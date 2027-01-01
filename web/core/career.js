@@ -61,7 +61,7 @@ const locations = () => G.sites.filter((s, i) => siteProven(s)).length + profita
 const rescued = () => Object.keys(G.career.rescued).length;
 /* Coming back for years is the point, not having been counted once. */
 const LEGEND = { faithful:25, visits:30, standing:0.75 };
-const faithful = () => G.guests.filter(p => wonRegular(p) && p.visits >= LEGEND.visits).length;
+const faithful = () => G.guests.filter(p => wonRegular(p) && visitsHere(p) >= LEGEND.visits).length;
 const beloved = () => Math.max(...G.sites.map((s, i) => withSite(i, () => Math.min(faithful() / LEGEND.faithful, G.rep.standing / LEGEND.standing))));
 /* What a calling is worth once people take you for one: third step reached, kept for good. Read by the rules. */
 const PERKS = {

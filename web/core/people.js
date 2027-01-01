@@ -55,7 +55,7 @@ function companyMorale(p){
 }
 function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
-  return (t ? t.leaves : 1) * styleOf().leaves * hard("leaves") * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * (p.id === G.managerId ? 0.3 : 1);
+  return (t ? t.leaves : 1) * styleOf().leaves * hard("leaves") * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * comesWith("leaves") * (p.id === G.managerId ? 0.3 : 1);
 }
 function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
 

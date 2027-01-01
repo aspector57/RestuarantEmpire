@@ -99,6 +99,7 @@ const SIM_ACTIONS = {
   declineAdvice: a => { declineAdvice(a.id); },
   setAmbition: a => { setAmbition(a.id || null); },
   setDifficulty: a => { if(!setDifficulty(a.id)) return "You are playing on that already, or there is no such setting."; },
+  ...STORY_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
@@ -111,12 +112,13 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "chapter_lessons", "chapter_heir", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
     LIVE = null; LIVE_DONE = null; SIM_DONE = {}; SIM_PART = 0;
     chosenChef = o.chef || "cook"; chosenName = o.chefName || ""; chosenHouse = o.name || ""; chosenDifficulty = difficultyById(o.difficulty).id; LAUNCH_SPEND = o.launch || 0;
+    if(o.background){ if(!readyBackground(o.background)) return null; chosenChef = o.background; inherit(o.background, { seed:(o.seed == null ? 1 : o.seed) >>> 0, player:o.chefName, name:o.name, guided:o.guided }); return SIM.company(); }
     const concept = CONCEPTS.find(c => c.id === (o.concept || "neighborhood-standard"));
     G = newGame(SITES.find(s => s.id === (o.street || "suburban-high-street")), (o.seed == null ? 1 : o.seed) >>> 0);
     if(concept) G.concept = concept.id;
@@ -144,8 +146,10 @@ const SIM = Object.freeze({
   /* What the Advisor would mention, at the restaurant being looked at. Take an option with do("takeAdvice", {id, option}). */
   advice:() => justData(counsel().map(a => ({ id:a.id, when:a.when, head:a.head, body:a.body, teach:a.teach, leave:a.leave || null, options:adviceButtons(a).map(({ act, ...o }) => o) }))),
 
+  /* what the story has to say now; null in a sandbox game. See story.js */
+  story:() => justData(storyBook()),
   /* who the player can have been, and how hard it can be. `ready` is false until the restaurant that goes with it exists. */
-  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, ready:false }))),
+  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, ready:readyBackground(b.id) }))),
   difficulties:() => justData(DIFFICULTIES.map(d => ({ id:d.id, name:d.name, line:d.says, means:d.means }))),
 
   /* time */

@@ -12,6 +12,7 @@ const setting = () => ({ chef:chosenChef, concept:G.concept || kindOf(G.sites[G.
                          server:serversOn()[0] || G.servers[0] || null, quick:G.windows.some(w => w.from < 12) });
 
 function planOpening(S){
+  if(cameFrom()) return null;                 // it opened years ago; the story has its own first night
   const luck = S.eventLuck, c = setting();
   const pool = HOUSE_EVENTS.map(e => ({ e, w:(e.opens ? e.opens(c) : 0) * (RECENT_OPENINGS.includes(e.id) ? 0.05 : 1) })).filter(x => x.w > 0);
   if(!pool.length) return null;

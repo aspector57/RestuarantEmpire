@@ -1,85 +1,74 @@
-// The six ambitions, franchising, and taking over failing restaurants.
-let fails = 0;
-function check(name, ok, got){ print(`  ${ok ? "PASS" : "FAIL"}  ${name}  ${got ?? ""}`); if(!ok) fails++; }
-function open(seed, site){
-  chosenChef = "cook"; LAUNCH_SPEND = 0; G = newGame(SITES[site ?? 2], seed); fitOutOpening(CONCEPTS[0]); G.cash = 60000;
+/* A CAREER, without a screen: is the restaurant you are given struggling but recoverable, does every beat use only
+   words the machine knows, and does a story saved half way carry on? */
+let bad = 0; const ok = (name, pass, more = "") => { if(!pass) bad++; print(pass ? "  pass" : "  FAIL", name, more); };
+const ready = () => SIM.backgrounds().filter(b => b.ready).map(b => b.id);
+const begin = (id, seed = 11, more = {}) => SIM.start({ background:id, seed, chefName:"Sam Reed", ...more });
+/* Somebody who says the cautious thing and gets on with it: `pick` chooses an answer. */
+function talkThrough(pick = () => 0){
+  for(let n = 0; n < 40; n++){
+    const s = SIM.story(); if(!s) return;
+    if(s.now){ const ch = s.now.choices.filter(c => c.can); if(ch.length) SIM.do("storyChoose", { index:pick(s.now, ch) }); else if(s.now.choices.length) SIM.do("storyChoose", { index:s.now.choices.length - 1 }); else SIM.do("storyNext"); }
+    else if(s.waiting.length) SIM.do("storyOpen", { id:s.waiting[0].id });
+    else return;
+  }
 }
-const path = id => careerBook().find(p => p.id === id);
-const tick = () => { G.day++; careerDay(); };
-/* A restaurant with a month of good trade behind it, without simulating the month. */
-function thriving(i, standing, takings){
-  const s = G.sites[i]; s.rep.standing = standing;
-  s.recent = Array.from({ length:30 }, () => ({ revenue:takings, food:takings * 0.28, labor:takings * 0.3, covers:80 }));
-  s.earned = [takings * 3, takings * 3, takings * 3];
-  s.metrics = s.recent.map(r => ({ ...r, spoiled:takings * 0.02 }));     // what profit is really read from
+const last = (now, ch) => ch[ch.length - 1].index;
+function days(n, each){ for(let i = 0; i < n && !G.closed; i++){ each && each(i); SIM.skip(1); } }
+
+print("THE WORDS");
+for(const id of Object.keys(CHAPTERS)){
+  const c = CHAPTERS[id], wrong = [], ids = new Set(), who = new Set([...Object.keys(c.cast), "you"]);
+  const facts = (o, where) => { for(const k of Object.keys(o || {})) if(!FACTS[k]) wrong.push(`${where}: no such condition "${k}"`); };
+  for(const b of [...c.beats, ...allAims(c)]){ if(ids.has(b.id)) wrong.push("twice: " + b.id); ids.add(b.id); facts(b.when, b.id); facts(b.done, b.id); }
+  for(const b of c.beats){
+    if(!["morning", "service", "closed"].includes(b.at)) wrong.push(b.id + ": at " + b.at);
+    if(b.plays && !["now", "waits"].includes(b.plays)) wrong.push(b.id + ": plays " + b.plays);
+    if(b.at === "service" && (b.choices || b.start)) wrong.push(b.id + ": nothing may be decided during dinner");
+    if(b.at !== "service") for(const k of Object.keys(b.when)) if(TONIGHT.has(k)) wrong.push(`${b.id}: "${k}" is only known during dinner`);
+    for(const l of b.lines){ if(l.who && !who.has(l.who)) wrong.push(b.id + ": nobody called " + l.who); for(const m of l.say.matchAll(/\{(\w+)\}/g)) if(!["player", "restaurant"].includes(m[1]) && !c.cast[m[1]]) wrong.push(b.id + ": {" + m[1] + "}"); }
+    for(const d of [b.start, ...(b.choices || []).map(x => x.does)]) for(const k of Object.keys(d || {})) if(!DOES[k]) wrong.push(`${b.id}: no such effect "${k}"`);
+    for(const ch of b.choices || []) if(!ch.label || !ch.hint) wrong.push(b.id + ": a choice must say what it does");
+    if(b.choices && b.choices.every(ch => ch.cost)) wrong.push(b.id + ": one answer must be free");
+  }
+  ok(id + ": every word is one the machine knows", !wrong.length, wrong.join("; "));
 }
 
-open(1);
-check("all six are open from the first day", careerBook().length === 6 && careerBook().every(p => p.next && !p.finished));
-const cash = G.cash; G.cash = 100500; tick();
-check("reaching a step is kept and noticed", path("entrepreneur").reached.includes("Solvent") && G.career.news.lines.length > 0);
-G.cash = 100; tick();
-check("and never taken back", path("entrepreneur").reached.length === 1);
-G.cash = 200e6; for(let i = 0; i < 6; i++) tick();
-check("a path can be finished", path("entrepreneur").finished && !path("chef").finished);
-
-open(2); G.cash = 300000;
-check("a different kind of restaurant can be opened", openSite(SITES[2], CONCEPTS.find(c => c.id === "pizzeria")) && kindOf(G.sites[1]) === "pizzeria", kindOf(G.sites[1]));
-thriving(0, 0.65, 1800); thriving(1, 0.65, 1800); tick(); tick();
-check("two kinds earning counts for the restaurateur", path("restaurateur").now === 2, path("restaurateur").now);
-
-check("franchising wants a name first", franchiseBar() && !startFranchising("steady"), franchiseBar());
-thriving(0, 0.8, 1800);
-check("and then it can start", startFranchising());
-/* A big spender with one very good restaurant to copy, for as long as it takes. */
-let months = 0, fifty = null;
-const flag = 5000;                                 // $150,000 a month: a busy room downtown. One taking half that needs 25 years
-while(groupWorth() < 100e6 && months < 300){
-  months++; G.day += 30; thriving(0, 0.88, flag); thriving(1, 0.8, 1800);
-  const f = G.franchise, need = Math.max(1, Math.ceil((f.units.length - 4) / FRANCHISE.looksAfter)); if(need !== f.managers) setManagers(need); if(f.pace !== "steady") setPace("steady");
-  franchiseMonth(); for(const t of G.threads.filter(t => t.id === "franchise-trouble")){ const u = unitById(t.data.unitId); if(u) settle(u, t.data.trouble, sensible(u, t.data.trouble)); closeEntry(t, "done", ""); }
-  careerDay(); if(fifty == null && locations() >= 50) fifty = months;
+print("THE RESTAURANT YOU ARE GIVEN");
+for(const id of ready()){
+  begin(id); const r = SIM.restaurant(), b = SIM.company();
+  ok(`${id}: a whole restaurant`, r.seats > 10 && r.cooks.length >= 2 && r.servers.length >= 1 && r.menu.length >= 3 && r.machines.length >= 4 && b.cash === INHERITED[id].cash, `${r.name}, ${r.seats} seats, $${b.cash}`);
+  ok(`${id}: every dish can be cooked tonight`, r.menu.every(d => d.inStock));
+  ok(`${id}: the books balance`, Math.abs(G.cash - G.books.opened - Object.values(G.books.by).reduce((a, x) => a + x, 0)) < 0.01);
+  ok(`${id}: every ambition is open`, SIM.company().careers.length >= 6 || SIM.company().careers.paths, "");
+  ok(`${id}: none of it was earned`, G.guests.filter(wonRegular).length === 0);
 }
-print(`    fifty profitable after ${(fifty / 12).toFixed(1)} years of franchising; $100 million after ${(months / 12).toFixed(1)}, with ${G.franchise.units.length} open and ${formatMoney(G.franchise.last)} a month`);
-check("fifty profitable locations can be reached, in years", fifty >= 24 && fifty < 96 && path("franchise").finished);
-check("so can a hundred million, and it takes longer", months > fifty && months >= 84 && months < 300);
 
-const saved = JSON.parse(JSON.stringify(saveState())), book = JSON.stringify(careerBook()); loadState(saved);
-check("all of it survives a save", JSON.stringify(careerBook()) === book && G.franchise.units.length > 40);
-delete saved.career; delete saved.franchise; loadState(saved);
-check("and older saves load", careerBook().length === 6 && G.franchise === null);
-
-open(3); G.cash = 200000; const c = CONCEPTS[1], price = takeoverPrice(SITES[2], c), had = G.cash;
-takeOver(SITES[2], c, price, "The old place", 0.35);
-check("a takeover costs exactly its price", had - G.cash === price, price);
-check("and comes trading, but poorly thought of", G.sites[1].seats >= 32 && G.sites[1].cooks.length > 1 && G.sites[1].rep.standing <= 0.45);
-tick(); check("it is not a rescue yet", rescued() === 0);
-thriving(1, 0.65, 1800); tick();
-check("turning it around is", rescued() === 1 && path("investor").reached.length === 1);
-open(4); advance(1, false); G.career.news = { day:G.day, lines:["A step."] };
-const r = dayReport();
-check("the end of the day says what happened, briefly", r && r.covers === G.lastNight.covers && r.moments[0] === "A step." && r.moments.length <= 3 && r.tomorrow.length <= 3);
-// what a career leaves you with, and the step after the last
-for(const p of PATHS){ open(6); const before = perk(p.id); G.career.done[p.id] = 3; check(`${p.id} has something of its own by the third step`, !before && perk(p.id) && !!path(p.id).perk && path(p.id).hasPerk); }
-open(6); G.loan = { amount:10000, owed:10000, takenOn:0, dueOn:360 }; const dear = loanRate(); G.career.done.entrepreneur = 3; check("the bank charges an entrepreneur less", loanRate() === dear / 2);
-open(6); G.rep.standing = 0.8; recordMeal(0.2); const harm = 0.8 - G.rep.standing; G.rep.standing = 0.8; G.career.done.legend = 3; recordMeal(0.2); check("a legend is forgiven", 0.8 - G.rep.standing < harm * 0.6);
-open(6); const usual = Array.from({ length:60 }, () => makeStaff("cook").claim).reduce((a, b) => a + b) / 60; G.career.done.chef = 3; const drawn = Array.from({ length:60 }, () => makeStaff("cook").claim).reduce((a, b) => a + b) / 60; check("better cooks write to a chef", drawn > usual + 0.03, `${usual.toFixed(2)} ${drawn.toFixed(2)}`);
-open(6); G.career.done.entrepreneur = 5; check("there is a step after the last", path("entrepreneur").finished && path("entrepreneur").next.need === 200000000);
-G.cash = 250e6; tick(); check("and it can be reached", path("entrepreneur").reached.length === 6 && path("entrepreneur").next.need === 300000000);
-G.career.done.legend = 5; check("a legend has nothing left to prove", path("legend").next === null && path("legend").finished);
-G.career.done.restaurateur = 5 + CONCEPTS.length; check("nor is there an eighth kind of seven", path("restaurateur").next === null);
-
-// a failing place: one thing wrong, shown but not said, and worth an evening to find out
-for(const flaw in FLAWS){
-  open(7); G.cash = 400000; G.day = 100;
-  const e = eventById("for-sale"), f = { site:SITES[2].id, where:SITES[2].name, concept:CONCEPTS[1].id, kind:"local", price:60000, flaw };
-  const first = e.tell(f); check(`${flaw}: the sign is there and the answer is not`, first.why.includes(FLAWS[flaw].sign) && !first.why.includes(FLAWS[flaw].truth));
-  const look = e.choices(null, f)[2]; look.run(); const t = G.threads.find(x => x.id === "for-sale");
-  check(`${flaw}: an evening there tells you`, t && t.data.looked && e.tell(t.data).why === FLAWS[flaw].truth && e.choices(null, t.data).length === 2);
-  const had = G.cash; e.choices(null, t.data)[0].run();
-  check(`${flaw}: it costs the asking price and is really wrong`, had - G.cash === 60000 && G.sites[1].takenOver.flaw === flaw && withSite(1, () => ({ kit:() => Object.values(G.stations).flat().every(u => unitCondition(u) < 0.5),
-    crew:() => everyone().every(p => p.skill <= 0.3), card:() => pricePosition() > 1.5, name:() => G.rep.standing < 0.25 })[flaw]()));
+print("SAVING");
+for(const id of ready()){
+  begin(id); talkThrough(); days(2, () => talkThrough());
+  const before = JSON.stringify(SIM.story()), save = JSON.parse(JSON.stringify(SIM.save()));
+  days(5, () => talkThrough()); const went = [G.cash, JSON.stringify(SIM.story())];
+  ok(`${id}: a story is put back where it was`, SIM.load(save).ok && JSON.stringify(SIM.story()) === before);
+  days(5, () => talkThrough()); ok(`${id}: and goes the same way again`, G.cash === went[0] && JSON.stringify(SIM.story()) === went[1]);
+  begin(id); SIM.do("storyRead", { line:2 }); const s2 = SIM.save(); SIM.load(s2); ok(`${id}: half way through a sentence`, SIM.story().now.line === 2);
 }
-{ open(7); G.cash = 400000; G.day = 100; later("for-sale", 1, { site:SITES[2].id, where:SITES[2].name, concept:CONCEPTS[1].id, kind:"local", price:60000, flaw:"kit", looked:true });
-  for(let d = 0; d < 4; d++){ G.interrupt = null; advance(1, false); } const s = situations().find(x => x.kind === "for-sale" || x.id === "for-sale"); check("the offer comes back once you have eaten there", !!s); }
-print(fails ? `${fails} CHECKS FAILED` : "ALL CHECKS PASSED");
+SIM.start({ seed:5 }); ok("a sandbox game has no story", SIM.story() === null && SIM.do("storyNext").ok === false);
+
+print("THE FIRST WEEK");
+for(const id of ready()){
+  begin(id); const heard = [], shown = [];
+  for(let d = 0; d < 8; d++){
+    for(let s = SIM.story(); s.now; s = SIM.story()){ heard.push(`${G.day}:${s.now.id}`); if(s.now.choices.length) SIM.do("storyChoose", { index:0 }); else SIM.do("storyNext"); }
+    for(const w of SIM.story().waiting) heard.push(`${G.day}:(${w.id})`);
+    const a = SIM.story().aim; shown.push(`${G.day}:${a ? a.id : "-"}`);
+    SIM.open(); while(LIVE){ const r = SIM.step(LIVE.S.m + 15); if(r.stopped) SIM.answer(r.stopped.uid, r.stopped.safe); for(let s = SIM.story(); s.now && s.now.at === "service"; s = SIM.story()){ heard.push(`${G.day}@${LIVE.S.m}:${s.now.id}`); SIM.do("storyNext"); } if(r.done) break; }
+    SIM.close();
+  }
+  print("    said:", heard.join(" ")); print("    aims:", shown.join(" "));
+  ok(`${id}: something is said on most days`, new Set(heard.map(h => h.split(/[:@]/)[0])).size >= 6);
+  begin(id, 11, { guided:false }); ok(`${id}: no aims for somebody who has played before`, SIM.story().aim === null && !!SIM.story().now);
+  begin(id); const t = SIM.story().now; for(let i = 0; i < 5 && SIM.story().now; i++) SIM.do("storySkip"); ok(`${id}: skipping stops at the answer`, SIM.story().now.id === t.id && SIM.story().now.line === t.lines.length - 1);
+  begin(id); for(const k of Object.keys(CHAPTERS[id].cast)) if(CHAPTERS[id].cast[k].as === "staff") SIM.do("letGo", { id:k }); SIM.do("storySkip"); ok(`${id}: everybody can be let go`, SIM.restaurant().servers.length === 0);
+  talkThrough(last); days(9, () => talkThrough(last)); ok(`${id}: and the story copes`, !SIM.story().now || SIM.story().now.lines.every(l => l.who === null || l.who.name), "");
+}
+if(bad) throw Error(bad + " failed");

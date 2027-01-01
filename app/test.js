@@ -12,7 +12,7 @@ async function launch() {
 }
 const ready = () => page.waitForFunction(() => typeof TITLE !== 'undefined' && typeof linkedFrame === 'function' && document.readyState === 'complete', null, { timeout: 20000 });
 const titled = async () => { await page.waitForSelector('#studio', { state: 'detached', timeout: 20000 }); await page.waitForSelector('#title-screen', { timeout: 20000 }); };
-const press = text => page.locator('#title-screen button', { hasText: text }).first().click();
+const game = f => page.evaluate(f);                        // never a button on the menu: how it looks may change
 const look = async name => { if (shots) { await page.waitForTimeout(1200); await page.screenshot({ path: path.join(shots, `app-${++n}-${name}.png`) }); } };
 const file = i => JSON.parse(fs.readFileSync(path.join(saves, `restaurant-${i}.json`)));
 const openOne = async name => {                            // the real form, filled in by hand
@@ -30,7 +30,7 @@ const step = (ok, text) => { assert(ok, text); console.log('ok', text); };
   step(!await page.evaluate(() => engine.back.entered()), 'first start shows the title, nothing begun');
   step(await page.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined'), 'the page cannot reach the computer');
   step(await page.evaluate(() => fetch('https://example.com').then(() => false, () => true)), 'and has no network');
-  await press('New restaurant'); await look('setup');
+  await game(() => { GAME.startSandbox(); }); await look('setup');
   await openOne('Blue Door'); 
   await page.waitForFunction(() => engine.back.entered(), null, { timeout: 15000 });
   step(file(1)['thepass.save.v1'].sites[0].name === 'Blue Door', 'a new restaurant is a file at once: ' + file(1)['thepass.save.v1'].sites[0].name);
@@ -45,18 +45,17 @@ const step = (ok, text) => { assert(ok, text); console.log('ok', text); };
   await launch(); await titled();
   step(await page.evaluate(() => engine.room().minute) === before && await page.evaluate(() => engine.company().cash) === cash, 'quit in the middle of dinner, and it is all there');
   const first = JSON.stringify(file(1));
-  await press('New restaurant'); await page.waitForFunction(() => typeof engine !== 'undefined' && engine.back.slot === 2 && engine.back.shown(), null, { timeout: 20000 });
+  await game(() => { GAME.startSandbox(); }); await page.waitForFunction(() => typeof engine !== 'undefined' && engine.back.slot === 2 && engine.back.shown(), null, { timeout: 20000 });
   await openOne('Second Place'); await page.waitForFunction(() => engine.back.entered() && engine.back.slot === 2, null, { timeout: 15000 });
   step(file(2)['thepass.save.v1'].sites[0].name === 'Second Place', 'a second restaurant in its own file');
   step(JSON.stringify(file(1)) === first, 'and the first is untouched');
-  await page.click('#menuButton'); await titled(); await press('Your restaurants'); await look('slots');
+  await page.click('#menuButton'); await titled(); await look('title-again');
   const copy = await page.evaluate(() => engine.back.copy(1));
   step(await page.evaluate(t => engine.back.bring(3, t).ok && !engine.back.bring(3, '{"a":1}').ok && !engine.back.bring(3, 'x').ok, copy), 'a copy can be brought back in, and other files are refused');
   step(file(3)['thepass.save.v1'].cash === file(1)['thepass.save.v1'].cash, 'as its own file');
   await page.evaluate(() => engine.back.forget(3)); step(!fs.existsSync(path.join(saves, 'restaurant-3.json')), 'deleting removes the file');
-  await press('← Back'); await press('Credits'); await look('credits');
-  step((await page.textContent('#title-screen pre')).includes('Microsoft'), 'credits');
-  await app.close();
+  step(await game(() => GAME.isApp() && GAME.canFullScreen()), 'the app knows it is the app');
+  const gone = app.waitForEvent('close'); await game(() => { GAME.quit(); }).catch(() => {}); await gone; step(true, 'quit works');
 
   fs.writeFileSync(path.join(saves, 'restaurant-2.json'), '{"half a fi');
   await launch(); await titled();

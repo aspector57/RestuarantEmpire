@@ -2458,7 +2458,9 @@ const CHEFS = [
     blurb:"You raised the money and you know the business. You can barely hold a pan — hiring a real cook is not optional, it is the plan.",
     cash:39000, skill:0.28, fame:0.07 }
 ];
-function chefById(id){ return CHEFS.filter(c => c.id === id)[0] || CHEFS[0]; }
+/* Other files may know more people to be (inherited.js). */
+const chefStart = [];
+function chefById(id){ for(const find of chefStart){ const c = find(id); if(c) return c; } return CHEFS.filter(c => c.id === id)[0] || CHEFS[0]; }
 
 /* WHO YOU ARE IS NOT PART OF A RESTAURANT. It survives selling one and opening another, and
    `newGame` needs it before any game object exists, so it lives out here. */
@@ -3930,7 +3932,7 @@ function spendOnDevelopment(){
   if(refineLevel(r.on) >= RND.tiers.length) return;      // nothing left to find
 
   bankIt("development", -r.spend);
-  r.progress[r.on] = (r.progress[r.on] || 0) + r.spend;
+  r.progress[r.on] = (r.progress[r.on] || 0) + r.spend * comesWith("develop");
 
   const dish = RECIPES.filter(x => x.id === r.on)[0];
   let lvl = refineLevel(r.on);
@@ -4311,7 +4313,7 @@ function repayLoan(){
 }
 
 /* Called once a month at company level, because the debt is the company's and not a restaurant's. */
-function loanRate(){ return hard("loan") * (perk("entrepreneur") ? 0.5 : 1); }
+function loanRate(){ return hard("loan") * Math.min(comesWith("loan"), perk("entrepreneur") ? 0.5 : 1); }
 function chargeLoanInterest(){
   if(!G.loan) return;
   const interest = G.loan.owed * loanRate();
@@ -6839,6 +6841,9 @@ function advance(days, stopOnInterrupt){
       interrupted = { at: G.active, kind: G.interrupt };
       G.stoppedFor = "rival"; G.stoppedOnDay = G.day;
     }
+
+    // Somebody in the story wants an answer, or has something to say.
+    if([storyTime("closed"), storyTime("morning")][1] && stopOnInterrupt !== false && !interrupted) interrupted = { at:0, kind:null, story:true };
 
     // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
     // night the whole restaurant was being compared to somebody else's.

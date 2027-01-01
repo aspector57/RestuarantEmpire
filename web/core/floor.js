@@ -282,6 +282,7 @@ function stepNight(toMinute){
   while(S.m < to && !decision){
     runMinutes(S, S.m, S.m + 1);
     if(S.ask) decision = S.ask;
+    if(S.watched && storyTime("service")) break;
   }
   onNight(S, readFeed);
   return { minute:S.m, events:drainEvents(S, S.m), decision, done:S.m >= LIVE.endM };
@@ -399,7 +400,7 @@ function saveState(){
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
-    stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null,
+    stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null,
     lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
     // What has just been said and not yet read, when it is only words.
     ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
@@ -488,7 +489,7 @@ function restoreState(save){
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
   G.lastAdvice = save.lastAdvice; G.firsts = save.firsts || {}; G.difficulty = difficultyById(save.difficulty).id;
-  G.streets = save.streets || null; G.story = save.story || null;
+  G.streets = save.streets || null; G.story = save.story || null; G.chapter = save.chapter || null;
 
   G.eventSeq = save.eventSeq || 0;
   G.sites = (save.sites || []).map(deserialiseSite);

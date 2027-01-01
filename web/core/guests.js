@@ -117,7 +117,8 @@ const FAMILY = [
   { id:"zach-caroline", name:"Zach",  with:"Caroline", taste:"pizza",   birthday:318, anniversary:222 }
 ];
 const isFamily = p => FAMILY.some(f => f.id === p.id);
-const wonRegular = p => isRegular(p) && !isFamily(p);      // a regular the restaurant earned
+const visitsHere = p => p.visits - (p.before || 0);              // visits since you took over, if it was somebody else's first
+const wonRegular = p => isRegular(p) && !isFamily(p) && visitsHere(p) >= GUESTS.regularVisits;      // a regular the restaurant earned
 const fullName = p => p.with ? `${p.name} and ${p.with}` : p.name;
 /* Whoever of them is not in anybody's book yet goes into the first restaurant's. */
 function inviteFamily(G){

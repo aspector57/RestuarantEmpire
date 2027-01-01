@@ -467,7 +467,7 @@ function advanceLinked(ms,rate){
  sim.minute=step.minute-1020;step.events.forEach(acceptEvent);
  pending=step.stopped||null;
  if(pending)SOUND.event({...pending,type:'house_event',asked:true});
- updateLinked(engine.room());
+ updateLinked(engine.room());STORY.look();
  if(step.done&&!pending)finishLinked();
 }
 function linkedTick(){
@@ -497,11 +497,11 @@ function listen(now){
   speed:room?speed:0,paused:!room||!speed||!!pending,inside,style:restaurant?.concept});
 }
 function linkedFrame(now){
- listen(now);
- if(sim&&!sim.done&&!pending&&speed&&!titleUp){
+ listen(now);STORY.frame();
+ if(sim&&!sim.done&&!pending&&speed&&!titleUp&&!STORY.talking()){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
-  while(elapsed>=100&&!sim.done&&!pending){elapsed-=100;linkedTick()}
+  while(elapsed>=100&&!sim.done&&!pending&&!STORY.talking()){elapsed-=100;linkedTick()}
   if(pending)elapsed=0;
   if(!sim.done){
    const f=elapsed/100;
@@ -523,13 +523,14 @@ function buyLinked(id){
 }
 /* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
 const ROOMS=[['menu','Menu & prices','What you sell, and marketing'],['team','Staff','Hiring, shifts and wages'],['pantry','Supplies','Suppliers and stock'],['service','The street','Hours, rivals and regulars'],['books','Money & goals','Books, loans and ambitions'],['build','The building','Machines, name, new sites']];
-function toOffice(tab){if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
+function toOffice(tab){if(engine.story()&&!engine.company().live)engine.do('storySaw',{tab:tab||'service'});if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
 /* Whatever was done in the office, the room catches up. */
 function backToRoom(){
  if(!engine.back.entered()){TITLE.show();return}
  buildTile=null;partitionTool=null;layoutFromRestaurant();keepLinked();showDesk();
 }
 function enterRoom(){
+ STORY.reset();
  people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();
  layoutFromRestaurant();resumeEvening(engine.room());
 }
@@ -568,8 +569,9 @@ function showDesk(summary=''){
   return;
  }
  $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
+ STORY.keepReport(summary);
  const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
- $('panel').innerHTML=summary+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
+ $('panel').innerHTML=summary+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
  (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+
  row('In the bank',cash(engineCash()))+(f?row('Expected tonight','about '+Math.round(f.covers)+' guests'):'')+row('Reputation',restaurant.standing+' of 100')+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
@@ -577,7 +579,7 @@ function showDesk(summary=''){
  '<div class="plain"><button onclick="showBuild()">Arrange the room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
  (small.length?'<hr><small>Small improvements</small>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join(''):'')+
  '<hr><small>Let time pass</small><div class="plain"><button onclick="skipLinkedDays(1)">A day</button><button onclick="skipLinkedDays(7)">A week</button><button onclick="skipLinkedDays(30)">A month</button><button onclick="TITLE.start()">New game</button></div>';
- $('hint').textContent='Open for service when you are ready.';lastPanel='';showSituations(null);
+ $('hint').textContent='Open for service when you are ready.';lastPanel='';showSituations(null);STORY.look();
 }
 let adviceView=[];
 function showLinkedAdvice(){

@@ -1,6 +1,7 @@
 /* A camera that can be told where to go. Lengths are tiles: x runs -4 to 4 across, z from -3 at the kitchen wall
    to the street door, y is height (a table is about .55, a standing person's eyes about 1.1).
-     CAMERA.play([{ from, to, look, lookTo, fov, seconds, hold }], { loop })   -> a promise: 'done' or 'stopped'
+     CAMERA.play([{ from, to, look, lookTo, fov, seconds, hold }], { loop, stay })   -> a promise: 'done' or 'stopped'
+                                                   (stay: rest on the last shot until stop)
      CAMERA.stop()      CAMERA.playing()      CAMERA.place(name)
    A place is [x, y, z], or 'door' 'room' 'pass' 'kitchen', or { table:id } { person:id } { machine:id } { tile:[c,r] },
    the last four with an optional `off:[x,y,z]`. Each shot cuts from the last; `to` and `lookTo` make it move.
@@ -32,7 +33,7 @@ const CAMERA=(()=>{
   const before=was;was=null;if(run){const r=run;run=null;r.tell('stopped')}
   was=before||{inside,shot,lens};
   if(!list.length){if(before){run={tell(){}};end()}else was=null;return Promise.resolve('done')}
-  return new Promise(tell=>{run={list,i:0,began:null,loop:!!o.loop,tell};if(!inside)setInside(true)});
+  return new Promise(tell=>{run={list,i:0,began:null,loop:!!o.loop,stay:!!o.stay,tell};if(!inside)setInside(true)});
  }
  function frame(now){
   if(!run)return;
@@ -45,7 +46,8 @@ const CAMERA=(()=>{
    eye.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);eye.fov=Math.min(83,(s.fov||45)/Math.min(1,eye.aspect));
    eye.updateProjectionMatrix();eye.updateMatrixWorld();
   }
-  if(now-run.began<long+(s.hold||0)*1000)return;
+  if(run.rests||now-run.began<long+(s.hold||0)*1000)return;
+  if(run.stay&&run.i===run.list.length-1){run.rests=true;run.tell('done');run.tell=()=>{};return}
   run.began=null;
   if(++run.i>=run.list.length){if(run.loop)run.i=0;else end('done')}
  }
