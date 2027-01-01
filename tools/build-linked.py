@@ -38,6 +38,14 @@ for mark, text in (('/* PAGE BODY */', json.dumps('<style>' + styles + '</style>
     room = room.replace(mark, text)
 
 html = (web / 'Dinner3D.html').read_text()
+# The menu's pictures travel inside the file: url(menu/x.webp) in title.css, MENU_ART['x.webp'] in title.js.
+KINDS = {'.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'}
+menu_art = {f.name: f'data:{KINDS[f.suffix]};base64,' + base64.b64encode(f.read_bytes()).decode() for f in sorted((web / 'room/menu').glob('*')) if f.suffix in KINDS}
+title_css = re.sub(r'/\*.*?\*/', '', (web / 'room/title.css').read_text(), flags=re.S)
+lost = set(re.findall(r'url\(menu/([^)]+)\)', title_css)) - set(menu_art)
+assert not lost, f'title.css names pictures that are not in web/room/menu: {lost}'
+title_css = re.sub(r'url\(menu/([^)]+)\)', lambda m: f'url({menu_art[m[1]]})', title_css)
+assert '</style' not in title_css
 def swap(old, new):
     global html
     assert html.count(old) == 1, old
@@ -57,28 +65,15 @@ header b,.row b{white-space:nowrap}.check[disabled]{cursor:default}
 @media(min-width:761px){html,body{height:100%;overflow:hidden}}
 .titled header,.titled aside,.titled footer,.titled #hint{display:none}.titled main{display:block;height:100dvh}.titled section{height:100%}
 .check b,.check span:last-child{white-space:nowrap}
-#title-screen{position:fixed;inset:0;z-index:30;overflow:auto;color:#fff6e4;background:linear-gradient(90deg,#0c211eF2 0,#0c211ed9 30%,#0c211e66 58%,#0c211e1a 100%)}
-.titlebox{display:flex;flex-direction:column;gap:9px;width:min(480px,94vw);min-height:100%;justify-content:center;padding:30px 0 30px clamp(20px,6vw,90px)}
-.titlebox.credits{width:min(730px,94vw)}
-.titlebox h1{font:400 clamp(60px,9vw,104px)/.95 Georgia,serif;margin:2px 0 26px;letter-spacing:-2px;text-shadow:0 4px 30px #0009}
-.titlebox h2{font:400 27px Georgia,serif;margin:0 0 6px}.titlebox small{color:#ebbe84;font-size:12px;letter-spacing:3px}
-.titlebox button{background:#fff6e412;color:#fff6e4;border:1px solid #ffffff2b;border-radius:10px;padding:13px 18px;font:600 16px system-ui;text-align:left}
-.titlebox button:hover,.titlebox button:focus-visible{background:#fff6e42e;border-color:#ebbe84;outline:0}
-.titlebox button.main{background:#b84327;border-color:#d66a4a}.titlebox button.main:hover,.titlebox button.main:focus-visible{background:#cd5233}
-.titlebox button.hot{background:#8f2413}.titlebox em{color:#f3dcb6;font-size:13px;font-weight:400;margin-top:5px}
-.titlebox .slot{padding:13px 16px;border:1px solid #ffffff2b;border-radius:10px;background:#0000003d}.titlebox .slot b{font:400 21px Georgia,serif}
-.titlebox .acts{display:flex;gap:7px;margin-top:10px}.titlebox .acts button{padding:7px 13px;font-size:13px}
-.titlebox .titlenote{background:#ebbe84;color:#2b2118;padding:10px 14px;border-radius:8px;margin:0;font-weight:600}
-.titlebox pre{white-space:pre-wrap;font:13px/1.5 system-ui;max-height:52vh;overflow:auto;background:#0000003d;padding:16px;border-radius:10px;margin:0;user-select:text}
 header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;display:block}
-</style>''')
+''' + title_css + '</style>')
 swap('<div><small>Dinner</small><b id="clock">', '<div><small>Bank</small><b id="bank">—</b></div><div><small>Time</small><b id="clock">')
 swap('<div><small>The Pass</small><strong>One Street</strong></div>', '<div><small id="streetName">One Street</small><strong id="houseName">The Pass</strong></div>')
 swap('<button id="nextCam" onclick="turn(1)">Rotate ↷</button>', '<button id="nextCam" onclick="turn(1)">Rotate ↷</button><button id="soundButton" onclick="SOUND.start();SOUND.settings()">Sound</button><button id="menuButton" onclick="TITLE.show()" title="Title screen (Esc)">Menu</button>')
 # The credits as the title screen shows them: the same file, without its marks.
 plain = re.sub(r'\*\*|`|^#+ ', '', (web / 'room/CREDITS.md').read_text(), flags=re.M)
 boot = 'edit();requestAnimationFrame(frame);'
-linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
+linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
 # The studio's card comes first in the page, so it is on screen while everything after it is still being read.

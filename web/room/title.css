@@ -1,0 +1,14 @@
+/* The title screen. Pictures go in web/room/menu/ and are written here as url(menu/name.webp): the build puts them in the file. */
+#title-screen{position:fixed;inset:0;z-index:30;overflow:auto;color:#fff6e4;background:linear-gradient(90deg,#0c211eF2 0,#0c211ed9 30%,#0c211e66 58%,#0c211e1a 100%)}
+.titlebox{display:flex;flex-direction:column;gap:9px;width:min(480px,94vw);min-height:100%;justify-content:center;padding:30px 0 30px clamp(20px,6vw,90px)}
+.titlebox.credits{width:min(730px,94vw)}
+.titlebox h1{font:400 clamp(60px,9vw,104px)/.95 Georgia,serif;margin:2px 0 26px;letter-spacing:-2px;text-shadow:0 4px 30px #0009}
+.titlebox h2{font:400 27px Georgia,serif;margin:0 0 6px}.titlebox small{color:#ebbe84;font-size:12px;letter-spacing:3px}
+.titlebox button{background:#fff6e412;color:#fff6e4;border:1px solid #ffffff2b;border-radius:10px;padding:13px 18px;font:600 16px system-ui;text-align:left}
+.titlebox button:hover,.titlebox button:focus-visible{background:#fff6e42e;border-color:#ebbe84;outline:0}
+.titlebox button.main{background:#b84327;border-color:#d66a4a}.titlebox button.main:hover,.titlebox button.main:focus-visible{background:#cd5233}
+.titlebox button.hot{background:#8f2413}.titlebox em{color:#f3dcb6;font-size:13px;font-weight:400;margin-top:5px}
+.titlebox .slot{padding:13px 16px;border:1px solid #ffffff2b;border-radius:10px;background:#0000003d}.titlebox .slot b{font:400 21px Georgia,serif}
+.titlebox .acts{display:flex;gap:7px;margin-top:10px}.titlebox .acts button{padding:7px 13px;font-size:13px}
+.titlebox .titlenote{background:#ebbe84;color:#2b2118;padding:10px 14px;border-radius:8px;margin:0;font-weight:600}
+.titlebox pre{white-space:pre-wrap;font:13px/1.5 system-ui;max-height:52vh;overflow:auto;background:#0000003d;padding:16px;border-radius:10px;margin:0;user-select:text}

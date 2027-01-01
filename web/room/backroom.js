@@ -28,7 +28,7 @@ const engine=((outer,store)=>{
  const shown=()=>!!host&&!host.hidden;
  page.changed=()=>{if(shown())render()};
  page.goTo=tab=>{TAB=wanted=tab};
- page.entered=()=>{entered=true;saveGame();hide();began()};
+ page.entered=()=>{entered=true;saveGame();localStorage.setItem('when',String(Date.now()));hide();began()};
  function show(title){if(!host)return;host.hidden=false;root.querySelector('.deskbar b').textContent=title;root.querySelector('.desktop').scrollTop=0}
  function hide(){if(host)host.hidden=true}
  if(real)root.querySelector('.deskbar button').onclick=()=>{hide();left()};
@@ -50,13 +50,14 @@ const engine=((outer,store)=>{
    entered:()=>entered,
    slots:()=>[1,2,3].map(n=>{
     const text=store()?.getItem(drawer(n)+SAVE_KEY);if(!text)return {n,saved:false};
-    try{const s=JSON.parse(text),at=s.sites[s.active]||s.sites[0];return {n,saved:true,name:at.name,day:s.closed?s.closed.day:s.day,cash:s.cash,stars:s.goals?.stars||0,closed:!!s.closed}}
+    try{const s=JSON.parse(text),at=s.sites[s.active]||s.sites[0];return {n,saved:true,name:at.name,day:s.closed?s.closed.day:s.day,cash:s.cash,stars:s.goals?.stars||0,closed:!!s.closed,
+      player:s.chefName||null,background:s.chapter?.id||null,mode:s.chapter?'career':'sandbox',difficulty:s.difficulty||'standard',street:at.site?.name||null,restaurants:s.sites.length,savedAt:+(store().getItem(drawer(n)+'when')||0)||null}}
     catch{return {n,saved:false,broken:true}}
    }),
    choose(n){store()?.setItem(SLOT_KEY,String(n))},
    forget(n){
     if(n===slot)entered=false;                           // or leaving the page would write it back
-    store()?.removeItem(drawer(n)+SAVE_KEY);store()?.removeItem(drawer(n)+'evening');
+    store()?.removeItem(drawer(n)+SAVE_KEY);store()?.removeItem(drawer(n)+'evening');store()?.removeItem(drawer(n)+'when');
     if(n===1)store()?.removeItem('one-street-sim-v1');
    },
    copy:n=>JSON.stringify({game:'The Pass',save:JSON.parse(store().getItem(drawer(n)+SAVE_KEY)),evening:JSON.parse(store().getItem(drawer(n)+'evening')||'{}')}),
@@ -66,8 +67,10 @@ const engine=((outer,store)=>{
     store().setItem(drawer(n)+SAVE_KEY,JSON.stringify(f.save));store().setItem(drawer(n)+'evening',JSON.stringify(f.evening||{}));
     return {ok:true};
    },
-   keep(extra){if(!entered)return;saveGame();if(extra)localStorage.setItem('evening',JSON.stringify(extra))},
+   keep(extra){if(!entered)return;const had=localStorage.getItem(SAVE_KEY);saveGame();if(localStorage.getItem(SAVE_KEY)!==had||!localStorage.getItem('when'))localStorage.setItem('when',String(Date.now()));if(extra)localStorage.setItem('evening',JSON.stringify(extra))},
    evening(){try{return JSON.parse(localStorage.getItem('evening'))||{}}catch{return {}}},
+   /* A career starts without the setup screen: the restaurant is already there. */
+   career(o){SIM.start({seed:(Date.now()^0x9e3779b9)>>>0,background:o.background,difficulty:o.difficulty,chefName:o.player,name:o.restaurant,guided:o.guided});page.entered()},
    resume(old){
     let save=old;try{save??=JSON.parse(localStorage.getItem(SAVE_KEY))}catch{return {ok:false,why:'That save could not be read. It has been left as it was.'}}
     const r=SIM.load(save);if(r.ok)entered=true;return r;

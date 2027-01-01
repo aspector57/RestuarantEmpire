@@ -513,7 +513,7 @@ function linkedFrame(now){
    motionBlend=1-Math.exp(-dt/45);paint(true);
   }
  }
- last=now;renderWorld(now);requestAnimationFrame(linkedFrame);
+ const since=Math.min(100,Math.max(0,now-(last||now)));last=now;sceneFrame(now,since);requestAnimationFrame(linkedFrame);
 }
 function buyLinked(id){
  const result=engine.do('buyTouch',{id},'touch-'+engine.company().active+'-'+id+'-'+(++requestSeq));
@@ -629,6 +629,7 @@ showBlock(false);lockRoom();layoutFromRestaurant();styleRoom();$('familyButton')
 $('title').textContent='Opening night';
 engine.back.listen(backToRoom,enterRoom);
 function boot(){
+ if(GAME.pending())return;
  // A game saved by the first 3D build lives under its own key. It is read once and kept.
  let old=null;if(engine.back.slot===1)try{old=JSON.parse(localStorage.getItem('one-street-sim-v1'))}catch(_){}
  const title=TITLE.wanted();

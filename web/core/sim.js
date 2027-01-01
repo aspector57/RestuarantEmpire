@@ -111,7 +111,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -143,6 +143,10 @@ const SIM = Object.freeze({
   situations:() => justData(situations()),
   /* What the Advisor would mention, at the restaurant being looked at. Take an option with do("takeAdvice", {id, option}). */
   advice:() => justData(counsel().map(a => ({ id:a.id, when:a.when, head:a.head, body:a.body, teach:a.teach, leave:a.leave || null, options:adviceButtons(a).map(({ act, ...o }) => o) }))),
+
+  /* who the player can have been, and how hard it can be. `ready` is false until the restaurant that goes with it exists. */
+  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, ready:false }))),
+  difficulties:() => justData(DIFFICULTIES.map(d => ({ id:d.id, name:d.name, line:d.says, means:d.means }))),
 
   /* time */
   open(){ if(LIVE) return SIM.room(); nameTheMachines(); SIM_PART = 0; return openNight() ? SIM.room() : null; },
