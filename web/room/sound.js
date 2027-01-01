@@ -1,9 +1,9 @@
 // Offline, presentation-only sound. No SIM reference or shared random number generator.
-// All audio, including original instrumental loops, is synthesized locally.
+// Recording-only mixer. Missing assets remain silent, never substitute synthesized audio.
 const SOUND = (() => {
   'use strict';
-  const SR = 16000, LIMIT = 24, KEY = 'restaurant-3d:audio:v1';
-  const defaults = { music: .22, room: .65, effects: .7, mute: false };
+  const SR = 48000, LIMIT = 24, KEY = 'restaurant-3d:audio:v1';
+  const defaults = { music: .16, room: .65, effects: .42, mute: false };
   const prefs = {...defaults};
   const clamp = (n, lo=0, hi=1) => Math.max(lo, Math.min(hi, Number.isFinite(+n) ? +n : lo));
   try {
@@ -13,14 +13,96 @@ const SOUND = (() => {
   } catch (_) {}
   let rng = 0x5f32ab19;
   const random = () => { rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5; return (rng >>> 0) / 4294967296; };
-  const noise = () => random()*2-1;
-  const tau = Math.PI*2, sin = Math.sin;
+  
   let ctx, master, buses, unlocked = false, hidden = !!globalThis.document?.hidden;
-  let roomState = {seated:0,cooking:0,speed:1,paused:false,inside:true,style:'bistro'};
-  const voices = new Set(), cache = new Map(), cooled = new Map(), keys = new Set(), situations = new Set();
-  let peak = 0, played = 0, dropped = 0, nextTable = 0, nextKitchen = 0;
-  let crowd, stove, song, songStyle, lastStyleSwitch=-Infinity;
-  const musicCache = new Map();
+  let roomState = {seated:0,cooking:0,speed:1,paused:false,inside:true,style:'bistro',solo:false};
+  const voices = new Set(), cooled = new Map(), keys = new Set(), situations = new Set();
+  let peak = 0, played = 0, dropped = 0, nextTable = 0, nextKitchen = 0, routineAt=-Infinity;
+  let song, songStyle, lastStyleSwitch=-Infinity;
+  const beds=new Map(), previous=new Map(), bags=new Map(), recordings=new Map(), musicBytes=new Map(), available=new Map();
+  let pendingMusic=null;
+  let loading=false, generation=0, packError='', reverb, attempts=[], missing=[];
+  const cueNames=['door','chair','cutlery','chop','oven','pass','ticket','order','food','paid','walkout','pickup','putdown','wall_build','wall_remove','alert','opening','closing','good_night','bad_night','purchase','refused','glass','plate'];
+  const styles=['trattoria','bistro','diner','fine-dining','coffee'];
+  const bedNames=['crowd_quiet','crowd_medium','crowd_full','sizzle','roomtone'];
+  const groups=[...cueNames,...bedNames,...styles.map(s=>'music_'+s)];
+  const minCount=k=>cueNames.includes(k)?4:k.startsWith('music_')?3:1;
+  const maxCount=k=>cueNames.includes(k)?6:k.startsWith('music_')?8:2;
+  const filesFor=k=>available.get(k)||[];
+  const lookup=k=>recordings.get(k);
+  function chooseFile(key,requested){
+    const list=filesFor(key);
+    if(!list.length)return null;
+    if(requested){if(!list.includes(requested))return null;previous.set(key,requested);bags.delete(key);return requested;}
+    let bag=bags.get(key);
+    if(!bag?.length){
+      bag=list.slice();
+      for(let i=bag.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+      if(bag.length>1&&bag[bag.length-1]===previous.get(key))[bag[0],bag[bag.length-1]]=[bag[bag.length-1],bag[0]];
+      bags.set(key,bag);
+    }
+    const file=bag.pop();previous.set(key,file);return file;
+  }
+  function choose(key,requested){
+    const file=chooseFile(key,requested);
+    return file&&lookup(file)?{file,buffer:lookup(file)}:null;
+  }
+  // A short, low-level early reflection network; no generated audible source.
+  function createRoomReverb(){
+    if(!ctx.createDelay)return;
+    const wet=ctx.createGain();wet.gain.value=.13;wet.connect(master);
+    for(const [time,amount] of [[.023,.40],[.047,.29],[.081,.16],[.117,.08]]){
+      const d=ctx.createDelay(.2),g=ctx.createGain();d.delayTime.value=time;g.gain.value=amount;
+      d.connect(g);g.connect(wet);buses.room.connect(d);buses.effects.connect(d);
+    }
+    return wet;
+  }
+  // Relative, bundled files only; local directory import also supports file://.
+  // The manifest maps sound names to distinct recorded filenames. No external URLs.
+  async function loadPack(files){
+    const token=++generation;loading=true;packError='';attempts=[];missing=[];
+    const local=new Map(Array.from(files||[],f=>[f.name,f]));
+    try{
+      const base=local.size?null:new URL('room/sound/',globalThis.document.baseURI);
+      const read=async name=>{
+        if(local.size){const f=local.get(name);if(!f)throw Error('File missing: '+name);return f.arrayBuffer();}
+        const r=await fetch(new URL(name,base));if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer();
+      };
+      const manifest=JSON.parse(new TextDecoder().decode(await read('manifest.json')));
+      if(manifest.version!==1||!manifest.groups)throw Error('Unsupported sound manifest');
+      const next=new Map(), decoded=new Map(), compressed=new Map(), packAttempts=[], packMissing=[];let totalBytes=0;
+      for(const key of groups){
+        const names=manifest.groups[key]||[];
+        if(!Array.isArray(names)||names.length>maxCount(key)||new Set(names).size!==names.length)throw Error('Invalid variations for '+key);
+        const valid=[];
+        for(const file of names){
+          if(typeof file!=='string'||!/^[-a-zA-Z0-9_]+\.(ogg|mp3|wav|m4a)$/i.test(file))throw Error('Unsafe filename: '+file);
+          try{
+            const isMusic=key.startsWith('music_');
+            if(decoded.has(file)||compressed.has(file))throw Error('File already assigned to another group');
+            const bytes=await read(file);
+            totalBytes+=bytes.byteLength;
+            if(totalBytes>40_000_000)throw Error('Pack exceeds 40 MB');
+            const b=await ctx.decodeAudioData(isMusic?bytes.slice(0):bytes);
+            if(!b||!b.duration||b.sampleRate<44100)throw Error('Invalid decoded audio');
+            if(key.startsWith('crowd_')&&b.duration<60)throw Error('Crowd recording shorter than 60 seconds');
+            if(isMusic&&b.duration<30)throw Error('Music shorter than 30 seconds');
+            if(isMusic)compressed.set(file,bytes);else decoded.set(file,b);
+            valid.push(file);
+          }catch(e){packAttempts.push(file+': '+e.message);}
+        }
+        next.set(key,valid);
+        if(valid.length<minCount(key))packMissing.push(key+' ('+valid.length+'/'+minCount(key)+')');
+      }
+      if(token!==generation)return;
+      const oldVoices=[...voices];beds.clear();song=null;songStyle=null;pendingMusic=null;lastStyleSwitch=-Infinity;
+      for(const v of oldVoices)stop(v);previous.clear();bags.clear();recordings.clear();musicBytes.clear();available.clear();attempts=packAttempts;missing=packMissing;
+      for(const [k,v] of decoded)recordings.set(k,v);
+      for(const [k,v] of compressed)musicBytes.set(k,v);
+      for(const [k,v] of next)available.set(k,v);
+    }catch(e){if(token===generation)packError=e.message;}
+    finally{if(token===generation){loading=false;update(roomState);}}
+  }
   const now = () => ctx?.currentTime || 0;
   const savePrefs = () => { try { globalThis.localStorage?.setItem(KEY, JSON.stringify(prefs)); } catch (_) {} };
   const fade = (param, value, seconds=.25) => {
@@ -29,7 +111,7 @@ const SOUND = (() => {
   };
   const syncMix = () => {
     if (!ctx) return;
-    for (const k of ['music','room','effects']) fade(buses[k].gain,prefs[k],.15);
+    for (const k of ['music','room','effects']) fade(buses[k].gain,roomState.solo&&k!=='room'?0:prefs[k],.15);
     fade(master.gain,hidden || prefs.mute ? 0 : .78,.15);
   };
   function stop(v, delay=0) {
@@ -42,24 +124,26 @@ const SOUND = (() => {
     voices.delete(v);
     try { v.source.disconnect(); v.gain.disconnect(); v.pan?.disconnect(); } catch (_) {}
   }
-  function start() {
-    if (unlocked) return true;
+  function start(options={}) {
+    if (unlocked) {if(options.files)loadPack(options.files);return true;}
     // In browsers, only a real user activation can unlock audio.
     if (globalThis.navigator?.userActivation && !globalThis.navigator.userActivation.isActive) return false;
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!Audio) return false;
     try {
-      ctx = new Audio();
+      ctx = new Audio({sampleRate:SR});
       master = ctx.createGain(); master.gain.value = 0;
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value=-12; compressor.knee.value=12; compressor.ratio.value=3;
       master.connect(compressor); compressor.connect(ctx.destination);
       buses = {};
       for (const k of ['music','room','effects']) { buses[k]=ctx.createGain(); buses[k].gain.value=prefs[k]; buses[k].connect(master); }
+      reverb=createRoomReverb();
       unlocked = true;
       syncMix();
       if (!hidden) Promise.resolve(ctx.resume()).catch(()=>{});
       update(roomState);
+      loadPack(options.files);
       return true;
     } catch (_) { unlocked=false; try { ctx?.close(); } catch (_) {} ctx=null; return false; }
   }
@@ -68,7 +152,7 @@ const SOUND = (() => {
     if (!ctx) return;
     if (hidden) {
       master.gain.cancelScheduledValues(now()); master.gain.setValueAtTime(0,now());
-      for(const v of voices) if(!v.loop) stop(v);
+      for(const v of voices) if(!v.loop&&v.bus!=='music') stop(v);
       Promise.resolve(ctx.suspend()).catch(()=>{});
     } else {
       // No backlog or accelerated playback after returning.
@@ -79,157 +163,61 @@ const SOUND = (() => {
   globalThis.addEventListener?.('pagehide',()=>{ if(ctx){master.gain.setValueAtTime(0,now());Promise.resolve(ctx.suspend()).catch(()=>{});} });
   globalThis.addEventListener?.('pageshow',visibility);
 
-  // Short original physical-sound patches. Decaying inharmonic modes imitate ceramic,
-  // glass, wood and metal; colored noise adds impacts, friction and steam.
-  const specs = {
-    door:[.65,[[95,.22,.15],[190,.14,.1],[540,.12,.07]],.33,240,.19],
-    chair:[.52,[[105,.1,.15],[220,.08,.09]],.42,650,.24],
-    cutlery:[.32,[[1450,.29,.11],[2350,.17,.08],[3610,.13,.06]],.19,3500,.035],
-    chop:[.22,[[140,.28,.04],[350,.2,.035]],.46,1350,.045],
-    oven:[.57,[[78,.33,.16],[156,.14,.12],[490,.12,.09]],.30,850,.13],
-    pass:[.48,[[710,.29,.13],[1260,.23,.15],[2360,.17,.1]],.16,2700,.045],
-    ticket:[.42,[[1100,.3,.17],[1660,.16,.11],[2300,.09,.08]],.08,3500,.025],
-    order:[.32,[[260,.12,.07],[490,.1,.05]],.25,1900,.11],
-    food:[.49,[[420,.21,.10],[820,.16,.12],[1370,.15,.09]],.20,1800,.055],
-    paid:[.55,[[740,.17,.13],[990,.16,.17],[1480,.13,.18]],.08,4500,.05],
-    walkout:[.65,[[100,.28,.18],[180,.12,.16],[72,.15,.27]],.26,520,.17],
-    pickup:[.24,[[240,.18,.06],[520,.14,.06]],.23,900,.06],
-    putdown:[.30,[[108,.37,.09],[280,.2,.08]],.32,720,.06],
-    wall_build:[.43,[[85,.32,.12],[170,.15,.09],[320,.12,.07]],.45,1100,.10],
-    wall_remove:[.58,[[61,.28,.18],[122,.20,.14],[210,.12,.1]],.50,1800,.18]
-  };
-  const motifs = {
-    alert:[[62,0,.22],[69,.18,.30]],
-    opening:[[60,0,.32],[67,.17,.40],[72,.36,.64]],
-    closing:[[72,0,.3],[67,.18,.35],[60,.40,.65]],
-    good_night:[[60,0,.3],[64,.14,.35],[67,.28,.4],[74,.49,.65]],
-    bad_night:[[65,0,.4],[61,.25,.5],[57,.50,.65]],
-    purchase:[[64,0,.16],[71,.12,.25],[76,.24,.42]],
-    refused:[[48,0,.21],[46,.11,.35]]
-  };
-  function buffer(samples) { const b=ctx.createBuffer(1,samples.length,SR);b.getChannelData(0).set(samples);return b; }
-  function patch(name) {
-    if(cache.has(name)) return cache.get(name);
-    let a;
-    if (specs[name]) {
-      const [len,modes,rough,cut,decay]=specs[name];a=new Float32Array(Math.ceil(SR*len));
-      let lp=0;
-      for(let i=0;i<a.length;i++){
-        const t=i/SR;lp+=(noise()-lp)*(1-Math.exp(-tau*cut/SR));
-        let v=rough*lp*Math.exp(-t/decay);
-        for(const [f,g,d] of modes)v+=g*sin(tau*f*t)*Math.exp(-t/d);
-        if(name==='chop'||name==='wall_build'||name==='wall_remove'){const u=t-.085; if(u>0)v+=rough*.4*lp*Math.exp(-u/.045);}
-        a[i]=v*Math.min(1,t/.004,(len-t)/.025);
-      }
-    } else if(motifs[name]) {
-      a=new Float32Array(Math.ceil(SR*1.25));
-      for(const [m,t,d] of motifs[name]) note(a,m,t,d,.27,'keys');
-    } else return null;
-    const b=buffer(a);cache.set(name,b);return b;
-  }
-  function note(a,midi,start,dur,gain,kind) {
-    const f=440*Math.pow(2,(midi-69)/12),s=Math.round(start*SR),n=Math.ceil(dur*SR);
-    for(let i=0;i<n;i++){
-      const t=i/SR, p=tau*f*t, left=(n-i)/SR;
-      const env=Math.min(1,t/(kind==='pad'?.09:.009),left/.045)*Math.exp(-t/(kind==='bass'?.25:kind==='pluck'?.19:kind==='pad'?1.1:.65));
-      let v;
-      if(kind==='pluck')v=sin(p)+.40*sin(2*p)*Math.exp(-t/.13)+.19*sin(3*p)*Math.exp(-t/.08)+.11*sin(4*p)*Math.exp(-t/.045);
-      else if(kind==='bass')v=sin(p)+.20*sin(p*2);
-      else if(kind==='pad')v=.67*sin(p)+.16*sin(p*1.003)+.10*sin(p*2);
-      else v=sin(p)+.20*sin(p*2.004)*Math.exp(-t/.18)+.09*sin(p*3.01)*Math.exp(-t/.08);
-      a[(s+i)%a.length]+=v*env*gain;
-    }
-  }
-  function ambience(name) {
-    if(cache.has(name))return cache.get(name);
-    const len=name==='crowd'?7:4,a=new Float32Array(len*SR);
-    if(name==='crowd'){
-      // Layered unintelligible, softly voiced formant-like syllables; no speech recordings.
-      for(let v=0;v<11;v++){
-        let t=random()*.5;
-        while(t<len){
-          const d=.12+random()*.38,f=100+random()*125, vowel=350+random()*720,phase=random()*tau;
-          const n=Math.ceil(d*SR),s=Math.floor(t*SR);
-          let lp=0;
-          for(let i=0;i<n;i++){
-            const u=i/SR, e=Math.pow(Math.max(0,sin(Math.PI*u/d)),1.4),p=tau*f*u+.7*sin(u*7+phase),q=tau*vowel*u;
-            lp+=(noise()-lp)*.11;
-            a[(s+i)%a.length]+=.034*e*(.48*sin(p)+.22*sin(2*p)+.11*sin(3*p)+.09*sin(q)*sin(p)+.27*lp);
-          }
-          t+=d+.04+random()*.43;
-        }
-      }
-    }else{
-      let lo=0,hi=0;
-      for(let i=0;i<a.length;i++){
-        const n=noise();lo+=(n-lo)*.04;hi+=(n-hi)*.36;
-        a[i]=(.23*(hi-lo)+.075*lo)*(0.85+.15*sin(tau*i/a.length*3));
-        if(random()<.002)a[i]+=.21*noise();
-      }
-    }
-    // Crossfade endpoints rather than leave a loop-boundary click.
-    const n=Math.floor(.07*SR);for(let i=0;i<n;i++){const w=i/n;const x=a[i],y=a[a.length-n+i];a[i]=x*w+y*(1-w);a[a.length-n+i]=y;}
-    const b=buffer(a);cache.set(name,b);return b;
-  }
-  const arrangements = {
-    trattoria:{bpm:96,kind:'pluck',chords:[[55,59,62,67],[53,57,60,65],[52,55,60,64],[50,57,60,65],[55,59,62,67],[48,55,59,64],[53,57,62,65],[50,57,60,66]],pattern:[0,.75,1.5,2.25,3,3.5]},
-    bistro:{bpm:84,kind:'keys',chords:[[53,57,60,64],[50,53,57,60],[55,59,62,65],[48,52,55,59],[53,57,60,67],[54,57,60,64],[55,58,62,65],[48,52,55,62]],pattern:[0,1.5,2.5,3.5]},
-    diner:{bpm:110,kind:'pluck',chords:[[48,52,55,57],[48,52,55,60],[53,57,60,62],[53,57,60,64],[48,52,55,57],[45,52,55,60],[50,53,57,60],[55,59,62,65]],pattern:[0,.5,1,2,2.5,3]},
-    'fine-dining':{bpm:72,kind:'keys',chords:[[50,57,60,64],[55,59,62,66],[48,55,59,62],[45,52,55,59],[50,53,57,64],[53,57,60,64],[55,59,62,65],[48,52,55,59]],pattern:[0,1,2.5,3.25]},
-    coffee:{bpm:82,kind:'keys',chords:[[52,55,59,62],[48,52,55,57],[50,53,57,60],[55,58,62,65],[52,55,59,67],[48,52,55,62],[45,52,55,59],[50,57,60,65]],pattern:[0,.75,2,3.25]}
-  };
-  const styleOf = s => {
+  function styleOf(s){
     s=String(s||'').toLowerCase();
-    if(arrangements[s])return s;
+    if(styles.includes(s))return s;
     if(/pizza|italian|trattoria/.test(s))return 'trattoria';
     if(/fine|salon|luxury/.test(s))return 'fine-dining';
     if(/coffee|cafe|counter/.test(s))return 'coffee';
     if(/cheap|diner/.test(s))return 'diner';
     return 'bistro';
-  };
-  function musicBuffer(style) {
-    if(musicCache.has(style)){const found=musicCache.get(style);musicCache.delete(style);musicCache.set(style,found);return found;}
-    const r=arrangements[style],beat=60/r.bpm,a=new Float32Array(Math.round(32*beat*SR));
-    r.chords.forEach((ch,bar)=>{
-      const t=bar*4*beat;
-      note(a,ch[0]-12,t,beat*1.8,.11,'bass');
-      note(a,ch[1]-12,t+2*beat,beat*1.8,.07,'bass');
-      if(style==='fine-dining')for(const m of ch.slice(1))note(a,m,t,beat*3.9,.025,'pad');
-      r.pattern.forEach((b,j)=>{
-        const m=ch[(j+bar)%ch.length]+(j%3===2?12:0);
-        note(a,m,t+b*beat,beat*(r.kind==='pluck'?.85:1.36),.063,r.kind);
-        if(j===0||j===3)note(a,ch[2],t+b*beat+.027,beat*1.42,.034,r.kind);
-      });
-      if(style!=='fine-dining')for(const b of [1,3]){
-        const start=Math.floor((t+b*beat)*SR);
-        let lp=0;for(let i=0;i<SR*.12;i++){lp+=(noise()-lp)*.38;a[(start+i)%a.length]+=.035*lp*Math.exp(-i/(SR*.025))*Math.min(1,i/60);}
-      }
-    });
-    const b=buffer(a);musicCache.set(style,b);if(musicCache.size>2)musicCache.delete(musicCache.keys().next().value);return b;
   }
-  function voice(b,bus,gain,loop=false,pan=0) {
+  function voice(b,bus,gain,loop=false,pan=0,rate=1,filename=null) {
     if(!ctx||hidden||!unlocked||!b||voices.size>=LIMIT){dropped++;return null;}
     const source=ctx.createBufferSource(), g=ctx.createGain();
-    source.buffer=b;source.loop=loop;g.gain.value=loop?0:gain;source.connect(g);
+    source.buffer=b;source.loop=loop;source.playbackRate.value=rate;g.gain.value=loop||bus==='music'?0:gain;source.connect(g);
     let p=null;
     if(ctx.createStereoPanner){p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(buses[bus]);}else g.connect(buses[bus]);
-    const v={source,gain:g,pan:p,loop,bus,stopping:false};
-    voices.add(v);peak=Math.max(peak,voices.size);source.onended=()=>clearVoice(v);
-    try{source.start();if(loop)fade(g.gain,gain,1);played++;return v;}
+    const v={source,gain:g,pan:p,loop,bus,filename,stopping:false};
+    voices.add(v);peak=Math.max(peak,voices.size);source.onended=()=>{clearVoice(v);if(song===v){song=null;if(!hidden)update(roomState);}};
+    try{source.start();if(loop||bus==='music')fade(g.gain,gain,1);played++;return v;}
     catch(_){clearVoice(v);return null;}
   }
-  function play(name) {
-    if(!unlocked||hidden||prefs.mute)return false;
-    if(!specs[name]&&!motifs[name])return false;
-    const t=now(),speed=Math.max(1,roomState.speed),ambient=['chair','cutlery','chop'].includes(name);
+  async function requestMusic(style,requested=null){
+    if(pendingMusic||hidden||loading||voices.size>=LIMIT)return false;
+    const key='music_'+style,file=chooseFile(key,requested);
+    if(!file){if(song&&songStyle!==style){const old=song;song=null;songStyle=null;stop(old,1.2);}return false;}
+    const data=musicBytes.get(file);if(!data)return false;
+    const token={generation,style};pendingMusic=token;
+    try {
+      const b=await ctx.decodeAudioData(data.slice(0));
+      if(pendingMusic!==token||generation!==token.generation||hidden||roomState.style!==style||voices.size>=LIMIT)return false;
+      const outgoing=song;song=null;if(outgoing)stop(outgoing,1.2);
+      song=voice(b,'music',.29,false,0,1,file);songStyle=song?style:null;lastStyleSwitch=now();
+      if(song){song.endAt=now()+b.duration;return true;}
+      return false;
+    } catch(e){attempts.push(file+': '+e.message);return false;}
+    finally{if(pendingMusic===token)pendingMusic=null;}
+  }
+  function play(name, scale=1, take=null) {
+    if(typeof name==='string'&&name.startsWith('music_')&&unlocked&&!hidden&&!loading&&!prefs.mute){
+      const style=name.slice(6);if(!styles.includes(style))return false;
+      roomState.style=style;return requestMusic(style,take);
+    }
+    if(!unlocked||hidden||loading||prefs.mute||roomState.solo)return false;
+    if(!cueNames.includes(name))return false;
+    const t=now(),speed=Math.max(1,roomState.speed),ambient=['chair','cutlery','chop','glass','plate'].includes(name);
     if(prefs[ambient?'room':'effects']===0)return false;
-    const gap=(ambient?.18:name==='alert'?.7:.27)*Math.min(3,Math.sqrt(speed));
+    const gap=(ambient?.8:name==='alert'?.7:.55)*Math.min(3,Math.sqrt(speed));
     if(t-(cooled.get(name)??-Infinity)<gap){dropped++;return false;}
     // Shared transient budget and per-cue debounce, even during event floods.
     const transient=[...voices].filter(v=>!v.loop).length;
     if(transient>=Math.min(18,speed>=3?9:15)){dropped++;return false;}
     cooled.set(name,t);
-    return !!voice(patch(name),ambient?'room':'effects',ambient?.30:.48,false,ambient?(random()-.5)*.65:0);
+    const priority=['alert','opening','closing','good_night','bad_night','purchase','refused','walkout'].includes(name);
+    const selected=choose(name,take);if(!selected)return false;
+    const gain=(name==='alert'?.55:ambient?.13:priority?.32:.22)*clamp(scale)*(.89+.22*random());
+    return !!voice(selected.buffer,ambient?'room':'effects',gain,false,ambient?(random()-.5)*.65:0,.975+.05*random(),selected.file);
   }
   function event(e) {
     if(!e||typeof e.type!=='string')return;
@@ -241,39 +229,53 @@ const SOUND = (() => {
       }
       return;
     }
-    const map={arrived:'door',seated:'chair',ordered:'order',plate_ready:'pass',plate_served:'food',drink_served:'cutlery',paid:'paid',guest_walked_out:'walkout',party_left:'chair',table_free:'cutlery'};
-    if(e.type==='cook_started'){
-      play('ticket');
-      if(e.station==='oven')play('oven');else if(e.station==='garde-manger')play('chop');return;
-    }
-    if(map[e.type])play(map[e.type]);
+    // A single foreground detail at a time. Plate/cook events can arrive in batches;
+    // keep the room bed continuous instead of replaying every impact at high speed.
+    if(e.type==='guest_walked_out'){play('walkout');return;}
+    const map={arrived:'door',seated:'chair',ordered:'order',plate_ready:'pass',plate_served:'food',drink_served:'cutlery',paid:'paid',party_left:'chair',table_free:'cutlery'};
+    const name=e.type==='cook_started'?(e.station==='oven'?'oven':e.station==='garde-manger'?'chop':'ticket'):map[e.type];
+    if(!name||roomState.solo||!unlocked||hidden||prefs.mute)return;
+    const t=now(),gap=1.45*Math.min(2.5,Math.sqrt(Math.max(1,roomState.speed)));
+    if(t-routineAt<gap){dropped++;return;}
+    if(play(name,.72))routineAt=t;
   }
   function update(state={}) {
-    roomState={seated:clamp(state.seated,0,500),cooking:clamp(state.cooking,0,100),speed:clamp(state.speed,0,48),paused:!!state.paused,inside:state.inside!==false,style:styleOf(state.style)};
+    const oldSolo=roomState.solo;
+    roomState={seated:clamp(state.seated,0,500),cooking:clamp(state.cooking,0,100),speed:clamp(state.speed,0,48),paused:!!state.paused,inside:state.inside!==false,style:styleOf(state.style),solo:!!state.solo};
     if(!unlocked||hidden)return;
-    const {seated,cooking,speed,paused,inside,style}=roomState,quiet=paused?.28:1, perspective=inside?1:.48;
-    const crowdLevel=seated?Math.min(.65,.12*Math.sqrt(seated))*quiet*perspective:0;
-    const stoveLevel=cooking?Math.min(.45,.12*Math.sqrt(cooking))*quiet*perspective:0;
-    if(!crowd&&crowdLevel)crowd=voice(ambience('crowd'),'room',crowdLevel,true,-.12);
-    if(!stove&&stoveLevel)stove=voice(ambience('sizzle'),'room',stoveLevel,true,.25);
-    if(crowd)fade(crowd.gain.gain,crowdLevel,.65);
-    if(stove)fade(stove.gain.gain,stoveLevel,.65);
-    if(!song || (songStyle!==style && now()-lastStyleSwitch>=1.4)){
-      // Only one incoming and one outgoing music source. Rapid style changes cannot pile up.
-      for(const v of voices)if(v.loop&&v.bus==='music'&&v!==song)stop(v);
-      if(voices.size<LIMIT){if(song)stop(song,1.15);song=voice(musicBuffer(style),'music',.36,true);songStyle=song?style:null;lastStyleSwitch=now();}
+    if(oldSolo!==roomState.solo)syncMix();
+    if(loading)return;
+    const {seated,cooking,speed,paused,inside,style,solo}=roomState,quiet=paused?.46:1,perspective=inside?1:.62;
+    // Crossfade independently recorded quiet, medium and full rooms. Never fake
+    // a crowd with filtered noise or by multiplying a single recording.
+    const occupancy=Math.min(1,seated/48),mix=quiet*perspective;
+    const targets={
+      crowd_quiet:seated?(.53*Math.min(1,seated/6)*Math.max(0,1-occupancy*2))*mix:0,
+      crowd_medium:.60*Math.max(0,1-Math.abs(occupancy-.5)*2)*mix,
+      crowd_full:.68*Math.max(0,occupancy*2-1)*mix,
+      sizzle:cooking?Math.min(.18,.04*Math.sqrt(cooking))*mix:0,
+      roomtone:(seated||cooking?.09:.035)*mix
+    };
+    for(const [key,value] of Object.entries(targets)){
+      let v=beds.get(key);
+      if(!v&&value>.001){
+        const selected=choose(key);
+        if(selected){v=voice(selected.buffer,'room',value,true,key==='sizzle'?.25:0,1,selected.file);if(v)beds.set(key,v);}
+      }
+      if(v)fade(v.gain.gain,value,1.2);
     }
+    if(!pendingMusic&&(!song||songStyle!==style||song.endAt-now()<=1.5)&&now()-lastStyleSwitch>=1.4)requestMusic(style);
     const t=now();
-    if(!paused&&speed>0&&!prefs.mute){
-      if(seated&&t>=nextTable){play(random()<.77?'cutlery':'chair');nextTable=t+Math.max(1.1,7/Math.sqrt(seated))*(.8+random()*.6);}
-      if(cooking&&t>=nextKitchen){play('chop');nextKitchen=t+Math.max(1.1,4/Math.sqrt(cooking))*(.8+random()*.5);}
+    if(!paused&&speed>0&&!prefs.mute&&!solo){
+      if(seated&&t>=nextTable){if(t-routineAt>2&&play(random()<.57?'cutlery':random()<.4?'chair':random()<.5?'glass':'plate',.62))routineAt=t;nextTable=t+3.8+random()*8;}
+      if(cooking&&t>=nextKitchen){if(t-routineAt>2&&play('chop',.48))routineAt=t;nextKitchen=t+7+random()*10;}
     }
   }
   function settings(changes) {
     if(changes && typeof changes==='object'){
       for(const k of ['music','room','effects'])if(typeof changes[k]==='number')prefs[k]=clamp(changes[k]);
       if(typeof changes.mute==='boolean')prefs.mute=changes.mute;
-      if(prefs.mute)for(const v of voices)if(!v.loop)stop(v);
+      if(prefs.mute)for(const v of voices)if(!v.loop&&v.bus!=='music')stop(v);
       syncMix();savePrefs();return {...prefs};
     }
     // Native accessible controls that can be mounted from a menu; no dependency on game DOM.
@@ -297,7 +299,7 @@ const SOUND = (() => {
     return node;
   }
   // Extra read-only telemetry for the demo/tests. Reset event history on a new or restored night.
-  function reset() {keys.clear();situations.clear();cooled.clear();for(const v of voices)if(!v.loop)stop(v);nextTable=nextKitchen=now()+1;}
-  function stats(){return {active:voices.size,peak,played,dropped,unlocked,hidden,style:songStyle,settings:{...prefs},seated:roomState.seated,cooking:roomState.cooking};}
-  return Object.freeze({start,event,update,play,settings,reset,stats,names:Object.freeze([...Object.keys(specs),...Object.keys(motifs)]),styles:Object.freeze(Object.keys(arrangements))});
+  function reset() {keys.clear();situations.clear();cooled.clear();routineAt=-Infinity;for(const v of voices)if(!v.loop&&v.bus!=='music')stop(v);nextTable=nextKitchen=now()+1;}
+  function stats(){return {active:voices.size,peak,played,dropped,unlocked,hidden,style:songStyle,settings:{...prefs},seated:roomState.seated,cooking:roomState.cooking,loading,packError,missing:[...missing],errors:[...attempts],files:recordings.size+musicBytes.size,tracks:Object.fromEntries(groups.map(k=>[k,filesFor(k).slice()])),groups:Object.fromEntries(groups.map(k=>[k,filesFor(k).length])),track:song?.filename||null,activeFiles:[...voices].map(v=>v.filename)};}
+  return Object.freeze({start,event,update,play,settings,reset,stats,names:Object.freeze(cueNames),styles:Object.freeze(styles)});
 })();
