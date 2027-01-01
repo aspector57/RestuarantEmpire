@@ -120,6 +120,37 @@ check("all three come in within a month, and always as two", Object.keys(sizes).
 const kept = JSON.stringify(family()); loadState(JSON.parse(JSON.stringify(saveState())));
 check("a saved game keeps them as they were", JSON.stringify(family()) === kept);
 
+print("");
+print("CALL THEM WHAT YOU LIKE");
+const playNight = rename => {
+  open(5); G.day = 9; G.rep.word = 20000; openNight();
+  const seen = []; let who = null, no;
+  while(LIVE && LIVE.S.m < LIVE.endM){
+    const r = stepNight(LIVE.S.m + 5); seen.push(...r.events);
+    const first = r.events.find(e => e.type === "arrived" && !e.known);
+    if(rename && !who && first){ who = first; no = renameGuest({ party:first.party, name:"  Pickle <b>Jones " }); loadState(JSON.parse(JSON.stringify(saveState()))); seen.push(...stepNight(LIVE.S.m).events); }
+  }
+  const names = LIVE.S.names, told = LIVE.S.told.slice(), room = roomNow();
+  seen.push(...closeNight().events);
+  return { cash:G.cash, standing:G.rep.standing, covers:seen.filter(e => e.type === "seated").map(e => e.party + "/" + e.size).join(), who, no, names, told, room };
+};
+const plain = playNight(false), named = playNight(true);
+check("a stranger can be renamed at the table, mid-service, and a save keeps it", !named.no && named.names[named.who.party] === "Pickle bJones", JSON.stringify(named.names));
+check("the room hears of it once", named.told.filter(e => e.type === "renamed").length === 1);
+check("and nothing else about the night changes", plain.cash === named.cash && plain.standing === named.standing && plain.covers === named.covers, `${plain.cash} ${named.cash}`);
+open(5);
+night([stranger({ party:1, name:"Nora Quinn", mood:"delighted", occasion:"birthday" })]);
+let nora = null;
+for(let i = 0; i < 30 && !nora; i++){ night([stranger({ party:i, name:"Nora Quinn", mood:"delighted", occasion:"birthday" })]); nora = G.guests.find(p => p.name === "Nora Quinn"); }
+const before = looksOf(nora.look || nora.name);
+check("somebody you know keeps their new name", !renameGuest({ id:nora.id, name:"Captain Nora" }) && guestBook().some(g => g.name === "Captain Nora" && g.id === nora.id));
+check("and still looks like themselves", JSON.stringify(looksOf(nora.look || nora.name)) === JSON.stringify(before) && before.body === "woman");
+loadState(JSON.parse(JSON.stringify(saveState())));
+nora = G.guests.find(p => p.id === nora.id);
+check("after a save too", nora.name === "Captain Nora" && nora.look === "Nora Quinn");
+check("friends, blanks and names already taken are refused", !!renameGuest({ id:"jess-aaron", name:"Bob" }) && !!renameGuest({ id:nora.id, name:"  " }) && !!renameGuest({ id:G.guests.find(p => p.id === "zach-caroline").id, name:"Captain Nora" }));
+check("there are enough names to go round", new Set(Array.from({ length:400 }, (_, i) => strangerName({ site:0 }, i))).size > 350, String(new Set(Array.from({ length:400 }, (_, i) => strangerName({ site:0 }, i))).size) + " of 400");
+
 for(const site of ["suburban-high-street", "nightlife-quarter"]){
   let cash = 0, kept = 0, regulars = 0, lost = 0, stand = 0;
   for(let seed = 1; seed <= 4; seed++){

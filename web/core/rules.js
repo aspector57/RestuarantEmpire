@@ -3011,12 +3011,13 @@ function seatParty(S, m, forced){
     const party = ++S.partySeq;
     const occasion = occasionFor(who, arch, dp), known = who.guest;
     const label = { name: known ? fullName(known) : strangerName(S, party), profile: profileOf(known, arch, size) };
+    label.look = looksOf(known ? known.look || known.name : label.name);
     if(known) label.known = { id:known.id, name:fullName(known), visits:known.visits, loyalty:known.loyalty, regular:isRegular(known) };
     if(occasion) label.occasion = occasion;
     emit(S, m, "arrived", Object.assign({ party, size, guest:arch }, label));
     emit(S, m, "mood", { party, mood: ARRIVING_MOOD[occasion] || "hopeful", why:null });
     if(known) emit(S, m, "action", { party, action:"greet" });
-    const seen = { id: known ? known.id : null, name:label.name, critic: !!who.critic, occasion, kind:arch, size, patience, dish:null };
+    const seen = { party, id: known ? known.id : null, name:label.name, critic: !!who.critic, occasion, kind:arch, size, patience, dish:null };
     const leaves = reason => {
       emit(S, m, "turned_away", { party, reason });
       emit(S, m, "mood", { party, mood:"disappointed", why:reason });
@@ -6841,7 +6842,11 @@ function advance(days, stopOnInterrupt){
 
     // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
     // night the whole restaurant was being compared to somebody else's.
-    const podium = resolveCompetition();
+    // If something else has already stopped today, the result waits for the next free day.
+    const judged = resolveCompetition();
+    if(judged) G.comps.podium = judged;
+    const podium = G.comps.podium;
+    if(podium && (stopOnInterrupt === false || !interrupted)) G.comps.podium = null;
     if(podium && stopOnInterrupt !== false && !interrupted){
       G.interrupt = {
         kind: "competition",

@@ -2487,6 +2487,18 @@ function panelRegulars(){
       (dish ? `, usually the ${dish.name}` : ``) +
       (g.mood ? `. Last time: ${MOOD[g.mood]}${g.why ? ` — ${g.why}` : ``}` : ``) +
       (g.occasion.days <= 14 ? `. Their ${g.occasion.kind} is in ${g.occasion.days} day${g.occasion.days===1?"":"s"}` : ``) + `.`;
+    if(!g.friend){
+      const b = document.createElement("button");
+      b.className = "ghost"; b.textContent = "Rename"; b.title = "Call them what you like. They keep it.";
+      b.onclick = () => {
+        const box = document.createElement("input");
+        box.maxLength = 30; box.value = g.name; box.setAttribute("aria-label", "Guest name");
+        box.onkeydown = e => { if(e.key === "Enter") box.blur(); };
+        box.onblur = () => { const no = renameGuest({ id:g.id, name:box.value }); if(no) say("warn", no); render(); };
+        b.replaceWith(box); box.focus(); box.select();
+      };
+      p.append(" ", b);
+    }
     c.appendChild(p);
   }
   const row = document.createElement("label");

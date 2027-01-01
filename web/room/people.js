@@ -7,10 +7,30 @@ const joints=cast?.index.joints||[],J=Object.fromEntries(joints.map((n,i)=>[n,i]
    of its strands by covering part of a pixel, which needs the 4-sample picture real.js draws into. */
 function lifelike(m,kind){
  const plain=m.onBeforeCompile,chunk=T.ShaderChunk,hair=kind==='hair';
- m.customProgramCacheKey=()=>'people-'+kind;
+ m.customProgramCacheKey=()=>'people-'+kind+(m.dye?'-dyed':'');
  m.onBeforeCompile=s=>{
   plain(s);
   const put=(a,b)=>{s.fragmentShader=s.fragmentShader.replace(a,b)};
+  if(kind==='cloth'&&m.dye){
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 zone;varying vec2 vZone;').replace('#include <begin_vertex>','#include <begin_vertex>\nvZone=zone;');
+   Object.assign(s.uniforms,{was:{value:m.dye.was},now:{value:m.dye.now}});
+   put('#include <common>',`#include <common>
+    varying vec2 vZone;uniform vec3 was[3],now[2];
+    vec3 tint(vec3 c){return c/(c.r+c.g+c.b+.03);}
+    float apart(vec3 a,vec3 b){a=abs(tint(a)-tint(b));return a.r+a.g+a.b;}
+    float light(vec3 c){return dot(c,vec3(.25,.6,.15));}
+    vec3 dyed(vec3 c,vec3 from,vec3 to,float here,float loose){
+     float like=step(apart(from,was[2]),.16);loose=mix(loose,min(loose,.75),like);          // cloth near the color of skin: be strict
+     float k=light(c)/light(from),same=(1.-smoothstep(.1*loose,.17*loose,apart(c,from)))*(1.-smoothstep(4.*loose*loose,7.*loose*loose,k));
+     same*=mix(1.,smoothstep(.05,.1,apart(c,was[2])),step(.16,apart(from,was[2])));          // not their arms and knees
+     same=max(same,1.-smoothstep(.012,.03,light(c)));                                       // deep folds have no color of their own
+     return mix(c,to*clamp(pow(k,.75),.12,2.),same*smoothstep(.35,.6,here));
+    }`);
+   put('#include <map_fragment>',`#include <map_fragment>
+    {vec3 c=diffuseColor.rgb;float on=vZone.x+vZone.y;
+     bool hem=vZone.x>vZone.y||apart(c,was[0])<.1&&apart(c,was[1])>.14&&vZone.x>.02&&light(c)>.02;      // a top comes down over the hips
+     diffuseColor.rgb=hem?dyed(c,was[0],now[0],on,1.):dyed(c,was[1],now[1],on,1.7);}`);
+  }
   if(kind==='cloth'){put('#include <opaque_fragment>','if(!gl_FrontFacing)outgoingLight=max(outgoingLight,diffuseColor.rgb*.16);\n#include <opaque_fragment>');return}  // inside a collar is shade, not a hole
   put('#include <lights_physical_pars_fragment>',chunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
    `vec3 through=${hair?'vec3(.4,.34,.3)':'vec3(.32,.12,.06)'};
@@ -28,6 +48,25 @@ function lifelike(m,kind){
   put('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a=cover;');
  };
  return m;
+}
+/* A few bodies, many people: the same person's clothes in other colors. What somebody wears hangs on who they are, so a guest
+   who comes back is the same guest. Small numbers are linear light. */
+const ZONE_TOP=joints.map(n=>+/Spine|Clavicle|UpperArm|Forearm/.test(n)),ZONE_LEGS=joints.map(n=>+/Pelvis|Thigh|Calf/.test(n));
+const TOPS=[0x74382f,0x33475f,0x515f45,0x94743d,0xbdb5a5,0x523a4a,0x45605f,0x85583f,0x7b848d,0x2f3136,0x8d6470,0x64708a],LEGS=[0x27334a,0x2c2c2f,0x665a45,0x475361,0x3b332c,0x515558];
+const SUITS=[0x26314a,0x3a3b40,0x4a3c30,0x4f5a66,0x3f4636,0x4c2b30];
+function dressed(body,look){
+ if(look==null||!body.cloth)return null;
+ const [top,legs,skin]=body.cloth,sum=c=>c[0]+c[1]+c[2],share=c=>c.map(v=>v/(sum(c)+.03)),a=share(top),b=share(legs),ratio=sum(top)/sum(legs);
+ const suit=Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<.06&&ratio>.5&&ratio<2,pick=look%(TOPS.length+2);
+ if(pick>=TOPS.length)return null;                 // some wear it as it came
+ const bottom=(look>>>8)%LEGS.length,key=pick+'/'+(suit?'':bottom);
+ if(body.coats.has(key))return body.coats.get(key);
+ const plain=body.levels[0].mats[body.levels[0].coat],color=h=>new T.Color(h),vec3=a=>new T.Vector3(...a),as=c=>new T.Vector3(c.r,c.g,c.b);
+ const coat=new T.MeshStandardMaterial({map:plain.map,normalMap:plain.normalMap,roughness:.82,metalness:0,side:T.DoubleSide});
+ const upper=color(suit?SUITS[pick%SUITS.length]:TOPS[pick]);
+ coat.dye={was:[vec3(top),vec3(legs),vec3(skin)],now:[as(upper),as(suit?upper:color(LEGS[bottom]))]};
+ plainCoats.add(steady(coat));lifelike(coat,'cloth');
+ body.coats.set(key,coat);return coat;
 }
 function bodyOf(name){
  if(bodies.has(name))return bodies.get(name);
@@ -47,12 +86,15 @@ function bodyOf(name){
   g.setAttribute('normal',new T.BufferAttribute(f(get(l.nrm,Int8Array),127),3));
   g.setAttribute('uv',new T.BufferAttribute(f(get(l.uv,Int16Array),16384),2));
   g.setAttribute('skinIndex',new T.BufferAttribute(new Uint16Array(get(l.joint)),4));
+  const joint=get(l.joint),weight=get(l.weight),zone=new Float32Array(l.n*2);
+  for(let i=0;i<l.n*4;i++){zone[(i>>2)*2]+=ZONE_TOP[joint[i]]*weight[i]/255;zone[(i>>2)*2+1]+=ZONE_LEGS[joint[i]]*weight[i]/255}
+  g.setAttribute('zone',new T.BufferAttribute(zone,2));
   g.setAttribute('skinWeight',new T.BufferAttribute(get(l.weight),4,true));
   const parts=Object.entries(l.parts).map(([k,at])=>[k,get(at,Uint16Array)]);
   const all=new Uint16Array(parts.reduce((s,[,a])=>s+a.length,0));let at=0;
   parts.forEach(([,a],i)=>{all.set(a,at);g.addGroup(at,a.length,i);at+=a.length});
   g.setIndex(new T.BufferAttribute(all,1));
-  return {g,mats:parts.map(([k])=>looks[k])};
+  return {g,mats:parts.map(([k])=>looks[k]),coat:parts.findIndex(([k])=>k==='body')};
  });
  const rot=get(who.rot,Float32Array),pos=get(who.at,Float32Array),offset=new Float32Array(n*3),own=new Float32Array(n*4),inverse=[];
  const q=new T.Quaternion(),p=new T.Vector3(),up=new T.Quaternion(),o=new T.Vector3(),one=new T.Vector3(1,1,1);
@@ -63,7 +105,7 @@ function bodyOf(name){
   if(u>=0){up.fromArray(rot,u*4).invert();o.fromArray(pos,u*3);p.sub(o).applyQuaternion(up);q.premultiply(up)}
   p.toArray(offset,j*3);q.toArray(own,j*4);
  }
- const body={name,level:new T.Quaternion().fromArray(rot,J.Head*4).invert(),up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
+ const body={name,cloth:who.cloth,coats:new Map(),level:new T.Quaternion().fromArray(rot,J.Head*4).invert(),up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
  bodies.set(name,body);return body;
 }
 function move(body,name){
@@ -86,15 +128,16 @@ function sample(body,name,time,rot,hip){
 }
 const vec=()=>new T.Vector3(),qt=()=>new T.Quaternion();
 const _q=qt(),_q2=qt(),_v=vec(),_v2=vec(),_v3=vec(),_one=new T.Vector3(1,1,1),_m=new T.Matrix4();
-function realPerson(name,job){
+function realPerson(name,job,look){
  const g=group(people),body=bodyOf(name),n=joints.length;
  g.real=true;g.regular=name.startsWith('Regular');g.closed=cast.index.closed?.includes(name);g.offset=visualSeed(name)%97+g.id*1.7;g.userData.lift=0;
  g.shadow=new T.Object3D();
  const form=g.form=group(g);form.scale.setScalar(TALL);
  g.rig=new T.Skeleton(body.inverse.map(()=>new T.Bone()),body.inverse);
  g.rig.update=()=>{if(g.rig.boneTexture&&g.dirty){g.rig.boneTexture.needsUpdate=true;g.dirty=false}};
+ const coat=dressed(body,look);
  g.levels=body.levels.map(l=>{
-  const m=new T.SkinnedMesh(l.g,l.mats);m.bindMode='detached';m.bind(g.rig,new T.Matrix4());
+  const m=new T.SkinnedMesh(l.g,coat?l.mats.map((x,i)=>i===l.coat?coat:x):l.mats);m.bindMode='detached';m.bind(g.rig,new T.Matrix4());
   m.frustumCulled=false;m.castShadow=m.receiveShadow=true;form.add(m);return m;
  });
  g.addEventListener('removed',()=>g.rig.dispose());
@@ -296,17 +339,24 @@ if(cast){
   return list[n%list.length];
  };
  /* The three couples in the guest book (FAMILY in web/core/guests.js) always look like themselves. */
- const pairs=cast.index.pairs||{},seat=seatGuests;let only=null;
- const WOMEN=new Set('Priya Nell Iris Sofia Aoife Marta Nadia Lena Clara Mei'.split(' ')),MEN=new Set('Marco Tomas Kwame Yusuf Elias Bruno Hugo Otto'.split(' '));
+ const pairs=cast.index.pairs||{};
+ /* Everybody else is one of a few bodies in clothes of their own color, chosen by who they are (`look` in the rules), so a guest
+    who comes back looks the same. Whoever gave the name is a man or a woman as the name says. */
+ const women=guests.filter(n=>n.includes('Female')),men=guests.filter(n=>!n.includes('Female'));
+ const seat=seatGuests;
  seatGuests=(p,i)=>{
   const two=p.count===2&&pairs[p.knownId];
   if(two)return two.map(n=>realPerson(n,'guest'));
-  /* Whoever gave the name looks like it: the first at the table is a man or a woman as the name says. */
-  const first=p.lead&&String(p.name).split(' ')[0],her=WOMEN.has(first),him=MEN.has(first);
-  if(her||him)only=guests.filter(n=>n.includes('Female')===her);
-  const seated=seat(p,i);only=null;return seated;
+  if(!p.look)return seat(p,i);
+  const mix=x=>{x=Math.imul(x^x>>>15,0x2c1b3c6d);x=Math.imul(x^x>>>12,0x297a2d39);return (x^x>>>15)>>>0},base=mix(visualSeed(p.look.key)),here=new Set();
+  return Array.from({length:p.count},(_,n)=>{
+   const k=p.row*2+n,body=p.look.body;
+   const from=!k&&body?body==='woman'?women:men:k===1&&body&&p.kind==='RomanticCouple'?body==='woman'?men:women:guests;
+   let i=base+k*5,name;do name=from[i++%from.length];while(here.has(name));      // never twins at one table
+   here.add(name);return realPerson(name,'guest',mix(base+k*977)>>>4);
+  });
  };
  person=(c,chef=false,id=0,staffIndex=0,look=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
-  if(id){const g=realPerson(free(only||guests,id-1),'guest');only=null;return g}
+  if(id){return realPerson(free(guests,id-1),'guest')}
   return realPerson(free(chef?cooks:servers,staffIndex),chef?'cook':'server')};
 }

@@ -101,6 +101,8 @@ function newGuest(seen, luck){
                : seen.kind === "RomanticCouple" ? Math.floor(luck() * 365) : null,
     history: [{ day:G.day, mood:seen.mood, dish:seen.dish, why:seen.why, occasion:seen.occasion }]
   };
+  if(seen.look && seen.look !== p.name) p.look = seen.look;
+  if(seen.named && p.name === seen.name) p.named = true;
   G.guests.push(p);
   return p;
 }
@@ -128,13 +130,44 @@ function inviteFamily(G){
   return G;
 }
 
+/* Names for walk-ins. Whoever comes back keeps theirs. */
+const WOMEN = ("Priya Nell Iris Sofia Aoife Marta Nadia Lena Clara Mei Ada Amara Anika Beth Bianca Camille Carmen Celia Chloe Daphne Delia Edith Elena Eva Farah Fern " +
+  "Gemma Greta Hana Helen Ines Ivy Joan June Kaya Keiko Lila Lucia Maeve Maya Mina Naomi Nora Olive Opal Paula Petra Rosa Ruth Selma Simone Tara Thea Uma Vera Willa Yara Zelda").split(" ");
+const MEN = ("Marco Tomas Kwame Yusuf Elias Bruno Hugo Otto Abel Adrian Amir Andre Arlo Basil Caleb Cedric Cyrus Darius Desmond Diego Edgar Emil Enzo Ezra Felix Finn " +
+  "Gus Hank Idris Ivan Jamal Jonah Jude Kai Kenji Leo Lars Luca Malik Miles Nico Nolan Omar Oscar Pablo Quentin Rafael Rohan Silas Stefan Theo Tobias Umar Victor Wes Xavier Yann Zane").split(" ");
+const SURNAMES = LAST.concat(("Abbott Adeyemi Aoki Barnes Becker Bellamy Bianchi Brandt Castillo Chandra Chen Cortez Dalton Diallo Eriksen Farrow Fontaine Garza Gupta Haddad Hale Hoang Ibarra " +
+  "Ivanov Jimenez Kaplan Kim Kowalski Lamb Larsen Levy Mbeki Mercer Monroe Nakamura Navarro Nguyen Ortiz Osborne Park Patel Quinn Ramos Reyes Romano Santos Sato Schultz Shah Silva Sokolov Tanaka Torres Usman Vance Vega Walsh Weiss Yamada Zhou").split(" "));
+/* What somebody looks like hangs on the name they first gave, so it never changes, whatever they are called later. */
+function looksOf(key){
+  const first = key.split(" ")[0];
+  return { key, body:WOMEN.includes(first) ? "woman" : MEN.includes(first) ? "man" : null };
+}
+/* Call somebody what you like. Returns why not, or nothing. */
+function renameGuest({ id, party, name }){
+  name = String(name || "").replace(/[<>&"]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  if(!name) return "They need a name.";
+  const S = LIVE && LIVE.S.site === G.active ? LIVE.S : null, came = S && party != null ? (S.told || []).find(e => e.type === "arrived" && e.party === party) : null;
+  const p = (G.guests || []).find(x => x.id === (id || (came && came.known && came.known.id)));
+  if(!p && !came) return "They are not here any more.";
+  if(p && isFamily(p)) return "Friends keep their own names.";
+  if(p && p.name === name || !p && S.names && S.names[party] === name) return;
+  if(G.guests.some(x => x !== p && x.name === name)) return "Somebody else here is called that.";
+  if(p){ p.look = p.look || p.name; p.name = name; p.named = true; }
+  const here = came ? party : S && p && ((S.told || []).find(e => e.type === "arrived" && e.known && e.known.id === p.id) || {}).party;
+  if(here != null && S){
+    (S.names = S.names || {})[here] = name;
+    emit(S, S.m, "renamed", { party:here, name });
+    drainEvents(S, S.m);
+  }
+}
+
 /* Everybody has a name, also the first time. It comes from the night and the table and uses up no luck, so it
    changes nothing that happens; whoever comes back keeps it. */
 function strangerName(S, party){
   const luck = rng(nightSeed(G.seed ^ 0x1f83d9ab, S.site || 0, G.day * 512 + party)), taken = new Set(G.guests.map(p => p.name));
   for(let i = 0; i < 5; i++) luck();
   for(let i = 0; ; i++){
-    const name = FIRST[Math.floor(luck() * FIRST.length)] + " " + LAST[Math.floor(luck() * LAST.length)];
+    const name = [...WOMEN, ...MEN][Math.floor(luck() * (WOMEN.length + MEN.length))] + " " + SURNAMES[Math.floor(luck() * SURNAMES.length)];
     if(!taken.has(name) || i > 40) return name;
   }
 }
@@ -142,7 +175,7 @@ function strangerName(S, party){
 function profileOf(p, kind, size){
   if(!p) return { sort:kind === "RomanticCouple" && size !== 2 ? size === 1 ? "on their own" : "table of friends" : ARCHETYPES[kind].label, job:null, visits:0, favorite:null, diet:null, server:null, next:null };
   const o = daysToOccasion(p), fav = p.favorite && dishOf(p.favorite);
-  return { sort:isFamily(p) ? "couple" : personaOf(p).label, job:p.job || null, visits:p.visits, favorite:fav ? fav.name : null, diet:p.diet ? DIETS[p.diet].label : null,
+  return { named:!!p.named, friend:isFamily(p), sort:isFamily(p) ? "couple" : personaOf(p).label, job:p.job || null, visits:p.visits, favorite:fav ? fav.name : null, diet:p.diet ? DIETS[p.diet].label : null,
            server:(G.servers.find(x => x.id === p.server) || {}).name || null, next:o.days <= 30 ? o : null };
 }
 
@@ -235,6 +268,8 @@ function guestComplaint(p){
 function guestsAfterService(S){
   if(!S.luck) return;
   for(const seen of S.visits){
+    const called = S.names && S.names[seen.party];
+    if(called){ seen.look = seen.look || seen.name; seen.name = called; seen.named = true; }
     if(seen.critic){ criticVisited(seen, S.luck); continue; }
     if(seen.id){ rememberVisit(seen, S.luck); continue; }
     if(seen.met || G.guests.length >= GUESTS.most || !seen.dish) continue;
@@ -375,7 +410,7 @@ function guestBook(){
     persona:p.persona || null, sort:personaOf(p).label, job:p.job || null, generosity:personaOf(p).generosity,
     diet:p.diet ? DIETS[p.diet].label : null, server:(G.servers.find(x => x.id === p.server) || {}).name || null,
     moments:p.moments || [],
-    id:p.id, name:fullName(p), kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
+    id:p.id, friend:isFamily(p), name:fullName(p), kind:p.kind, size:p.size, visits:p.visits, loyalty:p.loyalty, regular:isRegular(p),
     favorite:p.favorite, budget:p.budget, patience:p.patience, taste:p.taste,
     mood:p.history[0] ? p.history[0].mood : null, why:p.history[0] ? p.history[0].why : null,
     expected:Math.max(0, p.next - G.day), occasion:daysToOccasion(p), history:p.history

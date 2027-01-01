@@ -147,9 +147,18 @@ console.log("AND MORALE SAYS WHY, not just how much");
 });
 
 console.log("");
-check("underpaying gets you approached more often",
-      rates["15% under market"] > rates["at market"],
-      rates["15% under market"] + " against " + rates["at market"]);
+// The ten years above hold about five approaches against two, which luck can turn round. So the same monthly
+// roll is made 4,000 times at each wage, with the spirits that wage really leads to.
+var monthly = [0.85, 1.00].map(function(pay){
+  open(901); hire(1.0, pay);
+  var n = 0;
+  for(var i=0;i<4000;i++){
+    G.servers[0].offer = null; G.servers[0].morale = moraleTarget(G.servers[0]);
+    maybeSomebodyLeaves(); if(G.servers[0].offer) n++;
+  }
+  return n;
+});
+check("underpaying gets you approached more often, clearly", monthly[0] > monthly[1] * 1.5, monthly[0] + " against " + monthly[1] + " in 4,000 months");
 
 console.log("");
 console.log(fails === 0 ? "ALL CHECKS PASSED" : fails + " CHECK(S) FAILED");

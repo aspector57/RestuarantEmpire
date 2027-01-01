@@ -18,7 +18,7 @@ WHO = {
     "Regular_Female_1": dict(head="Female_Adult_15", body="Female_Adult_08", top=("fleece", (72, 97, 142)), sleeves=True, legs=(34, 35, 40), hair=(80, 58, 44), eyes=(104, 102, 78), fair=(1.05, 1.07, 1.1), blush=.5, brows=.42, shape=dict(jaw=.1, cheek=.13, nose=.05, long=-.07)),
     "Regular_Male_2": dict(head="Male_Adult_05", body="Male_Adult_09", top=("plain", (34, 32, 33)), sleeves=True, legs=(88, 90, 94), bald=True, shape=dict(neck=.14, jaw=.12, cheek=.1, nose=.14, long=-.03), stout=1.),
     "Regular_Female_2": dict(head="Business_Female_02", body="Business_Female_02", jacket=("marl", (34, 33, 34)), hair=(206, 180, 138), shape=dict(jaw=.12, cheek=.08, nose=.1), stout=.6),
-    "Regular_Male_3": dict(head="Business_Male_03", body="Male_Adult_09", cropped=True, top=("gingham", (34, 44, 82)), legs=(128, 108, 80), hair=(52, 40, 33), eyes=(112, 116, 102), fair=(1.06, 1.06, 1.12), blush=.45, beard=((70, 54, 44), (120, 96, 78), .0003, .5), short=True, shape=dict(neck=.28, jaw=.17, cheek=.11, nose=.16, long=-.04), stout=.55),
+    "Regular_Male_3": dict(head="Business_Male_03", body="Male_Adult_09", cropped=.088, top=("gingham", (34, 44, 82)), legs=(128, 108, 80), hair=(52, 40, 33), eyes=(112, 116, 102), fair=(1.06, 1.06, 1.12), blush=.45, beard=((70, 54, 44), (120, 96, 78), .0003, .5), short=True, shape=dict(neck=.28, jaw=.17, cheek=.11, nose=.16, long=-.04), stout=.55),
     "Regular_Female_3": dict(head="Female_Adult_08", body="Female_Adult_08", top=("leather", (226, 219, 205)), under=("flowers", (112, 138, 74)), sleeves=True, legs=(28, 28, 32), hair=(84, 56, 40), eyes=(108, 116, 112), fair=(1.03, 1.04, 1.07), blush=.38, shape=dict(neck=.05, jaw=.12, cheek=.13, nose=.06, long=-.03)),
 }
 # The three couples, by the id each has in the guest book (web/core/guests.js, FAMILY).
@@ -26,6 +26,7 @@ PAIRS = {"jess-aaron": ["Regular_Female_1", "Regular_Male_1"], "mitch-patty": ["
 # Where the skin of the neck ends in each head picture, from its middle outward; below it are strands of hair.
 EDGE = {"Female_Adult_08": (.806, .7, .65, .6), "Female_Adult_15": (.815, .69, .655, .61), "Business_Female_02": (.705, .668, .645, .6)}
 CLOSED = ["Regular_Female_1"]                             # who smiles with closed lips
+NECK = (.35, .65, .612, .668)                             # a plain place on the head picture for a new neck
 DICE = np.random.default_rng(7)
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
@@ -342,10 +343,11 @@ def face(w, z, at, heads, art):
     flat = hit * step(lip[1] - .085, lip[1] - .115, place[..., 1]) * (place[..., 2] > eye[2] - .17) * (color[..., 0] - color[..., 2] > 24) * (color.mean(2) > .55 * w["flesh"].mean()) * (row < edge)
     flat = soft(flat, 5)[..., None]
     color = color * (1 - flat) + (w["flesh"] * .9 + np.clip(tint, -14, 14)) * flat
-    if w["head"] == "Business_Male_03":                   # where the borrowed neck is painted
-        y, x = np.mgrid[:HEAD, :HEAD] / HEAD
-        here = soft(((y > .6) & (y < .68) & (np.abs(x - .5) < .16)).astype(float), 5)[..., None]
-        color = color * (1 - here) + w["flesh"] * .9 * (1 + .05 * (DICE.random((HEAD, HEAD, 1)) - .5)) * here
+    if "cropped" in w:                                    # a barber's line at the back of the neck
+        behind = hit * step(eye[2] - .11, eye[2] - .125, place[..., 2])
+        line = eye[1] - w["cropped"] + .0035 * soft(DICE.random((HEAD, HEAD)) * 6 - 3, 1)
+        bare = soft(behind * step(line + .004, line - .004, place[..., 1]), 1)[..., None]
+        color = color * (1 - bare) + w["flesh"] * .9 * (1 + .05 * (DICE.random((HEAD, HEAD, 1)) - .5)) * bare
     if "eyes" in w:
         y, x = np.mgrid[:HEAD, :HEAD] / HEAD
         iris = step(.0225, .0185, np.hypot(x - .2625, y - .932))[..., None]
@@ -513,27 +515,145 @@ def hat(eye, p):
     return [place, normal, uv, joint, weight, tri]
 
 
-def weld(q, h, at, under):
-    """One neck instead of two: the head's stops under the jaw, and the body's comes up to meet it there."""
-    mid = at[J["Neck"]] + (0, .02, 0)
-    a = DICE.random((len(h[5]), 24, 3)) ** 1.5
-    a /= a.sum(2, keepdims=True)
-    dots = np.einsum("tnk,tkd->tnd", a, h[0][h[5]]).reshape(-1, 3)
-    dots = dots[(dots[:, 1] < mid[1] + .12) & (np.hypot(*(dots - mid)[:, [0, 2]].T) > .02)]
-    dots = dots[np.abs(dots[:, 1] - under(dots)) < .012]  # the ring where they meet
-    turn = lambda p: np.arctan2(p[:, 0] - mid[0], p[:, 2] - mid[2])
-    far = lambda p: np.hypot(p[:, 0] - mid[0], p[:, 2] - mid[2])
-    ring, size, mine, out = turn(dots), far(dots), turn(q[0]), far(q[0])
-    gap = np.abs((ring[None] - mine[:, None] + np.pi) % (2 * np.pi) - np.pi)
-    near = np.exp(-(gap / .12) ** 2)
-    goal = (near @ size) / near.sum(1)
-    up = q[0][:, 1] - under(q[0])
-    pull = step(-.04, -.004, up)
-    goal = np.minimum(goal, out + .003)
-    goal -= .0005 + .012 * step(0, .02, up)
-    q[0][:, [0, 2]] = mid[[0, 2]] + (q[0][:, [0, 2]] - mid[[0, 2]]) * (1 + pull * (goal / np.maximum(out, 1e-4) - 1))[:, None]
-    low = h[0][:, 1] < under(h[0]) - .003
-    h[5] = h[5][~low[h[5]].all(1)]
+def slices(p, mid, angles):
+    """Where upright cuts from the middle of the neck pass through a part: for each angle, pieces of line as (out, height)."""
+    tri, out = p[0][p[5]] - mid, []
+    for a in angles:
+        side = tri @ np.array((np.cos(a), 0, -np.sin(a)))
+        ahead = tri @ np.array((np.sin(a), 0, np.cos(a)))
+        ends = []
+        for i in range(3):
+            j = (i + 1) % 3
+            over = (side[:, i] > 0) != (side[:, j] > 0)
+            k = np.where(over, side[:, i] / np.where(over, side[:, i] - side[:, j], 1), 0)
+            ends.append(np.where(over[:, None], np.stack([ahead[:, i] * (1 - k) + ahead[:, j] * k, tri[:, i, 1] * (1 - k) + tri[:, j, 1] * k], 1), np.nan))
+        ends = np.stack(ends, 1)
+        good = np.isfinite(ends[..., 0]).sum(1) == 2
+        e = ends[good]
+        e = e[np.isfinite(e[..., 0])].reshape(-1, 2, 2)
+        out.append(e[e[..., 0].min(1) > .02])
+    return out
+
+
+def reach(line, y):
+    """How far out the surface is at a height."""
+    a, b = line[:, 0], line[:, 1]
+    over = (a[:, 1] > y) != (b[:, 1] > y)
+    k = (y - a[over, 1]) / (b[over, 1] - a[over, 1])
+    r = a[over, 0] * (1 - k) + b[over, 0] * k
+    return r.max() if len(r) else np.nan
+
+
+def neck(h, q, b, at, wide, sides=64, rows=18):
+    """One new neck. It leaves the head just under the jaw, follows the body's own neck, and meets the edge of the chest exactly."""
+    mid = at[J["Neck"]]
+    angles = np.linspace(-np.pi, np.pi, sides, False)
+    top = .016 + .036 * step(.25, 1.1, np.abs(angles))
+    lh, lq, lb = (slices(x, mid, angles) for x in (h, q, b))
+    around = lambda v, n=3: np.stack([np.roll(v, i) for i in range(-n, n + 1)]).mean(0)
+    def fill(v):
+        bad = ~np.isfinite(v)
+        v[bad] = np.interp(angles[bad], angles[~bad], v[~bad], period=2 * np.pi)
+        return v
+    edge = []
+    for e in lb:
+        e = e[e[..., 0].max(1) < .13].reshape(-1, 2)
+        edge.append(e[e[:, 1].argmax()] if len(e) else (np.nan, np.nan))
+    edge = np.stack([fill(k) for k in np.array(edge).T], 1)
+    start = fill(np.array([reach(l, y) for l, y in zip(lh, top)]))
+    low_h = np.array([reach(l, y + .006) for l, y in zip(lh, top)])
+    lean = around(np.nan_to_num(start - low_h)) / .006
+    at_top = fill(np.array([reach(l, y) for l, y in zip(lq, top)]))
+    place = []
+    for t in np.linspace(0, 1, rows):
+        y = top * (1 - t) + edge[:, 1] * t
+        mine = np.array([reach(l, v) for l, v in zip(lq, y)])
+        mine = around(fill(mine), 2)
+        s = step(0, 1, t)
+        place.append(np.stack([np.where(t == 0, start, mine + (start - around(at_top, 2)) * (1 - s)), y], 1))
+    place = np.array(place)                               # rows, sides, (out, height)
+    last = edge[:, 0] - place[-1, :, 0]
+    place[-3:, :, 0] += .0015
+    place[..., 0] += last * (np.linspace(0, 1, rows) ** 3)[:, None]
+    for _ in range(3):
+        place[1:-1, :, 0] = (place[:-2, :, 0] + 2 * place[1:-1, :, 0] + place[2:, :, 0]) / 4
+    place[..., 0] *= 1 + wide * .25 * np.sin(np.pi * np.linspace(0, 1, rows))[:, None] ** 2
+    tuck = place[0] + np.stack([-lean * .008 - .002, np.full(sides, .008)], 1)      # the upper edge goes up inside the head
+    place = np.concatenate([tuck[None], place])
+    n = len(place)
+    xyz = np.stack([place[..., 0] * np.sin(angles), place[..., 1], place[..., 0] * np.cos(angles)], 2) + mid
+    down, along_ = np.gradient(xyz, axis=0), (np.roll(xyz, -1, 1) - np.roll(xyz, 1, 1))
+    normal = np.cross(down, along_)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    if (normal[n // 2] * (xyz[n // 2] - mid)).sum() < 0: normal = -normal
+    near = lambda p, to: np.linalg.norm(p[:, None] - to[None], axis=2).argmin(1)
+    t = np.r_[0, np.linspace(0, 1, n - 1)]
+    a, c = near(xyz[1], h[0]), near(xyz[-1], b[0])
+    for i in range(n):                                    # lit like the head at one end and like the chest at the other
+        normal[i] += 3 * step(.3, 0, t[i]) * h[1][a] + 3 * step(.75, 1, t[i]) * b[1][c]
+    joint, weight = np.zeros((n, sides, 4), int), np.zeros((n, sides, 4), int)
+    for i in range(n):
+        for k in range(sides):
+            total = np.zeros(len(J))
+            np.add.at(total, h[3][a[k]].astype(int), h[4][a[k]] * (1 - t[i]))
+            np.add.at(total, b[3][c[k]].astype(int), b[4][c[k]] * t[i])
+            best = total.argsort()[::-1][:4]
+            w = np.round(total[best] / total[best].sum() * 255).astype(int)
+            w[0] += 255 - w.sum()
+            joint[i, k], weight[i, k] = best, w
+    wrap = lambda v: np.concatenate([v, v[:, :1]], 1)
+    u = np.broadcast_to(np.linspace(NECK[0], NECK[1], sides + 1), (n, sides + 1))
+    v = np.broadcast_to((NECK[2] + t * (NECK[3] - NECK[2]))[:, None], u.shape)
+    i, k = (x.ravel() for x in np.meshgrid(np.arange(n - 1), np.arange(sides), indexing="ij"))
+    w = sides + 1
+    tri = np.concatenate([np.stack([i * w + k, i * w + k + w, i * w + k + 1], 1), np.stack([i * w + k + 1, i * w + k + w, i * w + k + w + 1], 1)])
+    flat = lambda x: wrap(x).reshape(-1, x.shape[-1])
+    out = [flat(xyz), flat(normal), np.stack([u, 1 - v], 2).reshape(-1, 2), flat(joint), flat(weight), tri]
+    f = np.cross(*(out[0][tri[:, x]] - out[0][tri[:, 0]] for x in (1, 2)))
+    if (f * out[1][tri[:, 0]]).sum() < 0: out[5] = tri[:, ::-1]
+    turn = np.arctan2(h[0][:, 0] - mid[0], h[0][:, 2] - mid[2])
+    line = np.interp(turn, angles, top, period=2 * np.pi)
+    low = (h[0][:, 1] - mid[1] < line - .001) & (np.hypot(h[0][:, 0] - mid[0], h[0][:, 2] - mid[2]) < .12)
+    gone = low[h[5]].all(1)
+    inside = h[5][~gone]
+    return [*(np.concatenate([x, y]) for x, y in zip(h[:5], out[:5])), np.concatenate([inside, out[5] + len(h[0])])], (h[2][a], b[2][c])
+
+
+BAND = .86                                                 # where the collar of the shirt starts, from the jaw down
+
+
+def paint_neck(art, ends):
+    """The head's own skin down to the collar band of the shirt."""
+    head, normal, body = (np.asarray(Image.open(io.BytesIO(bytes(art[k]))).convert("RGB"), float) for k in ("head", "head-n", "body"))
+    def tone(pic, uv):
+        near = np.asarray(Image.fromarray(pic.astype("u1")).filter(ImageFilter.GaussianBlur(3)), float)
+        n = len(pic)
+        x, y = ((uv[:, 0] % 1.0001) * n).astype(int).clip(0, n - 1), (((1 - uv[:, 1]) % 1.0001) * n).astype(int).clip(0, n - 1)
+        c = near[y, x]
+        usual = np.median(c, 0)
+        odd = np.abs(c - usual).sum(1) > 50                # hair at the nape, the edge of the shirt
+        c[odd] = usual
+        return np.stack([np.stack([np.roll(c, i, 0) for i in range(-4, 5)]).mean(0)])[0]
+    a, b = tone(head, ends[0]), tone(body, ends[1])
+    n = len(head)
+    y, x = np.mgrid[:n, :n] / n
+    k = (x - NECK[0]) / (NECK[1] - NECK[0]) * len(a)
+    i = np.floor(k).astype(int)
+    f = (k - i)[..., None]
+    round_ = lambda c: c[i % len(c)] * (1 - f) + c[(i + 1) % len(c)] * f
+    t = (y - NECK[2]) / (NECK[3] - NECK[2])
+    pores = soft(DICE.random((n, n)), .7)[..., None]
+    skin = round_(a) * (1 - step(.0, .5, t)[..., None]) + np.median(a, 0) * step(.0, .5, t)[..., None]
+    skin = skin * (1 + .22 * (pores - pores.mean())) * (1 - .4 * step(BAND - .2, BAND, t)[..., None] ** 2)        # the shirt throws a little shadow
+    band = np.median(b, 0) * (.94 + .1 * np.sin(np.pi * np.clip((t - BAND) / (1 - BAND), 0, 1)))[..., None] * (1 + .12 * (pores - pores.mean()))
+    edge = step(BAND - .012, BAND + .012, t)[..., None]
+    new = skin * (1 - edge) + band * edge
+    here = (x > NECK[0] - .012) & (x < NECK[1] + .012) & (y > NECK[2] - .012) & (y < NECK[3] + .012)
+    head[here] = new[here]
+    n = len(normal)
+    y, x = np.mgrid[:n, :n] / n
+    normal[(x > NECK[0] - .012) & (x < NECK[1] + .012) & (y > NECK[2] - .012) & (y < NECK[3] + .012)] = (127.5, 127.5, 255)
+    art["head"], art["head-n"] = write(head), write(normal, 82)
 
 
 def make(work, name):
@@ -550,30 +670,33 @@ def make(work, name):
     for i in (0, 1):                                      # no necklace
         t = heads[i][5]
         heads[i][5] = t[~((heads[i][2][t][..., 1] > .96) & (heads[i][2][t][..., 0] < .075) & (w["head"] == "Female_Adult_15")).any(1)]
+    necks = []
     flesh = read(zh, "head", HEAD)[int(HEAD * .17):int(HEAD * .21), int(HEAD * .46):int(HEAD * .54)] * .97
     w = dict(w, flesh=np.median(flesh.reshape(-1, 3), 0) * w.get("fair", 1))
     if w["head"] != w["body"]:                            # the neck down to the collar belongs to the body: keep it, in this face's own skin
         chin = (at[J["MUpperLip"]] + at[J["MBottomLip"]])[1] / 2 - .072
         old = read(zb, "head", HEAD)
-        short = w["head"] == "Business_Male_03"           # his own neck ends at a shirt collar
+        short = w["body"] == "Male_Adult_09"              # this body starts at the shirt: these necks are made new
         under = lambda p: chin + np.clip(at[J["Neck"]][2] + .03 - p[:, 2], 0, .05)
         skin = soft(((old[..., 0] - old[..., 2] > 30) & (old[..., 0] > 105)).astype(float), 5) > .3
         for i in (0, 1):
             q, h = part(zb, i, "head"), heads[i]
             u, v = q[2][:, 0], 1 - q[2][:, 1]
             line, col = ((v % 1.0001) * HEAD).astype(int).clip(0, HEAD - 1), ((u % 1.0001) * HEAD).astype(int).clip(0, HEAD - 1)
-            keep = ((q[0][:, 1] < under(q[0]) + .02 * short) & (q[0][:, 2] > at[J["Neck"]][2] - (.068 if short else .06)))[q[5]].all(1) & ((skin[line, col] | (v < .61))[q[5]].any(1) | ("Female" not in w["body"]))   # not their long hair: one of the men has a ponytail
+            keep = ((q[0][:, 1] < under(q[0]) + .2 * short) & (q[0][:, 2] > at[J["Neck"]][2] - (.068 if short else .06)))[q[5]].all(1) & ((skin[line, col] | (v < .61))[q[5]].any(1) | ("Female" not in w["body"]))   # not their long hair: one of the men has a ponytail
             used, tri = np.unique(q[5][keep], return_inverse=True)
             q = [a[used] for a in q[:5]] + [tri.reshape(-1, 3)]
             if not short: q[0] -= q[1] * (.003 + .008 * step(chin - .07, chin - .02, q[0][:, 1]))[:, None]
-            if short: weld(q, h, at, under)
+            if short:                                     # both necks are replaced at the end
+                necks.append(q)
+                continue
             q[2] = np.stack([.5 + np.arctan2(q[0][:, 0], q[0][:, 2] - at[J["Neck"]][2] + .01) * .045, 1 - ((.63 if short else .585) + np.maximum(0, chin - q[0][:, 1]) * .1)], 1)
             heads[i] = [*(np.concatenate([a, b]) for a, b in zip(h[:5], q[:5])), np.concatenate([h[5], q[5] + len(h[0])])]
     art = {}
     dress(w, zb, at, bodies, art)
     eye = face(w, zh, at, heads, art)
     if "shape" in w:
-        reshape(w["shape"], at, eye, heads + hairs)
+        reshape(dict(w["shape"], neck=0) if necks else w["shape"], at, eye, heads + hairs)
     if hairs:
         hair = read(zh, "opacity", 1024, "RGBA")
         if "hair" in w: hair[..., :3] = recolor(hair, hair[..., 3] / 255, w["hair"])
@@ -582,6 +705,9 @@ def make(work, name):
         stout(w["stout"], at, bodies)
     if "hat" in w: flatten(eye, heads)
     if "bald" in w: round_skull(eye, heads)
+    for i, q in enumerate(necks):
+        heads[i], ends = neck(heads[i], q, bodies[i], at, w["shape"].get("neck", 0))
+        if i == 0: paint_neck(art, ends)
     data = {}
     for i in (0, 1):
         groups = {"body": [bodies[i]], "head": [heads[i]] + ([hat(eye, heads[i])] if "hat" in w else [])}

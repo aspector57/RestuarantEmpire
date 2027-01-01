@@ -295,10 +295,11 @@ function serveNext(a){
 }
 function acceptEvent(e){
  if(seenKeys.has(e.key))return; if(e.key)seenKeys.add(e.key);
- if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.name||e.guest,profile:e.profile,portrait:visualSeed(e.name||e.party),knownId:e.known?.id,rows:[],orders:[],server:null});
+ if(e.type==='arrived')sim.groups.set(e.party,{size:e.size,name:e.name||e.guest,profile:e.profile,portrait:visualSeed(e.name||e.party),look:e.look,kind:e.guest,knownId:e.known?.id,rows:[],orders:[],server:null});
  const group=sim.groups.get(e.party);
  if(!group)return;
  const rows=group.rows;
+ if(e.type==='renamed'){group.name=group.called=e.name;for(const p of rows)p.name=e.name;return}
  if(e.server!=null)group.server=e.server;
  const waiter=sim.staff.find(a=>a.id===(e.server??group.server)),cook=sim.staff.find(a=>a.id===e.cook);
  switch(e.type){
@@ -307,13 +308,13 @@ function acceptEvent(e){
   for(const id of e.tables||[]){
    const table=tableTiles.get(id),count=Math.min(2,e.size-rows.length*2);
    if(count<1||table==null)break;
-   const p={...actor(entrance),table,count,name:group.name,profile:group.profile,lead:!rows.length,knownId:rows.length?null:group.knownId,avatarSeed:group.portrait+rows.length*2,arrival:sim.minute,since:sim.minute,state:'walk',next:'read',path:route(map,entrance,table)||[],dishes:[]};
+   const p={...actor(entrance),table,count,name:group.name,profile:group.profile,lead:!rows.length,look:group.look,kind:group.kind,party:e.party,row:rows.length,knownId:rows.length?null:group.knownId,avatarSeed:group.portrait+rows.length*2,arrival:sim.minute,since:sim.minute,state:'walk',next:'read',path:route(map,entrance,table)||[],dishes:[]};
    rows.push(p);sim.parties.push(p);
   }
-  sim.log='Party of '+e.size+' seated';break;
+  sim.log=group.profile?.named?group.name+' is here':'Party of '+e.size+' seated';break;
  case 'ordered':
   group.orders=e.dishes.map(dishById).filter(Boolean);
-  rows.forEach((p,i)=>{p.dishes=group.orders.slice(i*2,i*2+p.count);p.dish=p.dishes[0];p.next='cook';if(p.state==='read')p.state='cook';if(e.regular)p.name=e.regular});
+  rows.forEach((p,i)=>{p.dishes=group.orders.slice(i*2,i*2+p.count);p.dish=p.dishes[0];p.next='cook';if(p.state==='read')p.state='cook';if(e.regular&&!group.called)p.name=e.regular});
   if(rows.length&&waiter&&!waiter.job&&!waiter.deliveries?.length)dispatch(waiter,rows[0].table);break;
  case 'cook_started':
   if(cook){cook.cooking=1;dispatch(cook,machineTiles.get(e.machine)??3)}break;
@@ -365,10 +366,24 @@ function guestCard(p){
  return '<p>'+esc(line)+'<br>'+(q.visits?esc(nth(q.visits+1))+' visit':'First time here')+'</p>'+(q.favorite?row('Usually has',esc(q.favorite)):'')+(q.server?row('Asks for',esc(q.server)):'')+(q.diet?row('Diet',esc(q.diet)):'')+
   (q.next?row(q.next.kind[0].toUpperCase()+q.next.kind.slice(1),q.next.days?'in '+q.next.days+(q.next.days===1?' day':' days'):'today'):'');
 }
+/* Call a guest what you like: they keep the name whenever they come back. */
+let naming=null;
+function nameLinked(){
+ naming=inspected;lastPanel='';linkedPanel();
+ const box=$('guestName');box.focus();box.select();
+ box.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')nameDone(true);if(e.key==='Escape')nameDone(false)};
+}
+function nameDone(keep){
+ const p=naming,box=$('guestName');naming=null;
+ if(keep&&p&&box){const r=engine.do('renameGuest',{party:p.party,name:box.value});sim.log=r.ok?'They go by '+box.value.trim()+' now':r.why;engine.eventsAfter(null).forEach(acceptEvent);keepLinked()}
+ linkedPanel();
+}
 function linkedPanel(){
  const p=inspected;
+ if(naming&&naming===p&&$('guestName'))return;
+ if(naming!==p)naming=null;
  $('hint').textContent=sim.log;
- const html=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p><b>'+esc(p.name)+'</b> · '+esc(p.mood||stages[p.state])+'</p>'+guestCard(p)+'<p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>':''):'')+
+ const html=(p?'<hr><small>Table '+(linkedTiles.indexOf(p.table)+1)+'</small><p><b>'+esc(p.name)+'</b> · '+esc(p.mood||stages[p.state])+'</p>'+(naming?'<p><input id="guestName" maxlength="30" aria-label="Guest name" value="'+esc(p.name)+'"> <button onclick="nameDone(true)">Save name</button></p>':'')+guestCard(p)+'<p>'+esc(p.dishes.map(d=>d.name).join(', '))+'</p>'+(!['gone','exit'].includes(p.state)?'<button onclick="visitLinked()">View table</button>'+(p.profile?.friend||naming?'':'<button onclick="nameLinked()">Rename</button>'):''):'')+
  '<hr><small>Team on duty</small>'+sim.staff.map(a=>row(esc(a.name),esc(a.role))).join('')+'<hr><small>Dining room</small>'+sim.parties.map((a,i)=>['gone','exit'].includes(a.state)?'':'<button onclick="inspect('+i+')">Table '+(linkedTiles.indexOf(a.table)+1)+' · '+esc(a.name)+' · '+esc(a.mood||stages[a.state])+'</button>').join('');
  if($('checks').innerHTML!==html)$('checks').innerHTML=html;
 }

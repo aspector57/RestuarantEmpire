@@ -26,12 +26,13 @@ function roomNow(){
   for(const e of S.events || []) if(e.type === "plate_ready") ready[e.plate] = e.t;
   for(const e of (S.told || [])){
     const p = parties[e.party];
-    if(e.type === "arrived") parties[e.party] = { party:e.party, size:e.size, guest:e.guest, name:e.name, profile:e.profile, known:e.known || null, occasion:e.occasion || null,
+    if(e.type === "arrived") parties[e.party] = { party:e.party, size:e.size, guest:e.guest, name:e.name, look:e.look, profile:e.profile, known:e.known || null, occasion:e.occasion || null,
       stage:"arriving", since:e.t, mood:null, why:null, tables:null, server:null, plates:[], drinks:0 };
     else if(e.type === "table_free") for(const t of e.tables || []) if(taken[t] === e.party) delete taken[t];
     if(!p) continue;
     const plate = e.plate && p.plates.find(x => x.plate === e.plate), stage = s => { p.stage = s; p.since = e.t; };
-    if(e.type === "mood"){ p.mood = e.mood; p.why = e.why; }
+    if(e.type === "renamed") p.name = e.name;
+    else if(e.type === "mood"){ p.mood = e.mood; p.why = e.why; }
     else if(e.type === "seated"){ stage("seated"); p.tables = e.tables; p.server = e.server; for(const t of e.tables || []) taken[t] = e.party; }
     else if(e.type === "ordered"){ stage("waiting"); p.ordered = e.dishes; }
     else if(e.type === "cook_started") p.plates.push({ plate:e.plate, dish:e.dish, state:"cooking", station:e.station, unit:e.unit, machine:e.machine, cook:e.cook, since:e.t, ready:ready[e.plate] || null });
@@ -91,6 +92,7 @@ const SIM_ACTIONS = {
   setHours: a => { const h = HOUR_PRESETS.find(h => h.name === a.name); if(!h) return "Those are not hours we keep."; G.windows = justData(h.w); G.suggest = null; didThat(`${siteLabel()}Hours changed: ${h.name.toLowerCase()}.`); },
   setSupplier: a => { if(!SUPPLIERS.some(s => s.id === a.id)) return "There is no such supplier."; if(G.supplier === a.id) return "They already supply you."; switchSupplier(a.id); if(G.supplier !== a.id) return "They will not take you on yet."; },
   setFloorPlan: a => { const r = setFloorPlan(a.plan); if(!r.ok) return r.problems.join(" "); },
+  renameGuest: a => renameGuest(a),
   rename: a => { renameSite(G.active, String(a.name || "").slice(0, 40)); },
   setPolicy: a => { if(!eventById(a.id)) return "There is no such situation."; setPolicy(a.id, a.index == null ? null : a.index); },
   takeAdvice: a => { const about = counsel().find(x => x.id === a.id), o = about && adviceButtons(about).find(o => o.id === a.option); if(!o) return "That advice no longer applies."; if(o.sure && !a.sure) return o.sure; o.act(); },

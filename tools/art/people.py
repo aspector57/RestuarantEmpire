@@ -228,6 +228,41 @@ def without(z, name, key):
     return tri.reshape(-1, 3)[~worn].ravel()
 
 
+def zones(joint, weight):
+    """How much of each corner is top and how much is trousers; hands, neck and shoes are neither."""
+    top = np.array([any(k in n for k in ("Spine", "Clavicle", "UpperArm", "Forearm")) for n in JOINTS], float)
+    legs = np.array([any(k in n for k in ("Pelvis", "Thigh", "Calf")) for n in JOINTS], float)
+    w = weight / 255
+    return (top[joint] * w).sum(1), (legs[joint] * w).sum(1)
+
+
+def cloth(z):
+    """The usual color of the top, the trousers and the hands, in linear light, so the game can put them in other colors."""
+    from PIL import Image
+    v, tri = z["v0"], z["i0_body"].reshape(-1, 3)
+    a = np.asarray(Image.open(io.BytesIO(z["t_body"].tobytes())).convert("RGB"), float) / 255
+    a = np.where(a < .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
+    uv = (v[:, 6:8] / 16384)[tri].mean(1)
+    size = np.linalg.norm(np.cross(*((v[:, :3][tri[:, i]] - v[:, :3][tri[:, 0]]).astype(float) for i in (1, 2))), axis=1)
+    n = len(a)
+    c = a[((1 - uv[:, 1]) % 1 * n).astype(int).clip(0, n - 1), (uv[:, 0] % 1 * n).astype(int).clip(0, n - 1)]
+    hand = np.array([any(k in x for k in ("Hand", "Finger")) for x in JOINTS], float)
+    joint, weight = v[:, 8:12].astype(int), v[:, 12:16].astype(float)
+    skin = np.median(c[(hand[joint] * weight / 255).sum(1)[tri].min(1) > .7], 0)
+    out = []
+    for zone in zones(joint, weight):
+        on = zone[tri].min(1) > .7
+        best, color = -1, None
+        tint = c / (c.sum(1, keepdims=True) + .03)
+        bare = (np.abs(tint - skin / (skin.sum() + .03)).sum(1) < .09) & (c.sum(1) > .5 * skin.sum())
+        if size[on & ~bare].sum() > .25 * size[on].sum(): on &= ~bare
+        for i in np.flatnonzero(on)[::7]:                 # the cloth is the color most of it is
+            near = on & (np.abs(tint - tint[i]).sum(1) < .09)
+            if size[near].sum() > best: best, color = size[near].sum(), np.median(c[near], 0)
+        out.append([round(float(x), 4) for x in color])
+    return out + [[round(float(x), 4) for x in skin]]
+
+
 def pack(work, out):
     from regulars import PAIRS, CLOSED             # six more, made by regulars.py
     p = Pack()
@@ -239,7 +274,7 @@ def pack(work, out):
             p.index["moves"][k[:-4]] = {"frames": len(m[k]), "rot": p.add(short(m[k])), "hip": p.add(m[k[:-4] + "_hip"].astype("<f4"))}
     for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
-        who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}}
+        who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z)}
         for i in (0, 1):
             v = z[f"v{i}"]
             who["levels"].append({"n": len(v), "xyz": p.add(v[:, :3].astype("<i2")), "nrm": p.add(v[:, 3:6].astype("i1")), "uv": p.add(v[:, 6:8].astype("<i2")),

@@ -55,12 +55,15 @@ then carry on with the events after `room.lastEvent`. `room()` holds `{night, da
 parties[{party, size, guest, known, occasion, stage, since, mood, why, tables, server, plates[{plate, dish, state, station, unit, machine, cook, since, ready}], drinks}],
 tables[{id, party}], tonight{covers, takings, walkouts, turnedAway}, situations[]}`. `stage`: arriving, seated, waiting, eating. A plate is cooking, ready, served or wasted.
 
+**Guests keep their looks.** `arrived` carries `look{key, body}`: draw the person from `key` (never from `name`, which the player can change) and they look the same on every visit. `body` is `woman`, `man` or null.
+A rename during service sends `renamed{party, name}`.
+
 **Nothing twice.** An answer counts once; the second returns `ok:false`. Give `do` a `key` for each click (any string) and a repeat returns
 the first result with `repeat:true`. Never add up money from events: `company().cash` is the money.
 
 **Actions** (`site` in the arguments picks a restaurant other than the one being looked at):
 `buyMachine{model}` `sellMachine{id}` `repairAll` `buySeats{kind}` (ten at a time) `extend` `hire{id}` `letGo{id}` `putOnMenu{dish}` `takeOffMenu{dish}`
-`setPrice{dish, price}` `setHours{name}` `setSupplier{id}` `setFloorPlan{plan}` `rename{name}` `setPolicy{id, index}` `setPrefs{pause, hand, advice}`
+`setPrice{dish, price}` `setHours{name}` `setSupplier{id}` `setFloorPlan{plan}` `rename{name}` `renameGuest{party or id, name}` `setPolicy{id, index}` `setPrefs{pause, hand, advice}`
 `takeAdvice{id, option, sure}` (without `sure`, an option that has one returns the question as `why`) `declineAdvice{id}` `setAmbition{id}` (a career, or null) `buyTouch{id}` `setDifficulty{id}` (`relaxed`, `standard`, `realistic`)
 `openRestaurant{street, concept}` `sellRestaurant{id}`. The last two, `setFloorPlan`, `setHours` and `sellMachine` are refused while the doors are open.
 Franchising, the rival, marketing and projects are not on `SIM` yet: see the reference.

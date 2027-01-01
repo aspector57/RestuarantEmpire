@@ -11,6 +11,12 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **The repository is public. Never add their photographs, or a texture made from one.** Looks are built from the free library people, recolored and reshaped by rule.
 - **They are no advantage.** My first version let them lift reputation and staff morale, and a good name took 30 days instead of about 85. Code that counts regulars should use `wonRegular`, not `isRegular`.
 - **Everybody has a name and a card** (`name`, `profile` on `arrived`). Whoever gives the name looks like a man or a woman to match.
+- **Guests work the way RollerCoaster Tycoon's do:** a few bodies, many people. 22 bodies are drawn in other colors of clothes (`dressed` in `people.js`; the usual color of each top, trousers and skin is measured by `cloth` in
+  `people.py`), chosen from `look.key`, so whoever comes back looks the same. The player can rename anybody at a table or in the guest book (`renameGuest`); they keep the name if they come back. Renaming changes nothing else about a night.
+  The three couples keep their own names and clothes.
+- **Zach, Aaron and Mitch have a neck made new** (`neck` in `regulars.py`), from under the jaw to the edge of the shirt. Two borrowed necks laid over each other never matched.
+- **Fixed on the way:** if anything else stopped the clock on the day a competition was judged, its result was never shown. It now waits for the next free day.
+- `probe-poaching` judged on about seven approaches, which luck could turn round. It now makes the monthly roll 4,000 times at each wage.
 - Faces move: brows, lids, lips, cheeks, a smile with teeth, chewing. Hair is lit as strands.
 - **Weakest close up:** hair is still flat strips, so its ends look cut. Likenesses are a resemblance, not a portrait. Jess has a thin black strap at the collar.
 
