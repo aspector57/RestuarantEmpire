@@ -8,7 +8,7 @@ CHAPTERS.heir = {
     {
       id:'keys', at:'morning', when:{day:0}, plays:'now',
       shots:[
-        {from:{person:'sal',off:[1.2,.35,2]},to:{person:'sal',off:[.8,.25,1.65]},look:{person:'sal'},fov:42,seconds:7}
+        {from:{person:'sal',off:[1.75,.25,-.1]},to:{person:'sal',off:[1.5,.2,-.2]},look:{person:'sal',off:[0,-.24,0]},fov:42,seconds:7}
       ],
       lines:[
         {who:null,say:'Aunt Rosalba left you the restaurant. Her lawyer handed you a brass key and a thick envelope. The envelope is still in the car.'},

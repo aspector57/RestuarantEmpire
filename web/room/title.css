@@ -29,6 +29,22 @@
 #title-screen .later{float:right;margin:7px 0 0 8px;letter-spacing:.1em}
 #title-screen .detail,#title-screen p{display:block;color:#e2d7c7;font:400 15px/1.5 system-ui;margin:6px 0 0;max-width:90%}
 #title-screen .lead .detail{font-size:13px}
+#title-screen .perk{display:block;color:var(--gold);font:500 13px/1.45 system-ui;margin-top:7px;max-width:88%}
+#title-screen .setup{padding:18px 0;width:min(480px,84vw)}
+#title-screen .setup h2{margin-bottom:10px}
+#title-screen .setup .trade{font-size:13px;margin-top:10px;max-width:none}
+#title-screen .setup form{margin-top:14px}
+#title-screen .setup #menu-player{padding:8px 11px;margin-bottom:12px}
+#title-screen .setup fieldset{margin-bottom:10px}
+#title-screen .setup form .lead{margin:12px 0 0;padding:11px 0}
+#title-screen .setup .back{margin-top:6px}
+#title-screen .starts{display:flex;gap:34px;margin:0}
+#title-screen .starts dt{font:500 12px/1.4 system-ui;color:#e2d7c7}
+#title-screen .starts dd{margin:2px 0 0;font:25px Georgia,serif;font-variant-numeric:tabular-nums}
+#title-screen .edge{margin:12px 0 0;padding:11px 0;border-block:1px solid var(--rule)}
+#title-screen .edge .overline{margin-bottom:4px}
+#title-screen .edge h3{font:400 23px/1.2 Georgia,serif;margin:0 0 6px;color:var(--gold)}
+#title-screen .edge ul{margin:0;padding-left:17px;font:400 14px/1.5 system-ui;color:var(--paper)}
 #title-screen .back{margin-top:24px;color:var(--gold);font-size:15px}
 #title-screen .save{padding:14px 0 8px;border-top:1px solid var(--rule)}
 #title-screen .saveName{font-size:25px;margin:0}

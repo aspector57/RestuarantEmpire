@@ -15,7 +15,8 @@ const STORY=(()=>{
   beat=b;line=b.line;stage(true);paintBox();
   if(b.shots.length)CAMERA.play(b.shots,{stay:true});
  }
- const jobs={sal:'Head cook',nico:'Cook',dolores:'Floor lead',pete:'Server',bea:'Bookkeeper',you:'Owner'};
+ const jobs={sal:'Head cook',nico:'Cook',dolores:'Floor lead',pete:'Server',bea:'Bookkeeper',
+  ilse:'Your mentor',tomas:'Cook',wren:'Cook',celeste:'Floor and cellar',hugo:'Server',dana:'Bookkeeper',you:'Owner'};
  function answer(c){
   const price=c.cost?' <span class="price">'+esc(cash(c.cost))+'</span>':'';
   return '<button data-pick="'+c.index+'"'+(c.can?'':' disabled')+'>'+price+

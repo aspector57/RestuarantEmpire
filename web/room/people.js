@@ -412,7 +412,16 @@ if(cast){
    here.add(name);return realPerson(name,'guest',mix(base+k*977)>>>4);
   });
  };
- person=(c,chef=false,id=0,staffIndex=0,look=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
+ const sexOf=n=>n.includes('Female')?'woman':'man';
+ /* body: 'man' or 'woman' when it is known. others: those still to be drawn, so somebody nobody has described does not take the only one who fits. */
+ person=(c,chef=false,id=0,staffIndex=0,look=null,body=null,others=[])=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
   if(id){return realPerson(free(guests,id-1),'guest')}
-  return realPerson(free(chef?cooks:servers,staffIndex),chef?'cook':'server')};
+  const job=chef?'cook':'server',list=chef?cooks:servers,seen=new Set(people.children.map(g=>g.body?.name));
+  const fits=list.filter(n=>body?sexOf(n)===body:!others.includes(sexOf(n))),spare=fits.filter(n=>!seen.has(n));
+  if(spare.length)return realPerson(spare[staffIndex%spare.length],job);
+  if(body){                                                // nobody in uniform is left: somebody else, in a pale shirt, and never a twin
+   const more=(body==='woman'?women:men).filter(n=>!n.startsWith('Business')&&!seen.has(n));
+   if(more.length)return realPerson(more[staffIndex%more.length],job,4);
+  }
+  return realPerson(free(list,staffIndex),job)};
 }

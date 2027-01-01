@@ -69,6 +69,8 @@ another job this year · `restless:'nico'` · `remember:{ who, what }` in their 
 ## Camera
 
 `shots:[{ from, to, look, lookTo, fov, seconds, hold }]`. Each cuts from the one before and the last one stays until the talk ends.
+**To see a cook's face, put the camera in the kitchen:** `from:{ person:'sal', off:[1.75,.25,-.1] }, look:{ person:'sal', off:[0,-.24,0] }` (low, so the words do not cover them). From the dining room the
+kitchen doors are in the way. Both openings do this now. When the writing says he or she of somebody on the staff, tell Claude: `body` in `inherited.js` is what they look like.
 A place is `'door' 'room' 'pass' 'kitchen'`, `[x, y, z]`, `{ person:'sal' }`, `{ guest:'okafor' }`, `{ station:'oven' }`.
 More on lengths and angles: `docs/menu-handoff.md`.
 
@@ -102,9 +104,22 @@ Cast: `ilse` the mentor, who eats there as a guest about once a week · `tomas` 
 `celeste` `hugo` (servers) · `marcus` `yun` `frankie` (regulars) · `dana` (phone). Beats: `handover` `ilse-eats` `the-order` `the-rent` `lunch`
 `tomas` `notebook` `across-the-street` `chef-week`.
 
+## What each background is better at
+
+Aaron asked for a real advantage in each choice. These are in the rules, from the first night to the last, so the words may lean on them
+(`web/core/backgrounds.js`; what each is worth: `tools/probe-edges.js`).
+
+| | Advantage | In the simulation | So in the story |
+|---|---|---|---|
+| The Heir | **The family name** | Good evenings win guests over 50% faster, they come back 15% sooner, staff are half as likely to be tempted away | People forgive you, and stay, because of whose niece or nephew you are |
+| The Chef | **A born teacher** | Everybody in the building, you included, improves twice as fast; work on a dish goes 50% further | Wren and Tomas visibly get better, and somebody notices |
+| The Entrepreneur | **A head for business** | Every supplier charges 8% less; loans cost half | You win on the telephone what you cannot win at the stove |
+
+None of them closes an ambition or opens one. Do not promise an advantage the table does not have: ask, and it can be added.
+
 ## Notes on the first draft
 
-Your seven beats are in, word for word. Worth a look when you next write:
+All four points below were dealt with in `5dd46a6`, which is merged. Kept for the reasons.
 
 - **The deed.** In `firstWeek` the envelope holds the deed, but this restaurant pays $3,600 rent a month. "The lease" would match.
 - **Who is on screen.** The first shots look at the room and the pass, where the two servers stand. Sal is in the kitchen: `look:{ person:'sal' }`.

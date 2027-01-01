@@ -3,19 +3,27 @@
    The restaurants themselves are in inherited.js; what people say is in chapter_*.js. No page code. */
 "use strict";
 
+/* edge: the advantage nobody else gets, for the whole career, in words for the menu. perks: the same thing in figures.
+   Each works from the first night without being bought or switched on. What each is worth: tools/probe-edges.js.
+     back    days between a guest's visits          warmth  how much a good evening wins somebody over
+     leaves  how easily staff are tempted away      learn   how fast everybody improves
+     develop what a dollar of work on a dish is worth     food  what suppliers charge     loan  what the bank charges */
 const BACKGROUNDS = [
   { id:"heir", name:"The Heir", line:"The family restaurant is yours now.",
     strengths:["Regulars who have eaten here for years","Staff who stayed","A name the neighborhood knows"],
     limits:["Everything in the kitchen is old","A menu and prices nobody has looked at in years"],
-    skill:0.50, fame:0.02, perks:{ leaves:0.75 } },
+    edge:{ name:"The family name", does:["Good evenings win guests over half again as fast, and they come back sooner","Your staff are half as likely to be tempted away"] },
+    skill:0.50, fame:0.02, perks:{ warmth:1.5, back:0.85, leaves:0.5 } },
   { id:"chef", name:"The Chef", line:"The person who taught you to cook is handing you the keys.",
-    strengths:["The best cook in the building is you","Dishes are perfected faster"],
+    strengths:["The best cook in the building is you","A cellar, and a kitchen that knows what good is"],
     limits:["Very little money","A dining room people have stopped coming to"],
-    skill:0.85, fame:0.10, perks:{ develop:1.4 } },
+    edge:{ name:"A born teacher", does:["Everybody in the building gets better twice as fast","Work on a dish goes half again as far"] },
+    skill:0.85, fame:0.10, perks:{ learn:2, develop:1.5 } },
   { id:"entrepreneur", name:"The Entrepreneur", line:"You left a good job and put your savings into a restaurant that is losing money.",
-    strengths:["The most money","The bank charges you half"],
+    strengths:["The most money","Time to put things right before it runs out"],
     limits:["You can barely cook","Nobody in the building knows you"],
-    skill:0.25, fame:0.05, perks:{ loan:0.5 } }
+    edge:{ name:"A head for business", does:["Every supplier charges you 8% less","The bank charges you half the interest"] },
+    skill:0.25, fame:0.05, perks:{ food:0.92, loan:0.5 } }
 ];
 const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || null;
 /* The background being played, or null in a sandbox game and in every save from before careers. */

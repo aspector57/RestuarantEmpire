@@ -200,7 +200,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i);const same=sim.staff.filter(b=>b.pos===a.pos&&b.pos!=null);pose(a.avatar,a,a.avatar.real&&same.length>1?(same.indexOf(a)-(same.length-1)/2)*2.6:0)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i,null,a.body,sim.staff.filter(b=>b!==a&&!b.avatar&&b.role===a.role).map(b=>b.body));const same=sim.staff.filter(b=>b.pos===a.pos&&b.pos!=null);pose(a.avatar,a,a.avatar.real&&same.length>1?(same.indexOf(a)-(same.length-1)/2)*2.6:0)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
