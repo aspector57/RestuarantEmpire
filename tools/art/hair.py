@@ -297,6 +297,12 @@ def style(z, name, head_at, number=(330, 120), seed=5):
         o /= np.linalg.norm(o, axis=1, keepdims=True)
         o = o * .8 + old[used, 3:6] / 127 * (.2, 0, .2) * (1 - np.clip((o[:, 1:2] - .2) / .3, 0, 1))      # on top exactly as the locks over them are lit
         old[used, 3:6] = np.round(o / np.linalg.norm(o, axis=1, keepdims=True) * 127)
+        bald = np.unique(z[f"i{level}_head"])              # the painted scalp sinks a little under the locks, or it shows through them in dark flakes
+        bald = bald[old[bald, 1] / 1e4 > middle[1] - .02]
+        spot = old[bald, :3] / 1e4
+        under = np.array([hairy[((at2 - p) ** 2).sum(1).argsort()[:12]].mean() for p in spot])
+        o = spot - middle; o /= np.linalg.norm(o, axis=1, keepdims=True)
+        old[bald, :3] = np.round((spot - o * .007 * np.clip((under - .6) / .4, 0, 1)[:, None]) * 1e4)
         z[f"v{level}"] = np.concatenate([old, np.array(rows, old.dtype)])
         z[f"i{level}_opacity"] = np.concatenate([z[f"i{level}_opacity"], np.array(tris, np.uint32) + len(old)])
         print(name, "level", level, len(seeds), "locks", len(tris) // 3, "triangles")

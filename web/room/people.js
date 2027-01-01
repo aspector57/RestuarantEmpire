@@ -65,11 +65,32 @@ function lifelike(m,kind){
    who comes back is the same guest. Small numbers are linear light. */
 const ZONE_TOP=joints.map(n=>+/Spine|Clavicle|UpperArm|Forearm/.test(n)),ZONE_LEGS=joints.map(n=>+/Pelvis|Thigh|Calf/.test(n));
 const TOPS=[0x74382f,0x33475f,0x515f45,0x94743d,0xbdb5a5,0x523a4a,0x45605f,0x85583f,0x7b848d,0x2f3136,0x8d6470,0x64708a],LEGS=[0x27334a,0x2c2c2f,0x665a45,0x475361,0x3b332c,0x515558];
+/* Jackets worn with a shirt and tie come in the colors jackets come in. */
 const SUITS=[0x26314a,0x3a3b40,0x4a3c30,0x4f5a66,0x3f4636,0x4c2b30];
+/* The bones say where the hips are, but a jacket hangs below them. Every garment is cut as patches of its own, so a patch that is
+   mostly on the chest is a top down to its hem, and one that never reaches the chest is trousers. */
+function wholeGarments(zone,xyz,uv,index){
+ const same=new Map(),own=[],top=[],legs=[],of=new Int32Array(zone.length/2).fill(-1),root=i=>{while(own[i]!==i)i=own[i]=own[own[i]];return i};
+ for(const i of index)if(of[i]<0){
+  const key=xyz[i*3]+','+xyz[i*3+1]+','+xyz[i*3+2]+','+uv[i*2]+','+uv[i*2+1];
+  if(!same.has(key)){same.set(key,own.length);own.push(own.length)}
+  of[i]=same.get(key);
+ }
+ for(let t=0;t<index.length;t+=3){own[root(of[index[t]])]=root(of[index[t+1]]);own[root(of[index[t+1]])]=root(of[index[t+2]])}
+ for(let t=0;t<index.length;t+=3){
+  const [a,b,c]=[index[t],index[t+1],index[t+2]],e=k=>[xyz[k*3]-xyz[a*3],xyz[k*3+1]-xyz[a*3+1],xyz[k*3+2]-xyz[a*3+2]],[x,y,z]=e(b),[u,v,w]=e(c);
+  const size=Math.hypot(y*w-z*v,z*u-x*w,x*v-y*u),r=root(of[a]);
+  for(const k of [a,b,c]){top[r]=(top[r]||0)+size*zone[k*2];legs[r]=(legs[r]||0)+size*zone[k*2+1]}
+ }
+ for(let i=0;i<of.length;i++)if(of[i]>=0){
+  const r=root(of[i]),share=top[r]/(top[r]+legs[r]||1),all=zone[i*2]+zone[i*2+1];
+  if(share>.3){zone[i*2]=all;zone[i*2+1]=0}else if(share<.02){zone[i*2]=0;zone[i*2+1]=all}
+ }
+}
 function dressed(body,look){
  if(look==null||!body.cloth)return null;
  const [top,legs,skin]=body.cloth,sum=c=>c[0]+c[1]+c[2],share=c=>c.map(v=>v/(sum(c)+.03)),a=share(top),b=share(legs),ratio=sum(top)/sum(legs);
- const suit=Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<.06&&ratio>.5&&ratio<2,pick=look%(TOPS.length+2);
+ const suit=body.name.startsWith('Business_Male')||Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])<.06&&ratio>.5&&ratio<2,pick=look%(TOPS.length+2);
  if(pick>=TOPS.length)return null;                 // some wear it as it came
  const bottom=(look>>>8)%LEGS.length,key=pick+'/'+(suit?'':bottom);
  if(body.coats.has(key))return body.coats.get(key);
@@ -120,6 +141,7 @@ function bodyOf(name){
   g.setAttribute('skinIndex',new T.BufferAttribute(new Uint16Array(get(l.joint)),4));
   const joint=get(l.joint),weight=get(l.weight),zone=new Float32Array(l.n*2);
   for(let i=0;i<l.n*4;i++){zone[(i>>2)*2]+=ZONE_TOP[joint[i]]*weight[i]/255;zone[(i>>2)*2+1]+=ZONE_LEGS[joint[i]]*weight[i]/255}
+  if(l.parts.body)wholeGarments(zone,get(l.xyz,Int16Array),get(l.uv,Int16Array),get(l.parts.body,Uint16Array));
   g.setAttribute('zone',new T.BufferAttribute(zone,2));
   g.setAttribute('skinWeight',new T.BufferAttribute(get(l.weight),4,true));
   const parts=Object.entries(l.parts).map(([k,at])=>[k,get(at,Uint16Array)]);

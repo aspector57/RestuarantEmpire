@@ -14,6 +14,7 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - How it works, and limits: `3d-sim-integration.md`.
 - **Speed: settled, no slowdown from the walls, models or designs.** Old (`b3f6b0d`) and new (`e52bef0`) run alternately on the M1 Pro, twice each, full quality, on battery with other apps open: inside, 26 seats 57-60 frames a second in both; 136 seats 49-50 in both (30-31 ms a picture in both). Overhead 54-61 in all. The earlier 46 and 38 were a busy Mac. Overhead at 136 seats has single pauses of 30-120 ms in both versions.
 - The one-file game is 57.5 MB. GitHub warns above 50 and refuses at 100.
+- **People, 2027-01-01:** colors go by garment, not by bone (`wholeGarments` in `people.js`); the scalp sinks under the locks (`hair.py`); idle cooks each have a post (`restCook` in `linked.js`). Still rough: the darker band at the hairline of Female_Adult_15, a bright sash end on Female_Adult_03, cooks two to a tile in a very large crew.
 - **Sound is in the game** (2027-01-01): ChatGPT's player, real recordings, music on real instruments. All of it: `docs/sound-handoff.md`, credits in `docs/sound-credits.md`.
 - **Aaron's friends and family are in the game:** Jess and Aaron, Mitch and Patty, Zach and Caroline. They are in every guest book, come on the first nights and every few days after, always as themselves,
   and their looks are used for nobody else. Rules: `FAMILY` in `web/core/guests.js`. Looks: `tools/art/regulars.py`, where each person is one line of `WHO`.

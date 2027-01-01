@@ -281,6 +281,17 @@ def two_tone(z):
     return {**{k: z[k] for k in z}, "t_body": np.frombuffer(b.getvalue(), "u1")}
 
 
+def paler(z):
+    """A magenta shirt that goes with none of the jackets, as pale lavender."""
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(z["t_body"].tobytes())).convert("RGB"), float) / 255
+    pink = np.clip((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) / .12, 0, 1)[..., None]      # skin and wool are never that
+    light = a.max(-1, keepdims=True)
+    a = a * (1 - pink) + light * [.9, .87, 1.02] * pink
+    b = io.BytesIO(); Image.fromarray((a.clip(0, 1) * 255).astype("u1")).save(b, "WEBP", quality=82)
+    return {**{k: z[k] for k in z}, "t_body": np.frombuffer(b.getvalue(), "u1")}
+
+
 def scalp(z, sure):
     """Where the hair is on the picture of a head, small and soft, and its color. Every head is laid out alike: the face in the
     middle, the sides of the head left and right of it, loose pieces of hair at the bottom."""
@@ -320,6 +331,7 @@ def pack(work, out):
         z = np.load(work / f"{name}.npz")
         if name in done: z = done[name]
         if name in TWO_TONE: z = two_tone(z)
+        if name == "Business_Male_05": z = paler(z)
         z = worn(z, name, JOINTS) if name in STAFF + GUESTS or "worn" in WHO[name] else z
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z), **({"short": 1} if name in MATCH else {})}
         for i in (0,) if name.startswith("Regular") else (0, 1):      # six people can always be drawn in full
