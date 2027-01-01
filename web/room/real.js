@@ -6,8 +6,17 @@ const steady=m=>{m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace
 const props=artFile('room-art'),plainCoats=new Set();        // plainCoats: people's clothes and skin
 const FINISH={                     // room units a picture covers, relief, extra
  walnut:[1.5,.8],oak:[2,.7],marble:[1.7,0],slate:[1.3,0],quarry:[.53,.7],brick:[.57,1.1],plaster:[1.6,.55],subway:[.3,.6],pavement:[1.2,1],asphalt:[2.6,.35],
- wood:[.62,.5],leather:[.3,.55],linen:[.09,.7],steel:[.7,.25],leaf:[1,.7]};
-const LEATHER=[0x7a2420,0x1f525a,0xa0602e,0x33503d],LINEN=[0xf0e6d2,0xe9e6da,0xf1e7cf,0xe6e2d4],PAINT=[0x2f5648,0x692a33,0x2e476b];
+ wood:[.62,.5],leather:[.3,.55],linen:[.09,.7],steel:[.7,.25],leaf:[1,.7],
+ checker:[2,.5],terracotta:[1.15,.7],concrete:[3,.4],whitebrick:[.57,1],boards:[.72,.8],paper:[.62,.5],glazed:[.42,.8]};
+const LEATHER=[0x7a2420,0x1f525a,0xa0602e,0x33503d,0x24344d,0xa8741c,0x26272a,0x94555c],LINEN=[0xf0e6d2,0xe9e6da,0xf1e7cf,0xe6e2d4,0xeef0ee,0xf3ecd8,0xf4f1ea,0xf3e8e2],PAINT=[0x2f5648,0x692a33,0x2e476b,0x26282b,0xd6ccb8,0x84957c,0x7897ab,0xa9702f,0xbb8478,0x1d5258];
+const FLOORS=['walnut','marble','oak','checker','terracotta','concrete'],FACES=['brick','plaster','whitebrick','paper','glazed','boards'],LAMPS=['pendant','globe','woven','chandelier','bulbs'];
+/* Woodwork: as it comes, pale, black, or painted white. Furniture never goes white, only pale. */
+const trimOf=part=>part==='trim'&&trimId===3?finish('paint',0xe6e0d2):finish('wood',[0xffffff,'pale','ebony','pale'][trimId]);
+/* Wallpaper and glazed tile come in the room's color, a little lighter than its paint. */
+const faceOf=()=>finish(FACES[faceId],['paper','glazed'].includes(FACES[faceId])?'#'+new T.Color(PAINT[wallId]).lerp(new T.Color(0xffffff),.16).getHexString():0xffffff);
+let fitting=false;                    // true while the building itself is being put together, as opposed to what stands in it
+const dressed3=mat=>mat==='wood'?trimOf(fitting?'trim':'wood'):mat==='wallface'?faceOf():finish(mat,tintOf(mat));
+const dressing=(m,mat)=>{if(DRESSED.has(mat))m.userData.paint=mat==='wood'&&fitting?'trim':mat};
 const pictures={},finishes=new Map(),glowing={value:1};
 function shot3(name,color,size){
  const key=name+'/'+size;
@@ -49,11 +58,12 @@ function finish(name,tint=0xffffff){
  else if(name==='solid')m=new T.MeshStandardMaterial({roughness:1});
  else if(name==='paint')m=new T.MeshStandardMaterial({color:tint,roughness:.46});
  else{
-  m=new T.MeshStandardMaterial({color:tint,map:shot3(name,true,size),roughnessMap:shot3(name+'-r',false,size),normalMap:shot3(name+'-n',false,size),roughness:1,metalness:name==='steel'?.9:0});
+  m=new T.MeshStandardMaterial({color:['pale','ebony'].includes(tint)?0xffffff:tint,map:shot3(name,true,size),roughnessMap:shot3(name+'-r',false,size),normalMap:shot3(name+'-n',false,size),roughness:1,metalness:name==='steel'?.72:0});
   if(relief)m.normalScale.setScalar(relief);
   if(name==='leaf')m.side=T.DoubleSide;
   if(name==='wood')m.roughness=.95;
  }
+ if(tint==='pale')m.color.setRGB(2.5,2.25,1.9);if(tint==='ebony')m.color.setRGB(.2,.19,.18);
  baked(m);finishes.set(key,m);return m;
 }
 const artMats=[];
@@ -80,13 +90,13 @@ function shape(name){
 }
 const tintOf=mat=>mat==='leather'?LEATHER[fabric]:mat==='linen'?LINEN[fabric]:mat==='paint'?PAINT[wallId]:mat==='enamel'?PAINT[wallId]:0xffffff;
 const SEE=new Set(['glass','pane']);
-const PAINTED=new Set(['paint','enamel']);
+const DRESSED=new Set(['paint','enamel','wood','wallface','leather','linen']);
 function prop(parent,name,x=0,y=0,z=0,turn=0,art=0){
  const g=group(parent,x,z);g.position.y=y;g.rotation.y=turn;
  for(const {mat,g:geo} of shape(name)){
-  const m=new T.Mesh(geo,mat==='art'?canvasArt(art%3):finish(mat,tintOf(mat)));
+  const m=new T.Mesh(geo,mat==='art'?canvasArt(art%3):dressed3(mat));
   m.castShadow=!SEE.has(mat)&&mat!=='shade';m.receiveShadow=!SEE.has(mat);m.renderOrder=SEE.has(mat)?2:0;
-  if(PAINTED.has(mat))m.userData.paint=true;
+  dressing(m,mat);
   g.add(m);
  }
  return g;
@@ -97,10 +107,10 @@ function row3(parent,name,spots){
  for(const {mat,g:geo} of shape(name)){
   for(const pic of mat==='art'?[0,1,2]:[0]){
    const mine=mat==='art'?spots.filter(s=>(s[4]||0)%3===pic):spots;if(!mine.length)continue;
-   const m=new T.InstancedMesh(geo,mat==='art'?canvasArt(pic):finish(mat,tintOf(mat)),mine.length);
+   const m=new T.InstancedMesh(geo,mat==='art'?canvasArt(pic):dressed3(mat),mine.length);
    mine.forEach(([x,y,z,turn=0],i)=>{at.position.set(x,y,z);at.rotation.y=turn;at.updateMatrix();m.setMatrixAt(i,at.matrix)});
    m.castShadow=!SEE.has(mat)&&mat!=='shade';m.receiveShadow=!SEE.has(mat);m.renderOrder=SEE.has(mat)?2:0;
-   if(PAINTED.has(mat))m.userData.paint=true;
+   dressing(m,mat);
    m.computeBoundingSphere();out.add(m);
   }
  }
@@ -269,7 +279,7 @@ if(props){
  const draw3=renderWorld;
  renderWorld=now=>{
   const gap=now-lastFrame;
-  const view=[canvas.clientWidth,canvas.clientHeight,inside,shot,lens,angle,scale,centerX,centerZ,building,office,selected,finishId,wallId,fabric,lighting,furniture.children.length,picturesLeft.size].join();
+  const view=[canvas.clientWidth,canvas.clientHeight,inside,shot,lens,angle,scale,centerX,centerZ,building,office,selected,finishId,wallId,faceId,trimId,lampId,fabric,lighting,furniture.children.length,picturesLeft.size].join();
   const moving=sim&&!sim.done&&speed;
   if(view!==lastView||moving){idle=0;lastView=view}else if(++idle>45&&idle%3)return;       // a still room needs few pictures
   if(!quality.pinned&&moving&&gap<400&&document.hasFocus?.()){
@@ -317,10 +327,11 @@ if(props){
  };
 
  /* ---- the building ---- */
- let lampShapes=new T.Group(),oakFloor;
+ let lampShapes=new T.Group(),oakFloor,planked=[],faces=[],roof,lampSpots=[],lampsAre=-1;
  const quarter=Math.PI/2,WALL=2.42;
  buildRoom=()=>{
   const D=roomDepth,c=(D-7)/2,F=D-3.5,K=kitchenRows-3.5;
+  fitting=true;faces=[];
   structure.clear();tiles.length=pendants.length=0;viewpoints.length=6;scene.userData.night=null;hiddenFromMirror.length=0;
   const lamps=[[-3,-.35],[0,.2],[3,-.35]];
   for(let z=2.6;z<D-4&&lamps.length<7;z+=3.2)lamps.push([-2.2,z],[2.2,z]);
@@ -331,7 +342,7 @@ if(props){
   const ground=group(structure);hiddenFromMirror.push(ground);
   slab(ground,floorOf('quarry'),0,0,(K-3.5)/2,9,K+3.5);
   const dine=name=>{const g=group(ground);slab(g,floorOf(name),0,0,(K+F)/2,9,F-K);return g};
-  boards=dine('walnut');marble=dine('marble');oakFloor=dine('oak');
+  planked=FLOORS.map(dine);[boards,marble,oakFloor]=planked;
   {                                                       // black corners between the marble slabs
    const n=[];for(let x=-4;x<=4;x++)for(let z=K+.5;z<F;z++)n.push([x,z]);
    const inset=new T.InstancedMesh(new T.PlaneGeometry(.17,.17),floorOf('slate'),n.length),o=new T.Object3D();
@@ -350,7 +361,7 @@ if(props){
   for(const [side,g] of [[1,walls[1]],[-1,walls[2]]]){
    cap(g,D);const along=z=>side*-(z-c);                    // from the room's depth to the wall's own length
    slab(g,'subway',along((K-3.5)/2),WALL/2,0,K+3.5,WALL,'z');box(g,0x23201e,along((K-3.5)/2),.05,.012,K+3.5,.1,.024);
-   slab(g,'brick',along((K+F)/2),WALL/2,0,F-K,WALL,'z');
+   faces.push(slab(g,'brick',along((K+F)/2),WALL/2,0,F-K,WALL,'z'));
    const bays=[],windows=[],piers=[],lights=[],frames=[];
    for(let z=K+.5;z<F;z++)bays.push([along(z),0,0]);
    const count=Math.floor((F-K)/2),start=K+((F-K)-count*2)/2;
@@ -372,14 +383,14 @@ if(props){
   }
   const door=group(structure,0,F);doorLeaf=group(door,-.46);prop(doorLeaf,'shopdoor');
   /* lamps: the light is always there, the fittings only at eye level */
-  lampShapes=group(structure);row3(lampShapes,'pendant',lamps.map(([x,z])=>[x,2.4,z]));
+  lampShapes=group(structure);lampSpots=lamps.map(([x,z])=>[x,2.4,z]);lampsAre=-1;
   for(const [x,z] of lamps){const l=new T.PointLight(0xffb469,3,5.2,1.7);l.position.set(x,1.72,z);structure.add(l);pendants.push(l)}
   const heat=new T.PointLight(0xfff0dc,2.6,5,1.7);heat.position.set(0,2.1,-2.7);structure.add(heat);
   const heat2=heat.clone();heat2.position.x=3;heat.position.x=-3;structure.add(heat2);
   /* ceiling */
   shell=group(structure);shell.visible=inside;
-  const roof=slab(shell,'plaster',0,2.42,c,9,D,'y',0x8c7a66);roof.rotation.x=quarter;
-  for(let x=-3.75;x<=3.8;x+=1.5){const b=new T.Mesh(beamShape(D),finish('wood'));b.position.set(x,2.36,c);shell.add(b)}
+  roof=slab(shell,'plaster',0,2.42,c,9,D,'y',0x8c7a66);roof.rotation.x=quarter;
+  for(let x=-3.75;x<=3.8;x+=1.5){const b=new T.Mesh(beamShape(D),finish('wood'));b.userData.paint='trim';b.position.set(x,2.36,c);shell.add(b)}
   /* outside */
   street=group(structure);
   const road=slab(street,'asphalt',0,-.17,c,90,90);road.receiveShadow=true;
@@ -401,7 +412,7 @@ if(props){
   row3(partition,'glazing',[-4,-3,-2,-1,1,2,3,4].map(x=>[x,0,0]));
   prop(partition,'doorcase',0,0,0);
   for(const side of [-1,1]){const leaf=group(partition,side*.46);prop(leaf,'swingdoor',0,0,0,side===1?Math.PI:0);serviceDoors.push({leaf,side})}
-  drawnAs=D+'/'+kitchenRows;styleRoom();homeView();
+  drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();
  };
  function beamShape(D){
   const g=new T.BoxGeometry(.13,.12,D),n=g.attributes.position.count,u=g.attributes.uv,p=g.attributes.position;
@@ -409,24 +420,39 @@ if(props){
   g.setAttribute('tint',new T.BufferAttribute(new Uint8Array(n*4).fill(255),4,true));g.setAttribute('pbr',new T.BufferAttribute(new Uint8Array(n*4).map((_,i)=>i%4===0||i%4===3?255:0),4,true));return g;
  }
  updatePartition=()=>{
-  partition.visible=!legacyOpen.has(map);if(!partition.visible)return;
+  partition.visible=!legacyOpen.has(map)&&!wallsOf.has(map);if(!partition.visible)return;
   partition.scale.y=inside?1:building?.06:.37;
   const distance=!sim||sim.done?Infinity:Math.min(...sim.staff.map(a=>(a.pos===staffEntry&&a.path[0]===serviceAisle)||(a.pos===serviceAisle&&a.path[0]===staffEntry)?Math.abs(a.xy[1]-partition.position.z):Infinity));
   const swing=1-T.MathUtils.smoothstep(distance,.22,.5);
   for(const {leaf,side} of serviceDoors)leaf.rotation.y=-side*swing*1.45;
  };
  styleRoom=()=>{
-  boards.visible=finishId===0;marble.visible=finishId===1;oakFloor.visible=finishId===2;
-  scene.traverse(o=>{if(o.userData.paint)o.material=finish(o.material.isMeshPhysicalMaterial?'enamel':'paint',PAINT[wallId])});
+  planked.forEach((g,i)=>g.visible=finishId===i);
+  scene.traverse(o=>{const p=o.userData.paint;if(typeof p==='string')o.material=p==='trim'||p==='wood'?trimOf(p):p==='wallface'?faceOf():finish(p,tintOf(p))});
+  for(const f of faces)f.material=faceOf();
+  roof.material=finish('plaster',[0x8c7a66,0xb3a794,0x4a443e,0xd6cfc2][trimId]);
+  if(lampsAre!==lampId){lampsAre=lampId;lampShapes.clear();fitting=true;row3(lampShapes,LAMPS[lampId],lampSpots);fitting=false}
   scene.userData.night=null;
  };
 
  /* ---- furniture ---- */
  const SIMPLE={Lamp:'lamp',Fountain:'fountain',Flowers:'flowers',Plant:'plant',Jukebox:'jukebox',Wine:'wine',Wall:'wall',Window:'window',Door:'door',Cold:'fridge',Range:'range',Prep:'prep',Pass:'pass'};
- piece=(g,name)=>{
+ const SETS={Folding:['foldtable','stool',.4],Grand:['grandtable','armchair',.43]};
+ piece=(g,name,exact)=>{
+  if(exact?.top){const d={bench:.41,armchair:.43,wingback:.43,shellchair:.43}[exact.chair]||.4;prop(g,exact.top);for(const s of [-1,1])prop(g,exact.chair,s*d,0,0,-s*quarter);return}
+  if(exact&&props.index.models[exact])return void prop(g,exact);
+  if(props.index.models[name]&&!SIMPLE[name])return void prop(g,name);
+  if(SETS[name]){const [t,seat,d]=SETS[name];prop(g,t);for(const s of [-1,1])prop(g,seat,s*d,0,0,-s*quarter);return}
   if(SIMPLE[name])return void prop(g,SIMPLE[name],0,0,0,0,g.userData.i||0);
   prop(g,name==='Booth'?'boothtable':name==='Cafe'?'cafetable':'table');
   for(const s of [-1,1])prop(g,name==='Booth'?'bench':name==='Cafe'?'cafechair':'chair',s*(name==='Booth'?.41:.4),0,0,-s*quarter);
+ };
+ const SECTION={solid:'solidwall',glass:'glazing',half:'halfwall',arch:'archwall',door:'doorcase',post:'wallpost',stub:'halfpost'};
+ wallPieces=(g,kind,spots)=>{fitting=true;row3(g,SECTION[kind],spots);fitting=false};
+ doorLeaves=(g,x,z,turn)=>{
+  const door=group(g,x,z);door.rotation.y=turn;fitting=true;
+  const leaves=[-1,1].map(side=>{const leaf=group(door,side*.46);prop(leaf,'swingdoor',0,0,0,side===1?Math.PI:0);return {leaf,side}});
+  fitting=false;return leaves;
  };
  contact=()=>{};
  const DISH={'pizza-margherita':'margherita',margherita:'margherita','sea-bass':'seabass','truffle-risotto':'risotto','eggs-benedict':'benedict'};
@@ -442,10 +468,10 @@ if(props){
  const studio=new T.Scene();studio.environment=scene.environment;studio.background=new T.Color(0x2a2624);
  const key3=new T.DirectionalLight(0xffe6c8,2.4);key3.position.set(3,5,4);studio.add(key3);
  thumbnail=k=>{
-  const key=[k,fabric,wallId].join('/');
+  const key=[k,fabric,wallId,trimId].join('/');
   if(!previews.has(key)){
-   const w=296,h=192,out=new T.WebGLRenderTarget(w,h),px=new Uint8Array(w*h*4),subject=group(studio);
-   piece(subject,k);setEnv(1);scene.userData.night=null;
+   const [w,h]=thumbnail.size||[296,192],out=new T.WebGLRenderTarget(w,h),px=new Uint8Array(w*h*4),subject=group(studio);
+   piece(subject,k,k);setEnv(1);scene.userData.night=null;
    const b=new T.Box3().setFromObject(subject),m=b.getCenter(new T.Vector3()),size=b.getSize(new T.Vector3());
    const lens3=new T.PerspectiveCamera(18,w/h,.5,30),d=Math.max(size.y*1.25,size.x*.95+size.z*.35)/2/Math.tan(T.MathUtils.degToRad(9))+.6;
    lens3.position.copy(m).add(new T.Vector3(.42,.42,.8).normalize().multiplyScalar(d));lens3.lookAt(m);lens3.updateMatrixWorld();

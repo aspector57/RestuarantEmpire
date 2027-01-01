@@ -122,6 +122,58 @@ def flat_tiles(*a, **k):
     return col * f + joint * (1 - f), height, rough * face + .8 * (1 - face)
 
 
+def checker(n):
+    """Black and white marble squares."""
+    light, dark = marble(n, ("f0ece4", "dedad2", "a3a09b", "6d6965"), 0), marble(n, ("141517", "1f2224", "55585a", "b9b5ab"), 0)
+    y, x = np.mgrid[0:n, 0:n]; k = n // 4; odd = ((x // k + y // k) % 2)[..., None]
+    d = np.minimum(np.minimum(x % k, k - 1 - x % k), np.minimum(y % k, k - 1 - y % k)); face = np.clip((d - 1.2) / 2, 0, 1)
+    return (light[0] * odd + dark[0] * (1 - odd)) * face[..., None] + 70 * (1 - face[..., None]), face * 1.2, light[2] * face + .7 * (1 - face)
+
+
+def terracotta(n):
+    tone, face, height, col, joint, _ = tiles(n, 4, 4, .5, ("8a4a30", "a86043", "bd7550", "c98a63"), "8f8371", 3, 2.2, .6, 5)
+    c, g = clouds(n, n / 9), noise(n, (1, 1)); f = face[..., None]
+    return col * (.8 + .35 * c + .08 * g)[..., None] * f + joint * (1 - f), height + c * 2 * face + g * .2, .5 + .2 * c + .3 * (1 - face)
+
+
+def concrete(n):
+    a, b, g = clouds(n, n / 4), clouds(n, n / 12), noise(n, (.9, .9))
+    y, x = np.mgrid[0:n, 0:n]; joint = np.clip(np.minimum(np.minimum(x, n - 1 - x), np.minimum(y, n - 1 - y)) / 2.5, 0, 1)
+    return ramp(.25 + .4 * a + .25 * b + .08 * g, "55534f", "7b7873", "9d9a93", "b7b3ab") * (.45 + .55 * joint[..., None]), joint * 1.5 + g * .15, .32 + .22 * a
+
+
+def whitebrick(n):
+    _, face, height, *_ = tiles(n, 4, 12, .5, ("ffffff", "ffffff"), "ffffff", 3.2, 2.6, .8, 7)
+    c, g = clouds(n, 24), noise(n, (.8, .8)); bare = np.clip((clouds(n, 60) * .6 + g * .5 - .74) * 8, 0, 1)[..., None] * face[..., None]
+    col = ramp(.3 + .4 * c + .2 * face, "b3aa9c", "d9d3c8", "f0ece3")
+    return col * (1 - bare * .7) + np.array([150, 84, 62.]) * bare * .7, height + c * 1.6 + g * .4, .8 + .1 * g
+
+
+def boards(n):
+    """Painted boards laid flat, with a shadow line between."""
+    y, x = np.mgrid[0:n, 0:n]; h = n // 6; d = y % h; line = np.clip(d / 4, 0, 1) * np.clip((h - 1 - d) / 2, 0, 1)
+    g, _p = grain(n); tone = np.repeat(rng.uniform(.9, 1, 6), h); tone = np.pad(tone, (0, n - len(tone)), mode="edge")
+    return ramp(.5 + .35 * g, "cfcabd", "e6e2d7", "f3f0e7") * (tone[:, None] * (.45 + .55 * line))[..., None], line * 2 + g * .25, .5 + .1 * g
+
+
+def paper(n):
+    """A fan-pattern wallpaper: pale figure, colored ground. Tinted with the room's paint."""
+    y, x = np.mgrid[0:n, 0:n] / n * 4; best = np.zeros((n, n)); hit = np.zeros((n, n), bool)
+    for row in range(9, -2, -1):                                                # overlapping scales, nearest on top
+        for col in range(-1, 6):
+            cx, cy = col + (row % 2) * .5, row * .5
+            r = np.hypot(x - cx, y - cy); inside = (r < .5) & (y <= cy) & ~hit
+            a = np.arctan2(y - cy, x - cx); lines = np.maximum(np.exp(-((r * 14 % 1) - .5) ** 2 * 60) * (r > .2), np.exp(-(np.sin(a * 9) * r * 14) ** 2) * (r < .42) * (r > .06) * .8)
+            best[inside] = np.maximum(lines, r > .47)[inside]; hit |= inside
+    g = noise(n, (.9, .9))
+    return ramp(.12 + .8 * best + .06 * g, "6f6a60", "a8a294", "fff3d0"), best * .8 + g * .1, .8 - .42 * best
+
+
+def glazed(n):
+    """Hand-made tile. Tinted with the room's paint."""
+    return flat_tiles(n, 6, 8, .5, ("a9a49a", "dcd8cf", "ffffff"), "8d887d", 1.8, bump=2.2, rough=.09, wobble=5)
+
+
 def brick(n):
     tone, face, height, col, joint, _ = tiles(n, 4, 12, .5, ("3f1c16", "6d2f22", "8a4330", "a55b40"), "8d8074", 3.2, 2.6, .8, 7)
     rough = clouds(n, 24)
@@ -158,7 +210,7 @@ def leather(n):
 
 def steel(n):
     a = noise(n, (n / 6, .8)) * .6 + noise(n, (n / 3, 3)) * .4
-    return ramp(.4 + .25 * a, "b4b7b9", "c9cccd", "dcdedf"), a * .4, .27 + .1 * a
+    return ramp(.45 + .1 * a, "b9bfc4", "ccd2d6", "dfe3e6"), a * .15, .26 + .05 * a
 
 
 def pavement(n):
@@ -244,9 +296,10 @@ def everything():
         "brick": brick(1024), "plaster": plaster(512), "linen": weave(256, 44), "leather": leather(512), "steel": steel(512),
         "subway": flat_tiles(512, 3, 6, .5, ("cfd3d0", "e6e8e4", "f2f2ee"), "8f918d", 1.6), "quarry": flat_tiles(512, 4, 4, 0, ("6b6a66", "85837d", "9b9890"), "3b3a38", 1.8, rough=.34),
         "pavement": pavement(1024), "asphalt": asphalt(512), "leaf": (ramp(.45 + .3 * clouds(256, 50) + .35 * rib, "16301a", "2f5a2c", "6b9148"), rib * 2, .42 + 0 * rib),
+        "checker": checker(1024), "terracotta": terracotta(1024), "concrete": concrete(1024), "whitebrick": whitebrick(1024), "boards": boards(512), "paper": paper(512), "glazed": glazed(512),
         "art0": painting(512, 0), "art1": painting(512, 1), "art2": painting(512, 2),
     }
-    bumps = {"walnut": 1.1, "oak": 1.1, "brick": .9, "subway": .8, "quarry": .7, "pavement": .8, "linen": 1.2, "leather": 1.1, "steel": .35}
+    bumps = {"walnut": 1.1, "oak": 1.1, "brick": .9, "subway": .8, "quarry": .7, "pavement": .8, "linen": 1.2, "leather": 1.1, "steel": .35, "checker": .6, "paper": .5, "concrete": .5}
     out = {}
     for k, (color, height, rough) in kinds.items():
         n = len(color)

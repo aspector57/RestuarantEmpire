@@ -91,10 +91,15 @@ setFloorPlan({ version:1, width:9, depth:9,
   entrance:[4,8], pass:[4,2],
   tables:  [{ id:"t1", at:[0,4], seats:2 }],
   stations:[{ id:"oven-1", station:"oven", at:[0,0] }],
-  blocked: [] });                        // → { ok, problems[] }
+  blocked: [],
+  walls: { "3,5,left":"solid", "4,5,left":"door" } });   // → { ok, problems[] }
 ```
 
 - `at` is `[x, z]` in tiles from 0.
+- `walls` (optional) stand on the lines between tiles: `"x,z,back"` is the line toward `z-1`, `"x,z,left"` the line toward `x-1`.
+  `door` and `arch` let people through; every other kind (`solid`, `glass`, `half`) stops them. Tables with a wall between them
+  cannot be pushed together. Outside walls are not listed. The 3D room also keeps `look`, `decor`, `kitchen`, `kind`, `rotation`
+  here; the rules ignore those.
 - Station ids: `oven`, `grill`, `saute`, `garde-manger`, `bar`, `cold-storage`, `dry-storage`.
 - `starterFloorPlan()` returns a valid plan of what is owned. `setFloorPlan(null)` removes it.
 - A plan cannot exceed owned seats or equipment. Selling seats takes tables out of service.

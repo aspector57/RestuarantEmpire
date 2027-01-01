@@ -27,7 +27,9 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 ## Known limits
 - Tables seat two. Against the same restaurant with no floor plan, City Center served about 8% fewer covers and Suburban High Street about 3% fewer (four seeds). An earlier note here said 20%; that was one seed.
   The balance numbers in `docs/audit.md` were measured without a plan, so the 3D game is somewhat harder.
-- Floors, walls and colors are chosen under Arrange the room, Style. Decor can be moved but not bought yet.
+- Decor can be moved but not bought yet.
+- A wall stands between two tiles, not at any angle, and outside walls stay where the building is. There is one floor.
+- Ready-made designs against no inside walls, 8 seeds, 25 days, two streets: five change nothing, bistro and diner serve about 2% fewer covers, salon and garden 3-4% fewer, because staff walk round.
 - The kitchen stops at 15 machines; more cannot be drawn.
 - Events show who is at the door and which table is meant, not a performance for each one.
 
@@ -39,10 +41,17 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 |---|---|
 | `art.js` | unpacks `room.bin` and `people.bin` from the page |
 | `real.js` | replaces `view.js` functions of the same name: finishes, room, furniture, food, lighting, camera, lens |
+| `walls.js` | inside walls, doors, arches and the sledgehammer; styles; the eight ready-made restaurants; which table and chairs stand where |
 | `people.js` | real people, posed from recorded movement, with hands placed on forks, menus, trays and knives |
 
 - **Shapes and finishes are code.** Change `tools/art/models.py` or `surfaces.py`, then `cd tools/art && python -B room.py ../../web/room/room.bin` (needs `pip install bpy pillow numpy`, about 15 seconds).
   A new piece goes in `MODELS`, then in `SIMPLE` or `piece` in `real.js`. A new dish goes in `DISH`.
+- **Machines:** one model per id in `EQUIPMENT` (`tools/art/machines.py`), worn and plain at the cheap end. A new machine needs a model with its id.
+- **Tables and chairs** (`tools/art/seats.py`, `GRADES` in `walls.js`): what is paid for is the grade (`kind`); inside it a table's `top` and `chair` are free choices, saved on the table and ignored by the rules.
+- **Walls** are `plan.walls`, `{"x,z,back" or "x,z,left": kind}`; only `door` and `arch` let people through. The rules in `core/floor.js` walk round them, so they change a night. Plans without `walls` work as before.
+  A wall that would shut somebody in gets a door by itself. Walls are drawn cut low in the overhead view (`tools/art/building.py`).
+- **Designs** are `DESIGNS` in `walls.js`: finishes, walls, decor and table styles. They never move or add anything that was bought. A new restaurant gets the one in `DESIGN_FOR` for its concept.
+- **All room files share one scope.** Two top-level names alike in two files stop the page from loading.
 - **Each corner of a model carries** a tint, roughness, metal, glow and baked shade, so one material draws a whole piece. Read by `baked()`.
 - **A frame:** the floor's mirror image (eye level only), the room at 4x smoothing, soft shade in corners, bloom, focus, then film color. All in `develop()`.
 - **Slow machines** lose the mirror first, then soft shade and smoothing (`quality.level` 2, 1, 0). Set `quality.pinned=true` to hold a level.

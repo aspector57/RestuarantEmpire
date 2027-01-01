@@ -6,7 +6,12 @@ import pathlib, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import models, surfaces
+from building import BUILDING
+from machines import MACHINES
+from seats import SEATS
 from people import Pack
+
+models.MODELS.update(MACHINES | BUILDING | SEATS)                            # before the pool starts, so every worker has them
 
 if __name__ == "__main__":
     p = Pack()

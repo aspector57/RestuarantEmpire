@@ -246,7 +246,7 @@ function decor(g,name){
        box(g,brass,.41*Math.cos(a),1.04+.36*Math.sin(a),0,.16,.08,.16).rotation.z=a-Math.PI/2;
      }
    }else{
-     box(g,palette[wallId],0,.33,0,.9,.66,.15);
+     box(g,palette[wallId%3],0,.33,0,.9,.66,.15);
      box(g,brass,0,.65,0,1,.04,.21);
      if(name==='Window'){
        for(const x of [-.23,0,.23])box(g,wood,x,1,0,.033,.78,.08);
@@ -361,8 +361,19 @@ for(const side of [-1,1]){
 box(partition,0xe2b781,0,1.94,0,1.02,.9,.078);
 box(partition,panelWood,0,1.49,0,1.08,.083,.119);
 box(partition,panelWood,0,2.35,0,1.06,.085,.112);
+let doorLeaves=()=>[];
+/* Walls the player builds, for a browser that gets the plain room: kind, and [x, y, z, turn] of each tile of it. */
+let wallPieces=(g,kind,spots)=>{
+ for(const [x,y,z,turn] of spots){
+  const w=group(g,x,z);w.rotation.y=turn;
+  if(kind==='door'||kind==='arch'){for(const s of [-1,1])box(w,wood,s*.47,1.05,0,.06,2.1,.12);box(w,wood,0,2.1,0,1,.1,.12);continue}
+  const h=kind==='solid'?2.2:.76;box(w,palette[wallId%3],0,h/2,0,1,h,.09);
+  if(kind==='half')box(w,cream,0,.78,0,1,.04,.2);
+  if(kind==='glass'){box(w,0x437080,0,1.42,0,.96,1.24,.02);box(w,wood,0,2.1,0,1,.1,.1)}
+ }
+};
 function updatePartition(){
- partition.visible=!legacyOpen.has(map);
+ partition.visible=!legacyOpen.has(map)&&!wallsOf.has(map);
  if(!partition.visible)return;
  partition.scale.y=inside?1:building?.055:.34;
  const distance=!sim||sim.done?Infinity:Math.min(...sim.staff.map(a=>
@@ -373,7 +384,7 @@ function updatePartition(){
 }
 function styleRoom(){
  const accent=fabrics[fabric][0];
- partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId])});
+ partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId%3])});
  for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=painted({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
@@ -381,7 +392,7 @@ function styleRoom(){
    o.material=finishMaterial(color);
  });
  for(const w of walls)w.children.filter(o=>o.userData.paint).forEach(o=>{
-   o.material=materials[palette[wallId]]??=painted({color:palette[wallId]});
+   o.material=materials[palette[wallId%3]]??=painted({color:palette[wallId%3]});
  });
 }
 
@@ -488,6 +499,7 @@ for(let i=0;i<glowBytes.length;i+=4)glowBytes[i]=glowBytes[i+1]=glowBytes[i+2]=2
 tableLight.map.source=new T.Source({data:glowBytes,width:64,height:64});
 tableLight.map.needsUpdate=true;
 function piece(g,name){
+ name={Folding:'Cafe',Grand:'Booth'}[name]||name;
  contact(g,1.7);
  if(decor(g,name))return;
 

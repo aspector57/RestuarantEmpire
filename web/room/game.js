@@ -28,10 +28,11 @@ function seatGuests(p,i){
 let map={...initial},prices=menu.map(d=>d.price),selected=null,tool='',sim,speed=1,last='',previous=null;
 const names={Pass:'Pickup counter',Prep:'Prep counter',Cold:'Fridge',Range:'Range & oven',Table:'Table for two',Plant:'Planter'};
 const cash=n=>(n<0?'−$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),row=(label,value)=>'<div class="row"><span>'+label+'</span><b>'+value+'</b></div>';
+let skin={};                          // tile → the exact machine standing there, for a renderer that has a model of each
 function drawRoom(){
  furniture.clear();
  for(const [k,v] of Object.entries(map)){
- const g=group(furniture,...point(+k));g.userData.i=+k;g.rotation.y=(facing[k]||0)*Math.PI/2;piece(g,v);
+ const g=group(furniture,...point(+k));g.userData.i=+k;g.rotation.y=(facing[k]||0)*Math.PI/2;piece(g,v,skin[k]);
  if(+k===selected)g.position.y=.18;
  }
 }

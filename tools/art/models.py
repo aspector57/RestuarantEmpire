@@ -47,7 +47,8 @@ class Model:
         steps = [np.linspace(-1, 1, 7) if bend is not None and k == long else None for k in range(3)]
         for ax in range(3):
             u, v = (ax + 1) % 3, (ax + 2) % 3
-            line = lambda k: np.unique(np.concatenate([[-half[k], -half[k] + r * .3, -half[k] + r], [half[k] - r, half[k] - r * .3, half[k]], [] if steps[k] is None else steps[k] * (half[k] - r)]))
+            mid = [] if r < .0031 else [r * .3]                    # a hairline edge needs no curve
+            line = lambda k: np.unique(np.concatenate([[-half[k], *(-half[k] + np.array(mid)), -half[k] + r], [half[k] - r, *(half[k] - np.array(mid)), half[k]], [] if steps[k] is None else steps[k] * (half[k] - r)]))
             A, B = np.meshgrid(line(u), line(v), indexing="ij")
             for s in (-1, 1):
                 P = np.zeros(A.shape + (3,)); P[..., ax] = s * half[ax]; P[..., u] = A; P[..., v] = B
@@ -775,10 +776,12 @@ def finished(name):
     m = MODELS[name]()
     joined = {}
     for mat, list_ in m.parts.items():
+        mat, *own = [mat] if mat[0] == "~" else mat.split(":")                          # "steel:8d8a80:1.5" is steel with a tint and rougher
         food = mat[0] == "~"
         key = "solid" if mat in SOLID or food else mat
         for p, n, uv, tri in list_:
-            c, r, me, g = (int(mat[1:7], 16), float(mat[8:]), 0, 0) if food else SOLID.get(mat, (0xffffff, 1, 0, 0))
+            c, r, me, g = (int(mat[1:7], 16), float(mat[7:].lstrip("/ :")), 0, 0) if food else SOLID.get(mat, (0xffffff, 1, 0, 0))
+            if own: c, r = int(own[0], 16), float(own[1]) if len(own) > 1 else r
             tint = np.array([c >> 16 & 255, c >> 8 & 255, c & 255])
             vary = 1 + .16 * np.sin(p @ [410, 230, 370] + 1.7 * np.sin(p @ [170, 90, -210])) - .1 * (rng.random(len(p))) if food else np.ones(len(p))
             joined.setdefault(key, []).append((p, n, uv, tri, np.clip(tint[None] * vary[:, None], 0, 255), np.repeat(np.array([[r, me, g]]) * 255, len(p), 0)))

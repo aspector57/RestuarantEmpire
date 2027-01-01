@@ -7,36 +7,39 @@ const defaultDecor={8:'Plant',18:'Flowers',44:'Plant',36:'Lamp',53:'Jukebox'};
 const kitchenSpots=()=>[2,3,5,6,0,7,1,8,...(kitchenRows===3?[18,19,20,21,23,24,25,26]:[]),9,17,10,11,12,14,15,16];
 const preferred={'cold-storage':2,'garde-manger':3,oven:5,grill:6,'dry-storage':0,saute:7,bar:1,coffee:7};
 const stationModel={'cold-storage':'Cold','garde-manger':'Prep','dry-storage':'Wine',bar:'Wine',coffee:'Prep'};
-const furnitureModel={folding:'Cafe',standard:'Table',walnut:'Booth',designed:'Booth'};
+const furnitureModel={folding:'Folding',standard:'Table',walnut:'Booth',designed:'Grand'};
 const decorAt=p=>p.decor||Object.fromEntries((p.blocked||[]).map(at=>[tileOf(at),defaultDecor[tileOf(at)]||'Wall']));
 function mapFromPlan(p){
  const m={...decorAt(p),[tileOf(p.pass)]:'Pass'};
  for(const t of p.tables)m[tileOf(t.at)]=t.kind||'Table';
  for(const u of p.stations)m[tileOf(u.at)]=stationModel[u.station]||'Range';
+ if(p.walls)wallsOf.set(m,p.walls);
  return m;
 }
 function applyLayout(p){
  setDepth(p.depth,p.kitchen||2);
  const look=p.look||{};
- finishId=look.floor||0;wallId=look.wall||0;fabric=look.color||0;
+ finishId=look.floor||0;wallId=look.wall||0;fabric=look.color||0;faceId=look.face||0;trimId=look.trim||0;lampId=look.lamp||0;
  if(drawnAs!==p.depth+'/'+kitchenRows)buildRoom();
- styleRoom();
- plan=cloneLayout(p);map=mapFromPlan(plan);
+ plan=cloneLayout(p);map=mapFromPlan(plan);drawWalls();styleRoom();
  linkedTiles=plan.tables.map(t=>tileOf(t.at));
  tableTiles=new Map(plan.tables.map(t=>[t.id,tileOf(t.at)]));
  machineTiles=new Map(plan.stations.map(t=>[t.id,tileOf(t.at)]));
  facing=Object.fromEntries([...plan.tables,...plan.stations].filter(t=>t.rotation).map(t=>[tileOf(t.at),t.rotation]));
+ skin={};for(const u of plan.stations){const m=restaurant?.machines?.find(x=>x.id===u.id);if(m)skin[tileOf(u.at)]=m.model}
+ for(const t of plan.tables)skin[tileOf(t.at)]=setOf(t);
  drawRoom();drawTouches();
 }
 function starterLayout(r){
  const tables=[20,29,38,47,24,33,42,51].slice(0,Math.floor(r.seats/2)).map(t=>({id:'t'+t,at:coords(t),seats:2,kind:'Table'}));
- return {version:1,width:9,depth:7,entrance:coords(58),pass:coords(4),tables,stations:[],decor:{...defaultDecor},blocked:Object.keys(defaultDecor).map(t=>coords(+t))};
+ return {version:1,width:9,depth:7,fresh:true,entrance:coords(58),pass:coords(4),tables,stations:[],decor:{...defaultDecor},blocked:Object.keys(defaultDecor).map(t=>coords(+t))};
 }
 // One tile is about 14 square feet, so the building's own area says how deep the room is.
 const SQFT_PER_ROW=129,DEEPEST=24;
 let stored=[];
 /* Make the room match what is owned, whatever was bought, sold or built since it was last drawn. */
 function layoutFromRestaurant(){
+ undoList=[];
  restaurant=engine.restaurant();
  if(engine.company().live){applyLayout(restaurant.floorPlan||plan);return}
  if(fitRoom(restaurant.floorPlan)||fitRoom(null))return;
@@ -44,13 +47,14 @@ function layoutFromRestaurant(){
 }
 function fitRoom(old){
  const r=restaurant,base=setDepthFor(r,old),p=old?cloneLayout(old):starterLayout(r);
- grow(p,base);
+ grow(p,base);p.walls??=kitchenLine(p.kitchen||2);
  const owned=new Map(r.machines.map(m=>[m.id,m]));
  p.stations=p.stations.filter(s=>owned.has(s.id)&&owned.get(s.id).station===s.station);
  while(p.tables.reduce((n,t)=>n+t.seats,0)>r.seats)p.tables.pop();
  stored=[];
  for(const m of r.machines)if(!p.stations.some(s=>s.id===m.id)&&!placeMachine(p,m)&&!(deepenKitchen(p)&&placeMachine(p,m)))stored.push(m.name);
  while(!addTables(p,r.seats-p.tables.reduce((n,t)=>n+t.seats,0))&&p.depth<DEEPEST)grow(p,p.depth+1);
+ if(p.fresh){delete p.fresh;designed(p,DESIGN_FOR[r.concept]||'house')}
  const same=old&&JSON.stringify(p)===JSON.stringify(old);
  if(!layoutWalkable(p)||!same&&!engine.do('setFloorPlan',{plan:p}).ok)return false;
  restaurant=engine.restaurant();applyLayout(p);return true;
@@ -65,6 +69,7 @@ function deepenKitchen(p){
  for(const u of p.stations)u.at=shift(u.at);
  p.decor=Object.fromEntries(Object.entries(decorAt(p)).map(([t,k])=>[tileOf(shift(coords(+t))),k]));
  p.blocked=Object.keys(p.decor).map(t=>coords(+t));
+ p.walls=Object.fromEntries(Object.entries(p.walls||{}).map(([e,k])=>{const [x,z,side]=e.split(',');return [x+','+(+z>=2?+z+1:z)+','+side,k]}));
  p.kitchen=3;grow(p,p.depth+1);return true;
 }
 function placeMachine(p,m){
@@ -89,7 +94,7 @@ function addTables(p,seats,kind='Table'){
   if(seats<=0)return true;
   if(vacantTile(p,[tile])==null)continue;
   while(p.tables.some(t=>t.id==='table-'+serial))serial++;
-  p.tables.push({id:'table-'+serial,at:coords(tile),seats:Math.min(2,seats),kind});
+  p.tables.push(suit({id:'table-'+serial,at:coords(tile),seats:Math.min(2,seats),kind},p.design));
   if(layoutWalkable(p))seats-=2;else p.tables.pop();
  }
  return seats<=0;
@@ -100,9 +105,10 @@ function layoutWalkable(p){
  return [...p.tables,...p.stations,{at:p.pass}].every(o=>route(m,entrance,tileOf(o.at))!==null);
 }
 function commitLayout(p){
- if(!layoutWalkable(p))return 'Leave a clear route from the entrance through the kitchen door to every table and machine.';
+ if(!layoutWalkable(p))return 'Leave a clear way from the entrance to the pass, every table and every machine.';
  const r=engine.do('setFloorPlan',{plan:p});
  if(!r.ok)return r.why;
+ if(JSON.stringify(plan)!==JSON.stringify(p)&&undoList.push(cloneLayout(plan))>40)undoList.shift();
  restaurant=engine.restaurant();applyLayout(restaurant.floorPlan);keepLinked();return null;
 }
 function buildTransaction(action,args,add){
@@ -114,6 +120,7 @@ function buildTransaction(action,args,add){
   const r=engine.restaurant(),next=cloneLayout(oldPlan);
   add(next,r);
   const problem=commitLayout(next);if(problem)throw Error(problem);
+  undoList=[];
   return null;
  }catch(e){
   engine.load(previous);restaurant=engine.restaurant();setDepth(oldPlan.depth,oldPlan.kitchen||2);applyLayout(oldPlan);keepLinked();
@@ -124,6 +131,7 @@ function vacantTile(p,tiles){
  const m=mapFromPlan(p);return tiles.find(t=>t!==entrance&&t!==staffEntry&&t!==serviceAisle&&!m[t]);
 }
 function buyLinkedSeats(kind){
+ undoList=[];
  const r=engine.do('buySeats',{kind});
  if(r.ok){
   restaurant=engine.restaurant();
@@ -155,11 +163,15 @@ function sellLinkedMachine(id){
  showBuild(problem||'Machine sold. The proceeds are in your restaurant account.');return !problem;
 }
 let buildTile=null,buildTab='layout',partitionTool=null;
+const STATIONS={oven:'Ovens',saute:'Ranges',grill:'Grills','garde-manger':'Cold kitchen',coffee:'Coffee',bar:'Bars','cold-storage':'Fridges','dry-storage':'Dry store'};
+/* Cheapest to dearest, station by station, each with its own picture. */
+const picture3=(id,wide)=>props?'<i style="display:block;'+(wide?'':'width:96px;flex:none')+'">'+thumbnail(id)+'</i>':'';
+const machineShop=list=>Object.entries(STATIONS).map(([st,n])=>'<small>'+n+'</small>'+list.filter(m=>m.station===st).sort((a,b)=>a.cost-b.cost).map(m=>'<button class="check" onclick="buyLinkedMachine(&quot;'+m.id+'&quot;)">'+picture3(m.id)+'<span style="flex:1">'+esc(m.name)+'<em>'+m.foot+' sq ft</em></span><b>'+cash(m.cost)+'</b></button>').join('')).join('');
 function moveLinked(from,to){
- if(engine.company().live||to==null||from===to||to===entrance||to===staffEntry||to===serviceAisle||map[to])return 'Choose an empty, permitted tile.';
+ if(engine.company().live||to==null||from===to||to===entrance||to===staffEntry||to===serviceAisle||map[to])return to===staffEntry||to===serviceAisle?'Your staff start the night there. Leave it clear.':'Choose an empty tile.';
  const p=cloneLayout(plan),table=p.tables.find(t=>tileOf(t.at)===from),unit=p.stations.find(t=>tileOf(t.at)===from);
  if(table&&to<kitchenEnd)return 'Tables belong in the dining room.';
- if(unit&&to>=kitchenEnd)return 'Equipment belongs behind the kitchen door.';
+ if(unit&&to>=kitchenEnd&&!['bar','coffee'].includes(unit.station))return 'Only a bar or a coffee machine belongs out in the dining room.';
  if(table)table.at=coords(to);
  else if(unit)unit.at=coords(to);
  else if(decorAt(p)[from]){p.decor={...decorAt(p)};p.decor[to]=p.decor[from];delete p.decor[from];p.blocked=Object.keys(p.decor).map(t=>coords(+t))}
@@ -183,16 +195,6 @@ function configurePartition(tile,kind){
  }
  p.blocked=Object.keys(p.decor).map(t=>coords(+t));return commitLayout(p);
 }
-/* The look is saved with the floor plan, so each restaurant keeps its own. It is free and changes nothing else. */
-const LOOKS={floor:['Floor',['Walnut','Marble','Oak']],wall:['Walls',['Forest','Merlot','Indigo']],color:['Cushions and linen',collections.map(c=>c[0])]};
-function stylePanel(){
- const now=plan.look||{};
- return '<p>Free, and different for each restaurant.</p>'+Object.entries(LOOKS).map(([k,[name,list]])=>'<small>'+name+'</small><div class="plain">'+list.map((n,i)=>'<button class="'+((now[k]||0)===i?'on':'')+'" onclick="setLook(&quot;'+k+'&quot;,'+i+')">'+n+'</button>').join('')+'</div>').join('');
-}
-function setLook(k,i){
- const p=cloneLayout(plan);p.look={...p.look,[k]:i};
- showBuild(commitLayout(p)||'');
-}
 function choosePartition(kind){partitionTool=kind;buildTile=null;showBuild(kind==='remove'?'Select a divider to remove.':'Choose an empty dining-room tile.')}
 function selectLinkedTile(tile){
  if(tile==null)return;
@@ -211,17 +213,18 @@ function showBuild(message=''){
  restaurant=engine.restaurant();
  $('title').textContent='Build & fit out';$('phase').textContent=restaurant.seats+' owned seats · '+restaurant.freeArea+' sq ft free';
  $('start').hidden=true;$('viewMode').disabled=true;
- const cat=engine.catalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile);
- const tabs=['layout','seats','equipment','look'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=null;showBuild()">'+({layout:'Layout',seats:'Tables',equipment:'Kitchen',look:'Style'}[k])+'</button>').join('');
- $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
+ const cat=engine.catalog(),unit=plan.stations.find(u=>tileOf(u.at)===buildTile),seated=plan.tables.find(t=>tileOf(t.at)===buildTile);
+ const tabs=['layout','walls','look','seats','equipment'].map(k=>'<button class="'+(buildTab===k?'on':'')+'" onclick="buildTab=&quot;'+k+'&quot;;partitionTool=wallTool=null;showBuild()">'+({layout:'Move',walls:'Walls',seats:'Tables',equipment:'Kitchen',look:'Style'}[k])+'</button>').join('');
+ $('panel').innerHTML='<button class="buildSwitch" onclick="endLinkedBuild()">✓ Done building</button><button onclick="undoBuild()" '+(undoList.length?'':'disabled')+'>Undo ↶</button>'+row('Cash',cash(engineCash()))+'<div class="tabs">'+tabs+'</div>'+
  (message?'<p class="note">'+esc(message)+'</p>':'')+
- (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving or rotating owned furniture costs nothing.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+ '<p>Green entrance and central kitchen door must stay clear.</p><hr><small>Reconfigurable dividers</small><p>Free. Guests and staff walk around them.</p>'+[['Wall','Panel wall'],['Window','Glass divider'],['remove','Remove divider']].map(([k,n])=>'<button class="'+(partitionTool===k?'on':'')+'" onclick="choosePartition(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'<button onclick="partitionTool=null;showBuild()">Move furniture</button>' :
+ (buildTab==='layout'?'<p>Click a piece, then an empty tile. Moving and turning things is free. Click a table to change its top or its chairs.</p><button onclick="rotateLinked()" '+(buildTile==null?'disabled':'')+'>Rotate selected ↻</button>'+(unit?'<button onclick="sellLinkedMachine(&quot;'+unit.id+'&quot;)">Sell selected machine</button>':'')+(seated?seatPanel(seated):'')+'<p>Keep the entrance clear, and a way to every table and machine.</p>' :
+ buildTab==='walls'?wallPanel():
  buildTab==='look'?stylePanel():
- buildTab==='seats'?'<p>Each purchase is ten seats, five small tables. A server can look after about fourteen seats.</p>'+(cat.extend.most>=restaurant.floorArea+cat.extend.area?'<button class="check" '+(cat.extend.can?'':'disabled ')+'onclick="extendLinked()"><span>Extend the building<em>'+cat.extend.area+' sq ft more</em></span><b>'+cash(cat.extend.cost)+'</b></button>':'<p>The building is as big as this street allows.</p>')+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)"><span>'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
- cat.machines.map(m=>'<button class="check" onclick="buyLinkedMachine(&quot;'+m.id+'&quot;)"><span>'+esc(m.name)+'<em>'+esc(m.station)+' · '+m.foot+' sq ft</em></span><b>'+cash(m.cost)+'</b></button>').join(''));
+ buildTab==='seats'?'<p>Each purchase is ten seats, five small tables. A server can look after about fourteen seats.</p>'+(cat.extend.most>=restaurant.floorArea+cat.extend.area?'<button class="check" '+(cat.extend.can?'':'disabled ')+'onclick="extendLinked()"><span>Extend the building<em>'+cat.extend.area+' sq ft more</em></span><b>'+cash(cat.extend.cost)+'</b></button>':'<p>The building is as big as this street allows.</p>')+cat.furniture.map(f=>'<button class="check" onclick="buyLinkedSeats(&quot;'+f.id+'&quot;)">'+picture3(furnitureModel[f.id])+'<span style="flex:1">'+esc(f.name)+'<em>'+f.foot*10+' sq ft</em></span><b>'+cash(f.perSeat*10)+'</b></button>').join(''):
+ machineShop(cat.machines));
  $('hint').textContent=message||'Select a piece, then a destination tile.';
 }
-function endLinkedBuild(){buildTile=null;partitionTool=null;selected=null;grid.visible=false;canvas.classList?.remove('building');$('viewMode').disabled=false;drawRoom();showDesk()}
+function endLinkedBuild(){wallTool=dragging=null;wallGhost.clear();buildTile=null;partitionTool=null;selected=null;grid.visible=false;canvas.classList?.remove('building');$('viewMode').disabled=false;drawRoom();showDesk()}
 const dishById=id=>restaurant.menu.find(d=>d.id===id)||{id,name:id,station:'oven'};
 const engineCash=()=>engine.company().cash;
 const bankNow=()=>{const n=Math.round(engineCash());return (n<0?'−$':'$')+Math.abs(n).toLocaleString('en-US')};
@@ -600,8 +603,8 @@ function boot(){
  resumeEvening(r.room);
 }
 boot();
-canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onpointerleave=null;
-canvas.onclick=e=>{if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
-window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')endLinkedBuild();else rotateLinked()}},true);
+canvas.onpointerdown=wallDown;canvas.onpointermove=wallMove;canvas.onpointerup=wallUp;canvas.onpointercancel=canvas.onpointerleave=()=>{if(!dragging)wallGhost.clear()};
+canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
+window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){if(wallTool)chooseWall(wallTool);else endLinkedBuild()}else rotateLinked()}},true);
 window.addEventListener('pagehide',keepLinked);
 requestAnimationFrame(linkedFrame);

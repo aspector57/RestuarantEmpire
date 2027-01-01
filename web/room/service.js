@@ -4,7 +4,7 @@
 let roomDepth=7,entrance=58,kitchenRows=2,kitchenEnd=18,staffEntry=13,serviceAisle=22;
 function setDepth(d,k=2){roomDepth=d;entrance=9*(d-1)+4;kitchenRows=k;kitchenEnd=9*k;staffEntry=9*k-5;serviceAisle=9*k+4}
 const initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
-const isDining=k=>['Table','Booth','Cafe'].includes(k);
+const isDining=k=>['Table','Booth','Cafe','Folding','Grand'].includes(k);
 // The kitchen rows are staff-only. A partition lies on the tile edge
 // between rows, so the furnished room retains all five tables.
 const kitchenUnit=k=>['Cold','Prep','Range','Pass'].includes(k);
@@ -15,7 +15,11 @@ function zoneError(i,k){
  if(kitchenUnit(k)&&i>=kitchenEnd)return 'Place kitchen equipment behind the staff door.';
  return '';
 }
-function crossesWall(a,b){
+// A linked restaurant says where its walls are, on the lines between tiles. wallsOf: map → { "x,z,back"|"x,z,left": kind }.
+const wallsOf=new WeakMap(),opening=k=>k==='door'||k==='arch';
+const edgeOf=(a,b)=>Math.abs(a-b)===1?Math.max(a,b)%9+','+Math.floor(a/9)+',left':a%9+','+Math.floor(Math.max(a,b)/9)+',back';
+function crossesWall(a,b,walls){
+ if(walls){const k=walls[edgeOf(a,b)];return !!k&&!opening(k)}
  return (a<kitchenEnd)!==(b<kitchenEnd)&&Math.min(a,b)!==staffEntry;
 }
 function appeal(map){
@@ -34,13 +38,13 @@ function appeal(map){
  },0)/seats.length;
 }
 function route(map,start,end){
-  const queue=[[start]], seen=new Set([start]);
+  const queue=[[start]], seen=new Set([start]), walls=wallsOf.get(map);
   for(const p of queue){
     const i=p[p.length-1];
     if(i===end)return p.slice(1);
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=9*roomDepth||Math.abs(i%9-j%9)>1||seen.has(j))continue;
-      if(!legacyOpen.has(map)&&crossesWall(i,j))continue;
+      if(!legacyOpen.has(map)&&crossesWall(i,j,walls))continue;
       if(j===end&&map[end])return p.slice(1);
       if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }

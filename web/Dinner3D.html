@@ -171,7 +171,7 @@ const sources = [
 let roomDepth=7,entrance=58,kitchenRows=2,kitchenEnd=18,staffEntry=13,serviceAisle=22;
 function setDepth(d,k=2){roomDepth=d;entrance=9*(d-1)+4;kitchenRows=k;kitchenEnd=9*k;staffEntry=9*k-5;serviceAisle=9*k+4}
 const initial={2:'Cold',3:'Prep',4:'Pass',5:'Range',0:'Wine',8:'Plant',18:'Flowers',19:'Booth',23:'Table',25:'Booth',38:'Table',42:'Cafe',44:'Plant',36:'Lamp',53:'Jukebox'};
-const isDining=k=>['Table','Booth','Cafe'].includes(k);
+const isDining=k=>['Table','Booth','Cafe','Folding','Grand'].includes(k);
 // The kitchen rows are staff-only. A partition lies on the tile edge
 // between rows, so the furnished room retains all five tables.
 const kitchenUnit=k=>['Cold','Prep','Range','Pass'].includes(k);
@@ -182,7 +182,11 @@ function zoneError(i,k){
  if(kitchenUnit(k)&&i>=kitchenEnd)return 'Place kitchen equipment behind the staff door.';
  return '';
 }
-function crossesWall(a,b){
+// A linked restaurant says where its walls are, on the lines between tiles. wallsOf: map → { "x,z,back"|"x,z,left": kind }.
+const wallsOf=new WeakMap(),opening=k=>k==='door'||k==='arch';
+const edgeOf=(a,b)=>Math.abs(a-b)===1?Math.max(a,b)%9+','+Math.floor(a/9)+',left':a%9+','+Math.floor(Math.max(a,b)/9)+',back';
+function crossesWall(a,b,walls){
+ if(walls){const k=walls[edgeOf(a,b)];return !!k&&!opening(k)}
  return (a<kitchenEnd)!==(b<kitchenEnd)&&Math.min(a,b)!==staffEntry;
 }
 function appeal(map){
@@ -201,13 +205,13 @@ function appeal(map){
  },0)/seats.length;
 }
 function route(map,start,end){
-  const queue=[[start]], seen=new Set([start]);
+  const queue=[[start]], seen=new Set([start]), walls=wallsOf.get(map);
   for(const p of queue){
     const i=p[p.length-1];
     if(i===end)return p.slice(1);
     for(const j of [i-9,i+9,i-1,i+1]){
       if(j<0||j>=9*roomDepth||Math.abs(i%9-j%9)>1||seen.has(j))continue;
-      if(!legacyOpen.has(map)&&crossesWall(i,j))continue;
+      if(!legacyOpen.has(map)&&crossesWall(i,j,walls))continue;
       if(j===end&&map[end])return p.slice(1);
       if(!map[j]||map[j]==='Door'){seen.add(j);queue.push([...p,j])}
     }
@@ -840,7 +844,7 @@ function decor(g,name){
        box(g,brass,.41*Math.cos(a),1.04+.36*Math.sin(a),0,.16,.08,.16).rotation.z=a-Math.PI/2;
      }
    }else{
-     box(g,palette[wallId],0,.33,0,.9,.66,.15);
+     box(g,palette[wallId%3],0,.33,0,.9,.66,.15);
      box(g,brass,0,.65,0,1,.04,.21);
      if(name==='Window'){
        for(const x of [-.23,0,.23])box(g,wood,x,1,0,.033,.78,.08);
@@ -955,8 +959,19 @@ for(const side of [-1,1]){
 box(partition,0xe2b781,0,1.94,0,1.02,.9,.078);
 box(partition,panelWood,0,1.49,0,1.08,.083,.119);
 box(partition,panelWood,0,2.35,0,1.06,.085,.112);
+let doorLeaves=()=>[];
+/* Walls the player builds, for a browser that gets the plain room: kind, and [x, y, z, turn] of each tile of it. */
+let wallPieces=(g,kind,spots)=>{
+ for(const [x,y,z,turn] of spots){
+  const w=group(g,x,z);w.rotation.y=turn;
+  if(kind==='door'||kind==='arch'){for(const s of [-1,1])box(w,wood,s*.47,1.05,0,.06,2.1,.12);box(w,wood,0,2.1,0,1,.1,.12);continue}
+  const h=kind==='solid'?2.2:.76;box(w,palette[wallId%3],0,h/2,0,1,h,.09);
+  if(kind==='half')box(w,cream,0,.78,0,1,.04,.2);
+  if(kind==='glass'){box(w,0x437080,0,1.42,0,.96,1.24,.02);box(w,wood,0,2.1,0,1,.1,.1)}
+ }
+};
 function updatePartition(){
- partition.visible=!legacyOpen.has(map);
+ partition.visible=!legacyOpen.has(map)&&!wallsOf.has(map);
  if(!partition.visible)return;
  partition.scale.y=inside?1:building?.055:.34;
  const distance=!sim||sim.done?Infinity:Math.min(...sim.staff.map(a=>
@@ -967,7 +982,7 @@ function updatePartition(){
 }
 function styleRoom(){
  const accent=fabrics[fabric][0];
- partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId])});
+ partition.traverse(o=>{if(o.userData.paint)o.material=finishMaterial(palette[wallId%3])});
  for(const wall of walls)for(const o of wall.children)if(o.userData.stripe)o.material=materials[accent]??=painted({color:accent});
  boards.visible=finishId!==1;marble.visible=!boards.visible;
  boards.children.forEach((o,i)=>{
@@ -975,7 +990,7 @@ function styleRoom(){
    o.material=finishMaterial(color);
  });
  for(const w of walls)w.children.filter(o=>o.userData.paint).forEach(o=>{
-   o.material=materials[palette[wallId]]??=painted({color:palette[wallId]});
+   o.material=materials[palette[wallId%3]]??=painted({color:palette[wallId%3]});
  });
 }
 
@@ -1082,6 +1097,7 @@ for(let i=0;i<glowBytes.length;i+=4)glowBytes[i]=glowBytes[i+1]=glowBytes[i+2]=2
 tableLight.map.source=new T.Source({data:glowBytes,width:64,height:64});
 tableLight.map.needsUpdate=true;
 function piece(g,name){
+ name={Folding:'Cafe',Grand:'Booth'}[name]||name;
  contact(g,1.7);
  if(decor(g,name))return;
 
@@ -2274,6 +2290,8 @@ const fabrics=[
  [0x344747,0x879787,0xf9eed2,0x295957]
 ];
 let fabric=0,lighting=0,building=false;
+let faceId=0,trimId=0,lampId=0;       // wall surface, woodwork and lamps: only the realistic room draws them
+for(const c of [[0x25364f,0x5d7ba0,0xf4f1e6,0x2f4668],[0xa97718,0xe0b04a,0xfff6dc,0xc08a22],[0x25282b,0x565b60,0xf7f3ea,0x34383c],[0x9c5a62,0xd79aa0,0xfbf1ea,0xb06f77]])fabrics.push(c);
 function lockRoom(){
  building=false;drag=null;clearSelection();
  canvas.classList?.remove('building');
@@ -2499,10 +2517,11 @@ function seatGuests(p,i){
 let map={...initial},prices=menu.map(d=>d.price),selected=null,tool='',sim,speed=1,last='',previous=null;
 const names={Pass:'Pickup counter',Prep:'Prep counter',Cold:'Fridge',Range:'Range & oven',Table:'Table for two',Plant:'Planter'};
 const cash=n=>(n<0?'−$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),row=(label,value)=>'<div class="row"><span>'+label+'</span><b>'+value+'</b></div>';
+let skin={};                          // tile → the exact machine standing there, for a renderer that has a model of each
 function drawRoom(){
  furniture.clear();
  for(const [k,v] of Object.entries(map)){
- const g=group(furniture,...point(+k));g.userData.i=+k;g.rotation.y=(facing[k]||0)*Math.PI/2;piece(g,v);
+ const g=group(furniture,...point(+k));g.userData.i=+k;g.rotation.y=(facing[k]||0)*Math.PI/2;piece(g,v,skin[k]);
  if(+k===selected)g.position.y=.18;
  }
 }

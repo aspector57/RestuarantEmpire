@@ -13,6 +13,8 @@ const fabrics=[
  [0x344747,0x879787,0xf9eed2,0x295957]
 ];
 let fabric=0,lighting=0,building=false;
+let faceId=0,trimId=0,lampId=0;       // wall surface, woodwork and lamps: only the realistic room draws them
+for(const c of [[0x25364f,0x5d7ba0,0xf4f1e6,0x2f4668],[0xa97718,0xe0b04a,0xfff6dc,0xc08a22],[0x25282b,0x565b60,0xf7f3ea,0x34383c],[0x9c5a62,0xd79aa0,0xfbf1ea,0xb06f77]])fabrics.push(c);
 function lockRoom(){
  building=false;drag=null;clearSelection();
  canvas.classList?.remove('building');

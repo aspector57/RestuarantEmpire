@@ -124,6 +124,27 @@ engine.do('sellMachine',{id:plan.stations.at(-1).id});layoutFromRestaurant();
 check(plan.stations.length===restaurant.machines.length&&!stored.length,'machines sold in the office leave the room');
 const grown=engine.save();check(engine.load(grown).ok,'grown save');layoutFromRestaurant();check(kitchenRows===3&&seatsPlaced()===restaurant.seats,'grown room reloads');
 setLook('floor',1);setLook('color',2);engine.load(engine.save());layoutFromRestaurant();check(finishId===1&&fabric===2&&marble.visible,'the look is kept');check(engine.applicants().every(p=>p.claimed>0),'a CV says something');
+// Walls stand between tiles, and every ready-made restaurant takes whatever is owned without losing a seat or a machine.
+{
+ const seats=seatsPlaced(),machines=plan.stations.length,cashBefore=engineCash();
+ for(const id of Object.keys(DESIGNS)){
+  check(commitLayout(designed(cloneLayout(plan),id))===null,'design '+id);
+  check(plan.design===id&&seatsPlaced()===seats&&plan.stations.length===machines&&!engine.restaurant().floorProblems.length&&layoutWalkable(plan),'design keeps everything '+id);
+  check(plan.tables.every(t=>gradeOf(t)[0].includes(setOf(t).top)&&gradeOf(t)[1].includes(setOf(t).chair)),'table styles stay in their grade '+id);
+ }
+ check(engineCash()===cashBefore,'designs are free');
+ useDesign('coast');check(!Object.keys(plan.walls).length,'the kitchen wall comes down');
+ const open=JSON.stringify(plan),run=edgesFrom([0,kitchenRows],[9,kitchenRows]);
+ check(run.length===9&&/way through/.test(buildWalls(run,'solid')),'a wall that shuts the kitchen in gets a door');
+ check(Object.values(plan.walls).filter(k=>k==='door').length===1&&Object.keys(plan.walls).length===9,'one door, eight sections');
+ check(route(map,entrance,tileOf(plan.pass))!==null&&!buildWalls(run,'remove').includes('no wall'),'sledgehammer');
+ check(!Object.keys(plan.walls).length,'all of it gone');undoBuild();check(Object.keys(plan.walls).length===9,'undo');undoBuild();check(JSON.stringify(plan)===open,'undo twice');
+ check(edgesFrom([2,4],[6,6],'room').length===12&&!edgesFrom([0,0],[9,0]).length,'a room is its four sides, and outside walls are not touched');
+ kitchenWall('half');const saved=engine.save(),had=JSON.stringify(plan.walls);engine.load(saved);layoutFromRestaurant();check(JSON.stringify(plan.walls)===had&&plan.design==='coast','walls are saved');
+ buildTile=tileOf(plan.tables[0].at);const pick3=gradeOf(plan.tables[0])[1][2];setSeat('chair',pick3);check(setOf(plan.tables[0]).chair===pick3&&setOf(plan.tables[1]).chair!==pick3,'one table, its own chairs');setSeat('chair',pick3,true);check(plan.tables.filter(t=>gradeOf(t)===gradeOf(plan.tables[0])).every(t=>setOf(t).chair===pick3),'or all of them');
+ for(const tab of ['layout','walls','look','seats','equipment']){buildTab=tab;showBuild();check($('panel').innerHTML.length>300,'panel '+tab)}
+ capture('walls');buildTile=null;buildTab='layout';endLinkedBuild();
+}
 // Going broke is an ending, not a dead end.
 const broke=engine.save();broke.cash=-300000;engine.load(broke);for(let i=0;i<40&&!engine.company().closed;i++)engine.skip(30);
 layoutFromRestaurant();showDesk();check(engine.company().closed&&$('panel').innerHTML.includes('newGame()')&&$('start').hidden,'an ending with a way on');

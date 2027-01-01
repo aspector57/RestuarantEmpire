@@ -11,6 +11,14 @@ const MAX_TABLE_SEATS = 8;
 /* ---------- distances ---------- */
 const cellKey = at => at[0] + "," + at[1];
 
+/* WALLS STAND BETWEEN TILES, NOT ON THEM. `plan.walls` is { "x,z,back": kind, "x,z,left": kind }: the edge behind
+   a tile (toward z-1) or to the left of it (toward x-1). People pass a door or an arch and nothing else.
+   A plan without `walls` has none. */
+const OPENINGS = { door:1, arch:1 };
+const edgeBetween = (a, b) => a[0] === b[0] ? a[0] + "," + Math.max(a[1], b[1]) + ",back" : Math.max(a[0], b[0]) + "," + a[1] + ",left";
+const wallBetween = (walls, a, b) => walls && walls[edgeBetween(a, b)] || null;
+const wallStops = (walls, a, b) => { const k = wallBetween(walls, a, b); return !!k && !OPENINGS[k]; };
+
 function walkField(plan, solid, from){
   const dist = { [cellKey(from)]: 0 };
   const queue = [from];
@@ -18,7 +26,7 @@ function walkField(plan, solid, from){
     const [x, z] = queue[i], here = dist[cellKey(queue[i])];
     for(const [u, v] of [[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
       const k = u + "," + v;
-      if(u < 0 || v < 0 || u >= plan.width || v >= plan.depth || k in dist) continue;
+      if(u < 0 || v < 0 || u >= plan.width || v >= plan.depth || k in dist || wallStops(plan.walls, queue[i], [u, v])) continue;
       dist[k] = here + 1;
       if(!solid.has(k)) queue.push([u, v]);      // furniture can be walked up to, not through
     }
@@ -63,6 +71,10 @@ function floorProblems(plan){
     const owned = (G.stations[st] || []).length;
     if(placed[st] > owned) bad.push(`The plan places ${placed[st]} ${st} but ${owned} are owned.`);
   }
+  for(const k in plan.walls || {}){
+    const [x, z, side] = k.split(",");
+    if(!inside([+x, +z]) || !(side === "back" && +z > 0 || side === "left" && +x > 0)) bad.push(`There is no place for a wall at ${k}.`);
+  }
   if(bad.length) return bad;
 
   const from = walkField(plan, solidCells(plan), plan.entrance);
@@ -102,7 +114,7 @@ function compileFloor(plan){
     const tiles = (isFinite(fetch) ? fetch : 0) + pass[k];
     loop[u.station] = loop[u.station] == null ? tiles : Math.min(loop[u.station], tiles);
   }
-  return { tables, loop };
+  return { tables, loop, walls:plan.walls || null };
 }
 
 /* ---------- what walking costs ---------- */
@@ -125,7 +137,7 @@ function floorOutlook(){
       seen.add(first);
       const run = [first];
       for(let i=0;i<run.length;i++)
-        for(const t of tables) if(!seen.has(t) && adjoins(run[i], t)){ seen.add(t); run.push(t); }
+        for(const t of tables) if(!seen.has(t) && adjoins(run[i], t, floor.walls)){ seen.add(t); run.push(t); }
       largest = Math.max(largest, Math.min(MAX_TABLE_SEATS, run.reduce((a,t) => a + t.seats, 0)));
     }
     return PARTY_MIX.reduce((a,[n,p]) => a + (n <= largest ? n*p : 0), 0) / all;
@@ -159,7 +171,8 @@ function carryMinutes(S, station){
 
 /* ---------- tables ---------- */
 const tableOpen = (S, t, m) => !(S.tableFree[t.id] > m);
-const adjoins = (a, b) => Math.abs(a.at[0]-b.at[0]) + Math.abs(a.at[1]-b.at[1]) === 1;
+/* Side by side with nothing built between them, not even a doorway. */
+const adjoins = (a, b, walls) => Math.abs(a.at[0]-b.at[0]) + Math.abs(a.at[1]-b.at[1]) === 1 && !wallBetween(walls, a.at, b.at);
 
 /* The smallest free table that fits, else free tables pushed together. A party the player chose
    to squeeze in takes whatever is free. */
@@ -173,7 +186,7 @@ function pickTables(S, size, m, forced){
     const group = [start];
     let seats = start.seats;
     while(seats < size){
-      const next = open.filter(t => !group.includes(t) && group.some(g => adjoins(g, t)))[0];
+      const next = open.filter(t => !group.includes(t) && group.some(g => adjoins(g, t, S.floor.walls)))[0];
       if(!next) break;
       group.push(next); seats += next.seats;
     }

@@ -124,6 +124,20 @@ const loose = starterFloorPlan(); loose.tables.forEach((t,i) => t.at = [(i%5)*2,
 setFloorPlan(loose);
 check("tables too small for larger parties are pointed out", advise().some(a => a.id === "smalltables"));
 
+console.log("\nWALLS");
+open(21); const openRoom = starterFloorPlan(), line = kind => Object.fromEntries([...Array(openRoom.width).keys()].map(x => [x + ",3,back", kind]));
+const walled2 = (walls, more) => Object.assign(JSON.parse(JSON.stringify(openRoom)), { walls }, more), far2 = p => compileFloor(p).tables.reduce((a,t) => a + t.pass, 0);
+check("a wall right across the room is refused", !setFloorPlan(walled2(line("solid"))).ok);
+for(const way of ["door", "arch"]) check(`one ${way} in it is enough`, setFloorPlan(walled2({ ...line("solid"), "1,3,back":way })).ok);
+check("but not one that opens onto the pass itself", !setFloorPlan(walled2({ ...line("solid"), [`${openRoom.pass[0]},3,back`]:"door" })).ok);
+const detour = walled2({ ...line("half"), "0,3,back":"door" }), straightOn = walled2({});
+check("a way round makes the walk longer", setFloorPlan(detour).ok && far2(detour) > far2(straightOn), `${far2(straightOn)} -> ${far2(detour)} tiles`);
+check("no walls and an empty list of them are the same", far2(straightOn) === far2(openRoom));
+check("a wall outside the room is refused", !setFloorPlan(walled2({ "0,0,back":"solid" })).ok && !setFloorPlan(walled2({ "99,2,left":"solid" })).ok && !setFloorPlan(walled2({ nonsense:"solid" })).ok);
+{ const p = { version:1, width:9, depth:7, entrance:[4,6], pass:[4,2], stations:[], tables:[{ id:"a", at:[1,4], seats:2 }, { id:"b", at:[2,4], seats:2 }] };
+  const join = walls => { setFloorPlan({ ...p, walls }); const S = { floor:compileFloor(G.floor), tableFree:{} }; return pickTables(S, 4, 0); };
+  check("tables with a wall between them do not push together", join({}) && join({}).length === 2 && !join({ "2,4,left":"glass" }) && !join({ "2,4,left":"arch" })); }
+
 console.log("\nSAVING");
 open(51); setFloorPlan(starterFloorPlan()); for(let i=0;i<10;i++) skip();
 const file = JSON.stringify(saveState());

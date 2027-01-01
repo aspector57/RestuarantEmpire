@@ -4,6 +4,14 @@ Branch `claude/funny-darwin-vcvf5p`. Please check my work and correct it: put fi
 or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has each change.
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
+## Building like The Sims (2027-01-01)
+
+- **Every machine has its own model**, cheap to top of the line, with a picture in the shop. 11 tables and 13 kinds of chair, chosen table by table within the grade that was paid for.
+- **Inside walls** go up by drag or click and come down with a sledgehammer, the kitchen wall included: full, glass, half, arch, swinging doors. Guests and staff really walk round them. Undo steps back through changes, but not past a purchase.
+- **Eight ready-made restaurants** under Style; a new restaurant starts with the one that suits its concept.
+- How it works, and limits: `3d-sim-integration.md`.
+- **Sound is ChatGPT's** (branch `chatgpt/sound`, if Aaron sends it on): new files only. Claude connects it.
+
 ## Faces, hair, names, and three couples (2027-01-01)
 
 - **Aaron's friends and family are in the game:** Jess and Aaron, Mitch and Patty, Zach and Caroline. They are in every guest book, come on the first nights and every few days after, always as themselves,
