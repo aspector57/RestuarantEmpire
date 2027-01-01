@@ -9,9 +9,10 @@ import models, surfaces
 from building import BUILDING
 from machines import MACHINES
 from seats import SEATS
+from street import STREET
 from people import Pack
 
-models.MODELS.update(MACHINES | BUILDING | SEATS)                            # before the pool starts, so every worker has them
+models.MODELS.update(MACHINES | BUILDING | SEATS | STREET)                            # before the pool starts, so every worker has them
 
 if __name__ == "__main__":
     p = Pack()

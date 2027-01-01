@@ -295,6 +295,8 @@ if(props){
  const outer=new T.OrthographicCamera(-7,7,6,-6,.1,100);
  function showWalls(){
   if(!walls)return;
+  if(block)block.visible=!inside;
+  if(walls[3].userData.view)walls[3].userData.view.visible=inside;
   if(inside){walls.forEach(w=>w.visible=true);lampShapes.visible=true;return}
   walls[0].visible=cam.position.z>0;walls[1].visible=cam.position.x>0;walls[2].visible=cam.position.x<0;walls[3].visible=cam.position.z<centerZ;lampShapes.visible=false;
  }
@@ -356,7 +358,7 @@ if(props){
   const cap=(g,w)=>{const o=slab(g,'plaster',0,WALL,-.06,w+.24,.12,'y',0x4b4038);o.castShadow=false;const b=box(g,0x2c2623,0,WALL/2,-.07,w+.24,WALL,.1);b.castShadow=true};
   cap(walls[0],9);
   slab(walls[0],'subway',0,WALL/2,0,9,WALL,'z');
-  row3(walls[0],'shelf',[[-2.9,1.36,0],[-.95,1.36,0],[1,1.36,0],[2.95,1.36,0]]);
+  row3(walls[0],'shelf',[[2.95,1.36,0]]);row3(walls[0],'panrack',[[-.95,1.36,0]]);row3(walls[0],'jars',[[-2.9,1.36,0],[1,1.36,0]]);
   box(walls[0],0x23201e,0,.05,.012,9,.1,.024);
   for(const [side,g] of [[1,walls[1]],[-1,walls[2]]]){
    cap(g,D);const along=z=>side*-(z-c);                    // from the room's depth to the wall's own length
@@ -379,7 +381,7 @@ if(props){
   {                                                       // the street side
    const g=walls[3],at=[];for(let x=-4;x<=4;x++)if(x)at.push([x,0,0]);
    row3(g,'shopfront',at);prop(g,'doorcase',0,0,0);box(g,0x2a2420,0,2.26,0,1,.3,.12);
-   const night=new T.Mesh(new T.PlaneGeometry(26,6.5),cityGlass);night.position.set(0,2.3,-7);g.add(night);
+   const night=new T.Mesh(new T.PlaneGeometry(26,6.5),cityGlass);night.position.set(0,2.3,-7);g.add(night);g.userData.view=night;
   }
   const door=group(structure,0,F);doorLeaf=group(door,-.46);prop(doorLeaf,'shopdoor');
   /* lamps: the light is always there, the fittings only at eye level */
@@ -400,6 +402,7 @@ if(props){
   row3(street,'planter',[[-3.5,-.03,F+.42],[-1.75,-.03,F+.42],[1.75,-.03,F+.42],[3.5,-.03,F+.42]]);
   row3(street,'streetlamp',[[-5.6,-.03,F+1.7],[5.6,-.03,F+1.7]]);
   for(const x of [-5.6,5.6]){const l=new T.PointLight(0xffb469,4,6,1.7);l.position.set(x,1.7,F+1.7);street.add(l)}
+  neighborhood(F,c,D);
   grid=group(structure);
   const line=new T.MeshBasicMaterial({color:0xffe2b0,transparent:true,opacity:.4});
   for(let i=0;i<=9;i++)box(grid,cream,i-4.5,.006,c,.012,.002,D).material=line;
@@ -414,6 +417,35 @@ if(props){
   for(const side of [-1,1]){const leaf=group(partition,side*.46);prop(leaf,'swingdoor',0,0,0,side===1?Math.PI:0);serviceDoors.push({leaf,side})}
   drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();
  };
+ /* The block around the restaurant, for the view from above only. Nothing stands close enough to come between the camera and the room. */
+ let block,glowPool;
+ function neighborhood(F,c,D){
+  block=group(structure);block.visible=!inside;hiddenFromMirror.push(block);
+  const half=Math.PI/2,back=-5.42,front=F+2.42,far=front+4.6;
+  slab(block,'pavement',0,-.03,far+1.1,60,2.2);box(block,0x6d6a65,0,-.1,far,60,.17,.14);           // the other side of the street
+  for(const s of [-1,1]){slab(block,'pavement',s*21.5,-.03,c+.35,26.4,D+4.6);box(block,0x6d6a65,s*8.3,-.1,c+.35,.14,.17,D+4.6);box(block,0x6d6a65,s*21.5,-.1,front,26.4,.17,.14)}
+  slab(block,'pavement',0,-.03,back-7.4,60,11.8);box(block,0x6d6a65,0,-.1,back-1.5,60,.17,.14);
+  const houses=[[],[],[]],trees=[],cars=[[],[],[]];let n=0;
+  const house=(x,z,turn)=>houses[n++%3].push([x,1.17,z,turn]),parked=(x,z,turn,i)=>cars[i%3].push([x,-.17,z,turn]);
+  for(const s of [-1,1])for(const x of [11,15.5])for(let z=F-2.6;z>back+.4;z-=4.5)house(s*x,z,x===11?0:0);
+  for(let x=-15.5;x<16;x+=4.5){house(x,back-4.2,0);house(x+1.2,far+4.6,Math.PI)}
+  for(let i=0;i*3.3<D;i++){if(i%3!==1)parked(-7.55,F-1.6-i*3.3,Math.PI,i);if(i%4!==2)parked(7.55,F-1.2-i*3.3,0,i+1)}
+  [-9.5,-6.1,4.6,8,11.5].forEach((x,i)=>parked(x,far-.75,half,i));[-11,11.8].forEach((x,i)=>parked(x,front+.75,-half,i+2));
+  for(const x of [-12.2,-4.4,2,9.8])trees.push([x,-.03,far+.6,x]);for(const s of [-1,1])trees.push([s*8.72,-.03,F+1.9,s],[s*13.2,-.03,F+1.9,s*2]);
+  for(let x=-8;x<9;x+=4)trees.push([x,-.03,back-1.72,x]);
+  ['house1','house2','house3'].forEach((k,i)=>houses[i].length&&row3(block,k,houses[i]));['car1','car2','car3'].forEach((k,i)=>cars[i].length&&row3(block,k,cars[i]));
+  row3(block,'tree',trees);
+  for(let i=0;i<7;i++)box(block,0xb9b3a4,-1.5+i*.5,-.166,front+2.3,.27,.004,3.9);                         // the crossing at the door
+  if(!glowPool){
+   const C=document.createElement('canvas');C.width=C.height=64;const x=C.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+   g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.38)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+   glowPool=new T.MeshBasicMaterial({map:new T.CanvasTexture(C),color:0xff9f4a,transparent:true,opacity:.3,blending:T.AdditiveBlending,depthWrite:false});
+  }
+  const pool=(x,z,w,d)=>{const m=new T.Mesh(new T.PlaneGeometry(w,d),glowPool);m.rotation.x=-half;m.position.set(x,.012,z);m.renderOrder=1;block.add(m)};
+  for(const s of [-1,1])for(const x of [11,15.5])pool(s*x,F+.9,5,3);
+  for(let x=-15.5;x<16;x+=4.5){pool(x,back-.9,5,3);pool(x+1.2,far+1.3,5,3)}
+  block.traverse(o=>{o.castShadow=false});
+ }
  function beamShape(D){
   const g=new T.BoxGeometry(.13,.12,D),n=g.attributes.position.count,u=g.attributes.uv,p=g.attributes.position;
   for(let i=0;i<n;i++)u.setXY(i,p.getZ(i),p.getX(i)+p.getY(i));

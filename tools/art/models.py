@@ -561,6 +561,45 @@ def shelf():
     return m
 
 
+def panrack():
+    """Copper pans and ladles on a rail, pots on the shelf above it."""
+    m = Model(); y = .42
+    m.box("steel", 0, y, .13, 1.86, .024, .24, .005)
+    for s in (-1, 1): m.rod("iron", [[s * .75, y - .012, .23], [s * .75, y - .09, .02]], .007, n=6); m.rod("steel2", [[s * .8, y - .012, .14], [s * .8, y - .07, .14]], .006, n=6)
+    m.rod("steel2", [[-.86, y - .07, .14], [.86, y - .07, .14]], .008, n=8)
+    for i, (x, r) in enumerate(((-.72, .125), (-.43, .105), (-.17, .085), (.62, .115))):           # hung by the handle, face to the wall
+        mat = "copper" if i != 2 else "iron"; c = y - .33 - r
+        m.lathe(mat, [[0, 0], [r * .82, 0], [r, .05], [r * .97, .05], [r * .8, .008]], x, c, .1, 26, turn=(np.pi / 2, 0, 0)); m.rod("iron", [[x, c + r * .9, .11], [x, c + r + .1, .1], [x, y - .075, .13]], .009, .005, n=6, smooth=4)
+    for i, x in enumerate((.04, .15, .26, .37)):
+        m.rod("steel2", [[x, y - .065, .14], [x, y - .36 + .03 * (i % 2), .14]], .005, n=6)
+        if i % 2: m.ball("steel2", x, y - .36, .14, .035, 12, .7)
+        else: m.box("steel2", x, y - .4, .14, .07, .1, .006, .003)
+    for x, r, h, mat in ((-.68, .095, .15, "steel2"), (-.43, .08, .11, "copper"), (-.2, .11, .09, "iron"), (.12, .1, .17, "steel2"), (.4, .075, .1, "copper"), (.68, .1, .13, "steel2")):
+        m.lathe(mat, [[0, 0], [r * .97, 0], [r, .012], [r, h], [r * 1.05, h + .004], [r * .95, h + .004], [r * .94, .01], [0, .01]], x, y + .012, .125, 24)
+        for s in (-1, 1): m.rod("iron" if mat == "copper" else mat, [[x + s * r, y + h * .72, .1], [x + s * (r + .025), y + h * .76, .125], [x + s * r, y + h * .72, .15]], .005, n=6, smooth=4)
+    return m
+
+
+def jars():
+    """Jars of beans, flour and pasta, stacked bowls, tins and herbs."""
+    m = Model()
+    for y in (0, .42):
+        m.box("steel", 0, y, .13, 1.86, .024, .24, .005)
+        for s in (-1, 1): m.rod("iron", [[s * .75, y - .012, .23], [s * .75, y - .09, .02]], .007, n=6)
+    fill = ["~c98f45:.7", "~7a2f22:.6", "~e9dcc0:.8", "~52602e:.7", "~d8b45c:.6", "~3a2618:.7"]
+    for i in range(7):
+        x, r, h = -.82 + i * .14, .05, (.17, .13, .2)[i % 3]
+        m.lathe(fill[i % 6], [[0, 0], [r * .92, 0], [r * .92, h * .78], [0, h * .8]], x, .014, .13, 18); m.lathe("glass", [[r, 0], [r, h], [r * .8, h + .015]], x, .013, .13, 18); m.lathe("board" if i % 2 else "steel2", [[r * .86, h + .01], [r * .86, h + .035], [0, h + .035]], x, .013, .13, 18)
+    for x, n, c, r in ((.26, 6, "china", .085), (.48, 4, "glaze", .075), (.7, 5, "china", .09)):
+        for k in range(n): m.lathe(c, [[0, 0], [r * .45, 0], [r, .05], [r * .96, .05], [r * .42, .008], [0, .008]], x, .014 + k * .019, .13, 24, sharp=-1)
+    for i in range(5): m.lathe(["tomato", "label", "herb"][i % 3], [[0, 0], [.045, 0], [.045, .11], [0, .11]], -.8 + i * .105, .433 + (0 if i < 4 else 0), .13, 18); m.lathe("steel2", [[.046, .11], [.046, .116], [0, .116]], -.8 + i * .105, .433, .13, 18)
+    for x in (-.12, .1): m.box("wood", x, .5, .13, .17, .13, .19, .006); m.box("label", x, .5, .227, .09, .05, .003, .001)
+    for x in (.38, .62, .8):
+        m.lathe("clay", [[0, 0], [.045, 0], [.06, .09], [.064, .09], [.064, .105], [.052, .105], [0, .09]], x, .433, .13, 18)
+        for k in range(26): m.leaf("herb" if x != .62 else "leaf", (x, .53, .13), k * 2.4, .5 + .9 * (k % 5) / 5, .11, .035, .7, 2)
+    return m
+
+
 # ---- food: made to sit in a plate's well, about .065 across ------------------------------
 # A name like "~d8a850:.5" is a color and roughness; the tilde varies the color a little, as cooking does.
 def margherita():
@@ -732,7 +771,7 @@ def shopfront():
 
 MODELS = {"chair": chair, "cafechair": cafechair, "bench": bench, "table": table, "cafetable": cafetable, "boothtable": boothtable, "range": range_, "prep": prep, "pass": pass_,
           "fridge": fridge, "plant": plant, "flowers": flowers, "lamp": lamp, "fountain": fountain, "wine": wine, "jukebox": jukebox, "wall": lambda: divider("wall"), "window": lambda: divider("window"),
-          "door": lambda: divider("door"), "sconce": sconce, "pendant": pendant, "frame": frame, "planter": planter, "streetlamp": streetlamp, "shelf": shelf,
+          "door": lambda: divider("door"), "sconce": sconce, "pendant": pendant, "frame": frame, "planter": planter, "streetlamp": streetlamp, "shelf": shelf, "panrack": panrack, "jars": jars,
           "plate": plate, "margherita": margherita, "seabass": seabass, "risotto": risotto, "benedict": benedict, "caprese": caprese, "focaccia": focaccia, "dessert": dessert,
           "wainscot": wainscot, "cornice": cornice, "bigwindow": bigwindow, "pier": pier, "glazing": glazing, "swingdoor": swingdoor, "doorcase": doorcase, "shopdoor": shopdoor, "shopfront": shopfront}
 
@@ -785,10 +824,13 @@ def finished(name):
             tint = np.array([c >> 16 & 255, c >> 8 & 255, c & 255])
             vary = 1 + .16 * np.sin(p @ [410, 230, 370] + 1.7 * np.sin(p @ [170, 90, -210])) - .1 * (rng.random(len(p))) if food else np.ones(len(p))
             joined.setdefault(key, []).append((p, n, uv, tri, np.clip(tint[None] * vary[:, None], 0, 255), np.repeat(np.array([[r, me, g]]) * 255, len(p), 0)))
+    if name[:-1] in ("house", "car") or name == "tree":                       # across the street it is darker than at our door
+        for list_ in joined.values():
+            for i, x in enumerate(list_): list_[i] = (*x[:4], x[4] * .8, x[5])
     parts, extra = {}, {}
     for k, list_ in joined.items():
         off = np.cumsum([0] + [len(x[0]) for x in list_[:-1]])
         parts[k] = tuple(np.concatenate([x[i] for x in list_]) for i in range(3)) + (np.concatenate([x[3] + o for x, o in zip(list_, off)]),)
         extra[k] = (np.concatenate([x[4] for x in list_]), np.concatenate([x[5] for x in list_]))
-    light = shade(parts, name not in ("pendant", "sconce", "frame", "shelf", "cornice"))
+    light = shade(parts, name not in ("pendant", "sconce", "frame", "shelf", "panrack", "jars", "cornice") and name[:5] != "house")
     return {k: (*parts[k], extra[k][0], np.column_stack([extra[k][1], light[k] * 255])) for k in parts}

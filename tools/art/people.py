@@ -266,6 +266,24 @@ def cloth(z):
     return out + [[round(float(x), 4) for x in skin]]
 
 
+def scalp(z, sure):
+    """Where the hair is on the picture of a head, small and soft, and its color. Every head is laid out alike: the face in the
+    middle, the sides of the head left and right of it, loose pieces of hair at the bottom."""
+    from PIL import Image, ImageFilter
+    im = Image.open(io.BytesIO(z["t_head"].tobytes())).convert("RGB").resize((256, 256), Image.LANCZOS)
+    a = np.asarray(im) / 255.; v, u = np.mgrid[0:256, 0:256] / 255.
+    part = lambda u0, u1, v0, v1: a[int(v0 * 255):int(v1 * 255), int(u0 * 255):int(u1 * 255)].reshape(-1, 3)
+    hair = part(.1, .24, .1, .2); hair = np.median(hair[hair.sum(1) > .05], 0); skin = np.median(np.vstack([part(.4, .46, .36, .42), part(.54, .6, .36, .42)]), 0)
+    far = lambda c: np.sqrt((((a - c) * [1, 1, 1.5]) ** 2).sum(-1))
+    m = np.clip(.5 + (far(skin) - far(hair)) / np.linalg.norm(skin - hair) * 1.1, 0, 1)
+    if sure:                                                                    # fair streaks look like skin, but not in the middle of the hair
+        m = np.maximum(m, np.clip((abs(u - .5) - .27) * 25, 0, 1) * np.clip((.36 - v) * 25, 0, 1) + np.clip((.13 - v) * 30, 0, 1))
+    m *= np.clip((np.hypot((u - .5) / .17, (v - .34) / .215) - 1) * 9, 0, 1)                                    # not the eyebrows and lips
+    m *= np.clip((.5 - v) * 25, 0, 1) + np.clip((v - .62) * 40, 0, 1) * (u > .36)                          # nor necklaces, eyes and teeth
+    b = io.BytesIO(); Image.fromarray((m * 255).astype("u1")).filter(ImageFilter.GaussianBlur(1)).save(b, "WEBP", quality=70)
+    return b.getvalue(), [round(float(x), 4) for x in hair ** 2.2]
+
+
 def pack(work, out):
     from concurrent.futures import ProcessPoolExecutor
     from hair import style, match
@@ -294,6 +312,7 @@ def pack(work, out):
         for k in z:
             if k.startswith("t_"):
                 who["art"][k[2:]] = p.add(z[k].tobytes())
+        if name in GUESTS and name != "Female_Adult_06": mask, who["hair"] = scalp(z, "Female" in name); who["art"]["scalp"] = p.add(mask)        # 06 wears a scarf
     p.save(out)
 
 

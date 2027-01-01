@@ -50,6 +50,9 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 - **Tables and chairs** (`tools/art/seats.py`, `GRADES` in `walls.js`): what is paid for is the grade (`kind`); inside it a table's `top` and `chair` are free choices, saved on the table and ignored by the rules.
 - **Walls** are `plan.walls`, `{"x,z,back" or "x,z,left": kind}`; only `door` and `arch` let people through. The rules in `core/floor.js` walk round them, so they change a night. Plans without `walls` work as before.
   A wall that would shut somebody in gets a door by itself. Walls are drawn cut low in the overhead view (`tools/art/building.py`).
+- **The block outside** (`tools/art/street.py`, `neighborhood()` in `real.js`) is drawn for the overhead view only. Models may not reach more than 3.2 units
+  from their origin (16-bit positions), so a house hangs from a point 1.2 above the street.
+- **Hair color** hangs on a guest's `look`, like their clothes: `haired()` in `people.js`. `scalp()` in `people.py` marks the hair painted on a head. Only the same lightness or darker.
 - **Designs** are `DESIGNS` in `walls.js`: finishes, walls, decor and table styles. They never move or add anything that was bought. A new restaurant gets the one in `DESIGN_FOR` for its concept.
 - **All room files share one scope.** Two top-level names alike in two files stop the page from loading.
 - **Each corner of a model carries** a tint, roughness, metal, glow and baked shade, so one material draws a whole piece. Read by `baked()`.

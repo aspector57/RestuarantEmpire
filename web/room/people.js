@@ -7,7 +7,7 @@ const joints=cast?.index.joints||[],J=Object.fromEntries(joints.map((n,i)=>[n,i]
    of its strands by covering part of a pixel, which needs the 4-sample picture real.js draws into. */
 function lifelike(m,kind){
  const plain=m.onBeforeCompile,chunk=T.ShaderChunk,hair=kind==='hair';
- m.customProgramCacheKey=()=>'people-'+kind+(m.dye?'-dyed':'')+(m.short?'-short':'');
+ m.customProgramCacheKey=()=>'people-'+kind+(m.dye?'-dyed':'')+(m.short?'-short':'')+(m.scalp?'-scalp':'');
  m.onBeforeCompile=s=>{
   plain(s);
   const put=(a,b)=>{s.fragmentShader=s.fragmentShader.replace(a,b)};
@@ -33,6 +33,11 @@ function lifelike(m,kind){
      diffuseColor.rgb=hem?dyed(c,was[0],now[0],on,1.):dyed(c,was[1],now[1],on,1.7);}`);
   }
   if(kind==='cloth'){put('#include <opaque_fragment>','if(!gl_FrontFacing)outgoingLight=max(outgoingLight,diffuseColor.rgb*.16);\n#include <opaque_fragment>');return}  // inside a collar is shade, not a hole
+  if(m.scalp){                                                  // hair painted on the head takes the color of the rest
+   Object.assign(s.uniforms,{scalp:{value:m.scalp},hairTint:{value:m.hairTint}});
+   put('#include <common>','#include <common>\nuniform sampler2D scalp;uniform vec3 hairTint;');
+   put('#include <roughnessmap_fragment>','diffuseColor.rgb*=mix(vec3(1.),hairTint,texture2D(scalp,vMapUv).g);\n#include <roughnessmap_fragment>');
+  }
   put('#include <lights_physical_pars_fragment>',(hair?'vec3 strand;vec2 along;\n':'')+chunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
    (hair?`if(along.x>0.){                                              // the band of shine across combed hair, broken from strand to strand
      vec3 h=normalize(directLight.direction+geometryViewDir);float t=dot(normalize(strand+geometryNormal*along.y),h);
@@ -76,6 +81,24 @@ function dressed(body,look){
  plainCoats.add(steady(coat));lifelike(coat,'cloth');
  body.coats.set(key,coat);return coat;
 }
+/* Their hair too, as far as dye goes: about as light as it came, or darker. */
+const HAIR=[[.3,.17,.08],[.11,.062,.032],[.13,.042,.017],[.04,.021,.011],[.014,.009,.007]];
+const streaked=body=>body.name==='Business_Female_02';     // her light streaks would show in dark hair
+function haired(body,look){
+ if(look==null||!body.hair)return null;
+ const pick=(look>>>14)%(HAIR.length+2),light=c=>c[0]*.3+c[1]*.6+c[2]*.1;
+ if(pick>=HAIR.length||streaked(body)&&pick>2||light(HAIR[pick])>light(body.hair)*1.5)return null;
+ if(body.dyes.has(pick))return body.dyes.get(pick);
+ const tint=new T.Color(...HAIR[pick].map((v,i)=>Math.min(2,v/body.hair[i]))),out={};
+ for(const part of ['head','opacity']){
+  const was=body.looks[part];if(!was)continue;
+  const m=out[part]=new T.MeshStandardMaterial({map:was.map,normalMap:was.normalMap,roughness:was.roughness,metalness:0,side:was.side,alphaTest:was.alphaTest,alphaToCoverage:was.alphaToCoverage});
+  plainCoats.add(steady(m));m.short=was.short;
+  if(part==='head'){m.scalp=body.scalp;m.hairTint=tint}else m.color.copy(tint);
+  lifelike(m,part==='head'?'skin':'hair');
+ }
+ body.dyes.set(pick,out);return out;
+}
 function bodyOf(name){
  if(bodies.has(name))return bodies.get(name);
  const who=cast.index.people[name],get=cast.get,n=joints.length;
@@ -114,7 +137,7 @@ function bodyOf(name){
   if(u>=0){up.fromArray(rot,u*4).invert();o.fromArray(pos,u*3);p.sub(o).applyQuaternion(up);q.premultiply(up)}
   p.toArray(offset,j*3);q.toArray(own,j*4);
  }
- const body={name,cloth:who.cloth,coats:new Map(),level:new T.Quaternion().fromArray(rot,J.Head*4).invert(),up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
+ const body={name,cloth:who.cloth,coats:new Map(),looks,hair:who.hair,scalp:who.art.scalp&&picture(get(who.art.scalp),false),dyes:new Map(),level:new T.Quaternion().fromArray(rot,J.Head*4).invert(),up:who.up,levels,offset,own,inverse,hips:pos[1],female:/Female/.test(name)};
  bodies.set(name,body);return body;
 }
 function move(body,name){
@@ -144,9 +167,9 @@ function realPerson(name,job,look){
  const form=g.form=group(g);form.scale.setScalar(TALL);
  g.rig=new T.Skeleton(body.inverse.map(()=>new T.Bone()),body.inverse);
  g.rig.update=()=>{if(g.rig.boneTexture&&g.dirty){g.rig.boneTexture.needsUpdate=true;g.dirty=false}};
- const coat=dressed(body,look);
+ const coat=dressed(body,look),dye=haired(body,look);
  g.levels=body.levels.map(l=>{
-  const m=new T.SkinnedMesh(l.g,coat?l.mats.map((x,i)=>i===l.coat?coat:x):l.mats);m.bindMode='detached';m.bind(g.rig,new T.Matrix4());
+  const m=new T.SkinnedMesh(l.g,coat||dye?l.mats.map((x,i)=>i===l.coat?coat||x:dye&&(x===body.looks.head?dye.head:x===body.looks.opacity?dye.opacity:x)||x):l.mats);m.bindMode='detached';m.bind(g.rig,new T.Matrix4());
   m.frustumCulled=false;m.castShadow=m.receiveShadow=true;form.add(m);return m;
  });
  g.addEventListener('removed',()=>g.rig.dispose());

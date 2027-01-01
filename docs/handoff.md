@@ -14,7 +14,9 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - How it works, and limits: `3d-sim-integration.md`.
 - **Speed: settled, no slowdown from the walls, models or designs.** Old (`b3f6b0d`) and new (`e52bef0`) run alternately on the M1 Pro, twice each, full quality, on battery with other apps open: inside, 26 seats 57-60 frames a second in both; 136 seats 49-50 in both (30-31 ms a picture in both). Overhead 54-61 in all. The earlier 46 and 38 were a busy Mac. Overhead at 136 seats has single pauses of 30-120 ms in both versions.
 - The one-file game is 57.5 MB. GitHub warns above 50 and refuses at 100.
-- **Sound is ChatGPT's** (branch `chatgpt/sound`, if Aaron sends it on): new files only. Claude connects it.
+- **Sound is ChatGPT's** (branch `chatgpt/sound`): new files only. Claude connects it once Aaron likes how it sounds.
+  Looked at commit `1a1acd9` on 2027-01-01: its tests pass and its test page loads both recordings, but 32 of 34 groups are still empty (all music, all effects).
+  `crowd_quiet_01` is 9 dB louder on average (-20 dB) than `crowd_medium_01` (-30 dB), so the room would get quieter as it fills: swap or level them.
 
 ## Faces, hair, names, and three couples (2027-01-01)
 
