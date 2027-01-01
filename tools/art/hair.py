@@ -7,6 +7,7 @@ import io
 import numpy as np
 from PIL import Image
 
+TUCK = {"Regular_Female_2": (.02, .02, .97, .262)}       # where on the picture the strip is
 WIDE, TALL, LANES = 768, 1024, 6          # the new strip of picture beside the old one, and how many kinds of lock are on it
 
 
@@ -94,8 +95,8 @@ def locks(tone, dark, pale, dice):
             thick = dice.uniform(.8, 1.5)
             k = (1.15 - abs(x - path) / thick).clip(0, 1) * ((y > start) & (y < end))[:, None]
             band = sum(a * np.sin(root * f + clump[i % 3] * f) for i, (f, a) in enumerate(((7, 1), (19, 1), (41, 1.1), (67, .8))))      # hairs gather in lighter and darker strands
-            r = (.075 * band + dice.normal(0, .05)) * (y / .4).clip(.1, 1)[:, None, None]       # quiet at the root, where it disappears into the rest
-            c = tone * (1 + r) * (.96 - (.24 - .3 * inner ** .5) * (y / .3).clip(0, 1))[:, None, None]                       # the edges of a lock turn away from the light
+            r = (.075 * band + dice.normal(0, .05)) * (y / .55).clip(.05, 1)[:, None, None]       # quiet at the root, where it disappears into the rest
+            c = tone * (1 + r) * (.95 - (.16 - .22 * inner ** .5) * (y / .5).clip(0, 1))[:, None, None]                       # the edges of a lock turn away from the light
             if dice.random() < .1: c = c * .8 + pale * .2
             color = color * (1 - k[..., None]) + c * k[..., None]
             cover = np.maximum(cover, k)
@@ -113,8 +114,15 @@ def style(z, name, head_at, number=(330, 120), seed=5):
     pic = np.asarray(Image.open(io.BytesIO(z["t_opacity"].tobytes())).convert("RGBA"), float)
     n = len(pic)
     skull = np.asarray(Image.open(io.BytesIO(z["t_head"].tobytes())).convert("RGB").resize((n, n)), float)
-    v, tri, head = z["v0"], z["i0_opacity"].reshape(-1, 3).astype(int), z["i0_head"].reshape(-1, 3).astype(int)
     middle = head_at + (0, .09, .01)
+    for level in (0, 1) if name in TUCK else ():          # a strip that lies outside the rest goes under it
+        a, k = z[f"v{level}"].copy(), np.unique(z[f"i{level}_opacity"])
+        u, lo = a[k][:, 6:8] / 16384, TUCK[name]
+        k = k[(u[:, 0] > lo[0]) & (u[:, 1] > lo[1]) & (u[:, 0] < lo[2]) & (u[:, 1] < lo[3]) & ~((u[:, 0] > .1) & (u[:, 0] < .31) & (u[:, 1] < .145))]
+        o = a[k][:, [0, 2]] / 1e4 - middle[[0, 2]]
+        a[k[:, None], [0, 2]] = np.round((a[k][:, [0, 2]] / 1e4 - o / np.linalg.norm(o, axis=1, keepdims=True) * .011) * 1e4)
+        z[f"v{level}"] = a
+    v, tri, head = z["v0"], z["i0_opacity"].reshape(-1, 3).astype(int), z["i0_head"].reshape(-1, 3).astype(int)
     lash = v[:, :3][tri].mean(1) / 1e4                  # eyelashes are on the same picture
     front = z["v0"][:, 2].max() / 1e4
     strip = ~((lash[:, 2] > head_at[2] + .055) & (lash[:, 1] < middle[1] + .0) & (abs(lash[:, 0]) < .055))
@@ -248,7 +256,7 @@ def style(z, name, head_at, number=(330, 120), seed=5):
                 c = q + o * (.001 + lift * min(1, .3 + f * 4))          # every lock has its own height, so they lie over each other and do not cross
                 own = fine[1][((fine[0] - c) ** 2).sum(1).argmin()]
                 for s in (-1, 1):
-                    m = o + side * (s * .38 + sway); m /= np.linalg.norm(m)
+                    m = o + side * (s * .38 + sway) * min(1, f * 3); m /= np.linalg.norm(m)
                     u = n + (lane + (.5 + .48 * s * (-1 if flip else 1))) * WIDE / LANES
                     rows.append([*np.round((c + side * s * wide * min(1, .45 + f * 3) - o * .0016) * 1e4), *np.round(m * 127),
                                  round(u / picture_w * 16384), round((1 - (.004 + .992 * f)) * 16384), *own])
@@ -277,8 +285,9 @@ def style(z, name, head_at, number=(330, 120), seed=5):
     near_hair = ((np.abs(paint - skin).sum(-1, keepdims=True) - .25 * np.abs(crown - skin).sum()) / (.3 * np.abs(crown - skin).sum())).clip(0, 1)
     if back.any():
         sure = mark.copy(); np.add.at(sure, ids, back * 1.)
-        sure = ((soft(sure, 9) / (soft(all_, 9) + 1e-3) - .55) / .35).clip(0, 1)
-        near_hair = np.maximum(near_hair, np.asarray(Image.fromarray((sure * 255).astype("u1")).resize(size, Image.BICUBIC), float)[..., None] / 255)
+        sure = ((soft(sure, 14) / (soft(all_, 14) + 1e-3) - .12) / .25).clip(0, 1)
+        sure = np.asarray(Image.fromarray((sure * 255).astype("u1")).resize(size, Image.BICUBIC), float)[..., None] / 255
+        near_hair, share = np.maximum(near_hair, sure), np.maximum(share, sure)     # down to the last of it at the nape
     base = np.stack([soft(paint[..., k], 12) for k in range(3)], -1)
     new = tone * .93 * ((paint + 4) / (base + 4)).clip(.5, 1.6)
     paint = paint * (1 - share * near_hair) + new * share * near_hair
@@ -295,4 +304,51 @@ def style(z, name, head_at, number=(330, 120), seed=5):
         w = Image.new("RGB", (bump.width * picture_w // n, bump.height), (128, 128, 255)); w.paste(bump, (0, 0))
         b = io.BytesIO(); w.save(b, "WEBP", quality=80)
         z["t_opacity-n"] = np.frombuffer(b.getvalue(), np.uint8)
+    return z
+
+
+def match(z, name, head_at):
+    """Short hair: the strips as they are, in the one shade of the hair painted on the head under them."""
+    z = dict(z)
+    pic = np.asarray(Image.open(io.BytesIO(z["t_opacity"].tobytes())).convert("RGBA"), float)
+    skull = np.asarray(Image.open(io.BytesIO(z["t_head"].tobytes())).convert("RGB").resize((1024, 1024)), float)
+    v, tri, head = z["v0"], z["i0_opacity"].reshape(-1, 3).astype(int), z["i0_head"].reshape(-1, 3).astype(int)
+    dice = np.random.default_rng(5)
+    look = lambda a, uv: a[((1 - uv[:, 1]) % 1 * len(a)).astype(int).clip(0, len(a) - 1), (uv[:, 0] % 1 * len(a)).astype(int).clip(0, len(a) - 1)]
+    mid = v[:, :3][tri].mean(1) / 1e4
+    strip = ~((mid[:, 2] > head_at[2] + .055) & (mid[:, 1] < head_at[1] + .09) & (abs(mid[:, 0]) < .055))     # not the lashes
+    _, at, uv, _, _ = scatter(v, tri[strip], 3000, dice)
+    here = look(pic, uv); good = here[:, 3] > 150
+    _, at2, uv2, _, _ = scatter(v, head, 9000, dice)
+    c2 = look(np.stack([soft(skull[..., k], 3) for k in range(3)], -1), uv2)
+    under = np.array([((at[good] - p) ** 2).sum(1).min() < .012 ** 2 for p in at2])
+    light = c2 @ (.3, .6, .1)
+    strips, scalp = np.median(here[good][:, :3], 0), np.median(c2[under], 0)
+    print(name, "strips", strips.round(), "scalp", scalp.round(), "points", under.sum())
+    n, spots, count = len(pic), np.zeros((*pic.shape[:2], 3)), np.zeros(pic.shape[:2])      # each place takes the shade it lies on
+    ids = ((1 - uv[:, 1]) % 1 * n).astype(int).clip(0, n - 1), (uv[:, 0] % 1 * n).astype(int).clip(0, n - 1)
+    dark = light < np.quantile(light[under], .8)          # hair, not the skin beside it
+    for a, b, p in zip(*ids, at):
+        d = ((at2[dark] - p) ** 2).sum(1)
+        spots[a, b] += c2[dark][np.argsort(d)[:8]].mean(0); count[a, b] += 1
+    here = soft(count, n / 50) + 1e-4
+    tone = np.stack([(soft(spots[..., k], n / 50) + scalp[k] * 1e-4) / here for k in range(3)], -1)
+    flat = pic.copy()
+    flat[..., :3] = np.clip(tone * ((pic[..., :3] + 4) / (grow(pic[..., :3], (pic[..., 3] > 20).astype(float), 14) + 4)).clip(.5, 1.8), 0, 255)
+    used = np.zeros(pic.shape[:2])                       # leave the lashes' corner of the picture alone
+    _, _, uv3, _, _ = scatter(v, tri[~strip], 4000, dice) if (~strip).any() else (0, 0, np.zeros((0, 2)), 0, 0)
+    n = len(pic)
+    np.add.at(used, (((1 - uv3[:, 1]) % 1 * n).astype(int).clip(0, n - 1), (uv3[:, 0] % 1 * n).astype(int).clip(0, n - 1)), 1)
+    lash = soft(used, n / 100) > .01 * max(used.max(), 1)
+    flat = np.where(lash[..., None], pic, flat)
+    b = io.BytesIO(); Image.fromarray(flat.round().clip(0, 255).astype("u1"), "RGBA").save(b, "WEBP", quality=86, exact=True)
+    z["t_opacity"] = np.frombuffer(b.getvalue(), np.uint8)
+    for i in (0, 1):                                      # and facing the way the head under them faces, so the light falls the same
+        a = z[f"v{i}"].copy()
+        on, base = np.unique(z[f"i{i}_opacity"].reshape(-1, 3)[strip if i == 0 else slice(None)]), np.unique(z["i0_head"])
+        for k in on:
+            d = ((v[base][:, :3] - a[k, :3].astype(float)) ** 2).sum(1)
+            near = np.argsort(d)[:6]
+            o = v[base[near], 3:6].sum(0); a[k, 3:6] = np.round(o / np.linalg.norm(o) * 127)
+        z[f"v{i}"] = a
     return z

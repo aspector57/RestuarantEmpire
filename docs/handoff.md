@@ -17,10 +17,13 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Long hair is laid in locks** (`tools/art/hair.py`, run by `people.py --pack` for the nine in `LOCKS`, about 80 seconds). The originals have some twenty flat strips. It reads from the picture which way the hair is combed, lays 330
   narrow locks along it from the parting down (120 from far away), puts scalp and strips in one color, and lights everything as hanging hair, not as a ball. The band of shine is in `lifelike` in `people.js`; it starts at `.5716` of the
   picture's width, where the new locks begin, so change both together. Curls, buns, ponytails and men's hair are as they came.
-  Speed on the Mac, before and after the hair: 26 seats 24 and 22 ms a picture, 136 seats 33 and 34 ms; about 60 and 50 frames a second inside. The one-file game is 43.7 MB.
+  Speed on the Mac, before and after the hair: 26 seats 24 and 22 ms a picture, 136 seats 33 and 34 ms; about 60 and 50 frames a second inside. The one-file game is 44.8 MB with the shirts.
 - **Zach, Aaron and Mitch have a neck made new** (`neck` in `regulars.py`), from under the jaw to the edge of the shirt. Two borrowed necks laid over each other never matched. The six have no simpler model for far away: its neck was torn, and that is what Aaron kept seeing.
 - **Fixed on the way:** if anything else stopped the clock on the day a competition was judged, its result was never shown. It now waits for the next free day.
 - `probe-poaching` judged on about seven approaches, which luck could turn round. It now makes the monthly roll 4,000 times at each wage.
+- **Zach's and Aaron's shirts are cloth of their own** (`tools/art/shirts.py`, a fifth part called `shirt`; who wears one: `shirt=` in `WHO`). It lifts the torso and sleeves off the body, hangs them loose with folds and turned-in
+  hems, adds a collar, and throws away the skin beneath. Any other body needs its own look at where the torso and sleeves lie on the picture. Everybody else's clothes are still painted on the body.
+- **Short hair** (`MATCH` in `people.py`): the strips take the shade and the light of the scalp under them. Male_Adult_08 and Female_Adult_09 still show an edge where strips begin.
 - Faces move: brows, lids, lips, cheeks, a smile with teeth, chewing. Hair is lit as strands.
 - **Weakest close up:** hair is still flat strips, so its ends look cut. Likenesses are a resemblance, not a portrait. Jess has a thin black strap at the collar.
 

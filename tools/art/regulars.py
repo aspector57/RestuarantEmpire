@@ -6,6 +6,7 @@ Nothing here comes from a photograph. Cloth, beards and hats are drawn by rule, 
 """
 import io, pathlib, sys
 import numpy as np
+from shirts import shirt
 from PIL import Image, ImageFilter, ImageDraw
 from people import JOINTS, FACE
 
@@ -14,11 +15,11 @@ SKIN, HEAD = 1024, 1280                                  # sizes of the body and
 HAT = (.74, .99, .77, .985)                              # an unused corner of every head picture: left, right, top, bottom
 
 WHO = {
-    "Regular_Male_1": dict(head="Sports_Male_04", body="Male_Adult_09", top=("plain", (226, 215, 192)), words="pesto", legs=(150, 128, 98), beard=((50, 38, 31), (104, 80, 64), .0006, .72), short=True, brows=.55, hat="cap", eyes=(82, 62, 42), shape=dict(neck=.07, jaw=.1, cheek=.1, nose=.1, long=-.05), stout=.45),
+    "Regular_Male_1": dict(head="Sports_Male_04", body="Male_Adult_09", top=("plain", (226, 215, 192)), words="pesto", shirt=dict(collar=False, check=0, color=(226, 215, 192)), legs=(150, 128, 98), beard=((50, 38, 31), (104, 80, 64), .0006, .72), short=True, brows=.55, hat="cap", eyes=(82, 62, 42), shape=dict(neck=.07, jaw=.1, cheek=.1, nose=.1, long=-.05), stout=.45),
     "Regular_Female_1": dict(head="Female_Adult_15", body="Female_Adult_08", top=("fleece", (72, 97, 142)), sleeves=True, legs=(34, 35, 40), hair=(80, 58, 44), eyes=(104, 102, 78), fair=(1.05, 1.07, 1.1), blush=.5, brows=.42, shape=dict(jaw=.1, cheek=.13, nose=.05, long=-.07)),
     "Regular_Male_2": dict(head="Male_Adult_05", body="Male_Adult_09", top=("plain", (34, 32, 33)), sleeves=True, legs=(88, 90, 94), bald=True, shape=dict(neck=.14, jaw=.12, cheek=.1, nose=.14, long=-.03), stout=1.),
     "Regular_Female_2": dict(head="Business_Female_02", body="Business_Female_02", jacket=("marl", (34, 33, 34)), hair=(206, 180, 138), shape=dict(jaw=.12, cheek=.08, nose=.1), stout=.6),
-    "Regular_Male_3": dict(head="Business_Male_03", body="Male_Adult_09", cropped=.088, top=("gingham", (34, 44, 82)), legs=(128, 108, 80), hair=(52, 40, 33), eyes=(112, 116, 102), fair=(1.06, 1.06, 1.12), blush=.45, beard=((70, 54, 44), (120, 96, 78), .0003, .5), short=True, shape=dict(neck=.28, jaw=.17, cheek=.11, nose=.16, long=-.04), stout=.55),
+    "Regular_Male_3": dict(head="Business_Male_03", body="Male_Adult_09", cropped=.088, top=("gingham", (34, 44, 82)), shirt=dict(collar=True, pocket=True, check=6, color=(36, 46, 84)), legs=(128, 108, 80), hair=(52, 40, 33), eyes=(112, 116, 102), fair=(1.06, 1.06, 1.12), blush=.45, beard=((70, 54, 44), (120, 96, 78), .0003, .5), short=True, shape=dict(neck=.28, jaw=.17, cheek=.11, nose=.16, long=-.04), stout=.55),
     "Regular_Female_3": dict(head="Female_Adult_08", body="Female_Adult_08", top=("leather", (226, 219, 205)), under=("flowers", (112, 138, 74)), sleeves=True, legs=(28, 28, 32), hair=(84, 56, 40), eyes=(108, 116, 112), fair=(1.03, 1.04, 1.07), blush=.38, shape=dict(neck=.05, jaw=.12, cheek=.13, nose=.06, long=-.03)),
 }
 # The three couples, by the id each has in the guest book (web/core/guests.js, FAMILY).
@@ -193,6 +194,7 @@ def dress(w, z, at, bodies, art):
         top = (torso & ~blue & ~belt).astype(float)
         if w.get("sleeves"):
             top = np.maximum(top, cover * hit)
+        if "shirt" in w: top *= 0                       # it is made apart, and worn over this
         top = soft(top, 1.2)
         tex, rise = cloth(kind, c, SKIN)
         if "under" in w:                                  # an open jacket: what is under it, the edge, and the shadow it throws
@@ -624,7 +626,7 @@ def neck(h, q, b, at, wide, fine, sides=64, rows=18):
 BAND = .86                                                 # where the collar of the shirt starts, from the jaw down
 
 
-def paint_neck(art, ends):
+def paint_neck(art, ends, BAND=BAND):
     """The head's own skin down to the collar band of the shirt."""
     head, normal, body = (np.asarray(Image.open(io.BytesIO(bytes(art[k]))).convert("RGB"), float) for k in ("head", "head-n", "body"))
     def tone(pic, uv):
@@ -707,13 +709,27 @@ def make(work, name):
         stout(w["stout"], at, bodies)
     if "hat" in w: flatten(eye, heads)
     if "bald" in w: round_skull(eye, heads)
+    if w["head"] == "Female_Adult_15":                    # a cord painted on the skin of her neck
+        pic = np.asarray(Image.open(io.BytesIO(bytes(art["head"]))).convert("RGB"), float)
+        n = len(pic); y, x = np.mgrid[:n, :n] / n
+        band = (y > .545) & (y < .67) & ((x < .36) | (x > .64))
+        wide = np.asarray(Image.fromarray(pic.astype("u1")).filter(ImageFilter.MedianFilter(2 * (n // 50) + 1)), float)
+        odd = soft((band & (np.abs(pic - wide).sum(2) > 9) & (wide[..., 0] - wide[..., 2] > 35) & (wide[..., 0] > 130)).astype(float), n / 400)
+        odd = np.clip(odd * 5, 0, 1)[..., None]
+        art["head"] = write(pic * (1 - odd) + wide * odd)
+    shirts = []
+    if "shirt" in w:                                      # the same one near and far: these people are always drawn in full
+        if "words" in w: w["shirt"]["print"] = lambda place: lettering(place, at[J["Neck"]][1] - .155)
+        left, made, art["shirt"], art["shirt-n"] = shirt(bodies[0], at, J, w["shirt"])
+        shirts, whole, bodies = [made, made], bodies, [left, shirt(bodies[1], at, J, w["shirt"])[0]]
     fine = heads[0]
     for i, q in enumerate(necks):
-        heads[i], ends = neck(heads[i], necks[0], bodies[i], at, w["shape"].get("neck", 0), fine)
-        if i == 0: paint_neck(art, ends)
+        heads[i], ends = neck(heads[i], necks[0], (whole if shirts else bodies)[i], at, w["shape"].get("neck", 0), fine)
+        if i == 0: paint_neck(art, ends, 1.2 if shirts else BAND)
     data = {}
     for i in (0, 1):
         groups = {"body": [bodies[i]], "head": [heads[i]] + ([hat(eye, heads[i])] if "hat" in w else [])}
+        if shirts: groups["shirt"] = [shirts[i]]
         if hairs: groups["opacity"] = [hairs[i]]
         rows, n = [], 0
         for kind, several in groups.items():

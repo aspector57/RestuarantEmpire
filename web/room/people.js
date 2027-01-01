@@ -7,7 +7,7 @@ const joints=cast?.index.joints||[],J=Object.fromEntries(joints.map((n,i)=>[n,i]
    of its strands by covering part of a pixel, which needs the 4-sample picture real.js draws into. */
 function lifelike(m,kind){
  const plain=m.onBeforeCompile,chunk=T.ShaderChunk,hair=kind==='hair';
- m.customProgramCacheKey=()=>'people-'+kind+(m.dye?'-dyed':'');
+ m.customProgramCacheKey=()=>'people-'+kind+(m.dye?'-dyed':'')+(m.short?'-short':'');
  m.onBeforeCompile=s=>{
   plain(s);
   const put=(a,b)=>{s.fragmentShader=s.fragmentShader.replace(a,b)};
@@ -37,13 +37,13 @@ function lifelike(m,kind){
    (hair?`if(along.x>0.){                                              // the band of shine across combed hair, broken from strand to strand
      vec3 h=normalize(directLight.direction+geometryViewDir);float t=dot(normalize(strand+geometryNormal*along.y),h);
      float face=clamp(dot(geometryNormal,directLight.direction)*1.5+.2,0.,1.);
-     reflectedLight.directSpecular+=directLight.color*face*along.x*(pow(max(0.,1.-t*t),60.)*.02+pow(max(0.,1.-t*t),12.)*material.diffuseColor*.2);}
-    `:'')+`vec3 through=${hair?'vec3(.4,.34,.3)':'vec3(.32,.12,.06)'};
+     reflectedLight.directSpecular+=directLight.color*face*along.x*(pow(max(0.,1.-t*t),60.)*.02+pow(max(0.,1.-t*t),12.)*material.diffuseColor*.2)*${m.short?'0.':'1.'};}
+    `:'')+`vec3 through=${hair&&!m.short?'vec3(.4,.34,.3)':'vec3(.32,.12,.06)'};
     reflectedLight.directDiffuse+=clamp((dot(geometryNormal,directLight.direction)+through)/(1.+through),0.,1.)*directLight.color*BRDF_Lambert(material.diffuseColor);`));
   // Dark hair does not shine like wet skin: most of the gray veil comes off.
   put('#include <lights_physical_fragment>',(hair?`{vec3 down=(viewMatrix*vec4(0.,-1.,0.,0.)).xyz;strand=down-normal*dot(down,normal);float l=length(strand);strand/=max(l,.01);      // hair lies downhill; on the crown there is no downhill
     float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));along=vec2(smoothstep(.15,.6,l),(lum/(lum+.05)-.5)*.35);}
-`:'')+'#include <lights_physical_fragment>\n{float dull='+(hair?'.3':'mix(.35,1.,smoothstep(.01,.06,dot(diffuseColor.rgb,vec3(.3,.6,.1))))')+';if(roughnessFactor>.2){material.specularColor*=dull;material.specularF90*=dull;}}');
+`:'')+'#include <lights_physical_fragment>\n{float dull='+(hair&&!m.short?'.3':'mix(.35,1.,smoothstep(.01,.06,dot(diffuseColor.rgb,vec3(.3,.6,.1))))')+';if(roughnessFactor>.2){material.specularColor*=dull;material.specularF90*=dull;}}');
   if(!hair){
    put('#include <map_fragment>',`#include <map_fragment>
     if(vMapUv.x<.14&&vMapUv.y<.4){float tooth=smoothstep(.09,.2,diffuseColor.g);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.77,.68)*min(1.,diffuseColor.g*3.2),tooth);}`);
@@ -83,9 +83,10 @@ function bodyOf(name){
  const looks={};
  for(const part of Object.keys(who.levels[0].parts)){
   const hair=part==='opacity',cut=hair||part==='glasses';
-  looks[part]=new T.MeshStandardMaterial({map:map(part),normalMap:map(part+'-n')||null,roughness:part==='head'?.5:cut?.62:.82,metalness:0,
-   ...(cut?{side:T.DoubleSide,alphaTest:.42,alphaToCoverage:hair}:part==='body'?{side:T.DoubleSide}:{})});      // a collar has an inside
+  looks[part]=new T.MeshStandardMaterial({map:map(part),normalMap:map(part+'-n')||null,roughness:part==='head'?.5:hair&&who.short?.5:cut?.62:.82,metalness:0,
+   ...(cut?{side:T.DoubleSide,alphaTest:.42,alphaToCoverage:hair}:part==='body'||part==='shirt'?{side:T.DoubleSide}:{})});      // a collar has an inside
   plainCoats.add(steady(looks[part]));
+  looks[part].short=hair&&!!who.short;                 // short hair lies on the scalp and is lit like it
   if(part!=='glasses')lifelike(looks[part],hair?'hair':part==='head'?'skin':'cloth');
  }
  const levels=who.levels.map(l=>{
