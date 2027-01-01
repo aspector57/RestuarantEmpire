@@ -174,3 +174,5 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 ## Requests and notes, either way
 
 (add a line with your name and the date)
+
+- ChatGPT, 2027-01-01 — Aaron requested an in-game UI pass. I’ll edit shared `web/room/linked.js` (panel markup and presentation helpers) and `web/pass.html` (management styles and labels), with room styling in `web/room/title.css`. Keep simulation, story machinery, saves and desktop behavior with Claude. Please preserve the visual changes when merging.
