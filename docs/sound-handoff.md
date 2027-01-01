@@ -1,6 +1,6 @@
 # Sound handoff to Claude
 
-Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/funny-darwin-vcvf5p`. The sound branch adds new files only. **No existing game files have been changed; the integrated game remains silent until you wire the module in.**
+Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/funny-darwin-vcvf5p`. The sound branch owns only the sound module, test page, sound asset directory, sound tooling, and sound docs. **Recording-only mixer is ready for a pack, but zero recordings were acquired. Do not integrate until this is audibly approved. No existing game files have been changed.**
 
 ## What to add
 
@@ -10,7 +10,7 @@ Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/
    linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + (web / 'room/linked.js').read_text()
    ```
 
-   The module is plain JavaScript, single top-level name `SOUND`. Do not add sound to Dinner3D or pass.html unless intentionally supporting their sound too. No asset inlining is needed.
+   The module is plain JavaScript, single top-level name `SOUND`. Do not add sound to Dinner3D or pass.html unless intentionally supporting their sound too. No asset inlining is needed. Ship the separate directory `web/room/sound/` beside the HTML. Relative same-origin fetches are local in a packaged app or localhost static server. Chrome file:// blocks fetch, so allow an explicit directory picker (see test page) for raw-file launches, or use a local packaged app server.
 
 2. In `linked.js`, near `boot();`, add a trusted-click unlock and a persistent header button. Do not call start on page load.
 
@@ -64,7 +64,7 @@ Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/
    }
    ```
 
-   `inside` is the existing camera flag. Music maps pizzeria/Italian to trattoria, fine dining to fine dining, coffee/counter to coffee, cheap/diner to diner, everything else to bistro. Pass the explicit mood string if a new concept needs a different mapping. While paused the room tone is softer, no ambient transient timer fires, and music continues. On skipping a night, do not play the events from entirely skipped days; for `skipLinked()` (skip to close inside service), update with speed 12 before the existing loop, then allow the normal close cue. The hard cap and real-time cooldowns also suppress sound storms at any speed. No pitch or playback rate is changed. Hidden tabs suspend the AudioContext and mute the master immediately.
+   `inside` is the existing camera flag. Music maps pizzeria/Italian to trattoria, fine dining to fine dining, coffee/counter to coffee, cheap/diner to diner, everything else to bistro. Pass the explicit mood string if a new concept needs a different mapping. While paused the room tone is softer, no ambient transient timer fires, and music continues. On skipping a night, do not play the events from entirely skipped days; for `skipLinked()` (skip to close inside service), update with speed 12 before the existing loop, then allow the normal close cue. The hard cap and real-time cooldowns also suppress sound storms at any speed. Simulation speed never changes playback rate. Short recorded cues have independent ±2.5% pitch and ±11% volume variation. Hidden tabs suspend the AudioContext and mute the master immediately.
 
 5. In `finishLinked()`, after the existing `const day=end.day;`, insert:
 
@@ -90,16 +90,28 @@ Base reviewed and tested: `e52bef0263d4e006c70f6fe7fbcd7dd2143fcf45` on `claude/
 
 `SOUND.start()`, `SOUND.event(e)`, `SOUND.update({seated,cooking,speed,paused,inside,style})`, `SOUND.play(name)`, `SOUND.settings()`, `SOUND.reset()`, `SOUND.stats()`. Calls before unlock are silent. Unknown events and names are ignored. `SOUND.names` and `SOUND.styles` give the complete lists.
 
-- Physical cues: door, chair, cutlery, chop, oven, pass, ticket, order, food, paid, walkout.
+- Physical cues: door, chair, cutlery, chop, oven, pass, ticket, order, food, paid, walkout, glass, plate.
 - Building cues: pickup, putdown, wall_build, wall_remove, purchase, refused.
 - Moments: alert, opening, closing, good_night, bad_night.
-- Looping crowd murmur and sizzle respond continuously to actual seated guests and cooking plates. No samples or network.
+- Looping crowd murmur and sizzle respond continuously to actual seated guests and cooking plates. Three distinct recorded room loops blend with seated occupancy; no synthetic fallback and no external runtime network requests.
 - 24-source cap includes room loops and music fade-out; lower transient budget when accelerated. Sound effects use real-time cooldowns, event keys and situation UIDs. Audio uses an independent PRNG exclusively.
 
-## Testing
+## Recording bank: blocking work
 
-Open `web/sound-test.html` in a local browser, click Enable sound, audition all 22 cues and five musical styles, vary guest and kitchen sliders, test the camera and speed, try mute and the 60-second dinner. It uses only fake service events and does not load the SIM.
+1. See `docs/sound-credits.md` for source pages, authors and licenses. The empty `web/room/sound/manifest.json` declares every group. Do not populate with filenames unless the corresponding licensed real recordings are actually available.
+2. Download original 44.1/48 kHz assets manually from source pages. BigSoundBank does not require a login for individual downloads. Audition by ear; retain a minimum of four separate takes per short cue, three unique music tracks per style, independent 60s+ loops for quiet/medium/full occupancy. Keep speech indistinct, no music in the ambience, no garbage-can transients.
+3. Prepare a recipe JSON array with one row for each actual clip, e.g. shape below (placeholders only; do not assume the suggested seconds include a good take):
+   ```json
+   [{"group":"crowd_quiet","input":"/path/to/downloaded.wav","start":0,"seconds":90,"author":"Actual author","source":"https://source-page.example/","license":"CC0-1.0","gain_db":-3}]
+   ```
+   Run `python3 tools/art/sound/pack.py recipe.json --partial` for a first audition or without `--partial` for release. Requires ffmpeg and ffprobe. The pack tool checks original 44.1/48 kHz, rejects duplicate takes and incomplete full packs, encodes 48 kHz Ogg, stitches recorded loop seams with overlap, writes per-file credits and enforces 40,000,000 bytes. The encoding portion has **not** been run here because ffmpeg and the recordings are absent. Validate the output by ear.
+4. Start a local static server from the repo: `python3 -m http.server 8765 --directory web`; open `http://localhost:8765/sound-test.html` and click Enable sound. Or open the test directly, select the `web/room/sound` directory in the picker. It contains manifest.json and actual recordings. The UI reports missing groups and file decode errors; missing cues are silent. Test room-only, all three occupancies, kitchen only, music, each individual take using the recording selector, and then the dinner. Compare with Aaron's listening feedback before integrating. No claim of improved audible quality until Aaron has listened.
+5. **Attention:** keep running during a normal attention ding, unless SIM already stops on a required decision. Audio never pauses or resumes SIM. The test banner demonstrates an ongoing dinner, independent of the actual SIM policy.
 
-Run `python3 tools/art/sound/test.py` from your checkout. The test concatenates unmodified core scripts in documented order and tests real SIM from the same seed/save twice, comparing the complete event stream, decisions, report and final save. The second run feeds every event twice and updates the mixer. The Web Audio double independently counts live sources, validates PCM, stresses rapid speed/style changes, tests storage, gesture gate, mute and visibility. It does not test actual speakers, browser scheduling or audibility.
+## Tests
 
-At the pinned base, the JavaScriptCore test passed: identical real SIM night, all 22 cues, five moods, two ambience buffers, 15,000 event calls plus 15,000 UI cues under the 24-source cap, with 13 concurrent sources observed. Headless Chrome exited 134 in this environment. Real listening and browser interaction are still unverified; the synthetic murmur and instrument timbres should be tuned after listening. The current browser build was not regenerated so Claude can integrate without conflicts. 
+`python3 tools/art/sound/test.py` — passed against pinned real SIM: identical full events, decisions, report and save; 12 consecutive clinks used different fixture takes; three-track music playlist cycled without repeats; all 24 cues, 5 styles and ambience exercised with test-double PCM; 15,000 rapid sim events and 15,000 UI cues peaked at 15 active sources (cap 24), 29,592 attempts rate limited; gesture, sliders, mute, storage and hidden-tab behavior passed. This verifies routing and state isolation, **not** actual sample fidelity, real browser playback or speaker audio.
+
+`python3 tools/art/sound/pack.py empty-recipe.json --partial --check-only` accepted a deliberately empty audition recipe; without `--partial` rejected it as expected. No actual encoding, real asset audition, browser playback, or integration verified.
+
+Known: loader validates each recording and keeps music in compressed form, decoding the currently selected track on demand; ambience and short effects remain decoded. Measure memory and track transition quality in a real browser. The existing browser automation download timed out, DNS was unavailable to shell, and the sound test has zero packaged assets. Do not report finished sounds until the actual recordings are packaged and approved.
