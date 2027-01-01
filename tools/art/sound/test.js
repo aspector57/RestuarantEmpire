@@ -1,4 +1,5 @@
-// Web Audio test double: independent active-source accounting, PCM checks and real-time clock.
+// Recording-loader contract test: independent source accounting and controlled clock.
+// The fixture buffers are test doubles only, never game audio or proof of real recordings.
 const soundCheck=(condition,message)=>{if(!condition)throw new Error(message)};
 const fakeStorage=new Map(),docListeners={},browserListeners={};
 Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>fakeStorage.get(k)||null,setItem:(k,v)=>fakeStorage.set(k,v)},configurable:true});
@@ -6,19 +7,17 @@ Object.defineProperty(globalThis,'navigator',{value:{userActivation:{isActive:fa
 Object.defineProperty(globalThis,'document',{value:{hidden:false,addEventListener:(k,f)=>docListeners[k]=f},configurable:true});
 globalThis.addEventListener=(k,f)=>browserListeners[k]=f;
 const param=(value=0)=>({value,cancelScheduledValues(){},setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v}});
-const audioNode=()=>({connect(){},disconnect(){},gain:param(),pan:param(),threshold:param(),knee:param(),ratio:param()});
+const audioNode=()=>({connect(){},disconnect(){},gain:param(),pan:param(),threshold:param(),knee:param(),ratio:param(),playbackRate:param(1),delayTime:param()});
 let fakeAudio=null,actualPeak=0,bufferCount=0,pcmPeak=0;
 class FakeAudio {
-  constructor(){fakeAudio=this;this.currentTime=0;this.destination={};this.sources=new Set();this.state='suspended';}
+  constructor(config){soundCheck(config.sampleRate===48000,'not requesting 48kHz audio');fakeAudio=this;this.currentTime=0;this.destination={};this.sources=new Set();this.state='suspended';}
   resume(){this.state='running';return Promise.resolve()}
   suspend(){this.state='suspended';return Promise.resolve()}
   createGain(){return audioNode()}
   createDynamicsCompressor(){return audioNode()}
   createStereoPanner(){return audioNode()}
-  createBuffer(ch,len,sr){
-    soundCheck(ch===1&&len>0&&sr===16000,'invalid buffer dimensions');
-    const data=new Float32Array(len);return {duration:len/sr,getChannelData:()=>data,data};
-  }
+  createDelay(){return audioNode()}
+  decodeAudioData(f){return Promise.resolve({duration:f.duration,sampleRate:48000,data:new Float32Array([.01,.05,-.02,.01])})}
   createBufferSource(){
     const ctx=this,n=audioNode();
     n.start=()=>{
@@ -40,11 +39,25 @@ class FakeAudio {
   advance(dt){if(this.state==='running')this.currentTime+=dt;for(const n of [...this.sources])if(n.end<=this.currentTime)this.end(n);}
 }
 globalThis.AudioContext=FakeAudio;
+globalThis.TextDecoder=class {decode(x){return x}};
+const fixtureGroups={};
+const fixtureFiles=[];
+const fixtureKeys=['door','chair','cutlery','chop','oven','pass','ticket','order','food','paid','walkout','pickup','putdown','wall_build','wall_remove','alert','opening','closing','good_night','bad_night','purchase','refused','glass','plate','crowd_quiet','crowd_medium','crowd_full','sizzle','roomtone','music_trattoria','music_bistro','music_diner','music_fine-dining','music_coffee'];
+for(const key of fixtureKeys){
+  const long=key.startsWith('crowd_')||key.startsWith('music_'),n=key.startsWith('music_')?3:long||['roomtone','sizzle'].includes(key)?1:4;
+  fixtureGroups[key]=Array.from({length:n},(_,i)=>key+'_'+i+'.ogg');
+  for(const name of fixtureGroups[key])fixtureFiles.push({name,arrayBuffer:async()=>({byteLength:100,duration:long?90:['roomtone','sizzle'].includes(key)?10:.5,slice(){return this}})});
+}
+fixtureFiles.push({name:'manifest.json',arrayBuffer:async()=>JSON.stringify({version:1,groups:fixtureGroups})});
 // TESTS BELOW
+(async()=>{
 soundCheck(!SOUND.start()&&!fakeAudio,'audio before user activation');
 navigator.userActivation.isActive=true;
-soundCheck(SOUND.start()&&fakeAudio.state==='running','audio unlock');
+soundCheck(SOUND.start({files:fixtureFiles})&&fakeAudio.state==='running','audio unlock');
 navigator.userActivation.isActive=false;
+for(let i=0;i<10000&&SOUND.stats().loading;i++)await Promise.resolve();
+soundCheck(SOUND.stats().files===fixtureFiles.length-1&&!SOUND.stats().missing.length,'fixture loading, coverage');
+for(let k=0;k<5;k++)await Promise.resolve();
 const initialSettings=SOUND.stats().settings;
 const oldRandom=Math.random;
 function audioOnly(fn){
@@ -89,18 +102,25 @@ if(off!==on){
 }
 print('PASS: identical complete events, decisions, end report and save (same real SIM seed)');
 const before=SOUND.stats().played;
+let prev=null; for(let i=0;i<12;i++){fakeAudio.advance(3);SOUND.play('cutlery');const current=SOUND.stats().activeFiles.find(f=>f?.startsWith('cutlery_'));soundCheck(current&&current!==prev,'repeat cutlery variation');prev=current;}
+print('PASS: 12 consecutive clinks use different takes');
 for(const name of SOUND.names){fakeAudio.advance(2);audioOnly(()=>soundCheck(SOUND.play(name),'missing cue '+name));}
 soundCheck(SOUND.stats().played>=before+SOUND.names.length,'every cue played');
-for(const style of SOUND.styles){fakeAudio.advance(3);audioOnly(()=>SOUND.update({seated:48,cooking:9,speed:1,inside:true,style}));soundCheck(SOUND.stats().style===style,'music style '+style);}
-soundCheck(bufferCount>=SOUND.names.length+SOUND.styles.length+2,'not all synthesized buffers exercised');
-print('PASS: all '+SOUND.names.length+' cues, five music styles and two ambience buffers; finite PCM, peak '+pcmPeak.toFixed(3));
-audioOnly(()=>{
-  for(let j=0;j<1500;j++){
+for(const style of SOUND.styles){fakeAudio.advance(3);audioOnly(()=>SOUND.update({seated:48,cooking:9,speed:1,inside:true,style}));for(let k=0;k<5;k++)await Promise.resolve();soundCheck(SOUND.stats().style===style,'music style '+style);}
+const musicSet=new Set();
+for(let k=0;k<3;k++){fakeAudio.advance(3);await SOUND.play('music_coffee');musicSet.add(SOUND.stats().track);}
+soundCheck(musicSet.size===3,'music playlist repeated before cycling all tracks');
+print('PASS: three-track music playlist cycles without repeats');
+soundCheck(bufferCount>=SOUND.names.length+SOUND.styles.length+2,'not all fixture buffers exercised');
+print('PASS: all '+SOUND.names.length+' cues, five music styles and ambience fixture buffers; finite test PCM, peak '+pcmPeak.toFixed(3));
+for(let j=0;j<1500;j++){
+  audioOnly(()=>{
     fakeAudio.advance(.025);
     SOUND.update({seated:136,cooking:24,speed:12,inside:j%2===0,style:SOUND.styles[j%5]});
     for(let k=0;k<10;k++){SOUND.event({key:'flood-'+j+'-'+k,type:'plate_served'});SOUND.play(SOUND.names[(j+k)%SOUND.names.length]);}
-  }
-});
+  });
+  await Promise.resolve();
+}
 soundCheck(actualPeak<=24&&SOUND.stats().peak<=24&&SOUND.stats().dropped>0,'polyphony or rate limiting');
 soundCheck(actualPeak===SOUND.stats().peak,'voice accounting differs');
 print('PASS: 15,000 rapid sim events + 15,000 UI cues, peak '+actualPeak+' / 24, '+SOUND.stats().dropped+' rate limited');
@@ -114,3 +134,4 @@ soundCheck(fakeAudio.state==='suspended'&&!SOUND.play('door'),'hidden silence');
 document.hidden=false;docListeners.visibilitychange();soundCheck(fakeAudio.state==='running','return from hidden tab');
 print('PASS: gesture gate, independent sliders, mute, localStorage, hidden-tab suspension and resume');
 print('ALL SOUND CONTRACT CHECKS PASS');
+})().catch(e=>{print('FAIL: '+e.stack);if(typeof quit==='function')quit(1);else if(typeof process!=='undefined')process.exitCode=1;});
