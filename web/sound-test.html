@@ -4,45 +4,85 @@
 <style>
 :root{color-scheme:dark;font:16px/1.45 system-ui,sans-serif;background:#171b18;color:#eee8dc}body{max-width:900px;margin:0 auto;padding:30px 18px}h1{font:600 35px Georgia,serif;margin:0 0 8px;color:#f5dfb1}h2{font:600 21px Georgia,serif;color:#f5dfb1}p{color:#bdbbb0}section{background:#232923;border:1px solid #434b3d;border-radius:13px;padding:18px;margin:16px 0}button,select{font:inherit;background:#3b4132;color:#f1eadb;border:1px solid #6c755b;border-radius:7px;padding:8px 13px;cursor:pointer}button:hover,button:focus-visible{background:#575d43}button.primary{background:#c8a76a;color:#211c13;font-weight:650}button:disabled{opacity:.5;cursor:default}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}.slider{display:grid;grid-template-columns:130px 1fr 48px;gap:12px;align-items:center;margin:12px 0}input{accent-color:#c8a76a;width:100%}output{font-variant-numeric:tabular-nums}progress{width:100%;accent-color:#c8a76a}.readout{font-size:14px;color:#b9c4ad}#status{font-weight:600;color:#f5dfb1}
 </style></head><body>
-<h1>Restaurant sound studio</h1><p>Offline mixer and a 60-second service simulation.</p>
-<div class="row"><button class="primary" id="enable">Enable sound</button><button id="settings">Sound settings</button><span id="status" role="status">Sound is off until you click.</span></div>
-<section><h2>Live room</h2>
+<h1>Restaurant sound studio</h1><p>Recording-only audition · no synthetic fallback</p>
+<div class="row"><button class="primary" id="enable">Enable sound</button><button id="settings">Sound settings</button><button id="recommended">Recommended mix</button><span id="status" role="status">Sound is off until you click.</span></div>
+<section><h2>Live room</h2><div class="row"><label for="recording">Load local recording pack (choose web/room/sound folder)</label><input id="recording" type="file" webkitdirectory multiple></div><p id="record-status" role="status">No audio loaded. Enable sound to load the bundled pack. For a file:// page, choose the local sound folder containing manifest.json and recordings.</p>
+<div id="pack-details" class="readout"></div>
 <div class="slider"><label for="guests">Seated guests</label><input id="guests" type="range" min="0" max="136" value="0"><output id="guestValue">0</output></div>
 <div class="slider"><label for="cooking">Active plates</label><input id="cooking" type="range" min="0" max="24" value="0"><output id="cookValue">0</output></div>
-<div class="row"><button id="crowd">Preview crowd murmur</button><button id="sizzle">Preview kitchen sizzle</button><button id="silence">Empty room</button>
-<label>Camera <select id="inside"><option value="1">Inside</option><option value="0">Overhead</option></select></label><label>Speed <select id="speed"><option>1</option><option>2</option><option>3</option><option>6</option><option>12</option></select></label><label><input style="width:auto" type="checkbox" id="pause"> Pause</label></div>
+<div class="row"><button id="crowd">Quiet room</button><button id="medium">Medium room</button><button id="full">Full room</button><button id="sizzle">Preview kitchen sizzle</button><button id="silence">Empty room</button>
+<label>Camera <select id="inside"><option value="1">Inside</option><option value="0">Overhead</option></select></label><label>Speed <select id="speed"><option>1</option><option>2</option><option>3</option><option>6</option><option>12</option></select></label><label><input style="width:auto" type="checkbox" id="pause"> Pause</label><label><input style="width:auto" type="checkbox" id="solo"> Ambience only (no music or cues)</label></div>
 </section><section><h2>Background music</h2><div class="grid" id="styles"></div></section>
 <section><h2>Sound effects</h2><div class="grid" id="effects"></div></section>
-<section><h2>One-minute dinner</h2><div class="row"><button class="primary" id="dinner">Start 60-second dinner</button><button id="stop">Stop</button></div><p id="phase">Ready</p><progress id="progress" max="60" value="0"></progress><p class="readout" id="stats"></p></section>
+<section><h2>Individual takes</h2><div class="row"><label for="take-group">Sound group</label><select id="take-group"></select><label for="take-file">Recording</label><select id="take-file"></select><button id="take-play">Play recording</button></div><p class="readout">Select each loaded short sound or music track. Room beds are auditioned with the guest and kitchen controls above.</p></section>
+<section><h2>One-minute dinner</h2><div class="row"><button class="primary" id="dinner">Start 60-second dinner</button><button id="stop">Stop</button></div><p id="phase">Ready</p><div id="attention" hidden style="background:#49412c;border:1px solid #c8a76a;border-radius:8px;padding:10px"><b>Table 6 needs your attention</b> <button id="ack">Acknowledge</button><small> · Service keeps running</small></div><progress id="progress" max="60" value="0"></progress><p class="readout" id="stats"></p></section>
 <script src="room/sound.js"></script><script>
 (() => {
-  const $=id=>document.getElementById(id);let style='bistro',started=0,timer=null,seq=0,lastPhase=-1;
+  const $=id=>document.getElementById(id);let style='bistro',started=0,timer=null,seq=0,lastPhase=-1,nextCue=0,trackSignature='';
   const event=(type,extra={})=>SOUND.event({type,key:'demo-'+(++seq),...extra});
   function start(){if(SOUND.start()){$('status').textContent='Sound enabled';$('enable').disabled=true;}else $('status').textContent='Audio unavailable';}
   function refresh(){
     $('guestValue').textContent=$('guests').value;$('cookValue').textContent=$('cooking').value;
-    SOUND.update({seated:+$('guests').value,cooking:+$('cooking').value,speed:+$('speed').value,paused:$('pause').checked,inside:$('inside').value==='1',style});
-    const s=SOUND.stats();$('stats').textContent='Active voices: '+s.active+' / 24 · Peak: '+s.peak+' · Played: '+s.played+' · Rate-limited: '+s.dropped;
+    SOUND.update({seated:+$('guests').value,cooking:+$('cooking').value,speed:+$('speed').value,paused:$('pause').checked,solo:$('solo').checked,inside:$('inside').value==='1',style});
+    const s=SOUND.stats();refreshTakes(s);
+    $('record-status').textContent=s.loading?'Loading recording pack…':s.packError?'Could not load pack: '+s.packError:s.files?'Loaded '+s.files+' recorded files.':'No recordings loaded — missing sounds are silent.';
+    $('pack-details').textContent=(s.missing.length?'Missing options: '+s.missing.join(', '):'')+(s.errors.length?' | Errors: '+s.errors.join('; '):'');
+    for(const b of $('effects').querySelectorAll('button')){const n=s.groups[b.dataset.name]||0;b.textContent=b.dataset.name.replaceAll('_',' ')+' ('+n+')';b.disabled=!n;}
+    for(const b of $('styles').querySelectorAll('button')){const n=s.groups['music_'+b.dataset.name]||0;b.textContent=b.dataset.name.replaceAll('-',' ')+' ('+n+')';b.disabled=!n;}
+    $('stats').textContent='Track: '+(s.track||'none')+' · '+'Active voices: '+s.active+' / 24 · Peak: '+s.peak+' · Played: '+s.played+' · Rate-limited: '+s.dropped;
   }
+  function refreshTakes(s){
+    const groups=Object.entries(s.tracks).filter(([k,files])=>files.length&&(SOUND.names.includes(k)||k.startsWith('music_')));
+    const signature=JSON.stringify(groups);
+    if(signature!==trackSignature){
+      const old=$('take-group').value; $('take-group').replaceChildren();
+      for(const [key] of groups){const opt=document.createElement('option');opt.value=key;opt.textContent=key.replaceAll('_',' ');$('take-group').append(opt);}
+      if(groups.some(([key])=>key===old))$('take-group').value=old;
+      updateTakeFiles(s);trackSignature=signature;
+    }
+    $('take-play').disabled=!$('take-file').value;
+  }
+  function updateTakeFiles(s=SOUND.stats()){
+    $('take-file').replaceChildren();
+    for(const file of s.tracks[$('take-group').value]||[]){const opt=document.createElement('option');opt.value=file;opt.textContent=file;$('take-file').append(opt);}
+    $('take-play').disabled=!$('take-file').value;
+  }
+  $('take-group').onchange=()=>updateTakeFiles();
+  $('take-play').onclick=()=>{
+    start();stop();$('solo').checked=false;const group=$('take-group').value;
+    if(group.startsWith('music_')){style=group.slice(6);SOUND.play(group,1,$('take-file').value);refresh();}
+    else{refresh();SOUND.play(group,1,$('take-file').value);}
+  };
   $('enable').onclick=()=>{start();refresh()};$('settings').onclick=()=>{start();SOUND.settings()};
-  for(const id of ['guests','cooking','inside','speed','pause'])$(id).oninput=()=>{start();refresh()};
-  for(const name of SOUND.names){const b=document.createElement('button');b.textContent=name.replaceAll('_',' ');b.onclick=()=>{start();SOUND.play(name);refresh()};$('effects').append(b);}
-  for(const name of SOUND.styles){const b=document.createElement('button');b.textContent=name.replaceAll('-',' ');b.onclick=()=>{start();style=name;refresh()};$('styles').append(b);}
-  $('crowd').onclick=()=>{start();$('guests').value=45;refresh()};$('sizzle').onclick=()=>{start();$('cooking').value=10;refresh()};
+  $('recommended').onclick=()=>{start();SOUND.settings({music:.16,room:.65,effects:.42,mute:false});$('solo').checked=false;refresh()};
+  for(const id of ['guests','cooking','inside','speed','pause','solo'])$(id).oninput=()=>{start();refresh()};
+  for(const name of SOUND.names){const b=document.createElement('button');b.dataset.name=name;b.textContent=name.replaceAll('_',' ');b.onclick=()=>{start();$('solo').checked=false;refresh();SOUND.play(name)};$('effects').append(b);}
+  for(const name of SOUND.styles){const b=document.createElement('button');b.dataset.name=name;b.textContent=name.replaceAll('-',' ');b.onclick=()=>{start();style=name;$('solo').checked=false;refresh()};$('styles').append(b);}
+  $('crowd').onclick=()=>{start();stop();$('guests').value=8;$('cooking').value=0;$('solo').checked=true;$('pause').checked=false;refresh()};$('medium').onclick=()=>{start();stop();$('guests').value=24;$('cooking').value=0;$('solo').checked=true;$('pause').checked=false;refresh()};
+  $('full').onclick=()=>{start();stop();$('guests').value=48;$('cooking').value=0;$('solo').checked=true;$('pause').checked=false;refresh()};
+  $('sizzle').onclick=()=>{start();stop();$('guests').value=0;$('cooking').value=10;$('solo').checked=true;refresh()};
   function stop(){clearInterval(timer);timer=null;$('dinner').disabled=false;}
   $('silence').onclick=()=>{stop();$('guests').value=0;$('cooking').value=0;refresh()};
   $('stop').onclick=()=>{stop();$('guests').value=0;$('cooking').value=0;$('phase').textContent='Stopped';refresh()};
+  // One-time, unevenly spaced details, not a stream of fake events every 500 ms.
+  const cues=[[5.1,'arrived'],[8.6,'seated'],[12.2,'ordered'],[15.7,'cook_started',{station:'oven'}],[19.3,'plate_served'],[23.6,'arrived'],[27.1,'ordered'],[30.7,'plate_ready'],[34.5,'plate_served'],[38.1,'house_event',{category:'interactive',uid:'demo-alert',choices:[{}]}],[43.6,'paid'],[48.4,'plate_served'],[52.8,'paid'],[56.6,'party_left']];
+  $('recording').onchange=()=>{if(!$('recording').files.length)return;
+    if(SOUND.start({files:$('recording').files})){$('enable').disabled=true;$('status').textContent='Sound enabled';}
+    refresh();
+  };
+  $('ack').onclick=()=>{$('attention').hidden=true};
   const phases=['Opening','Guests arrive','Orders through the kitchen','Busy dinner rush','Something needs your attention','Dessert and checks','Closing'];
   $('dinner').onclick=()=>{
-    start();stop();SOUND.reset();SOUND.play('opening');started=performance.now();lastPhase=-1;$('dinner').disabled=true;
+    start();stop();$('attention').hidden=true;$('solo').checked=false;$('pause').checked=false;$('guests').value=0;$('cooking').value=0;refresh();SOUND.reset();SOUND.play('opening');started=performance.now();lastPhase=-1;nextCue=0;$('dinner').disabled=true;
     timer=setInterval(()=>{
       const t=(performance.now()-started)/1000,p=t<5?0:t<14?1:t<23?2:t<36?3:t<42?4:t<53?5:6;
       $('progress').value=Math.min(60,t);$('phase').textContent=phases[p];
       $('guests').value=Math.round(Math.max(0,Math.min(52,(t-3)*4,(60-t)*4)));
       $('cooking').value=t<12||t>50?0:Math.round(Math.max(0,Math.min(16,(t-12)*2,(50-t)*2)));
-      if(p!==lastPhase){lastPhase=p;if(p===1){event('arrived');event('seated')}if(p===2)event('ordered');if(p===3)event('plate_served');if(p===4)event('house_event',{category:'interactive',uid:'question-'+seq,choices:[{}]});if(p===5)event('paid');if(p===6)SOUND.play('closing');}
-      if(t>6&&t<22&&Math.floor(t)%3===0)event('arrived');if(t>13&&t<50){event('cook_started',{station:Math.floor(t)%2?'oven':'garde-manger'});event('plate_ready');event('plate_served');}if(t>42&&t<58)event('paid');
-      if(t>=60){stop();$('guests').value=0;$('cooking').value=0;SOUND.play('good_night');$('phase').textContent='Dinner complete'}
+      refresh();
+      if(p!==lastPhase){lastPhase=p;if(p===6)SOUND.play('closing');}
+      while(nextCue<cues.length&&t>=cues[nextCue][0]){const [,type,extra]=cues[nextCue++];event(type,extra);if(type==='house_event')$('attention').hidden=false;}
+      if(t>=60){stop();$('guests').value=0;$('cooking').value=0;SOUND.play('good_night');$('phase').textContent='Dinner complete';$('attention').hidden=true}
       refresh();
     },500);
   };
