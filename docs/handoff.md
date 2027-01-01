@@ -14,6 +14,9 @@ How to connect the room: `interface.md`. Balance findings: `audit.md`.
 - **Guests work the way RollerCoaster Tycoon's do:** a few bodies, many people. 22 bodies are drawn in other colors of clothes (`dressed` in `people.js`; the usual color of each top, trousers and skin is measured by `cloth` in
   `people.py`), chosen from `look.key`, so whoever comes back looks the same. The player can rename anybody at a table or in the guest book (`renameGuest`); they keep the name if they come back. Renaming changes nothing else about a night.
   The three couples keep their own names and clothes.
+- **Long hair is laid in locks** (`tools/art/hair.py`, run by `people.py --pack` for the nine in `LOCKS`, about 80 seconds). The originals have some twenty flat strips. It reads from the picture which way the hair is combed, lays 330
+  narrow locks along it from the parting down (120 from far away), puts scalp and strips in one color, and lights everything as hanging hair, not as a ball. The band of shine is in `lifelike` in `people.js`; it starts at `.5716` of the
+  picture's width, where the new locks begin, so change both together. Curls, buns, ponytails and men's hair are as they came.
 - **Zach, Aaron and Mitch have a neck made new** (`neck` in `regulars.py`), from under the jaw to the edge of the shirt. Two borrowed necks laid over each other never matched. The six have no simpler model for far away: its neck was torn, and that is what Aaron kept seeing.
 - **Fixed on the way:** if anything else stopped the clock on the day a competition was judged, its result was never shown. It now waits for the next free day.
 - `probe-poaching` judged on about seven approaches, which luck could turn round. It now makes the monthly roll 4,000 times at each wage.

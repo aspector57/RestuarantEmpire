@@ -214,6 +214,8 @@ class Pack:
         print("wrote", path, round(path.stat().st_size / 1e6, 1), "MB")
 
 
+# Whose hair is laid in locks (hair.py). Curls, a bun and short hair look right as they come.
+LOCKS = ["Female_Adult_15", "Female_Adult_08", "Female_Adult_03", "Female_Adult_05", "Female_Adult_14", "Business_Female_03", "Regular_Female_1", "Regular_Female_2", "Regular_Female_3"]
 BADGE = {"Medical_Male_01": (.425, .627, .035, .118)}      # a hospital card and pens, which a cook does not wear: where they are on the picture
 
 
@@ -264,6 +266,8 @@ def cloth(z):
 
 
 def pack(work, out):
+    from concurrent.futures import ProcessPoolExecutor
+    from hair import style
     from regulars import PAIRS, CLOSED             # six more, made by regulars.py
     p = Pack()
     short = lambda q: np.round(np.asarray(q) * 32767).astype("<i2")
@@ -272,15 +276,19 @@ def pack(work, out):
     for k in m.files:
         if k.endswith("_rot"):
             p.index["moves"][k[:-4]] = {"frames": len(m[k]), "rot": p.add(short(m[k])), "hip": p.add(m[k[:-4] + "_hip"].astype("<f4"))}
+    with ProcessPoolExecutor(4) as crew:
+        styled = {k: crew.submit(style, dict(np.load(work / f"{k}.npz")), k, np.load(work / f"{k}.npz")["at"][JOINTS.index("Head")]) for k in LOCKS}
+        done = {k: f.result() for k, f in styled.items()}
     for name in STAFF + GUESTS + sum(PAIRS.values(), []):
         z = np.load(work / f"{name}.npz")
+        if name in done: z = done[name]
         who = p.index["people"][name] = {"up": z["up"].tolist(), "rot": p.add(z["rot"].astype("<f4")), "at": p.add(z["at"].astype("<f4")), "levels": [], "art": {}, "cloth": cloth(z)}
         for i in (0,) if name.startswith("Regular") else (0, 1):      # six people can always be drawn in full
             v = z[f"v{i}"]
             who["levels"].append({"n": len(v), "xyz": p.add(v[:, :3].astype("<i2")), "nrm": p.add(v[:, 3:6].astype("i1")), "uv": p.add(v[:, 6:8].astype("<i2")),
                 "joint": p.add(v[:, 8:12].astype("u1")), "weight": p.add(v[:, 12:16].astype("u1")),
-                "parts": {k.split("_")[1]: p.add(without(z, name, k).astype("<u2")) for k in z.files if k.startswith(f"i{i}_")}})
-        for k in z.files:
+                "parts": {k.split("_")[1]: p.add(without(z, name, k).astype("<u2")) for k in z if k.startswith(f"i{i}_")}})
+        for k in z:
             if k.startswith("t_"):
                 who["art"][k[2:]] = p.add(z[k].tobytes())
     p.save(out)
