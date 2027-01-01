@@ -277,11 +277,12 @@ def style(z, name, head_at, number=(330, 120), seed=5):
             for j, k in enumerate(keep):
                 q, o, d = path[k]
                 f = j / (len(keep) - 1)
+                on_top = np.clip((o[1] - .3) / .45, 0, 1)          # on top of the head hair lies flat and even, or the locks look like shingles
                 side = np.cross(d, o); side /= np.linalg.norm(side)
-                c = q + o * (.001 + lift * min(1, .3 + f * 4)) + side * (aside or 0)          # every lock has its own height, so they lie over each other and do not cross
+                c = q + o * (.001 + .003 * on_top * min(1, f * 6) + lift * min(1, .3 + f * 4) * (1 - .6 * on_top)) + side * (aside or 0)          # every lock has its own height, so they lie over each other and do not cross
                 own = fine[1][((fine[0] - c) ** 2).sum(1).argmin()]
                 for s in (-1, 1):
-                    m = o + side * (s * .38 + sway) * min(1, f * 3); m /= np.linalg.norm(m)
+                    m = o + side * (s * .38 + sway) * min(1, f * 3) * (1 - .9 * on_top); m /= np.linalg.norm(m)
                     u = n + (lane + (.5 + .48 * s * (-1 if flip else 1))) * WIDE / LANES
                     rows.append([*np.round((c + side * s * wide * min(1, .45 + f * 3) - o * .0016) * 1e4), *np.round(m * 127),
                                  round(u / picture_w * 16384), round((1 - (.004 + .992 * f)) * 16384), *own])
@@ -293,7 +294,8 @@ def style(z, name, head_at, number=(330, 120), seed=5):
         old[used, 6] = np.round((old[used, 6] / 16384 % 1.0001) * n / picture_w * 16384)
         here = old[used, :3] / 1e4                       # the old strips were lit as a ball, which left every tip facing the floor
         o = here - np.stack([np.zeros(len(here)), np.minimum(here[:, 1], middle[1]), np.full(len(here), middle[2])], 1)
-        o = o / np.linalg.norm(o, axis=1, keepdims=True) * .8 + old[used, 3:6] / 127 * (.2, 0, .2)
+        o /= np.linalg.norm(o, axis=1, keepdims=True)
+        o = o * .8 + old[used, 3:6] / 127 * (.2, 0, .2) * (1 - np.clip((o[:, 1:2] - .2) / .3, 0, 1))      # on top exactly as the locks over them are lit
         old[used, 3:6] = np.round(o / np.linalg.norm(o, axis=1, keepdims=True) * 127)
         z[f"v{level}"] = np.concatenate([old, np.array(rows, old.dtype)])
         z[f"i{level}_opacity"] = np.concatenate([z[f"i{level}_opacity"], np.array(tris, np.uint32) + len(old)])
