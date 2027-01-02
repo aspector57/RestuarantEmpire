@@ -431,7 +431,7 @@ THEN["jar-name"] = d => { d.year++; bankIt("venture", d.fee); if(d.year < 3) aft
 /* -- the rival, at the end of it -- */
 tale({
   id:"rival-goes", from:880, area:"group", safe:2,
-  find(i){ if(!rivalOpen() || G.rival.ask || G.sites[i].site.id !== G.rival.site && G.sites.some(s => s.site.id === G.rival.site)) return null;
+  find(i){ if(!rivalOpen() || G.rival.ask || !byTheRival(G.sites[i].site) && G.sites.some(s => byTheRival(s.site))) return null;
            const r = G.rival, how = r.regard >= 25 ? "friend" : r.regard <= -20 ? "enemy" : "stranger"; return { how, who:rivalFirst(), name:r.name, place:rivalConcept().name.toLowerCase(), street:rivalSite().name, price:neat(buyoutPrice() * { friend:0.4, stranger:0.8, enemy:1.2 }[how]) }; },
   still: () => rivalOpen(), gone: () => "The rival is gone already.",
   tell: f => ({ title:`${f.name} is hanging up the apron.`,

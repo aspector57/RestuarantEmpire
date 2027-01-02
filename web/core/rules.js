@@ -350,7 +350,7 @@ function standingPull(arch){
    Which is the consequence the whole exercise was missing: you cannot wreck your name and keep
    your prices. */
 function nameTolerance(){
-  return Math.max(NAME_PULL.namePriceFloor, 1 + NAME_PULL.namePriceSwing*nameOffset()) / streetPurse(G.site.id);
+  return Math.max(NAME_PULL.namePriceFloor, 1 + NAME_PULL.namePriceSwing*nameOffset()) / streetPurse(streetKey(G.site));
 }
 const TASTES = ["seafood","vegetarian","pizza","luxury","light","rich","classic"];
 
@@ -360,7 +360,7 @@ function daypartAt(h){
   if(h>=16 && h<23) return "dinner";
   return "latenight";
 }
-function likelyAt(dp, site){ return streetCrowd(site, dp, usuallyAt(dp, site)); }
+function likelyAt(dp, site){ return streetCrowd(G && G.site.id === site ? streetKey(G.site) : site, dp, usuallyAt(dp, site)); }
 function usuallyAt(dp, site){
   const b = site==="business-district", n = site==="nightlife-quarter", c = site==="city-center";
   if(dp==="breakfast") return b ? ["BusinessLuncher","BusinessLuncher","Local"] : ["Local","Local","Family"];
@@ -638,7 +638,7 @@ function companyLedger(){
 function unitPrice(id){
   const p = supplierOf().prices[id] || 0;
   const deal = G.deal && G.deal.until >= G.day ? G.deal.factor : 1;
-  return deal * comesWith("food") * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
+  return deal * comesWith("food") * growerFactor() * (orderingTogether() && byTheRival(G.site) ? p * RIVAL.orderDiscount : p);
 }
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
@@ -1979,7 +1979,7 @@ function runningCosts(){
    lease or a share of sales, whichever is more, and tax is only ever owed on a profit. */
 const RENT_SHARE = 0.10;               // of the last 30 days' sales, as percentage leases run
 /* A busy street's landlord knows what the street is worth. */
-const streetTerms = site => ((SITES.find(x => x.id === site.id) || site).share || RENT_SHARE) + streetShare(site.id);
+const streetTerms = site => ((SITES.find(x => x.id === site.id) || site).share || RENT_SHARE) + streetShare(streetKey(site));
 const rentShare = () => G.fixedShare && G.fixedShare.until > G.day ? G.fixedShare.share : Math.max(0.05, streetTerms(G.site) + (G.shareAdd || 0));
 const TAX = { rate:0.25, every:90 };   // money spent on the building comes off it; losses carry forward
 
@@ -2369,13 +2369,16 @@ function drinkChance(arch, dp){
 
 /* WHICH ONE, AND WHETHER AT THAT PRICE. It used to be any drink at random, so the dearest bottle sold as
    often as the house wine and putting its price up cost nothing. */
-function pickDrink(bar, arch, dp){
+function drinkWeights(bar, arch, dp){
   const a = ARCHETYPES[arch], purse = (dp === "dinner" || dp === "latenight" ? a.ph : a.pl) * 0.45;
-  const weights = bar.map(r => Math.exp(-G.prices[r.id] / purse));
+  return bar.map(r => Math.exp(-G.prices[r.id] / purse));
+}
+const stillBuys = (r, arch) => Math.min(1, Math.pow(G.prices[r.id] / designedPrice(r), -2 * ARCHETYPES[arch].sens));
+function pickDrink(bar, arch, dp){
+  const weights = drinkWeights(bar, arch, dp);
   let roll = G.rand() * weights.reduce((x, y) => x + y, 0), i = 0;
   while(i < bar.length - 1 && (roll -= weights[i]) > 0) i++;
-  const over = G.prices[bar[i].id] / designedPrice(bar[i]);
-  return G.rand() < Math.min(1, Math.pow(over, -2 * a.sens)) ? bar[i] : null;
+  return G.rand() < stillBuys(bar[i], arch) ? bar[i] : null;
 }
 
 /* =========================================================================
@@ -2596,7 +2599,9 @@ const patientEnough = (a, wait) => Math.max(0, Math.min(1, (ARCHETYPES[a].ph + h
 function forecastDay(tonight){
   const rush = tonight ? dayRush() : 1;
   let openMinutes = 0, demand = 0, covers = 0, seatCeil = 0, kitchenCeil = 0;
-  let lostSeats = 0, lostKitchen = 0, wages = 0;
+  let lostSeats = 0, lostKitchen = 0, wages = 0, revenue = 0, food = 0;
+  const spend = {};                                // what a guest spends does not change inside a service
+
   const pos = pricePosition();
   const plan = G.floor ? floorOutlook() : null;
   let unseatable = 0, impatient = 0, slowest = 0;
@@ -2618,6 +2623,7 @@ function forecastDay(tonight){
     // Share of the crowd that would come at these prices, weighted the way arrivals are.
     const pool = likelyAt(dp, G.site.id);
     let gate = 1;
+    const crowd = [];
     if(pool.length){
       let wSum = 0, gSum = 0;
       for(const a of pool){
@@ -2625,8 +2631,8 @@ function forecastDay(tonight){
         const sens = ARCHETYPES[a].sens / nameTolerance(), card = cardFor(dp);
         // Those who set off, less those who read the menu at the door and think better of it.
         const value = card.length ? card.reduce((t,r) => t + scoreValue(markup(r), sens, grade, G.rep.standing), 0) / card.length : 1;
-        gSum += wouldConsider(sens, pos) * (1 - walkAwayChance(value) * (MENU_AT_DOOR[G.site.id] || 0.5)) * w;
-        wSum += w;
+        const comes = wouldConsider(sens, pos) * (1 - walkAwayChance(value) * (MENU_AT_DOOR[G.site.id] || 0.5)) * w;
+        gSum += comes; wSum += w; crowd.push([a, comes, sens]);
       }
       gate = wSum > 0 ? gSum/wSum : 1;
     }
@@ -2670,15 +2676,12 @@ function forecastDay(tonight){
       if(kitchenHere <= seatsHere) lostKitchen += missed; else lostSeats += missed;
     }
     covers += served;
+    const each = spend[dp] || (spend[dp] = expectedSpend(dp, crowd));
+    revenue += served * each.take; food += served * each.cost;
   }
 
   if(!openMinutes) return { covers:0, revenue:0, food:0, labor:0, gross:0, constraint:"closed", demand:0, seatCeil:0, kitchenCeil:0, reads:"Closed." };
 
-  const on = [...G.onMenu].map(id=>RECIPES.find(r=>r.id===id)).filter(Boolean);
-  const perCover = on.length ? on.reduce((a,r)=>a+G.prices[r.id],0)/on.length : 0;
-  const foodPer  = on.length ? on.reduce((a,r)=>a+plateCost(r),0)/on.length : 0;
-
-  const revenue = covers*perCover, food = covers*foodPer;
   const labor = wages;
   const gross = revenue - food - labor;
 
@@ -2863,7 +2866,7 @@ function pullOf(s){ return 0.25 + (s.pullStanding == null ? s.rep.standing : s.p
 function shareOfTheStreet(){
   const here = G.sites[G.active];
   let total = 0;
-  for(const s of G.sites) if(s.site.id === here.site.id && (s.site.market || "jc") === (here.site.market || "jc")) total += pullOf(s);
+  for(const s of G.sites) if(streetKey(s.site) === streetKey(here.site)) total += pullOf(s);
 
   const mine = pullOf(here);
   if(total <= 0 || total <= mine) return 1;
@@ -2987,6 +2990,52 @@ function partyArrives(S, m, forced){
   row.covers += d.covers - covers;
   row.lost += lost() - before;
 }
+/* How much somebody of this sort fancies each dish. The service picks plates with it, and the forecast prices the card
+   with it: the forecast used to assume every dish sold alike, and overstated a card with one dear dish on it by a fifth. */
+function orderWeights(options, A, taste, sens){
+  const avgPrice = options.reduce((a,r)=>a+G.prices[r.id],0)/options.length, q = ingredientQuality();
+  return options.map(r=>{
+    let t = 2;
+    for(const tag of r.tags){
+      t += (A.pull[tag]||0);
+      if(taste===tag) t += 3;
+    }
+    if(t<1) t = 1;
+    t *= habitPull(r.id);
+    const rel = avgPrice>0 ? G.prices[r.id]/avgPrice : 1;
+    // FEATURED: the dish the card pushes. A multiplier on the order weight, which normalises
+    // against the rest -- so featuring one dish takes share FROM the others rather than minting
+    // demand. That is what keeps it a decision (which dish earns the box?) instead of a cheat:
+    // Aaron asked to "promote one type of food no matter what", and the no-matter-what part is
+    // exactly what it must not be. It moves share, not the street.
+    const push = G.featured === r.id ? FEATURE_PUSH : 1;
+    return t * priceAppeal(rel, sens) * qualityAppeal(q, rel, sens) * push;
+  });
+}
+/* What the average guest at this hour is expected to spend, and what their plates cost: the dishes they would pick, the
+   glass they might have with it, and the plates that go wrong. `crowd` is who comes: [[archetype, weight, sensitivity]]. */
+const spoilChance = r => { const short = 1 - avgSkill(cooksOn()); return Math.min(0.30, 0.01 + short*short*0.10*(r.prep/12)*complexityLoad()*mistakeFactor()); };
+const COMPED = 0.35;
+function expectedSpend(dp, crowd){
+  const food = cardFor(dp), bar = drinksFor(dp), options = food.length ? food : bar;
+  let take = 0, cost = 0, all = 0;
+  if(!options.length) return { take, cost };
+  for(const [arch, w, sens] of crowd){
+    const A = ARCHETYPES[arch], share = options.map(() => 0);
+    for(let n = -1; n < TASTES.length; n++){
+      const ws = orderWeights(options, A, n < 0 ? null : TASTES[n], sens), sum = ws.reduce((a, b) => a + b, 0), p = n < 0 ? 0.55 : 0.45 / TASTES.length;
+      ws.forEach((x, i) => { share[i] += p * x / sum; });
+    }
+    options.forEach((r, i) => {
+      const bad = spoilChance(r);
+      take += w * share[i] * G.prices[r.id] * (1 - bad * COMPED); cost += w * share[i] * plateCost(r) * (1 + bad);
+    });
+    if(food.length && bar.length){ const c = drinkChance(arch, dp), ds = drinkWeights(bar, arch, dp), sum = ds.reduce((a, b) => a + b, 0);
+      bar.forEach((r, i) => { const x = w * c * ds[i] / sum * stillBuys(r, arch); take += x * G.prices[r.id]; cost += x * plateCost(r); }); }
+    all += w;
+  }
+  return all > 0 ? { take:take / all, cost:cost / all } : { take:0, cost:0 };
+}
 const TURNED_AWAY = { price:"Too dear for me now.", no_table:"There was no table.",
                       menu:"There was nothing I wanted.", wait:"The wait was too long." };
 function seatParty(S, m, forced){
@@ -3054,28 +3103,11 @@ function seatParty(S, m, forced){
     if(!options.length){ d.lostMenu++; leaves("menu"); return; }
 
     // what the kitchen would quote
-    const avgPrice = options.reduce((a,r)=>a+G.prices[r.id],0)/options.length;
     const q = ingredientQuality();
 
     // How much they fancy each dish. Hoisted out of the per-cover loop below, because it
     // does not vary by cover — and because the QUOTE needs it too. See below.
-    const weights = options.map(r=>{
-      let t = 2;
-      for(const tag of r.tags){
-        t += (A.pull[tag]||0);
-        if(taste===tag) t += 3;
-      }
-      if(t<1) t = 1;
-      t *= habitPull(r.id);
-      const rel = avgPrice>0 ? G.prices[r.id]/avgPrice : 1;
-      // FEATURED: the dish the card pushes. A multiplier on the order weight, which normalises
-      // against the rest -- so featuring one dish takes share FROM the others rather than minting
-      // demand. That is what keeps it a decision (which dish earns the box?) instead of a cheat:
-      // Aaron asked to "promote one type of food no matter what", and the no-matter-what part is
-      // exactly what it must not be. It moves share, not the street.
-      const push = G.featured === r.id ? FEATURE_PUSH : 1;
-      return t * priceAppeal(rel, sens) * qualityAppeal(q, rel, sens) * push;
-    });
+    const weights = orderWeights(options, A, taste, sens);
     const totalWeight = weights.reduce((a,b)=>a+b,0);
 
     // THE QUOTE IS THE SCHEDULER, RUN WITHOUT COMMITTING — see KitchenPass.EstimatedWaitMinutes.
@@ -3150,9 +3182,8 @@ function seatParty(S, m, forced){
       // A spoiled plate costs the ingredients twice, the pass the time to remake it, and a
       // third of the time the cover itself. Chance is skill AND complexity: a weak brigade
       // is nearly fine on a caprese and badly out of its depth on a truffle risotto.
-      const shortfall = 1 - avgSkill(cooksOn());
       let comped = false, remade = false;
-      const mistake = Math.min(0.30, 0.01 + shortfall*shortfall*0.10*(pick.prep/12)*complexityLoad()*mistakeFactor());
+      const mistake = spoilChance(pick);
       if(G.rand() < mistake){
         for(const k in pick.ing) consume(k, pick.ing[k]);
         for(const x of extrasOn(pick.id)) for(const k in x.ing) consume(k, x.ing[k]);
@@ -3165,7 +3196,7 @@ function seatParty(S, m, forced){
         G.spoiltBy = G.spoiltBy || {};
         G.spoiltBy[pick.id] = (G.spoiltBy[pick.id] || 0) + 1;
         slots[booked.si] += booked.cookTime;
-        comped = G.rand() < 0.35;
+        comped = G.rand() < COMPED;
         remade = true;
         emit(S, booked.done, "plate_remade", { party, plate, dish:pick.id });
       }
@@ -5203,7 +5234,7 @@ function advise(){
   if(months.length === 3 && months.every(x => x < 0)){
     const n = incomeStatement(), parts = [["wages", n.wages, 0.33], ["rent", n.rent, 0.12], ["food", n.food, 0.32]].map(([k, v, usual]) => ({ k, share:v / Math.max(1, n.sales), usual }))
       .sort((a, b) => (b.share - b.usual) - (a.share - a.usual));
-    const worst = parts[0], mine = G.sites.filter(s => s.site.id === G.site.id).length, i = G.active;
+    const worst = parts[0], mine = G.sites.filter(s => streetKey(s.site) === streetKey(G.site)).length, i = G.active;
     out.push({ rank:1, id:"losing", head:"This restaurant has lost money three months running.",
       body:`About ${formatMoney(Math.round(-months.reduce((a, b) => a + b, 0) / 3))} a month. ` +
            (worst.share > worst.usual ? `${worst.k[0].toUpperCase() + worst.k.slice(1)} take${worst.k === "wages" ? "" : "s"} ${Math.round(worst.share * 100)}% of sales, where about ${Math.round(worst.usual * 100)}% is usual. ` : "No one cost stands out: there is not enough trade for the size of it. ") +
@@ -5859,7 +5890,7 @@ function advise(){
   // here. Otherwise it would just be "you have money, spend it", which is not advice.
   if(G.sites.length < SITES.length){
     const spare = G.cash - (monthlyBurn() * 3);          // three months here, untouched
-    const options = SITES.filter(s => !G.sites.some(x => x.site.id === s.id))
+    const options = SITES.filter(s => !G.sites.some(x => streetKey(x.site) === s.id))
                          .filter(s => siteUnlocked(s) && spare >= siteKey(s) + fitOutCost())
                          .sort((a,b) => a.key - b.key);
     const fc = forecastDay();
@@ -5885,7 +5916,7 @@ function advise(){
                  !out.some(a => a.rank <= 3 && (a.buy || a.seats || a.needsWage || a.extend || a.upgrade || a.repairAll));
 
     if(!options.length && packed && builtOut && bestKnown() < GATES.siteKnown &&
-       SITES.some(s => !siteUnlocked(s) && !G.sites.some(x => x.site.id === s.id) && spare >= siteKey(s) + fitOutCost()))
+       SITES.some(s => !siteUnlocked(s) && !G.sites.some(x => streetKey(x.site) === s.id) && spare >= siteKey(s) + fitOutCost()))
       out.push({ rank:4, id:"expand",
         head:`This one is full, and nobody else has heard of you yet.`,
         body:`There is nowhere left to put a table, a unit or another wall. The other streets lease to a name people ` +
@@ -6482,7 +6513,7 @@ function rivalPressure(){
 }
 
 function maybeARivalOpens(){
-  const theyAreHere = rivalOpen() && G.rival.site === G.site.id;
+  const theyAreHere = rivalOpen() && byTheRival(G.site);
   if((G.rivals || 0) >= (theyAreHere ? 3 : 4)) return;
   // They come when the street looks worth taking, and turning people away is what that looks
   // like from outside.
@@ -6587,7 +6618,7 @@ function maybeSomebodyLeaves(){
         // weather -- and the fix is the one he named: tell the player while it is still a decision.
         // Their name is on it unless they like you. A drawn roll either way, so nothing shifts.
         const roll = G.rand();
-        const theirs = rivalOpen() && G.rival.site === G.site.id && G.rival.regard <= 10;
+        const theirs = rivalOpen() && byTheRival(G.site) && G.rival.regard <= 10;
         makeOffer(person, market, mood, theirs ? G.rival.name : null, roll);
       }
       return;   // one at a time; a whole brigade walking out is a different game
@@ -7098,7 +7129,7 @@ function openSite(site, concept){
   // FIT IT OUT, or you have bought a lease and nothing else.
   fitOutBranch(concept || null, from);
 
-  if(rivalOpen() && G.rival.site === site.id) moveRegard(RIVAL.openBesideThem);
+  if(rivalOpen() && byTheRival(site)) moveRegard(RIVAL.openBesideThem);
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
           `fit-out, ${s.seats} covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
           `add seats, a cook and a server.`);

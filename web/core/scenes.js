@@ -432,7 +432,7 @@ HOUSE_EVENTS.push(
   },
   {
     id:"rival-launch", minDay:12, cooldown:70, safe:2, area:"money", place:"street",
-    when: () => rivalOpen() && G.rival.site === G.site.id && G.rival.health > 0.25 ? { who:rivalFirst(), place:G.rival.name } : null,
+    when: () => rivalOpen() && byTheRival(G.site) && G.rival.health > 0.25 ? { who:rivalFirst(), place:G.rival.name } : null,
     tell: f => ({ title:`${f.who} is having a big night.`,
       body:"New dishes, music, the first glass free. There are posters all down the street.",
       why:"Some of your guests will go and look. The question is what they come back to." }),

@@ -96,8 +96,10 @@ function propertyAt(site){
   for(const st in site.stations) for(const u of site.stations[st]) kit += (EQUIPMENT.find(e => e.id === u.id) || { cost:0 }).cost;
   const perSeat = c => FURNITURE.reduce((a, f) => Math.abs(f.comfort - c) < Math.abs(a.comfort - c) ? f : a).perSeat;
   const room = site.fittings.reduce((a, f) => a + f.seats * perSeat(f.comfort), 0);
-  const land = SITES.find(x => x.id === site.site.id) || site.site;
-  return Math.round(kit + room + land.key + Math.max(0, site.floorArea - Math.min(900, land.maxArea)) * land.landPer +
+  // What was paid for the pitch, and floor bought since. A signed lease comes with its whole floor, and that floor is the
+  // landlord's: counting it let a lease on a big hall be sold the same day for three times what it cost.
+  const own = site.site, land = own.property ? own : SITES.find(x => x.id === own.id) || own, had = own.property ? own.maxArea : Math.min(900, land.maxArea);
+  return Math.round(kit + room + land.key + Math.max(0, site.floorArea - had) * land.landPer +
                     (site.licence ? LICENCE_FEE : 0));
 }
 /* At what you would pay for it today. Worth nothing to a buyer, which is why it is not in groupWorth(). */

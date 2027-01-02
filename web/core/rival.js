@@ -60,11 +60,13 @@ function regardWord(v){
 function rivalFirst(){ return G.rival.name.split(" ")[0]; }
 function rivalOpen(){ return !!(G.rival && G.rival.closed == null); }
 function rivalConcept(){ return CONCEPTS.find(c => c.id === G.rival.concept); }
-function rivalSite(){ return SITES.find(s => s.id === G.rival.site); }
+/* The city comes with the street: a place on the same kind of street somewhere else is no neighbor of theirs. */
+function rivalSite(){ const d = SITES.find(s => s.id === G.rival.site); return G.rival.market ? districtIn(G.rival.market, d) : d; }
+const byTheRival = site => !!G.rival && site.id === G.rival.site && cityOf(site) === (G.rival.market || "jc");
 /* Key money for a pitch today: dearer for a year if they outbid you for it. */
 function siteKey(site){
   const b = G.rival && G.rival.bid;
-  return b && b.lost && b.site === site.id && G.day < b.until ? Math.round(site.key * RIVAL.bidPremium * comesWith("deals")) : Math.round(site.key * comesWith("deals"));
+  return b && b.lost && b.site === streetKey(site) && G.day < b.until ? Math.round(site.key * RIVAL.bidPremium * comesWith("deals")) : Math.round(site.key * comesWith("deals"));
 }
 function orderingTogether(){ return !!(rivalOpen() && G.rival.together && G.day < G.rival.together.until); }
 
@@ -79,7 +81,7 @@ function rivalArrives(why, known){
   if(G.rival) return;
   const pick = list => list[Math.floor(G.randRival() * list.length)];
   const concept = pick(CONCEPTS);
-  G.rival = { type: pick(Object.keys(RIVAL_TYPES)), memory: [], grown: 0, name: pick(COMP_RIVAL_NAMES), site: G.site.id, concept: concept.id,
+  G.rival = { type: pick(Object.keys(RIVAL_TYPES)), memory: [], grown: 0, name: pick(COMP_RIVAL_NAMES), site: G.site.id, market: cityOf(G.site) === "jc" ? undefined : cityOf(G.site), concept: concept.id,
               standing: 0.45 + G.randRival() * 0.2, health: RIVAL.health, regard: G.firstWord || 0, since: G.day,
               hello: G.day + RIVAL.answer, told: null,
               ask: null, askBy: 0, cut: null, lent: null, cover: null, owes: false };
@@ -96,8 +98,8 @@ function rivalArrives(why, known){
 /* Their share of the footfall on their street. Your standing defends it; a shared card costs more. */
 function namedRivalShare(){
   // Gone of their own accord or driven out: their crowd needs somewhere to eat.
-  if(G.rival && G.rival.closed != null && !G.rival.bought && G.site.id === G.rival.site) return 1 + RIVAL.orphans;
-  if(!rivalOpen() || G.site.id !== G.rival.site) return 1;
+  if(G.rival && G.rival.closed != null && !G.rival.bought && byTheRival(G.site)) return 1 + RIVAL.orphans;
+  if(!rivalOpen() || !byTheRival(G.site)) return 1;
   const theirs = rivalConcept().card;
   // Ordering together, the two cards drift alike whatever is printed on them.
   const shared = orderingTogether() ? 1 : theirs.filter(id => G.onMenu.has(id)).length / theirs.length;
@@ -128,7 +130,7 @@ function siteById(id){ return G.sites.find(s => s.id === id); }
 
 /* The restaurant on their street with a cook to spare. */
 function lendingSite(){
-  return G.sites.findIndex(s => s.site.id === G.rival.site && s.cooks.length >= 2);
+  return G.sites.findIndex(s => byTheRival(s.site) && s.cooks.length >= 2);
 }
 function lendCook(){
   const r = G.rival, i = r && r.ask === "favor" ? lendingSite() : -1;
@@ -162,7 +164,7 @@ function matchCut(){
   r.cut.matched = true; r.ask = null; r.beaten = true;
   r.cut.prices = [];
   G.sites.forEach((s, i) => {
-    if(s.site.id !== r.site) return;
+    if(!byTheRival(s.site)) return;
     for(const id in s.prices){
       const was = s.prices[id], now = +(was * RIVAL.match).toFixed(2);
       s.prices[id] = now;
@@ -260,7 +262,7 @@ function rivalCloses(){
 
 /* Your move, any time: offer their best cook a job. A friend will not forgive it quickly. */
 function canHireFromRival(){
-  return rivalOpen() && G.site.id === G.rival.site &&
+  return rivalOpen() && byTheRival(G.site) &&
          (G.rival.poached == null || G.day - G.rival.poached >= RIVAL.poachEvery);
 }
 function theirCookWage(){
@@ -376,7 +378,7 @@ function rivalDay(){
   // A favor owed is paid once, the first time you are in trouble and still on good terms.
   if(r.closed != null || !r.owes || r.regard <= 10) return;
   G.sites.forEach((s, i) => {
-    if(!r.owes || s.site.id !== r.site) return;
+    if(!r.owes || !byTheRival(s.site)) return;
     if(s.supplierOut > 0){
       s.supplierOut = 0; r.owes = false;
       say("good", `${r.name} is sharing a delivery with you until your supplier is back.`);
@@ -411,7 +413,7 @@ function rivalMonth(){
   r.standing = Math.max(0.2, Math.min(1, r.standing + (G.randRival() - 0.47) * 0.04));
   if(r.health == null) r.health = RIVAL.health;                   // saves from before they had money
   // A better restaurant of yours on their street takes their trade, and it shows in their money.
-  const yours = Math.max(0, ...G.sites.filter(s => s.site.id === r.site).map(s => s.rep.standing));
+  const yours = Math.max(0, ...G.sites.filter(s => byTheRival(s.site)).map(s => s.rep.standing));
   r.health = Math.max(0, Math.min(1, r.health + (r.standing - 0.55) * 0.12 - Math.max(0, yours - r.standing) * RIVAL.outshone + (G.randRival() - 0.5) * 0.10 -
              (r.cut ? (r.cut.matched ? rivalType().cutHurts : -0.03) : 0)));
   if(r.health <= 0){ rivalCloses(); return; }
@@ -437,7 +439,7 @@ function rivalMonth(){
     say("warn", `${r.name} is running out of money.`);
     return;
   }
-  const want = SITES.filter(s => s.id !== r.site && !G.sites.some(x => x.site.id === s.id) && siteUnlocked(s))
+  const want = SITES.filter(s => !byTheRival(s) && !G.sites.some(x => streetKey(x.site) === s.id) && siteUnlocked(s))
                     .sort((a, b) => a.key - b.key)[0];
   if(want && r.regard < -10 && !r.bid && G.cash >= want.key * RIVAL.bidRich && G.randRival() < RIVAL.bid){
     r.bid = { site: want.id, until: G.day + 10, lost: false };
@@ -467,7 +469,7 @@ function rivalMonth(){
   const court = r.regard >= RIVAL.referRegard ? 0 : Math.max(RIVAL.court[mood] || 0, type.court);
   if(!court || G.randRival() >= court) return;
   G.sites.forEach((s, i) => {
-    if(s.site.id !== r.site) return;
+    if(!byTheRival(s.site)) return;
     withSite(i, () => {
       if(staffWithOffers().length) return;
       const best = G.cooks.filter((p, k) => !(G.chefIsYou && k === 0))

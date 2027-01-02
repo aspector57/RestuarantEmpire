@@ -16,6 +16,12 @@ const PROPERTIES = [
 ];
 const marketBand = h => h<5 || h>=22 ? 3 : h<11 ? 0 : h<17 ? 1 : 2;
 
+/* The same kind of street, in another city: what its people, rent and key money come to there. */
+function districtIn(market, district){
+  const city = MARKETS.find(m => m.id === market);
+  return !city ? district : {...district, market, name:city.name+" · "+district.name, rent:Math.round(district.rent*city.cost), key:Math.round(district.key*city.cost),
+    traffic:district.traffic.map((x,h)=>x*city.flow[marketBand(h)])};
+}
 function marketListing(code){
   const [i,j,k] = String(code).split("-").map(Number);
   const city=MARKETS[i], district=SITES[j], space=PROPERTIES[k];

@@ -60,6 +60,10 @@ function settledIn(c){
   const left = c.until == null ? 1 : Math.max(0, 1 - Math.max(0, G.day - c.until) / STREET_PACE.fades);
   return Math.min(1, (G.day - c.from) / STREET_PACE.ramp, left);
 }
+/* A street is a kind of street in a city. Home is Jersey City, and an older save has no city written down: both read as
+   the plain id, so what has changed on a street at home stays there and a restaurant in Chicago does not hear of it. */
+const cityOf = site => site.market || "jc";
+const streetKey = site => cityOf(site) === "jc" ? site.id : cityOf(site) + "/" + site.id;
 const changesOn = id => ((G.streets || {})[id] || { had:[] }).had;
 
 /* ---------- read by the rules ---------- */
@@ -71,7 +75,7 @@ function streetHours(id, h){
   }, 1);
 }
 /* People passing the door in this hour of the day. */
-const passing = (h, site = G.site) => site.traffic[h % 24] * streetHours(site.id, h % 24);
+const passing = (h, site = G.site) => site.traffic[h % 24] * streetHours(streetKey(site), h % 24);
 function streetCrowd(id, dp, pool){
   for(const c of changesOn(id)) if(settledIn(c) >= 0.5){
     const k = streetNews(c.id), gone = k.drop && k.drop[dp];
@@ -89,7 +93,7 @@ function pullFor(x, days, why, wait = 0){ G.pulls = (G.pulls || []).filter(p => 
 /* ---------- once a day ---------- */
 function streetsDay(){
   for(const site of SITES){
-    const st = streetOf(site.id), mine = G.sites.findIndex(s => s.site.id === site.id);
+    const st = streetOf(site.id), mine = G.sites.findIndex(s => streetKey(s.site) === site.id);
     const tell = (kind, line) => { if(mine >= 0) say(kind, `${site.name}: ${line}`); };
     for(const c of st.had){
       const k = streetNews(c.id);
@@ -112,7 +116,7 @@ function streetBook(){
   const out = [];
   for(const site of SITES) for(const c of changesOn(site.id)){
     const k = streetNews(c.id), x = settledIn(c), over = c.until != null && G.day > c.until && !x;
-    out.push({ site:site.id, where:site.name, id:c.id, name:over && k.after ? "Wide sidewalks" : k.name, yours:G.sites.some(s => s.site.id === site.id),
+    out.push({ site:site.id, where:site.name, id:c.id, name:over && k.after ? "Wide sidewalks" : k.name, yours:G.sites.some(s => streetKey(s.site) === site.id),
                state:G.day < c.from ? "coming" : over ? "over" : x < 1 ? "changing" : "settled", days:c.from - G.day, told:c.told,
                says:G.day < c.from ? k.head : over && k.ended ? k.ended : k.came });
   }

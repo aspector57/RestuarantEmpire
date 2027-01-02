@@ -1030,7 +1030,7 @@ function renderSiteStrip(){
     // The two reasons you cannot open are different sentences: one is money, the other is a name.
     html += `<button data-open="${site.id}" ${can?"":"disabled"} ` +
             `title="${can ? `Open a restaurant here. $${siteKey(site).toLocaleString()} key money, ` +
-                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(rentShare(site)*100)}% of sales, ${site.maxArea} sq ft ceiling.${G.sites.some(s => s.site.id === site.id) ? " You already have a restaurant here: they would share the same people." : ""}`
+                            `$${site.rent.toLocaleString()}/mo rent or ${Math.round(streetTerms(site)*100)}% of sales, ${site.maxArea} sq ft ceiling.${G.sites.some(s => streetKey(s.site) === site.id) ? " You already have a restaurant here: they would share the same people." : ""}`
                     : !starred ? `The landlords here want a name they have heard of — ` +
                                  `${Math.round(GATES.siteKnown*100)}% of the city aware of you. ` +
                                  `You are on ${Math.round(bestKnown()*100)}%. Keep trading, or ` +
@@ -2637,7 +2637,7 @@ function complaintsCard(){
 function panelRival(){
   if(!G.rival) return;
   const r = G.rival;
-  const here = SITES.filter(s => s.id === r.site)[0];
+  const here = rivalSite();
   if(r.closed != null){
     card("Your rival", r.bought ? `${r.name}'s place on ${here.name} is yours.` : `${r.name} closed on day ${r.closed}.`);
     return;
