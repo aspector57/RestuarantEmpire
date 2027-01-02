@@ -1,5 +1,7 @@
 # Restaurant Empire | Creative vision and development plan
 
+**Engine evaluation.** Keep expansion and restaurant management playable while testing a single Godot dining room against the existing client. Preserve saved businesses and identical service rules. Judge the room by whether the player can follow a server, notice a problem and see the guests react. See [the replay study and decision criteria](godot-room-study.md). No engine change has been approved.
+
 **The player builds a restaurant empire.** Start with a room full of problems and people worth knowing. Learn what makes that place work, decide who can run it without you, then decide what to build, buy or rescue next. Years later, the player should remember the server who became a partner as clearly as the day the group earned its first million.
 
 This is a living design brief for Aaron, Claude and ChatGPT. It records the conversation through January 2, 2027. The latest review uses `ae83547`. Earlier design notes reference `05768b5`. Check the latest branch before implementing. **Direction** records the product priorities. **Proposals** are designs to test. **Open** items still need a decision. A roadmap entry does not establish that a feature ships or authorize a change to existing careers.
