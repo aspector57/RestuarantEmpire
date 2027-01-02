@@ -473,7 +473,7 @@ function finishLinked(){
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Service report';
  const change=engineCash()-openingCash;
- showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
+ showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;

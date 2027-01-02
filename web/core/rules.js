@@ -3997,7 +3997,9 @@ function deserialiseSite(raw){
   const fresh = newSite(raw.site, raw.id, raw.name), s = Object.assign({}, fresh, raw);
   for(const k of ["prices", "ledger", "today", "rep"]) s[k] = Object.assign({}, fresh[k], raw[k]);
   if(raw.rep && raw.rep.word == null) s.rep.word = s.rep.meals;      // before word of mouth, the count of meals was it
-  if(raw.rep && raw.rep.floor == null) s.rep.floor = 0;              // and nobody knew a place before it opened
+  // Two where a save without one means something else than a new restaurant does: never taxed yet, and a cook who is paid.
+  if(raw.taxedTo === undefined) s.taxedTo = null;
+  if(raw.chefIsYou === undefined) s.chefIsYou = false;
   s.onMenu = new Set(raw.onMenu || fresh.onMenu);
   adoptOldRegulars(s);
   s.guests = s.guests || [];

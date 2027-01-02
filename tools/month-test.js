@@ -11,7 +11,7 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   await page.goto('file://' + path.resolve(__dirname, '../web/Restaurant3D.html'));
   await page.waitForFunction(() => typeof GAME !== 'undefined' && titleUp && !document.getElementById('studio'), null, { timeout:120000 });
   step(await ask(b => GAME.startCareer({ background:b, player:'Sam Reed', difficulty:'standard' }).ok, id), id + ' starts');
-  await page.exposeFunction('snap', async name => { await page.waitForTimeout(3200); await page.screenshot({ path:path.join(folder, `${id}-${name}.png`) }); });
+  await page.exposeFunction('takePicture', async name => { await page.waitForTimeout(3200); await page.screenshot({ path:path.join(folder, `${id}-${name}.png`) }); });
   // A whole evening inside the page: asking it questions one at a time from here is most of the work.
   const evening = pictures => page.evaluate(async pictures => {
     const wrong = [], seen = [], day = engine.company().day, $$ = q => document.querySelector(q);
@@ -25,7 +25,7 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
           if (/undefined|null|NaN|[{}]/.test(t.textContent)) wrong.push(key + ' says: ' + t.textContent.slice(0, 90));
           if (r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1) wrong.push(key + ' does not fit: ' + [r.top, r.bottom, innerHeight].map(Math.round));
           if (!on) { wrong.push(key + ' has no way on'); return; }
-          if (pictures && ($$('#talk [data-pick]') || /^month|[wW]eek$/.test(key) && i === 0)) await snap(String(day + 1).padStart(2, '0') + '-' + key);
+          if (pictures && ($$('#talk [data-pick]') || /^month|[wW]eek$/.test(key) && i === 0)) await takePicture(String(day + 1).padStart(2, '0') + '-' + key);
           on.click();
         }
       }
@@ -35,6 +35,8 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
     for (let n = 0, b; n < 6 && (b = $$('#panel .word')); n++) { b.click(); await talk(); }
     linkedOpen();
     for (let n = 0; n < 80 && engine.company().live; n++) { skipLinked(); if (pending) { engine.answer(pending.uid, pending.safe); pending = null; } const w = engine.story().waiting.find(w => w.at === 'service'); if (w) STORY.open(w.id); await talk(); }
+    if (day === 29 && !/Rent.*Running costs.*Cash change/.test($$('.receipt').textContent)) wrong.push('the report does not say where the rent went');
+    if (pictures && day === 29) await takePicture('30-report');
     if (engine.company().day !== day + 1) wrong.push(`day ${day + 1} did not end`);
     await talk(); return { wrong, seen, closed:engine.company().closed };
   }, pictures);
