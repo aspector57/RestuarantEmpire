@@ -103,19 +103,20 @@ const SIM_ACTIONS = {
   ...TUTORIAL_ACTIONS,
   ...LEAD_ACTIONS,
   ...BRAND_ACTIONS,
+  ...MARKET_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
 };
 /* The night belongs to the restaurant it is happening in, so these wait until the doors are shut. */
-const NOT_DURING = new Set(["openRestaurant", "sellRestaurant", "setFloorPlan", "setHours", "sellMachine", "setOwner", "setBrand", "setLogo"]);
+const NOT_DURING = new Set(["signProperty", "inspectProperty", "openRestaurant", "sellRestaurant", "setFloorPlan", "setHours", "sellMachine", "setOwner", "setBrand", "setLogo"]);
 
 let SIM_DONE = {};                // requests already carried out: key -> what was returned
 let SIM_PART = 0;                 // the part of a minute left over from the last tick
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "quiet", "calendar", "brand", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "quiet", "calendar", "brand", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "markets", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -154,6 +155,7 @@ const SIM = Object.freeze({
   /* everything that has been said so far, oldest first; empty in a sandbox game */
   storyHistory:() => justData(storyHistory()),
   /* the scrapbook: see memories.js */
+  marketQuote:a => justData(marketQuote(a)),
   memories:() => justData(memoryBook()), quiet:() => justData(quietNow()), calendar:() => justData(calendarBook()), logo:() => G.logo || null,
   /* the tutorial step to show; null when none is running. See tutorial.js */
   tutorial:() => justData(tutorialBook()),
@@ -198,7 +200,7 @@ const SIM = Object.freeze({
     if(!why){
       nameTheMachines();
       const opened = G.sites.length;
-      why = (LIVE && i === LIVE.S.site ? onNight(LIVE.S, () => act(args)) : name === "openRestaurant" || name === "sellRestaurant" ? act(args) : withSite(i, () => act(args))) || null;
+      why = (LIVE && i === LIVE.S.site ? onNight(LIVE.S, () => act(args)) : name === "signProperty" || name === "openRestaurant" || name === "sellRestaurant" ? act(args) : withSite(i, () => act(args))) || null;
       if(G.sites.length > opened) nameTheMachines();
     }
     const out = { ok:!why, why, cash:Math.round((G.cash - cash) * 100) / 100 };

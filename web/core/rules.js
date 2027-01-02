@@ -2863,7 +2863,7 @@ function pullOf(s){ return 0.25 + (s.pullStanding == null ? s.rep.standing : s.p
 function shareOfTheStreet(){
   const here = G.sites[G.active];
   let total = 0;
-  for(const s of G.sites) if(s.site.id === here.site.id) total += pullOf(s);
+  for(const s of G.sites) if(s.site.id === here.site.id && (s.site.market || "jc") === (here.site.market || "jc")) total += pullOf(s);
 
   const mine = pullOf(here);
   if(total <= 0 || total <= mine) return 1;
@@ -4763,7 +4763,7 @@ const GATES = { supplierStanding: 0.55, siteKnown: 0.60 };
 function bestStanding(){ return Math.max.apply(null, G.sites.map(s => s.rep.standing)); }
 function bestKnown(){ return Math.max.apply(null, G.sites.map(s => awareness(s.rep))); }
 function supplierUnlocked(sup){ return sup.tier <= 3 || bestStanding() >= GATES.supplierStanding; }
-function siteUnlocked(site){ return site.key <= 3000 || bestKnown() >= GATES.siteKnown; }
+function siteUnlocked(site){ return (site.market ? (SITES.find(x=>x.id===site.id)||site) : site).key <= 3000 || bestKnown() >= GATES.siteKnown; }
 
 function switchSupplier(id){
   const sup = SUPPLIERS.filter(x => x.id === id)[0];
