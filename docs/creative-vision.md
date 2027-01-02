@@ -2,7 +2,23 @@
 
 **The player builds a restaurant empire.** Start with a room full of problems and people worth knowing. Learn what makes that place work, decide who can run it without you, then decide what to build, buy or rescue next. Years later, the player should remember the server who became a partner as clearly as the day the group earned its first million.
 
-This is a living design brief for Aaron, Claude and ChatGPT. It records the conversation through January 1, 2027. Code references describe the integration snapshot at `05768b5`. Check the latest branch before implementing. **Direction** records the product priorities. **Proposals** are designs to test. **Open** items still need a decision. A roadmap entry does not establish that a feature ships or authorize a change to existing careers.
+This is a living design brief for Aaron, Claude and ChatGPT. It records the conversation through January 2, 2027. The latest review uses `ae83547`. Earlier design notes reference `05768b5`. Check the latest branch before implementing. **Direction** records the product priorities. **Proposals** are designs to test. **Open** items still need a decision. A roadmap entry does not establish that a feature ships or authorize a change to existing careers.
+
+**Standing instruction from Aaron.** Update this document whenever we develop a new creative direction, settle a design question or revise a proposal. Keep the rationale, owner and next test alongside the change. If a proposal is superseded, mark what replaced it. Use the latest integrated copy when available.
+
+**January 1 update.** [Empire progression and a living competitive world](#empire-progression-and-a-living-competitive-world) expands the plan from one room to 50+ locations. Start by testing the second restaurant and its effect on the first. This is design work. Implementation remains open.
+
+**Expansion update.** [Business expansion](#business-expansion--from-a-vacant-storefront-to-opening-night) covers scouting, concept design, negotiation, takeovers, opening night and geographic growth. Prototype one decision from shortlist to the first weekly report. This expands the design without changing the game rules.
+
+**Aaron’s expansion feedback.** Market research, varied properties within each neighborhood, negotiating deals, acquiring struggling restaurants, designing original concepts, geographic expansion and evolving neighborhoods are approved creative directions. Specific mechanics and tuning remain proposals. [Market research and building choice](#market-research-and-building-choice) adds the requirement to compare different properties within a neighborhood and understand the payoff from higher rent.
+
+## January 2 handoff
+
+**Reply from Claude:** [vision-review.md](vision-review.md) has the event audit, what is missing, what to reuse and a proposed order. It waits for Aaron's decisions.
+
+**Creative response.** [First month, first memory and a wider world](first-month.md) contains the proposed pacing windows by beat ID, first scrapbook entry, room and away lines, four seasonal treatments and Bologna workshop. The [single tutorial](../web/core/tutorial_steps.js) now has step data. Claude integrates the presentation and removes duplicate guides. The roadmap below remains subject to Aaron’s decision. No generated game files are included here.
+
+**New direction from Aaron.** Start new games with [Create Your Owner](#create-your-owner), then carry that identity into the restaurant. The restaurant creator and its customization options are approved, including the ability to revive an earlier brand for an anniversary.
 
 ## Start here, Claude
 
@@ -12,9 +28,40 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 4. Begin travel and seasonal design now, in parallel. Identify the smallest playable version of each, what existing systems cover, and what requires new work.
 5. Return a proposed division of files, dependencies, pacing findings and decisions for Aaron. Keep the Neighborhood Legend rules intact pending that discussion.
 
-**Reply from Claude:** [vision-review.md](vision-review.md) has the event audit, what is missing, what to reuse and a proposed order. It waits for Aaron's decisions.
-
 ## Product direction
+
+### Create Your Owner
+
+**Aaron’s direction, January 2, 2027.** Start a new career or sandbox with a sports-game-style character creator. Put a finished, editable adult owner on screen immediately. Let the player pick a preset and continue in seconds or design their own character before choosing a background and restaurant. Returning players load straight into their save.
+
+**Proposed opening screen.** The owner stands at the pass in a warmly lit, empty restaurant. Place an editable name and a row of preset portraits alongside the model. **Use this owner** accepts the current look. **Customize** opens a small set of visual choices. Rotate the model, switch between a face close-up and a full-length view, and check the character in dining-room lighting. Keep the current selection when moving back a step. No character stats to allocate here.
+
+| Category | Starting options to test |
+| --- | --- |
+| Character | Male and female owner options with several complete looks for each |
+| Face | Four distinct faces per starting model, selectable by portrait |
+| Skin tone | Eight swatches spanning light to deep, previewed on face, neck and hands together |
+| Build | Three visual weight and body build choices, shown as silhouettes without numerical scores |
+| Hair | Short, long, tied back, curly, close-cropped and shaved choices, colors and optional facial hair |
+| Outfit | Chef coat, rolled sleeves and apron, casual tee, or a tailored jacket. Pick colors and optionally add the restaurant logo once it exists. |
+
+**Independence matters.** Select face, skin tone, build and clothes separately. Changing an outfit keeps the face. Changing skin tone keeps the hair and features. Lock favorite choices before randomizing the rest. Every look can take any career or ambition. Appearance has no effect on cooking, leadership, starting money, customer reactions or hiring. Staff members keep their own identities. Career decisions determine who runs the kitchen.
+
+**Make it feel like my save.** Use the same person in the save slot, owner profile, opening-day keepsake, relevant service scenes, competition podium and press coverage. Do not place the owner in two rooms on the same night. A player can change clothes or hair later. Retain the original appearance IDs for milestone portraits when available. For older saves, offer an optional profile edit without resetting progress.
+
+**Asset and test plan.** The current room already handles male and female characters and material recoloring. Verify combinations on the current rigs before promising independent face or body swaps. The quantities above are design targets. Start with reusable meshes, tint options and compatible garments, measuring file growth against the 83 MB build. Save appearance IDs and colors, without portrait images. Test seams, sleeves, aprons, hair and hands while turning, reaching and walking. Reopen a save, change clothes, switch locations and check the same owner remains recognizable.
+
+### How players see the city
+
+**Aaron’s direction.** Use real cities with fictional restaurants, owners and competitors. The restaurant is the main playable space. From inside, players can see a small stretch of street and a few neighboring storefronts. There is no open-world exploration, outdoor player movement or driving. City choices and launch locations remain open.
+
+Make that small view worth watching. A “For Lease” sign across the street can come down, renovation work can begin and a former chef’s name can appear above the door. Morning commuters, a line at a rival’s counter, rain against the glass and holiday lights communicate local conditions while the player watches service.
+
+Manage the wider city through listings and reports, with an optional map view for comparing districts, rivals and properties. Select an owned location to switch directly to its room. A scouting visit can open a fixed property view or inspection report. Culinary travel can cut straight to a hosted experience. No route planning or travel controls are needed.
+
+**Design check.** Can a player notice a nearby change, research a distant site, sign a lease and switch restaurants without controlling a character outdoors or needing the map?
+
+### Principles
 
 - **Grow the business throughout the game.** Keep pricing, menu economics, staffing, suppliers, cash, financing, reputation, service capacity and construction consequential. Expansion should change what the player does.
 - **Make a shift worth watching.** A player who touches nothing for a minute should still see relationships and a functioning restaurant.
@@ -34,6 +81,293 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 These are experience goals. Audit existing multi-site, rival, property, franchise, build and takeover systems before adding mechanics. Keep the original room emotionally valuable even when selling it makes financial sense.
 
+## Empire progression and a living competitive world
+
+**Direction agreed with Aaron, January 1, 2027.** Make the owner's job change as the business grows. Other owners pursue their own ambitions, compete for talent and sites, build chains and sometimes fail while the player is occupied elsewhere. Keep the personal relationships that made the first room matter. The mechanics below are proposals for playtesting.
+
+**The first big question is “Can this place run without me?”** The second is “Which part of what made it work can I take with me?” An excellent chef, a beloved corner table and a lunch crowd from the office upstairs have very different answers.
+
+### What changes at 1, 2, 5, 10 and 50 locations
+
+Use these as playtest saves. Show tools when the player has a reason to use them. Keep room-level control available at every scale.
+
+| Scale | The decision that makes this stage fun | What the player sees and delegates | A satisfying payoff |
+| --- | --- | --- | --- |
+| 1 · Owner on the floor | Spend the next surplus on capacity, a better dish or training someone to cover a rush? | See where guests walk away, who kept up and what cash survived the week. Pick a deputy for one shift. | Watch a profitable service run in your absence. The deputy remembers the trust. |
+| 2 · Owner of two rooms | Who stays with the regulars and who opens the new place? Copy the first menu, try a different crowd or rescue an existing business? | Compare both rooms on one screen. Set manager authority, spending limits and when to call. Choose where to spend tonight. | Both restaurants make money in the same week. See which customers and employees moved and whether the group actually gained. |
+| 5 · Builder of a management team | Give the best operator a turnaround, a new opening or responsibility for mentoring managers? | Compare results by concept and neighborhood. Apply one policy to several rooms with local exceptions. Delegate routine hiring and service recovery. | A struggling site recovers under someone the player trained. A new manager is ready for the next opening. |
+| 10 · Operator of several brands | Buy a competitor, protect a flagship, franchise a proven concept or adapt to a changing district? | Compare cash needs, debt, same-store results, management coverage, quality and nearby competition by brand or market. | Grow earnings through better operations or a good acquisition even in a year with no new openings. |
+| 50+ · Steward of the group | Pause expansion to repair standards, sell a division, enter another country or hand a region to a successor? | Regional leaders summarize exceptions. Inspect a troubled unit, change terms for future partners or visit the original dining room at will. | The group survives a leadership change. A former trainee runs a region and the oldest restaurant still has its own identity. |
+
+**Keep several ways to win.** A premium group can outperform a sprawling chain on earnings and prestige. A turnaround specialist can create value by fixing and selling. An owner who chooses one exceptional room can pursue the World's Table. Show owned restaurants, franchises, profitable locations and closed locations separately. Compare group earnings, reputation and reach independently so the largest chain does not automatically win every comparison.
+
+### First playable sequence · Two sets of keys
+
+1. **Spot the opportunity.** A rail station is coming to a quiet district. A rival starts looking at a lease. The player can inspect the street, an existing struggling restaurant nearby, or the cost of expanding the original room. Waiting is viable. The district changes even if the player passes.
+2. **Price the decision.** Compare upfront cash, payroll, rent, debt service, remaining cash runway and a range of break-even covers. Show what drives uncertainty. A second shop nearby could pull customers from the first. A distant one needs a new following.
+3. **Pick the opening team.** Send the trusted deputy, hire outside or run the opening yourself. Preview the hole each move leaves in the original schedule. Give the person left in charge authority to handle ordinary problems. Let the player trial that arrangement for a night before signing.
+4. **Watch the consequences.** Follow either room. The other runs real service and records choices. A manager handling a late table within budget belongs in the closing report. An imminent payroll shortfall belongs in front of the owner.
+5. **Read the first week together.** Show what changed at the flagship, what the new site contributed, which costs were one-time and how much cash remains. Offer actions grounded in evidence, such as changing lunch hours, returning a cook or postponing another lease. Record the first night both rooms stood on their own in the scrapbook.
+
+**Illustrative weekly report.** The original restaurant used to earn $2,400. It now earns $1,700 and the new room earns $1,100 on the same operating basis. The group is ahead **$400 a week** before financing and setup costs. Show that difference beside the new site's $1,100. Only attribute the $700 decline to customers switching locations when the simulation can support it. A player should be able to investigate labor, demand and service separately.
+
+**If the player waits**, let them train a deputy, keep the money or scout another district. If the rival signs, show the opening and its actual effect. If the player struggles, offer a smaller experiment, a management change or an exit with a clear cost. Preserve the story of a sold location and avoid trapping the player in a cycle of rescue prompts.
+
+### What the owner opens each morning
+
+- **Group overview.** Lead with cash runway, operating earnings against the previous comparable period, and what genuinely needs the owner. A quiet morning can simply say “All locations covered.” Show the next opportunity without opening a dialog.
+- **Locations.** Each row shows the operator, trend, explanation and next decision. Filter by owned or franchised, concept, market and exception. Clicking a row opens the restaurant and the relevant evidence. Keep sales at franchisees distinct from royalties earned by the group.
+- **People.** Show who can run a shift, who is ready for a bigger job, who wants one and who would replace them. Base readiness on observed performance. Include a manager's recent decisions and let the owner adjust authority.
+- **City and trade paper.** Inspect available premises, demand changes, nearby competition and deals. A weekly edition tells a few consequential stories. Following a person or brand adds coverage to the paper without adding forced pauses.
+
+Set standing instructions once, with local overrides. Owners retain control of leases, acquisitions, major debt and sales unless they explicitly delegate. Combine related problems into one decision. If eight stores share a supplier problem, show the affected locations and one group response. Test the existing quiet-day target across the entire company.
+
+### How competitors earn their place in the world
+
+**Build on what exists.** [Rival](../web/core/rival.js) already gives one persistent owner a personality, relationship history, staff offers, price moves, site bids, contests, financial health and a possible buyout or closure. [Streets](../web/core/streets.js) changes local demand over time. [Franchising](../web/core/franchise.js) already models operators, terms, oversight and monthly results. [Career progress](../web/core/career.js) counts proven owned sites and profitable franchises toward the 50-location goal. Preserve those distinctions. The proposed multi-owner economy extends this foundation.
+
+**First test market.** Keep the familiar rival as a person the player knows. Add a second independent operator with a contrasting ambition. Allow a former employee to enter when their history and financing support it. Illustrative behaviors:
+
+| Owner | What they pursue | What the player can notice or do |
+| --- | --- | --- |
+| Neighborhood institution | Keep the team and own the building | They decline a lucrative lease to buy their home site. Collaborate on a festival or compete for regulars. |
+| Value chain | Repeat a profitable format near commuter traffic | They move quickly but stretch supervisors thin. Compete on convenience or acquire a neglected branch. |
+| Culinary perfectionist | Develop chefs and chase prestigious tables | They recruit a promising cook and enter a signature dish. Offer mentorship, a partnership or a different career path. |
+| Former head chef | Independence, with a relationship shaped by the departure | A backer makes a nearby opening possible. The chef might offer a collaboration, recruit old colleagues or compete directly. |
+
+**Monthly decisions behind the headlines**
+
+1. Resolve each operator's trading results from local demand, concept fit, staffing, costs and recent actions. Carry forward cash, obligations, reputation and management capacity. Use a lightweight monthly model outside watched service.
+2. Compare reinvestment, hiring, training, opening, bidding, borrowing, selling, closing or doing nothing. A viable opening needs a real site, funding and an operator. A strong independent may stay small for years.
+3. Resolve competing bids once per property. Apply changes to the same customer and labor markets the player uses. Avoid charging the same lost customer through both generic competition and named rivals. Give advance signals for major threats.
+4. Develop people over time. A sous chef can learn under a rival, win a competition, attract financing and later open independently. Preserve identity across employers, promotions and acquisitions. A bad exit alone cannot fund a restaurant.
+5. If losses persist, let owners cut costs, seek backing, sell a site, accept a takeover or go bankrupt. Let a buyer inspect lease obligations, retained staff, brand value, repair costs and recent results. Closing frees premises and talent. An owner can return later if they find resources.
+6. Generate news from resolved events. Keep the simulation advancing when the player skips days or ignores the paper. Store stable identities and outcomes so reloading preserves the same history. Competitors should be able to fail without the player's involvement and thrive without getting free money to match the player.
+
+**Example trade paper, year seven**
+
+> **Marco's opens its twelfth restaurant at Union Station**  
+> Seven years ago Marco worked the line at your first restaurant. His new location is his third commuter lunch counter. The manager is Ana Ruiz, who trained at your original shop.
+
+A player with eight locations can inspect Marco's expansion, scout Ana's former team, compare earnings or simply keep reading. The paper should use those details only if each is true in the save. The emotional payoff is recognizing both people. Opening a ninth restaurant is one possible response.
+
+### Delivery and evidence
+
+| Order | Build together | A convincing test |
+| --- | --- | --- |
+| 1 | Two sets of keys, manager authority and the combined weekly report | Run the same opportunity three ways. Expand, wait, or buy an existing site. Explain each outcome from the books and staffing records. |
+| 2 | Two independent owners, one contested district and an optional trade paper | Simulate a year without player expansion. Verify the owners' resources, premises, staff changes and headlines against history. Check for duplicate demand losses. |
+| 3 | Employee departures, backing, acquisition and closure | Compare supportive and bitter departures. Trace one former employee through a job change, an opening and a possible sale. Ensure old saves retain the familiar rival. |
+| 4 | Group policies, regional oversight and succession | Compare 1, 2, 5, 10 and 50-location saves at normal and accelerated speed. Inspect requests per company, simulation speed, financial reconciliation, save continuity and the ability to intervene at one site. |
+
+ChatGPT owns the comparison screens, manager conversations, trade paper, story callbacks and player-facing tests. Claude owns company finances, offscreen decisions, market effects, delegation rules, persistence and simulation tests. Agree on the data shown in the first weekly report before building either side.
+
+**Open design decisions.** Test how much financial information competitors should reveal, whether managers can take on multiple owned sites, and how much of a purchased brand can be retained. Start with public openings, closures and reputation, private competitor finances, and fuller disclosure during a sale. Keep succession and generational play exploratory until the core expansion loop proves satisfying.
+
+## Business expansion · From a vacant storefront to opening night
+
+**Direction, January 1, 2027.** Give the owner an enjoyable way to hunt for real estate, negotiate terms, buy a running business, design a concept and choose the next market. This section develops the “Two sets of keys” sequence above. The decisions and screens below are proposed design. Dollar examples labeled illustrative are for testing.
+
+### What the player sees
+
+Put **Expand** on the group overview. It opens a sortable property list. If a map is included, offer it as an alternate view with the same actions. Return to the same shortlist after checking the books or visiting a restaurant. Let players browse before they can afford a deal.
+
+| View | Question it answers | Main actions |
+| --- | --- | --- |
+| City | Where are people going, and who feeds them now? | Switch between breakfast, lunch, dinner and late night. Show owned locations, available spaces, businesses for sale, competitors and announced street changes. |
+| Property | What am I committing to? | Inspect the room, lease, usable space, expansion limit, kitchen, neighboring businesses and competing bids. Save or dismiss. |
+| Compare | Which use of my money is strongest? | Pin up to three plans alongside keeping the cash or improving the flagship. Compare the same property under different concepts. |
+| Offer | What would get this signed? | Review the other party’s priorities, change terms, see the cash schedule, submit, accept a counter or walk away. |
+| Opening plan | What needs to happen before we serve anyone? | Confirm the name, menu, layout, hours, supplier, opening team, manager authority and first service date. |
+| First-week review | Did expansion make the company stronger? | Compare the forecast with both restaurants’ actual books. Trace a variance to demand, capacity, costs or the effect of moving staff. |
+
+A listing is a particular address with an identity and history. The district supplies the local market. Two doors on the same street may have different kitchens, lease terms and previous occupants. Start with the four existing districts. Give the player a reason to learn one city well before building more.
+
+### Scouting the first city
+
+These are reference values for the current game. In the proposed market, each address can have different rent, key money and usable space. The following are baseline district values from [rules.js](../web/core/rules.js) at the reviewed snapshot. Use the live quote for every actual offer, including rival effects, rent rules and changes in local demand. Key money is the upfront cost of securing a lease. It buys no ownership of the building.
+
+| District | Base key money | Base monthly rent | Maximum area | What to investigate |
+| --- | ---: | ---: | ---: | --- |
+| Suburban High Street | $3,000 | $3,600 | 3,000 sq ft | Dinner trade and room to grow. Can families fill a larger room before the street empties? |
+| Business District | $8,000 | $6,400 | 1,650 sq ft | Heavy breakfast and lunch demand. Can the team get office workers through the line at noon? |
+| Nightlife Quarter | $7,000 | $7,200 | 1,550 sq ft | Late demand. Can a bar or late kitchen cover staffing and licensing costs? |
+| City Center | $12,000 | $7,800 | 1,400 sq ft | Heavy traffic, expensive space. Can the kitchen and seating earn enough per square foot? |
+
+**A visit should teach something the numbers alone miss.** Scrub through a typical day. At noon the counter next door has a line. At seven the block is quiet. Show whether this is measured trade, a forecast or a future development. A busy sidewalk is potential demand. Apply menu appeal, price, competition and service capacity before predicting seated guests. Let the player see *why* a plan misses the rush.
+
+### Market research and building choice
+
+**Aaron’s direction.** Give the player several properties at different rents and sizes in each neighborhood, plus a way to research how a particular concept might be received before signing. A coffee shop can succeed anywhere if the offer, audience and economics line up. Paying more should buy a specific advantage the operator can use. A bigger room alone creates no customers.
+
+**Three separate questions for every address**
+
+1. **Who would buy here?** The district supplies the mix of residents, commuters, families, visitors and night crowds by hour. Compare the proposed menu, check size, speed and opening hours with those customers and the existing alternatives. “Strong demand for a quick $8 breakfast, little evidence for a $24 brunch” is more useful than “Coffee 87%.”
+2. **Who will actually find this door?** Frontage, walking routes, transit exits, access, parking, neighboring businesses and direct competitors change exposure. A side street may work beautifully for a destination dinner with reservations. A commuter kiosk may depend on being on the right side of the station. Distinguish passing traffic from people making a special trip.
+3. **How much of that trade can we serve profitably?** Each property has its own lease, usable floor plan, equipment, utilities, seats, queue space and expansion potential. Estimate orders by hour after staffing, throughput, wait tolerance and seating limits. A second espresso machine may beat another 40 chairs. Charge for unused space through rent, upkeep and fit-out. Add labor only where the operating plan needs it.
+
+**Research is optional and player-initiated.** Give every listing a free baseline so a cash-poor owner can make an informed choice. Offer deeper research where it might change the decision.
+
+| Action | What the player learns | What remains uncertain |
+| --- | --- | --- |
+| Read the free neighborhood profile | Typical traffic by hour, likely customer groups, nearby offerings, asking terms and known street changes | Exact conversion and willingness to switch |
+| Visit during a chosen shift | Count passersby, queues, prices and empty seats at comparable businesses. Inspect visibility and the kitchen. | One busy morning may be atypical |
+| Commission a local study | Estimate spending ranges, unmet demand and alternatives by time of day. Show cost, scope and delivery date before purchase. | An underserved category may have little demand |
+| Run a pop-up or test menu | Observe real purchases, average check, abandoned orders and the effect of changing price or service speed | Opening buzz may fade and a different address changes exposure |
+| Use your own trading history | Compare similar branches and estimate how many existing guests might switch | A familiar brand may travel poorly |
+
+Research narrows the range of plausible outcomes. It does not increase demand or guarantee success. Date each finding, show the sample or evidence behind it and let major street changes make older evidence less reliable. Reuse findings across shortlisted addresses where appropriate. No repeated research prompts. A building inspection and a study of customer demand answer different questions.
+
+**Example · Same beans, same neighborhood, three leases**
+
+Illustrative 30-day month with an $8 average check and $3 in variable costs per order. Each order contributes $5 toward rent and other monthly costs. Assume rent is the greater of the listed minimum or 13% of sales, matching the form of the existing [rent calculation](../web/core/years.js). The minimum applies in all three rows. Costs below exclude initial fit-out, financing and income tax.
+
+| Business District property | Size | Monthly rent | Other monthly costs | Orders served per day | Monthly operating result |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Side-street kiosk | 400 sq ft | $2,000 | $6,000 | 60 | +$1,000 |
+| Corner by the station | 850 sq ft | $4,000 | $9,500 | 120 | +$4,500 |
+| Former banquet hall | 3,500 sq ft | $9,000 | $11,500 | 130 | −$1,000 |
+
+The station corner gets more morning traffic and has space for a second barista. Its extra $5,500 in monthly costs require about **37 additional orders per day** to beat the kiosk. Research suggests 60 more. If the station entrance moves and the corner falls to 90 daily orders, it breaks even and the kiosk wins. The banquet hall can seat far more people, but the same coffee operation sells only ten extra orders a day. Test a high-volume brunch concept, catering kitchen or private events before taking that lease. The oversized hall is an example of the proposed listing model beyond the current district cap.
+
+**Put the tradeoff on the comparison screen.** Let players select any two addresses, hold the concept constant and see how many extra orders must be served to cover the difference. Then hold the address constant and compare concepts. Show low, likely and high outcomes, the busiest hour, the limiting factor, the cash needed to open and what evidence could change the recommendation. Recalculate when rent terms change. Use the full rent and staffing rules when a sales threshold or extra shift changes costs.
+
+**First build and checks.** Extend the two-district prototype with three distinct spaces in one district. Reuse existing traffic, crowd, menu appeal, opening hours, capacity and rent logic. Separate address terms from district defaults and preserve current leases in existing saves. At opening, compare forecasts to actual guest counts, average checks and wait losses after seven days and a full month. Test that the kiosk can win with weak demand, the corner can win with commuter volume, and the hall can win with a genuinely different business model. Changing only the rent should never raise a property's popularity.
+
+**Approved direction · A restaurant can change its market.** Early on, a café may depend on the commuters passing its door. Over time, a quiet side-street restaurant can earn a following that draws diners from across town. Show how many guests came specifically for the restaurant alongside walk-ins. Let exceptional food, loyal guests and a strong brand overcome a weak initial market fit. Keep the research report clear about what could change that outlook.
+
+A transit opening, a departing employer, new apartments, a growing university or a competitor closing can change who comes to a street. Sustained success by the player or a rival can also attract complementary businesses and turn a quiet block into a dining destination. Give visible warning before higher demand affects a future lease renewal. Honor signed terms. This gives owners a reason to consider buying the building while the neighborhood is still inexpensive.
+
+**Playtest proposal.** Follow one quiet street over several years with and without a destination restaurant. Compare visiting diners, surrounding trade and renewal offers. Check that a player can explain what changed, that passing traffic and destination visits are counted once, and that a successful tenant can still benefit from staying.
+
+### Four ways to invest
+
+1. **Open an empty space.** Start from an existing restaurant, a preset or a blank concept. Show the lease cost separately from equipment, furniture, licenses, opening stock, hiring and any construction delay. Offer a ready-to-open layout and optional hands-on building.
+2. **Buy a trading restaurant.** Inspect actual trading history where available, what conveys, which staff want to stay, outstanding commitments, lease transfer and equipment condition. Separate seller claims from verified records. A business purchase includes only the listed assets and obligations.
+3. **Buy the premises.** Extend the existing landlord-sale story into an optional property strategy. Compare cash tied up, debt payments, upkeep, rent avoided and resale exposure. Owning the building and running the business are separate decisions. Keep this outside the first prototype.
+4. **Invest where you are or wait.** Price an extension, a second oven, a shift lead or a trial lunch menu against a new lease. Pin a site and revisit it. Another owner may sign first. No recurring calls for a listing the player dismissed.
+
+### Design a restaurant with a reason to exist
+
+Start with a plain-language promise, such as *Fresh pasta for office workers with 30 minutes for lunch*. Give it a name and decide whether it carries the flagship brand, a related name or an independent identity. Make the promise editable through real operating choices.
+
+- **Who and when.** Choose the crowd and service windows. Show what share of local traffic passes while the doors are open.
+- **What and how much.** Pick a signature item, supporting dishes, drinks and price positioning. Preview contribution per order, prep time, supplier needs, licensing and kitchen bottlenecks.
+- **Room and service.** Trade seats against comfort, a faster counter or more kitchen capacity. Show which station limits output during the busiest hour. Flag a copied dish that cannot be prepared in the selected layout.
+- **People and identity.** Name the opening manager, choose who trains the team and show the effect of each transfer on the first restaurant. Decide what the original brand promises across locations and what the manager can adapt locally.
+
+A player can copy a successful dinner restaurant in a few clicks. A second player can turn its best dish into a lunch counter. A third can retain a beloved neighborhood name after a purchase. Preview the resulting hours, menu and costs before commitment. Surface any automatic substitutions. A saved concept is reusable and editable without silently changing restaurants already open.
+
+### Restaurant creator · Pick a look or make it your own
+
+**Approved direction from Aaron, January 2, 2027.** Give players the freedom of a sports franchise creator. Offer a few complete restaurant identities, a choice of options for every part, a custom logo upload and the ability to customize the whole thing. Players can mix approaches at any time. Someone who wants to upload a logo and accept every other default should be able to do just that.
+
+**First screen.** Show a working storefront, the person running it and a sample menu together. Let the player browse finished designs, reuse a saved brand or start from scratch. Each preset is fully editable. Always offer **Use this design** and **Customize**. Skipping design should get a player to the opening review immediately.
+
+| Sports-game inspiration | Restaurant equivalent | Options to try |
+| --- | --- | --- |
+| Team identity | Restaurant name and colors | Suggested names or free text, coordinated palettes or custom colors, lettering and sign style |
+| Team logo | Brand mark | Original emblems, editable initials, a wordmark, a custom badge assembled from shapes and icons, or an uploaded image |
+| Jerseys | Staff uniforms | Pick coordinated looks or customize the kitchen and dining room separately. Choose shirts, aprons, chef coats, caps, colors and logo placement. |
+| Coaches | Owner appearance and the people leading the team | Browse ready-made looks or customize appearance and attire. Choose the actual head chef and manager from available candidates. Keep their history, skills and wages intact. |
+| Home venue | Storefront and dining room | Awning, signage, window lettering, walls, flooring, lighting, furniture and layout. Preview changes from the street-facing window and inside the room. |
+| Play style | Operating concept | Cuisine, signature dish, menu design, price range, service style and hours. Show the operating impact alongside the visual preview. |
+
+**Example starter collection, all for the same pizza menu**
+
+- **Corner Slice.** Tomato-red lettering, a folded-slice emblem, striped awning, white shirts and dark aprons.
+- **Sunday’s.** Cream script on bottle green, a framed family wordmark, warm wood booths and green aprons.
+- **Midnight Pie.** A crescent moon cut from a pizza, cobalt window lettering, black caps and an open counter.
+
+Take the moon emblem, put it on Sunday’s awning and keep the Corner Slice uniforms. Lock favorite choices while cycling others. Switching a color or logo should leave the menu, staffing and layout alone. Offer undo and reset for each section.
+
+**Bring your own logo.** Proposed first formats are PNG and JPEG. Preserve transparency where present, offer crop, scale and position, and preview on both light and dark materials. Let the player choose a simpler mark or initials for tiny embroidery. Show the result on the exterior sign, a server’s apron, the menu cover and a takeout box before saving. Keep the image with the offline save so it survives export, import and a new device. If an image fails to load, keep the design editable with a wordmark fallback.
+
+**Carry the brand through the career.** Apply the chosen identity in service, on receipts, in the expansion picker, in the trade paper and on opening-day keepsakes. Reuse it for the next branch or make a local variation. Give the owner an explicit choice between editing this location, saving a new template and rolling a change out to selected locations. Keep old photos and clippings in their original colors. For an inherited restaurant, offer to preserve its sign and change details gradually.
+
+**Anniversary throwback.** Let the owner bring back the original sign, colors and uniforms for a celebration without overwriting today’s brand. Keep scrapbook data to IDs and words. For custom logos, resolve a reference to a separate shared asset when available and fall back to a period wordmark. Test the save budget before committing to embedded images.
+
+**Creative freedom and business consequences.** An uploaded image and a preset receive equal treatment. Changing a color grants no sales bonus. Separate free design previews from purchases such as replacing furniture or installing a new sign. Show the cost and affected sites before committing. Cosmetic changes never reroll the staff or erase a restaurant’s reputation.
+
+**First playable test.** ChatGPT designs the starter identities, option galleries and previews. Claude connects the saved assets, staff appearance, room rendering and offline save format. Verify three routes through the same creator: accept a complete preset, upload only a logo, and customize every category. Check the sign and uniforms in the actual room after reloading, then open a second branch with a different palette and confirm the first location stays unchanged.
+
+### Negotiate a real tradeoff
+
+Make the seller or landlord’s motivation visible through a short conversation. Show the current ask, the owner’s counteroffer and the difference in total cost over the same period. Keep negotiation optional. Accepting the asking terms should be quick.
+
+| Counterparty | What they value | What the player can exchange |
+| --- | --- | --- |
+| Landlord with a long vacancy | Certainty of occupancy | Longer commitment for lower starting rent or a fit-out allowance |
+| Owner short of cash | A quick, reliable closing | Lower purchase price for more cash paid immediately |
+| Retiring founder | Keeping the staff and name | A transition period or seller financing in exchange for explicit commitments |
+| Rival with competing offers | Price and certainty | A clean bid now or a conditional bid after inspection, with a real risk of losing the site |
+
+**Illustrative lease negotiation.** A landlord offers $8,000 upfront and $6,400 monthly. The counter is $2,000 upfront and $6,900 monthly. On fixed rent alone, the counter preserves $6,000 today and costs $500 more each month. Both cost $84,800 after 12 months. At 24 months the counter costs $6,000 more. One owner needs enough cash to hire a team. Another has the cash and expects to stay. Both have a defensible answer.
+
+Use the same rent, financing and calendar rules as the books. Display rent tied to sales under multiple demand scenarios. Give the other party a consistent reservation price, preferences and a visible deadline. Return a reason for a rejection or counter. No unlimited rerolls, phantom bidders or countdown while the game is paused. Record binding terms and surface any future obligations before the player accepts.
+
+### Acquisitions should feel like detective work
+
+Reuse the existing [Investor sale event](../web/core/career.js). Its $300 visit takes two days and can reveal worn equipment, exhausted staff, excessive prices or a damaged reputation. Preserve the confirmed finding once paid for. When a listing has no real operating history, clearly label modeled estimates. Do not fabricate prior sales.
+
+**Illustrative listing · Bell Street Kitchen.** The dining room is full at 7 p.m. The tables still have no food at 7:40. The seller blames a short-staffed night. A visit reveals a kitchen full of worn machines. The player can price replacements, negotiate a credit, reopen with a smaller menu that uses fewer stations or walk away. A price reduction helps the buyer afford repairs. It does nothing to fix service by itself.
+
+At takeover, choose how much continuity to preserve. Keeping the name may protect regulars and carry old complaints. A fresh identity costs awareness. A gradual transition lets the player keep a signature dish and invite staff into the relaunch. Let those people remember whether the buyer honored a promise. Review progress after a week and again when the existing turnaround criteria can actually be met.
+
+### The final signature
+
+Before any binding action, show a single review with the address, counterparty, exact assets, total due now, funding source, scheduled obligations, remaining group cash, forecast range and effect on other sites. Distinguish recurring operating results, financing cash flows and one-time costs.
+
+- Calculate break-even covers from contribution per cover and costs over the same period. If rent or payroll changes with volume, solve against the actual rules. If break-even exceeds service capacity, show the limiting station or seats. If contribution is negative, explain why volume alone cannot fix it.
+- Compare conservative, expected and strong demand. Show when cash may run short, including the first payroll and rent dates. Never treat a franchisee’s sales as cash available to the owner.
+- Browsing and drafting spend nothing. State any inspection or reservation fee before charging it. Recheck funds and availability when signing. Save the deal once, with no duplicate lease, purchase charge or fit-out after reload.
+- Offer a quiet opening, a preview for regulars or a public launch with explicit costs and capacity risks. Show the first ticket, the manager taking charge and a keepsake for the scrapbook. Allow the player to skip the ceremony.
+
+### Choose a city · Franchise-style market selection
+
+**Approved by Aaron, January 2, 2027.** Give entering a new market the sense of occasion of choosing an expansion city in a sports franchise mode. Use Madden’s quick city comparison and NBA 2K’s market economics as references. Keep the presentation original to Restaurant Empire. The player is growing a group and keeps the restaurants already open.
+
+**City identity and reputation.** Give each city its own skyline, weather, dining culture, seasonal events and competitive landscape. Let national competition wins and TV appearances build recognition in distant markets. Show why diners have heard of the brand while keeping local demand for the proposed menu a separate question. The launch cities, example ratings and numerical effects remain open for playtesting.
+
+**Proposed screen · Where should we open next?** Choose an existing concept or browse with no concept selected. Move left and right through real cities. The selected city fills the screen with a skyline, its name, one memorable sentence about the dining scene and a consistent set of market indicators. A small locator map can show existing locations and the selected city. Browsing works entirely through the city cards. Skip straight to available properties when opening another location in a familiar market.
+
+| Indicator | What it tells the owner |
+| --- | --- |
+| Market size | How deep the pool of potential diners is and how much room there may be for several locations |
+| Dining habits | Who eats out, when they go and what they value, with differences between districts |
+| Interest in your concept | Evidence for this particular menu, price and service style. Recalculate when the player switches concepts. |
+| Brand recognition | How many people already know the company through nearby sites, publicity, competitions or pop-ups |
+| Competition | Established operators serving the same customers, including the strongest familiar rival |
+| Cost to enter | A range based on available properties, fit-out and staffing, with the largest unknown called out |
+
+**Give each city a pitch and a catch.** For a quick-service pasta brand, one illustrative city card might read, “Office workers line up for lunch here. Most are back at their desks in half an hour.” A second might read, “Your weekend pop-up sold out twice. We still know very little about weekdays.” These lines should reflect the save. Use “Unscouted” where evidence is thin. Changing to a date-night trattoria should change the advice even though the market size stays put.
+
+**Compare and commit in stages.** Pin up to three cities side by side. Show one reason to expand and one risk for each. Offer **Scout market**, **View neighborhoods** and **Shortlist**. Carry the selected concept and research into the neighborhood, property and negotiation screens. Returning to the city picker preserves the comparison. Scouting discloses any fee. Browsing never commits the player to a lease or forces relocation.
+
+**Give the milestone a payoff.** When the first deal in a new city closes, show the restaurant name on a local storefront and add the city to the group’s footprint. At opening, save a dated clipping in the scrapbook. In the first-month review, revisit the original pitch and show whether the expected crowd actually turned up.
+
+**Test.** A player should be able to explain the difference between two cities quickly, change their preference after switching concepts, and still find a poor lease in their favorite city. Avoid one universal city score that decides for them.
+
+### Geography beyond the first city
+
+Give the owner three plausible moves. **Stay close** to share training and suppliers while risking lost sales at an existing shop. **Cross town** to capture another daypart or test a concept against a new audience. **Enter another city** to reach fresh demand with weaker local recognition and greater dependence on a trusted operator. Show which assets travel with the brand and which must be earned locally.
+
+Start a new market with a scouting trip, guest service or partner-run pop-up. Bring back actual evidence about price tolerance, staffing and supplier access. Compare direct ownership, acquisition and a local franchise partner. Connect culinary travel to discovery without requiring a vacation to unlock expansion. Future international markets should change at least one sourcing, customer or operating decision. Avoid multiplying identical maps with different scenery.
+
+### First implementation and playtest
+
+Build one short path through two districts using existing site and concept data. Compare a copy of the flagship with a coffee counter in the Business District and a takeover on Suburban High Street. Allow one inspection, one meaningful counteroffer and the option to stay put. Carry the signed plan into the actual room and reconcile the first seven days with the group report.
+
+| Owner | Deliverable |
+| --- | --- |
+| ChatGPT | Property list and optional map layout, property cards, comparison and signature screens, seller dialogue, concept builder, opening sequence and weekly review copy |
+| Claude | Listing identities, availability, reusable quotes, market demand, contract terms, staff transfers, ledger entries, save continuity and forecast checks |
+| Together | Agree on the fields for a listing, draft plan, quoted terms, signed deal and actual weekly result. Reuse existing site opening, takeover, rival bidding and franchise logic. |
+
+Test an underfunded owner, a cash-rich owner, a buyer who walks away, a rival winning the lease and a player who reloads after inspection or signing. Ask players to explain why they chose the site, the largest risk and what surprised them after the first week. If the busiest street always wins, or if every deal rewards asking for the same discount, revisit the economics.
+
+**Open decisions for Aaron.** How deep should lease commitments go? Should the owner ever operate a separate property business? Which city comes after the home market? The first test can answer the lease question with one cash-versus-rent tradeoff while leaving the others open.
+
 ## What we can build on
 
 | Evidence in the integration branch | Implication |
@@ -47,7 +381,7 @@ These are experience goals. Audit existing multi-site, rival, property, franchis
 
 ## Pacing and sparks of joy
 
-Claude reported questions on roughly four days in five across 24 simulated restaurants over 60 days, with no celebrity appearances. That result merits investigation. A question shown, a forced pause and an optional offer are different things. Check celebrity eligibility, guest mix, timing and selection before changing the odds.
+[The audit](vision-review.md) finds the first fortnight busiest in careers. Treat career and group estimates as provisional. Do not increase celebrity odds based on the first 60 days. The median first appearance is around day 80 in the longer sample. Count operational problems among management dilemmas.
 
 **Proposed first test:** at least half of ordinary operating days have zero unsolicited decisions across the whole company. Count an optional choice pushed into the player's view even if staff eventually answer it. Track deliberate calendar visits separately. Report all days too, so exclusions cannot hide a busy opening month.
 
@@ -89,7 +423,7 @@ Continue improving human proportions, faces, movement, room lighting, sound and 
 
 Show dates, entry deadlines, preparation time, fees, likely staffing impact and the next action. A player should be able to look ahead without dismissing reminders. Keep the ordinary street festival distinct from the judged Harvest Street Fair.
 
-**Proposed introduction.** Offer one neighborhood cook-off around days 10–14, avoiding key chapter scenes. Six local cooks, a nearby bar, modest stakes and a small trophy. Pick a dish and teammate, make a couple of culinary choices, meet an opponent and see the result. Declining or losing leaves the full circuit available. Check affordability for struggling owners.
+**Proposed introduction.** Offer one neighborhood cook-off around days 10–14 in sandbox or days 32–40 after the career opening month. Six local cooks, a nearby bar, modest stakes and a small trophy. Pick a dish and teammate, make a couple of culinary choices, meet an opponent and see the result. Declining or losing leaves the full circuit available. Check affordability for struggling owners.
 
 | Existing competition | First judging day | Fee | Prize |
 | --- | ---: | ---: | ---: |
@@ -158,7 +492,7 @@ Keep three questions separate in design. Where did I start? What am I trying to 
 - **Preferred proposal, universal designation.** Any site can become a neighborhood institution. Give players active ways to earn it through local traditions, relationships and community choices. Recognize the achievement with a plaque, a gathering of longtime regulars and former staff, local press and an anniversary tradition. Test loyalty, tourism and downturn resilience as possible benefits. A 30-location owner should still care about the original room.
 - **Alternative, Hometown Hero.** Keep a citywide ambition. Illustrative goals include five local institutions, 100 local jobs, neighborhood revitalization, mentoring future owners and city recognition. Test whether those decisions differ from ordinary expansion.
 
-Also open for Aaron: whether starting backgrounds should allow independent ambition selection. An Heir could pursue franchising, earn local landmark status and still win culinary awards. Other cross-career recognition could include World Champion, Celebrity Chef, Millionaire, Employer of the Year, International Restaurateur and Industry Icon. Avoid duplicate awards for the same accomplishment.
+The rules already allow independent ambition selection through `setAmbition`. Show that choice clearly. An Heir could pursue franchising, earn local landmark status and still win culinary awards. Other cross-career recognition could include World Champion, Celebrity Chef, Millionaire, Employer of the Year, International Restaurateur and Industry Icon. Avoid duplicate awards for the same accomplishment.
 
 ## Working agreement and sequence
 
@@ -172,7 +506,7 @@ Also open for Aaron: whether starting backgrounds should allow independent ambit
 | Travel, seasons and after hours | Destination stories, atmosphere, activities and dialogue | Time away, staffing, seasonal simulation, rendering and eligibility |
 | Delivery | Dedicated feature branches, interface implementation and player-facing checks | Integration branch, automated tests, builds and merges |
 
-**Proposed delivery order.** Stabilize merged work and check pacing. Build one end-to-end memory, then stage the five moments, introduce the one-time cook-off, expose the broader calendar and add after-hours scenes. Plan seasons, travel and calendar data together immediately. Keep empire progression, employee consequences and the unified tutorial moving alongside this sequence. Agree on shared files before parallel edits.
+**Proposed delivery order.** Trial calmer pacing, a company-owned memory and an acting lead around day 60 in parallel. Test an early owner decision before staging all five moments. Start seasonal visuals and plan travel now. Let Aaron play the opening and a group save before building the cook-off, calendar and Bologna. Then test the winter dinner, after hours and former staff with backing. Keep the owner creator in the new-game design and agree on its implementation slot with Aaron.
 
 For the tutorial, use the player's actual numbers to connect cash, menu margins, team capacity, equipment, forecast, opening service, results and the advisor. Respect completed actions and existing career teaching. Preserve save protection. Follow the [tutorial handoff](tutorial-handoff.md) for implementation and checks.
 
