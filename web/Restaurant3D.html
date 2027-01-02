@@ -7166,6 +7166,7 @@ function deadOnTheCard(dp){
     if(!G.onMenu.has(r.id)) return false;
     if(r.dayparts.length && !r.dayparts.includes(dp || "dinner")) return false;
     const line = G.dishHistory[r.id] || [];
+    if(G.decisions.some(d => d.dish === r.id && /^put /.test(d.what) && G.day - d.day < DEAD_DISH_DAYS)) return false;      // it has not had its two weeks yet
     return line.slice(-DEAD_DISH_DAYS).reduce((a,b) => a + b, 0) === 0;
   });
 }
@@ -8411,6 +8412,8 @@ function finishService(S){
     lookedFull: d.lookedFull || 0
   });
   if(G.metrics.length > 4000) G.metrics.shift();
+  const before = G.metrics[G.metrics.length - 8];                       // what was said at each table is read for last night only, and was most of a save
+  if(before) before.tables = null;
 
   // A DISH'S SALES OVER TIME, which the menu matrix cannot show. Star/Plowhorse/Puzzle/Dog is
   // a SNAPSHOT — what a dish is right now. It cannot answer "what did my last decision do to
@@ -9677,8 +9680,8 @@ function dishToAdd(dp){
   return RECIPES.filter(r => r.cat !== "drink" && !G.onMenu.has(r.id) && !r.licence && stationUnits(r.station) > 0 &&
                              (!r.dayparts.length || r.dayparts.includes(dp))).sort((a, b) => wants(b) - wants(a))[0] || null;
 }
-function putOnCard(id){
-  G.onMenu.add(id); noteDecision(id, "put on the menu");
+function putOnCard(id, why){
+  G.onMenu.add(id); noteDecision(id, why || "put on the menu");
   for(const k in dishOf(id).ing) if(stockOf(k) < dishOf(id).ing[k] * 6) orderStock(k, Math.ceil(perPlateNeed(k) * 12));
 }
 function restockNow(){
@@ -11534,7 +11537,7 @@ function billTheMonth(){
     say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
 
-  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent > G.site.rent ? `, ${Math.round(rentShare()*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
+  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent - (G.site.extra || 0) > G.site.rent ? `, ${Math.round(rentShare()*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
 
   maybeTheRentGoesUp();
   maybeARivalOpens();
@@ -13764,6 +13767,8 @@ function rememberVisit(seen, luck, present){
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
   p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1) * comesWith("back")));
+  // Somebody who has come for years and found no table tries again tomorrow. Mrs. Okafor's first scene was missed for good in one Heir game of nine.
+  if(mood === "turned_away" && p.before != null && seen.why === TURNED_AWAY.no_table) p.next = G.day + 1;
 
   if(mood !== "turned_away"){
     p.visits++;
@@ -13847,7 +13852,7 @@ function guestAtRisk(){
     const r = dishOf(p.favorite), acts = [];
     if(changedLately(r.id) || (G.onMenu.has(r.id) && changedLately("__card"))) continue;      // not to undo this month what was decided this month
     if(!G.onMenu.has(r.id) && cookable(r))
-      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); noteDecision(r.id, `put back for ${p.name}`); return true; } });
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { putOnCard(r.id, `put back for ${p.name}`); return true; } });
     else if(G.onMenu.has(r.id) && G.prices[r.id] > p.budget){
       const to = Math.floor(p.budget * 100) / 100;               // down, so it clears the line
       acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; noteDecision(r.id, `brought down to $${to.toFixed(2)} for ${p.name}`); return true; } });
@@ -17235,7 +17240,7 @@ function rememberLeaver(p, how){
 const wageLevel = () => (G && G.story && G.story.wages) || 1;
 const crewShare = () => (G && G.story && G.story.share) || 0;
 /* Nobody pays rent on their own building. */
-const rentDue = sales => G.owned || rentHoliday() ? 0 : Math.max(G.site.rent, Math.round(sales * rentShare()));
+const rentDue = sales => G.owned || rentHoliday() ? 0 : Math.max(0, Math.max(G.site.rent, Math.round(sales * rentShare())) + (G.site.extra || 0));   // extra: what was traded at signing
 const namedPull = id => G.named && G.named.dish === id ? 1.15 : 1;
 const growerFactor = () => G.grower && G.grower.until >= G.day ? G.grower.factor : 1;
 function yearsMonth(){                                   // company bills, once a month
@@ -19664,6 +19669,31 @@ function hoursAdvice(){
     leave:"Short hours done well are a choice too. Some places are only ever open for dinner." };
 }
 
+/* More hands than work. Somebody who kept hiring was told about prices, and then to sell, with 29 cooks doing the work of ten.
+   Found by trying tomorrow with fewer, keeping the best. Two to spare is a cushion and is left alone. */
+function crewAdvice(){
+  const nights = G.metrics.slice(-7), lost = lostLately();
+  if(nights.length < 7 || lost.gaveUp > lost.covers * 0.1) return null;      // a kitchen that loses people at the table is not overstaffed until that is understood
+  const before = forecastDay(), enough = f => f.covers >= before.covers * 0.99 && f.kitchenCeil >= Math.min(f.seatCeil, f.demand) * 1.15;
+  for(const role of ["cooks", "servers"]){
+    const crew = G[role], n = crew.length, best = crew.slice().sort((a, b) => b.skill - a.skill);
+    if(n < 5) continue;
+    let need = n;
+    while(need > 2 && enough(tryOut(() => { G[role] = best.slice(0, need - 1); }))) need--;
+    if(n - need < 3) continue;
+    const p = best.slice(need).filter(p => !(G.chefIsYou && p === G.cooks[0]) && p.id !== G.leadId && !p.loan).sort((a, b) => b.wage / b.skill - a.wage / a.skill)[0];
+    if(!p) continue;
+    const base = nightlyTake(before), month = Math.round((nightlyTake(tryOut(() => { G[role] = crew.filter(x => x !== p); })) - base) * 30 / 10) * 10;
+    if(month < ADVICE.worth) continue;
+    return { id:"overstaffed", when:"later", rank:3, size:n - need, lesson:"committed",
+      head:`You have ${n} ${role}, and ${need} could do the work.`,
+      body:`Tomorrow would serve as many people with ${need}. Every one of the others is paid whether or not there is anything for them to do.`,
+      options:[asOption({ id:"letgo", label:`Let ${p.name} go`, month, covers:0, cost:0, monthly:0, but:"There is no asking them back. Keep a few spare if you mean to grow.", act:() => letGo(p) })],
+      leave:"Worth paying for if more seats or longer hours are coming." };
+  }
+  return null;
+}
+
 /* ---------- what is said ---------- */
 const adviceLevel = () => prefs().advice || "guide";                       // guide | brief | off
 const setAdviceLevel = level => setPrefs({ advice:level });
@@ -19711,6 +19741,7 @@ function counsel(all){
   }
   if(tight.length || lostLately().nights >= 3){ const c = capacityAdvice(tight); if(c) out.push(c); }
   if(!found.some(a => ["shut", "empty", "menu"].includes(a.id))){ const h = hoursAdvice(); if(h) out.push(h); }
+  const crew = crewAdvice(); if(crew) out.push(crew);
   const aim = towardAmbition(); if(aim) out.push(aim);
   // Not to start what it would tell you to stop.
   const bills = monthlyCommitments();
@@ -20174,6 +20205,7 @@ function saveState(){
    looks back further than a year. Only ever called because a save did not fit. */
 function slimGame(){
   for(const s of G.sites) if(s.metrics.length > 400) s.metrics.splice(0, s.metrics.length - 400);
+  for(const s of G.sites) for(const m of s.metrics.slice(0, -7)) m.tables = null;
   if(G.log.length > 1500) G.log.length = 1500;                                        // newest first
   if(G.history.length > 1500) G.history.splice(0, G.history.length - 1500);
 }
@@ -20341,18 +20373,19 @@ function marketTerms(list,offer){
   const credit={kit:9,crew:6,card:4,name:10}[list.flaw];
   const months=list.space===PROPERTIES[2]?16:list.space===PROPERTIES[1]?10:12;
   const asking=buy?Math.round(takeoverPrice(site,concept)*TAKEOVER.askShare*(perk("investor") ? .88 : 1)*comesWith("deals")/100)*100:siteKey(site);
-  let key=site.key, rent=site.rent, price=asking, accepted=true, reply="I can sign on those terms.";
+  // What moves between today and later is a monthly sum of its own. On the minimum it did nothing: after a year every lease tested paid a share of sales.
+  let key=site.key, extra=0, price=asking, accepted=true, reply="I can sign on those terms.";
   if(buy){
     if(offer==="credit" && inspected){price=Math.round(asking*(1-credit/100));reply=credit+"% off. The work is yours to do.";}
     else if(offer!=="ask"){accepted=false;reply=inspected?"That’s too low. I can come down "+credit+"% with your inspection.":"Bring me an inspection before we talk about a credit.";}
   }else if(offer==="defer"){
-    key=Math.round(key*.40); rent+=Math.ceil((asking-siteKey({...site,key}))/months);
-    reply="Less today. My rent minimum goes up for the life of the lease.";
+    key=Math.round(key*.40); extra=Math.ceil((asking-siteKey({...site,key}))/months);
+    reply="Less today. You pay "+formatMoney(extra)+" on top of every month’s rent for as long as you stay.";
   }else if(offer==="advance"){
-    key+=Math.round(site.key*.8);rent-=Math.floor((siteKey({...site,key})-asking)/(months+6));
-    reply="More today buys a lower rent minimum. The sales percentage still applies.";
+    key+=Math.round(site.key*.8);extra=-Math.floor((siteKey({...site,key})-asking)/(months+6));
+    reply="More today. Every month’s rent is "+formatMoney(-extra)+" lower for as long as you stay.";
   }else if(offer!=="ask"){accepted=false;reply="I won’t cut both. Offer more up front for a lower rent.";}
-  const terms={...site,key,rent};
+  const terms={...site,key,...(extra?{extra}:{})};
   if(!buy)price=siteKey(terms);
   return {site:terms,asking,price,accepted,reply};
 }
@@ -20412,7 +20445,7 @@ function marketQuote(a){
     card:"Compare menu prices with costs. Test a lower price before buying ads.",
     name:"High awareness can coexist with low standing. Rebuild trust through repeat visits."
   })[l.flaw]:null;
-  const token=JSON.stringify([G.seed,G.day,G.sites[G.active].id,a.code,c.id,offer,est.cost,site.rent,est.rate,l.inspected,G.cash]);
+  const token=JSON.stringify([G.seed,G.day,G.sites[G.active].id,a.code,c.id,offer,est.cost,site.rent,site.extra||0,est.rate,l.inspected,G.cash]);
   return {code:a.code,concept:c.id,offer,property:site,price:terms.price,asking:terms.asking,reply:terms.reply,
     inspected:l.inspected,buy:l.buy,sold:l.sold,condition:l.buy?(l.inspected?FLAWS[l.flaw].truth:FLAWS[l.flaw].sign):null,
     name:l.buy?l.seller:l.space.label,estimate:est,gap,why,token,repair};
@@ -22218,7 +22251,7 @@ function expansionPanel(){
     if(browsing) html+='<div class="mk-tabs">'+MARKETS.map((m,i)=>btn("focus-"+i,scene(i)+m.name,"",false,i===d.city)).join("")+'</div>';
     if(d.notice)html+='<div role="status">'+note(d.notice)+'</div>';
     const signed=G.sites[G.active].contract;
-    if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo.");
+    if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo"+(G.site.extra?", and "+money(Math.abs(G.site.extra))+(G.site.extra>0?" a month added":" a month taken off")+" under your lease":"")+".");
     let current=null;
     if(["cities","list"].includes(d.step)){
       html+='<div class="mk-grid"><label>Opening concept<br><select data-mk-select="concept">'+CONCEPTS.map(c=>'<option value="'+c.id+'" '+(d.concept===c.id?"selected":"")+'>'+c.name+'</option>').join("")+'</select></label><label>District<br><select data-mk-select="district">'+SITES.map((s,j)=>'<option value="'+j+'" '+(d.district===j?"selected":"")+'>'+s.name+'</option>').join("")+'</select></label></div>';
@@ -22269,9 +22302,11 @@ function expansionPanel(){
         }else html+=chip("Final review · "+conceptById(q.concept).name);
         html+=line(q.buy?"Purchase price":"Key money",money(q.price))+(q.buy?small("Includes trading name, fitted room, equipment, opening stock and team. Building remains leased.")+note(q.inspected?q.condition:"Uninspected. You inherit any existing problem.") :line("Fit-out and stock",exact(e.cost-q.price)))+
           line("Minimum rent",money(p.rent)+"/mo")+small("Monthly rent is the higher of this minimum or "+(100*e.rate).toFixed(1)+"% of sales under current terms.")+
+          (p.extra?line("Agreed at signing",(p.extra>0?"+":"−")+money(Math.abs(p.extra))+"/mo")+small((p.extra>0?"Added to":"Taken off")+" every month’s rent, in a good month or a bad one."):"")+
           line("30-day result",result(e.gross))+'<div class="mk-total">'+line("Due at signing",exact(e.cost))+line("Cash remaining",q.gap<0?money(q.gap):exact(q.gap))+'</div></div>';
         if(!q.buy && d.offer!=="ask" && d.offer!=="low"){
-          const ask=quote(d.index);html+=note("Versus asking terms · "+money(q.price-q.asking)+" upfront, "+money(p.rent-ask.property.rent)+" monthly minimum. Over 24 months at the minimum, the difference is "+money(q.price-q.asking+24*(p.rent-ask.property.rent))+".");
+          const less=q.price<q.asking,even=Math.round(Math.abs((q.price-q.asking)/p.extra));
+          html+=note("Against the listed terms · "+money(Math.abs(q.price-q.asking))+(less?" less":" more")+" today, "+money(Math.abs(p.extra))+" a month "+(less?"more":"less")+" after that. The two are even after "+even+" months.");
         }
         if(q.why)html+=note(q.why);
         html+='<div class="mk-row">'+btn(d.step==="terms"?"research":"terms","Back")+btn("list","Walk away")+(d.step==="terms"?btn("review","Review deal","mk-main",!!q.why):btn("sign",q.buy?"Buy business":"Sign lease & open","mk-gold",!!q.why))+'</div>';
