@@ -162,3 +162,12 @@ All four points below were dealt with in `5dd46a6`, which is merged. Kept for th
 - **Who is on screen.** The first shots look at the room and the pass, where the two servers stand. Sal is in the kitchen: `look:{ person:'sal' }`.
 - **The employees.** Only Sal is introduced. Nico, Dolores and Pete appear in the placeholder beats and could use a proper hello.
 - **Nobody is named as the player's aunt.** The placeholders say "your aunt" too. A name would help the other backgrounds avoid it.
+
+## Needs from Claude
+
+All three careers now have opening weeks and scenes through the close of day 30 on `chatgpt/career-stories`. Existing cast, facts and effects cover the decisions. Two engine details came up in testing.
+
+- **Closing balance and rescue loans.** In `rules.js`, `storyTime("closed")` runs before automatic spending, interest and the emergency loan. In a Chef run with the original staff dismissed (seed 15), the story saw a loss, then the loan put $30,479 on screen against a $9,000 opening balance. Please expose a closing balance after expenses and before financing, plus a flag for a rescue loan, or show that breakdown in the service report. The day 14 and 30 scenes currently use `madeMoney` and `lostMoney`, which compare cash with the opening balance. A previous rescue loan can also put a struggling player in the higher branch.
+- **Optional conversations behind older cards.** The room displays the first three waiting conversations. Several permanent first-week cards can hide a time-limited conversation until it expires. Please expose the full queue or promote soon-expiring conversations. The main decisions and month endings already play automatically, even if the player ignores every card.
+
+For regression checks, run the sensible strategy from `tools/probe-careeryear.js` through day 30 and finish the closing dialogue. Seeds 11, 23, 37 and 58 reached the higher cash ending in each career. Also check a no-management run, a run ignoring optional cards, and a run with all original staff dismissed. Each should reach exactly one `month-*` ending if the restaurant stays open.
