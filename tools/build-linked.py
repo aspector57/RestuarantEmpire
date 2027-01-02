@@ -15,6 +15,9 @@ assert len(script) == 1
 styles = re.search(r'<style>(.*?)</style>', page, re.S)[1]
 body = re.sub(r'<script.*?</script>', '', page.split('</style>', 1)[1], flags=re.S)
 
+# Keep the four skylines in a single offline asset.
+market_art = base64.b64encode((web / 'market-cities.jpg').read_bytes()).decode('ascii')
+styles = styles.replace('url("market-cities.jpg")', 'url("data:image/jpeg;base64,' + market_art + '")')
 # The page's styles, rehoused in a panel: its root is the panel and it is always in daylight.
 styles = re.sub(r'@media \(prefers-color-scheme: light\)', '@media all', styles)
 styles = styles.replace(':root[data-theme="dark"]', ':host([data-theme="dark"])').replace(':root[data-theme="light"]', ':host([data-theme="light"])')
