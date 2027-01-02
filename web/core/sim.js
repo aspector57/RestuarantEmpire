@@ -100,6 +100,7 @@ const SIM_ACTIONS = {
   setAmbition: a => { setAmbition(a.id || null); },
   setDifficulty: a => { if(!setDifficulty(a.id)) return "You are playing on that already, or there is no such setting."; },
   ...STORY_ACTIONS,
+  ...TUTORIAL_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
@@ -112,7 +113,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -148,6 +149,9 @@ const SIM = Object.freeze({
 
   /* what the story has to say now; null in a sandbox game. See story.js */
   story:() => justData(storyBook()),
+  /* the tutorial step to show; null when none is running. See tutorial.js */
+  tutorial:() => justData(tutorialBook()),
+  tutorialSteps:TUTORIAL,                                   // the steps themselves, so that one can be tried from the console before it is in the file
   /* who the player can have been, and how hard it can be. `ready` is false until the restaurant that goes with it exists. */
   backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, edge:b.edge,
     cash:readyBackground(b.id) ? INHERITED[b.id].cash : null, cooking:b.skill * 5, ready:readyBackground(b.id) }))),

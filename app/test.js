@@ -5,10 +5,13 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'the-pass-')), saves = path.j
 const here = packaged ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'the-pass-app-'));
 if (here) for (const [f, to] of [...['main.js', 'preload.js', 'saves.js', 'package.json'].map(f => [path.join(__dirname, f), f]), [path.join(__dirname, '../web/Restaurant3D.html'), 'Restaurant3D.html']]) fs.copyFileSync(f, path.join(here, to));
 const errors = [];
-let app, page, n = 0;
+let app, page, studio, n = 0;
 async function launch() {
   app = await _electron.launch({ executablePath: bin, args: [...(here ? [here] : []), ...(process.platform === 'linux' ? ['--no-sandbox', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])], env: { ...process.env, THE_PASS_HOME: home } });
-  page = await app.firstWindow(); page.on('pageerror', e => errors.push(e.message)); await ready();
+  const calm = () => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => setTimeout(() => raf(f), 200); };
+  if (!shots) await app.context().addInitScript(calm);      // nobody is looking: draw less, run faster
+  page = await app.firstWindow(); page.on('pageerror', e => errors.push(e.message));
+  studio = await page.waitForSelector('#studio', { state: 'attached', timeout: 15000 }).then(() => true, () => false); await ready();
 }
 const ready = () => page.waitForFunction(() => typeof TITLE !== 'undefined' && typeof linkedFrame === 'function' && document.readyState === 'complete', null, { timeout: 20000 });
 const titled = async () => { await page.waitForSelector('#studio', { state: 'detached', timeout: 20000 }); await page.waitForSelector('#title-screen', { timeout: 20000 }); };
@@ -25,7 +28,7 @@ const step = (ok, text) => { assert(ok, text); console.log('ok', text); };
 
 (async () => {
   await launch(); if (shots) await page.screenshot({ path: path.join(shots, 'app-0-studio.png') });
-  step(await page.evaluate(() => !!document.getElementById('studio')), 'the studio card shows while the game loads');
+  step(studio, 'the studio card shows while the game loads');
   await page.waitForSelector('#studio', { state: 'detached', timeout: 20000 }); await titled(); await look('title-new');
   step(!await page.evaluate(() => engine.back.entered()), 'first start shows the title, nothing begun');
   step(await page.evaluate(() => typeof require === 'undefined' && typeof process === 'undefined'), 'the page cannot reach the computer');
@@ -44,6 +47,11 @@ const step = (ok, text) => { assert(ok, text); console.log('ok', text); };
 
   await launch(); await titled();
   step(await page.evaluate(() => engine.room().minute) === before && await page.evaluate(() => engine.company().cash) === cash, 'quit in the middle of dinner, and it is all there');
+  // The disk stops taking files: a folder stands where the next file has to be written.
+  const block = path.join(saves, 'restaurant-1.json.new'); fs.mkdirSync(block); const safe = JSON.stringify(file(1));
+  const change = price => page.evaluate(price => { engine.do('setPrice', { dish: engine.restaurant().menu[0].id, price }); keepLinked(); keepLinked(); return !!document.getElementById('unsaved'); }, price);
+  step(await change(21) && JSON.stringify(file(1)) === safe, 'a save that cannot be written is said, not forgotten, and the last one is whole'); await look('unsaved');
+  fs.rmdirSync(block); step(!await change(22) && JSON.stringify(file(1)).includes('22') && JSON.stringify(file(1)) !== safe, 'and it is written as soon as it can be');
   const first = JSON.stringify(file(1));
   await game(() => { GAME.startSandbox(); }); await page.waitForFunction(() => typeof engine !== 'undefined' && engine.back.slot === 2 && engine.back.shown(), null, { timeout: 20000 });
   await openOne('Second Place'); await page.waitForFunction(() => engine.back.entered() && engine.back.slot === 2, null, { timeout: 15000 });

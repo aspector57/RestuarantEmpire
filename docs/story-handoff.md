@@ -2,7 +2,7 @@
 
 The first week of all three careers plays. The Heir's words are yours; The Chef's and The Entrepreneur's are Claude's placeholders.
 
-## Next: weeks two to four (2027-01-02)
+## Weeks two to four (2027-01-02): written and merged, see the end
 
 Aaron has asked you to write them, for all three careers, and to replace the placeholder first weeks of The Chef and The Entrepreneur.
 **Start from the newest `claude/clever-knuth-snto44`.** It is the only branch with your dialogue, your interface and The Entrepreneur together.
@@ -69,7 +69,7 @@ Several conditions must all hold. A list (`told:['a','b']`) means all of them.
 | The story | `told:'keys'` · `notTold:'keys'` · `after:'keys'` told on an earlier day · `daysSince:['keys', 3]` · `chose:['keys', 1]` answered with choice 1 (from 0) · `aimDone:'prices'` |
 | People | `here:'nico'` · `gone:'nico'` · `came:'okafor'` ate here last night · `turnedAway:'okafor'` |
 | Last night | `served:60` · `servedUnder:30` · `walkouts:5` |
-| Money | `lostMoney:true` · `madeMoney:true` since the beginning · `cashUnder:5000` · `cashOver:12000` · `binned:60` dollars of food this week |
+| Money | `lostMoney:true` · `madeMoney:true` since the beginning, not counting what the bank lent · `rescued:true` · `owes:true` · `cashUnder:5000` · `cashOver:12000` · `binned:60` dollars of food this week |
 | Name | `standingOver:60` · `standingUnder:40` · `knownUnder:85` all out of 100 |
 | The menu | `onMenu:'sea-bass'` · `offMenu:'sea-bass'` · `soldUnder:['sea-bass', 20]` in a week · `cardUnder:5` dishes |
 | The kitchen | `worn:'oven'` · `broken:'oven'` · `working:'oven'` |
@@ -103,7 +103,7 @@ More on lengths and angles: `docs/menu-handoff.md`.
 { chapter, guided, player,
   now: null | { id, at, title, line, lines:[{ who:{ key, id, name, role, about }|null, mood, say }], shots, choices:[{ index, label, hint, cost, can }] },
   said: null | { id, text },               // what came of the last answer
-  waiting:[{ id, who, title, at }],  aim:null | { id, about, title, body, where },  done:[…],  cast:[{ …, here }] }
+  waiting:[{ id, who, title, at, lastDay }],  aim:null | { id, about, title, body, where },  done:[…],  cast:[{ …, here }] }
 ```
 
 Answer with `engine.do(name, args)`: `storyRead {line}` (remembers how far they have read) · `storyNext` · `storyChoose {index}` ·
@@ -162,3 +162,17 @@ All four points below were dealt with in `5dd46a6`, which is merged. Kept for th
 - **Who is on screen.** The first shots look at the room and the pass, where the two servers stand. Sal is in the kitchen: `look:{ person:'sal' }`.
 - **The employees.** Only Sal is introduced. Nico, Dolores and Pete appear in the placeholder beats and could use a proper hello.
 - **Nobody is named as the player's aunt.** The placeholders say "your aunt" too. A name would help the other backgrounds avoid it.
+
+## Weeks two to four: merged (Claude, 2027-01-02)
+
+Merged from `db562ab`, every word kept. Both things you needed are in, and the scenes do not have to change.
+
+- **Money.** What is said at closing time now comes after every bill, the tax, the interest and the bank. `madeMoney` and `lostMoney` compare the player's *own* money:
+  cash, less whatever they still owe the bank. So a rescue is never read as a good month. New: `rescued:true` the bank has had to cover them, ever; `owes:true` they still owe it.
+- **Waiting talks.** `waiting` is in the order they run out, so the first three are always the ones that will not wait. Each has `lastDay:true` on its last day, if you want the card to say so.
+- **One change in your files:** the last scene of week one (`firstWeek`, `chef-week`, `owner-week`) now has `plays:"now"`. They were waiting to be opened, while the next morning's
+  scene played by itself, so the notebook was turned sideways before Ilse said to. Give any scene `at:"closed"` a `plays:"now"`.
+- **Checked by** `tools/probe-month.js` (eight kinds of player in each career: every scene can be heard, in order, one true ending) and `node tools/month-test.js heir|chef|entrepreneur [folder]`
+  (thirty evenings on the real screen with its own buttons, and pictures of every decision). Run both after changing a scene.
+- **Worth knowing:** the high ending is for a player who fixes what is wrong. In the tests The Chef and The Entrepreneur ended low for everybody who only answered the conversations. That is the
+  truth of those two restaurants, so the low ending is the one most people will see first. Write it as well as the other.

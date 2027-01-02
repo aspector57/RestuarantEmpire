@@ -9,6 +9,7 @@
 - **Title screen** (`web/room/title.js`): the restaurant being played is fixed when the page loads, so changing it loads the page again. Add `#play` to the address to skip the title and the studio card in a test.
 - **Studio card**: `web/room/studio.webp`, first thing in the page (`tools/build-linked.py`). Shown about three seconds or until the game is loaded, whichever is longer.
 - An evening in progress is saved every minute, and on quitting.
+- If a save cannot be written, a notice stays on the screen until one can (`web/room/noticing.js`).
 
 ## Test and pack
 

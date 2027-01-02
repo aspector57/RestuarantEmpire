@@ -70,6 +70,24 @@ begin("suburban-high-street", 41); for(let d = 0; d < 50; d++) advance(1, false)
   ok("something that is not a save is refused", !loadState(null) && !loadState({}) && !loadState({ v:1, sites:[] }) && text() === before);
   const odd = copy(); odd.sites[0].onMenu.push("jellied-moose"); odd.sites[0].prices["jellied-moose"] = 9; odd.sites[0].supplier = "gone-bust"; odd.sites[0].pantry["moose"] = [{ qty:3, day:1 }]; odd.sites[0].threads.push({ uid:"e9999", id:"no-such-event", due:60, state:"waiting", data:{} });
   ok("what the game no longer has is left out and named", loadState(odd) && LOAD_NOTES.length === 4 && !G.onMenu.has("jellied-moose"), LOAD_NOTES.length); advance(3, false); ok("and the rest plays on", Number.isFinite(G.cash)); }
+{ // A field added after a save was made has to have a value. Every one is taken out in turn.
+  const good = text(), lost = [], needed = new Set(["site", "stations", "cooks", "servers", "seats"]);
+  const plays = cut => { const s = JSON.parse(good); cut(s); try { if(!loadState(s)) return "refused"; for(let d = 0; d < 8; d++){ G.interrupt = null; advance(1, false); } SIM.advice(); SIM.restaurant(); SIM.company(); return G.sites.every(s => Number.isFinite(s.rep.standing)) && Number.isFinite(G.cash) ? "" : "not a number"; } catch(e){ return e.message; } };
+  const fields = Object.keys(JSON.parse(good).sites[0]), company = Object.keys(JSON.parse(good)).filter(k => !["v", "sites", "day", "cash"].includes(k));
+  for(const k of fields){ const went = plays(s => { for(const x of s.sites) delete x[k]; }); if(needed.has(k) ? went !== "refused" : went) lost.push(k + ": " + (went || "played without it")); }
+  for(const k of company){ const went = plays(s => { delete s[k]; }); if(went) lost.push("company " + k + ": " + went); }
+  for(const [a, b] of [["prices", "margherita"], ["ledger", "labor"], ["rep", "word"], ["rep", "floor"]]){ const went = plays(s => { delete s.sites[0][a][b]; }); if(went) lost.push(a + "." + b + ": " + went); }
+  ok(`any of ${fields.length + company.length} saved fields can be missing, or the save is refused`, !lost.length, lost.join("; ")); loadState(JSON.parse(good));
+  const odd = copy(); odd.sites[0].stations.oven.push({ id:"steam-engine", uid:"m9999", speed:1, foot:10, holds:1 }); ok("a machine the game no longer has is left out and named", loadState(odd) && /steam-engine/.test(LOAD_NOTES.join()) && !G.stations.oven.some(u => u.id === "steam-engine")); loadState(JSON.parse(good)); }
+{ // A browser with no room left.
+  const kept = {}, was = globalThis.localStorage; let most = Infinity; globalThis.localStorage = { getItem:k => kept[k] || null, setItem(k, v){ if(v.length > most) throw new Error("QuotaExceededError"); kept[k] = v; }, removeItem:k => { delete kept[k]; } };
+  const row = G.metrics[G.metrics.length - 1]; for(let i = 0; i < 2000; i++) G.metrics.unshift(Object.assign({}, row)); openNight(); stepNight(LIVE.S.m + 90); most = text().length - 500000;
+  ok("a game too long to keep whole is still saved, in the middle of a night", saveGame() && loadGame() && !!LIVE && G.metrics.length === 400 && !LOAD_NOTES.length, LOAD_NOTES.join()); closeNight(); most = 100; const last = kept[SAVE_KEY];
+  ok("when nothing fits it says so, and the last save is left alone", saveGame() === false && kept[SAVE_KEY] === last); globalThis.localStorage = was; }
+{ // Letting the old rows go changes nothing that happens next.
+  begin("suburban-high-street", 46, "neighborhood-standard", 90000); for(let d = 0; d < 640; d++){ G.interrupt = null; advance(1, false); } const at = copy();
+  const on = () => { for(let d = 0; d < 60; d++){ G.interrupt = null; advance(1, false); } return JSON.stringify([G.cash, G.rep, G.metrics.slice(-60)]); }; const whole = on(); loadState(at); slimGame(); ok("sixty nights come out the same after the oldest are forgotten", G.metrics.length === 400 && on() === whole, G.metrics.length); }
+begin("suburban-high-street", 41); for(let d = 0; d < 50; d++) advance(1, false);
 { openNight(); stepNight(LIVE.S.m + 60); const hurt = copy(); hurt.night = { S:7 }; const day = G.day; ok("a damaged night costs the night, not the game", loadState(hurt) && !LIVE && G.day === day && LOAD_NOTES.length === 1, LOAD_NOTES.join()); }
 { begin("suburban-high-street", 44); for(let d = 0; d < 400; d++) advance(1, false); openNight(); stepNight(LIVE.S.m + 180); print("  size of a save after 400 days, mid-service:", Math.round(text().length / 1024) + " KB"); LIVE = null; }
 { begin("city-center", 45); for(let d = 0; d < 25; d++) advance(1, false); const kept = saveState(), then = JSON.stringify(kept); const on = () => { for(let d = 0; d < 35; d++){ G.interrupt = null; advance(1, false); } return JSON.stringify([G.cash, G.rep, G.metrics.slice(-35)]); };

@@ -32,6 +32,9 @@ commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 - **Realistic graphics (2026-12-31):** `web/room/real.js` and `people.js`, from `room.bin` and `people.bin`, which `tools/art/` makes. How it is drawn: end of `docs/3d-sim-integration.md`.
 - **Building (2027-01-01):** `web/room/walls.js` has inside walls, tables and chairs, and eight ready-made designs; models in `machines.py`, `seats.py`, `building.py`. Walls are in the rules too (`plan.walls`, `core/floor.js`).
 - **Careers (2027-01-01):** three backgrounds take over a struggling restaurant; all three work. `core/story.js` plays chapters (plain data), `core/inherited.js` makes the restaurant. Words, menu and looks are ChatGPT's (branch `chatgpt/main-menu`): `docs/story-handoff.md`, `docs/menu-handoff.md`. Everything else is sandbox, unchanged. Tests: `tools/career-test.js`, `menu-test.js`, `probe-career*.js`.
+- **Stories and tutorial (2027-01-02):** all three careers run to day 30 (ChatGPT's words). `core/tutorial.js` notices what the player has done, `room/noticing.js` what only the screen knows;
+  the steps (`tutorial_steps.js`) are empty until ChatGPT writes them: `docs/tutorial-handoff.md`. Tests: `probe-month.js`, `month-test.js heir|chef|entrepreneur`, `probe-tour.js`.
+  Story money is the player's own: a bank rescue is not counted. A save that cannot be written says so and never replaces a good one.
 - **Sound (2027-01-01):** `web/room/sound.js`; recordings and music made by `tools/art/sound/`. How: `docs/sound-handoff.md`. Test: `tools/art/sound/test.py`.
 - **Desktop app (2027-01-01):** `app/` (Electron) wraps `Restaurant3D.html`; title screen and save places in `web/room/title.js`; studio card in `build-linked.py`. How to test and pack: `docs/desktop.md`.
 - **Three couples are in every game** (Jess and Aaron, Mitch and Patty, Zach and Caroline): `FAMILY` in `guests.js`, looks in `tools/art/regulars.py`. Never commit photos of them: the repository

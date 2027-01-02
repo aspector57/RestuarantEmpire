@@ -24,11 +24,11 @@ const engine=((outer,store)=>{
 /* CORE */
 /* PAGE */
 
- let wanted=null,left=()=>{},began=()=>{};
+ let wanted=null,left=()=>{},began=()=>{},unsaved=()=>{};
  const shown=()=>!!host&&!host.hidden;
  page.changed=()=>{if(shown())render()};
  page.goTo=tab=>{TAB=wanted=tab};
- page.entered=()=>{entered=true;saveGame();localStorage.setItem('when',String(Date.now()));hide();began()};
+ page.entered=()=>{entered=true;unsaved(saveGame());try{localStorage.setItem('when',String(Date.now()))}catch{}hide();began()};
  function show(title){if(!host)return;host.hidden=false;root.querySelector('.deskbar b').textContent=title;root.querySelector('.desktop').scrollTop=0}
  function hide(){if(host)host.hidden=true}
  if(real)root.querySelector('.deskbar button').onclick=()=>{hide();left()};
@@ -36,6 +36,9 @@ const engine=((outer,store)=>{
   back:Object.freeze({
    shown,
    listen(onLeave,onEntered){left=onLeave;began=onEntered},
+   onSaved(f){unsaved=f},                                  // told after every save whether it worked
+   tab:()=>shown()&&!$('#game').hidden?TAB:null,           // the page of the office on screen
+   find:q=>shown()?root.querySelector(q):null,
    open(tab){if(LIVE)return false;TAB=tab||TAB;wanted=null;$('#setup').hidden=true;$('#game').hidden=false;if(real){const b=root.querySelector('.deskbar button');b.hidden=false;b.textContent='Back to the restaurant'}show(SIM.restaurant().name);render();return true},
    setup(){
     $('#setup').hidden=false;$('#game').hidden=true;
@@ -64,10 +67,21 @@ const engine=((outer,store)=>{
    bring(n,text){
     let f;try{f=JSON.parse(text)}catch{return {ok:false,why:'That file is not a saved restaurant.'}}
     if(!f||f.game!=='The Pass'||!f.save||!Array.isArray(f.save.sites)||!f.save.sites.length)return {ok:false,why:'That file is not a saved restaurant.'};
-    store().setItem(drawer(n)+SAVE_KEY,JSON.stringify(f.save));store().setItem(drawer(n)+'evening',JSON.stringify(f.evening||{}));
+    if(f.save.v>SAVE_VERSION)return {ok:false,why:'That restaurant was saved by a newer version of the game.'};
+    try{store().setItem(drawer(n)+SAVE_KEY,JSON.stringify(f.save));store().setItem(drawer(n)+'evening',JSON.stringify(f.evening||{}))}
+    catch{store().removeItem(drawer(n)+SAVE_KEY);store().removeItem(drawer(n)+'evening');return {ok:false,why:'There is no room left in this browser for another restaurant. Delete one you no longer play, or use the desktop app.'}}
     return {ok:true};
    },
-   keep(extra){if(!entered)return;const had=localStorage.getItem(SAVE_KEY);saveGame();if(localStorage.getItem(SAVE_KEY)!==had||!localStorage.getItem('when'))localStorage.setItem('when',String(Date.now()));if(extra)localStorage.setItem('evening',JSON.stringify(extra))},
+   keep(extra){
+    if(!entered)return true;
+    const had=localStorage.getItem(SAVE_KEY);let fine=saveGame();
+    // A full drawer must not stop the game, and must not go unsaid.
+    try{
+     if(localStorage.getItem(SAVE_KEY)!==had||!localStorage.getItem('when'))localStorage.setItem('when',String(Date.now()));
+     if(extra)localStorage.setItem('evening',JSON.stringify(extra));
+    }catch{fine=false}
+    unsaved(fine);return fine;
+   },
    evening(){try{return JSON.parse(localStorage.getItem('evening'))||{}}catch{return {}}},
    /* A career starts without the setup screen: the restaurant is already there. */
    career(o){SIM.start({seed:(Date.now()^0x9e3779b9)>>>0,background:o.background,difficulty:o.difficulty,chefName:o.player,name:o.restaurant,guided:o.guided});page.entered()},
