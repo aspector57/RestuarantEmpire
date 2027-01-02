@@ -229,6 +229,37 @@ Start with a plain-language promise, such as *Fresh pasta for office workers wit
 
 A player can copy a successful dinner restaurant in a few clicks. A second player can turn its best dish into a lunch counter. A third can retain a beloved neighborhood name after a purchase. Preview the resulting hours, menu and costs before commitment. Surface any automatic substitutions. A saved concept is reusable and editable without silently changing restaurants already open.
 
+### Restaurant creator · Pick a look or make it your own
+
+**Approved direction from Aaron, January 2, 2027.** Give players the freedom of a sports franchise creator. Offer a few complete restaurant identities, a choice of options for every part, a custom logo upload and the ability to customize the whole thing. Players can mix approaches at any time. Someone who wants to upload a logo and accept every other default should be able to do just that.
+
+**First screen.** Show a working storefront, the person running it and a sample menu together. Let the player browse finished designs, reuse a saved brand or start from scratch. Each preset is fully editable. Always offer **Use this design** and **Customize**. Skipping design should get a player to the opening review immediately.
+
+| Sports-game inspiration | Restaurant equivalent | Options to try |
+| --- | --- | --- |
+| Team identity | Restaurant name and colors | Suggested names or free text, coordinated palettes or custom colors, lettering and sign style |
+| Team logo | Brand mark | Original emblems, editable initials, a wordmark, a custom badge assembled from shapes and icons, or an uploaded image |
+| Jerseys | Staff uniforms | Pick coordinated looks or customize the kitchen and dining room separately. Choose shirts, aprons, chef coats, caps, colors and logo placement. |
+| Coaches | Owner appearance and the people leading the team | Browse ready-made looks or customize appearance and attire. Choose the actual head chef and manager from available candidates. Keep their history, skills and wages intact. |
+| Home venue | Storefront and dining room | Awning, signage, window lettering, walls, flooring, lighting, furniture and layout. Preview changes from the street-facing window and inside the room. |
+| Play style | Operating concept | Cuisine, signature dish, menu design, price range, service style and hours. Show the operating impact alongside the visual preview. |
+
+**Example starter collection, all for the same pizza menu**
+
+- **Corner Slice.** Tomato-red lettering, a folded-slice emblem, striped awning, white shirts and dark aprons.
+- **Sunday’s.** Cream script on bottle green, a framed family wordmark, warm wood booths and green aprons.
+- **Midnight Pie.** A crescent moon cut from a pizza, cobalt window lettering, black caps and an open counter.
+
+Take the moon emblem, put it on Sunday’s awning and keep the Corner Slice uniforms. Lock favorite choices while cycling others. Switching a color or logo should leave the menu, staffing and layout alone. Offer undo and reset for each section.
+
+**Bring your own logo.** Proposed first formats are PNG and JPEG. Preserve transparency where present, offer crop, scale and position, and preview on both light and dark materials. Let the player choose a simpler mark or initials for tiny embroidery. Show the result on the exterior sign, a server’s apron, the menu cover and a takeout box before saving. Keep the image with the offline save so it survives export, import and a new device. If an image fails to load, keep the design editable with a wordmark fallback.
+
+**Carry the brand through the career.** Apply the chosen identity in service, on receipts, in the expansion picker, in the trade paper and on opening-day keepsakes. Reuse it for the next branch or make a local variation. Give the owner an explicit choice between editing this location, saving a new template and rolling a change out to selected locations. Keep old photos and clippings in their original colors. For an inherited restaurant, offer to preserve its sign and change details gradually.
+
+**Creative freedom and business consequences.** An uploaded image and a preset receive equal treatment. Changing a color grants no sales bonus. Separate free design previews from purchases such as replacing furniture or installing a new sign. Show the cost and affected sites before committing. Cosmetic changes never reroll the staff or erase a restaurant’s reputation.
+
+**First playable test.** ChatGPT designs the starter identities, option galleries and previews. Claude connects the saved assets, staff appearance, room rendering and offline save format. Verify three routes through the same creator: accept a complete preset, upload only a logo, and customize every category. Check the sign and uniforms in the actual room after reloading, then open a second branch with a different palette and confirm the first location stays unchanged.
+
 ### Negotiate a real tradeoff
 
 Make the seller or landlord’s motivation visible through a short conversation. Show the current ask, the owner’s counteroffer and the difference in total cost over the same period. Keep negotiation optional. Accepting the asking terms should be quick.
