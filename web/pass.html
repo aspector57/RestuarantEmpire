@@ -4119,13 +4119,71 @@ function serialiseSite(s){
   out.onMenu = [...s.onMenu];                 // a Set becomes {} in JSON
   return out;
 }
+/* FILLED FROM A NEW RESTAURANT, then overwritten by what was saved. loadGame used to claim this and
+   do it for the company only: the sites were replaced whole, so any per-site field added after a save
+   was written came back undefined, and about twenty of the forty-six crashed the game within days. */
 function deserialiseSite(raw){
-  const s = Object.assign({}, raw);
-  s.onMenu = new Set(raw.onMenu || []);
+  const s = newSite(raw.site, raw.id, raw.name);
+  for(const k in raw) if(raw[k] != null) s[k] = raw[k];
+  // One level down as well: a dish added since needs a price, a new ledger line needs a zero.
+  for(const k of ["prices","ledger","today","rep"])
+    s[k] = Object.assign({}, newSite(raw.site)[k], raw[k]);
+  // Older than word of mouth: the raw meal count is what that save meant.
+  if(raw.rep && raw.rep.word == null) s.rep.word = s.rep.meals;
+  s.onMenu = new Set(raw.onMenu || s.onMenu);
   return s;
 }
 
+/* A DISH OR MACHINE THE GAME NO LONGER HAS IS DROPPED AND SAID SO, never a reason to refuse the
+   whole save (Architecture Rule 3). Returns what was dropped, in the player's words. */
+function dropMissingContent(s){
+  const gone = [];
+  for(const id of [...s.onMenu]) if(!RECIPES.some(x => x.id === id)){
+    s.onMenu.delete(id); gone.push(`the dish "${id}"`);
+  }
+  if(s.featured && !RECIPES.some(x => x.id === s.featured)) s.featured = null;
+  if(!SUPPLIERS.some(x => x.id === s.supplier)){
+    gone.push(`the supplier "${s.supplier}"`);
+    s.supplier = newSite(s.site).supplier;
+  }
+  for(const st in s.stations)
+    s.stations[st] = s.stations[st].filter(u => {
+      const known = EQUIPMENT.some(x => x.id === u.id);
+      if(!known) gone.push(`the equipment "${u.id}"`);
+      return known;
+    });
+  return gone;
+}
+
+/* STORAGE IS ABOUT FIVE MILLION CHARACTERS and a run grows by nearly two thousand a day, so somewhere
+   around day 3,000 the write starts failing -- and it failed silently, leaving the last save that fitted
+   to be found on the next visit. The daily rows are for reading back, and nothing in the simulation
+   looks further than ninety days, so a full store keeps a year of them instead of losing the run. */
+function trimmedSave(raw){
+  let save;
+  try { save = JSON.parse(raw); } catch(e){ return raw; }
+  if(!save || !(save.v <= SAVE_VERSION) || !Array.isArray(save.sites)) return raw;   // not ours to edit
+  for(const s of save.sites) if(s && Array.isArray(s.metrics)) s.metrics = s.metrics.slice(-365);
+  if(Array.isArray(save.log)) save.log = save.log.slice(0, 1500);          // newest first
+  if(Array.isArray(save.history)) save.history = save.history.slice(-1500);
+  return JSON.stringify(save);
+}
+
+let SAVE_WARNED = false;
 function saveGame(){
+  const ok = writeSave();
+  // Once, and only if it is really failing. Losing a run is bad; losing it after being told nothing
+  // was wrong is worse.
+  if(!ok && G && !SAVE_WARNED){
+    SAVE_WARNED = true;
+    say("warn", "This browser is not letting the game save. If you close this page now, " +
+                "you will lose what has happened since the last save.");
+  }
+  if(ok) SAVE_WARNED = false;
+  return ok;
+}
+
+function writeSave(){
   if(!G) return false;
   try {
     const save = {
@@ -4143,7 +4201,9 @@ function saveGame(){
       stoppedFor: G.stoppedFor, stoppedOnDay: G.stoppedOnDay,
       lastAdvice: G.lastAdvice
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    const raw = JSON.stringify(save);
+    try { localStorage.setItem(SAVE_KEY, raw); }
+    catch(full){ localStorage.setItem(SAVE_KEY, trimmedSave(raw)); }
     return true;
   } catch(e){
     // A full or blocked store must not take the game down mid-service.
@@ -4155,39 +4215,114 @@ function hasSave(){
   try { return !!localStorage.getItem(SAVE_KEY); } catch(e){ return false; }
 }
 
-function loadGame(){
+/* Reads a stored run without touching the game: { save } if it can be played, { why } if it cannot.
+   An OLDER version loads, because missing fields are filled in. Only raise SAVE_VERSION when a change
+   needs more than a default, and put the conversion here when you do. */
+function readSave(raw){
   let save;
-  try { save = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch(e){ return false; }
-  if(!save || save.v !== SAVE_VERSION) return false;
-
-  chosenChef = save.chef || "cook";
-  chosenName = save.chefName || "";
-  chosenHouse = save.house || "";
-
-  // Built by newGame so every field this version expects exists, then overwritten -- which is also
-  // what lets an older save load into a newer build without a migration for every added field.
-  const first = (save.sites && save.sites[0] && save.sites[0].site) || SITES[0];
-  G = newGame(first, save.seed);
-  if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
-
-  G.day = save.day; G.minute = save.minute; G.cash = save.cash; G.name = save.name || "";
-  G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
-  G.goals = save.goals || G.goals;
-  G.comps = save.comps || G.comps;
-  G.loan = save.loan || null; G.closed = save.closed || null;
-  G.rnd = save.rnd || G.rnd;
-  G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
-  G.lastAdvice = save.lastAdvice;
-
-  G.sites = (save.sites || []).map(deserialiseSite);
-  if(!G.sites.length) return false;
-  G.active = Math.min(save.active || 0, G.sites.length - 1);
-  bindActiveSite(G);                           // rebind, or every site field reads undefined
-  return true;
+  try { save = JSON.parse(raw); } catch(e){ return { why:"the file is damaged" }; }
+  if(!save || typeof save.v !== "number") return { why:"the file is damaged" };
+  if(save.v > SAVE_VERSION) return { why:"it was made by a newer version of the game" };
+  if(!Array.isArray(save.sites) || !save.sites.length || !save.sites.every(s => s && s.site) ||
+     !Number.isFinite(save.day) || !Number.isFinite(save.cash))
+    return { why:"part of the file is missing" };
+  return { save };
 }
 
-function wipeSave(){
-  try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+/* ALL OR NOTHING. A load that fails halfway leaves the game and the save exactly as they were. */
+function loadGame(){
+  const before = { G, chosenChef, chosenName, chosenHouse };
+  try {
+    const read = readSave(localStorage.getItem(SAVE_KEY) || "null");
+    if(!read.save) return false;
+    const save = read.save;
+
+    chosenChef = save.chef || "cook";
+    chosenName = save.chefName || "";
+    chosenHouse = save.house || "";
+
+    // Built by newGame so every field this version expects exists, then overwritten -- which is also
+    // what lets an older save load into a newer build without a migration for every added field.
+    G = newGame(save.sites[0].site, save.seed);
+    if(G.rand.restore && save.rngState != null) G.rand.restore(save.rngState);
+
+    G.day = save.day; G.cash = save.cash; G.name = save.name || "";
+    if(save.minute != null) G.minute = save.minute;
+    G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
+    G.goals = Object.assign(G.goals, save.goals);
+    G.comps = Object.assign(G.comps, save.comps);
+    G.loan = save.loan || null; G.closed = save.closed || null;
+    G.rnd = Object.assign(G.rnd, save.rnd);
+    G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay;
+
+    G.sites = save.sites.map(deserialiseSite);
+    G.active = Math.min(save.active || 0, G.sites.length - 1);
+    bindActiveSite(G);                         // rebind, or every site field reads undefined
+    if(save.lastAdvice !== undefined) G.lastAdvice = save.lastAdvice;
+
+    const gone = [].concat(...G.sites.map(dropMissingContent));
+    if(gone.length) say("warn", `This save used things the game no longer has, so they were removed: ` +
+                                `${[...new Set(gone)].join(", ")}.`);
+    return true;
+  } catch(e){
+    G = before.G;
+    chosenChef = before.chosenChef; chosenName = before.chosenName; chosenHouse = before.chosenHouse;
+    return false;
+  }
+}
+
+/* ---------- runs that were set aside ----------
+ *
+ * NOTHING THE PLAYER DOES BY ACCIDENT DESTROYS A RUN. Starting a new restaurant used to overwrite the
+ * old one on its first night, and "Start again" deleted it. Both now move it here, and so does starting
+ * over when a save cannot be opened -- which may be perfectly good in a newer build.
+ */
+const SET_ASIDE_KEYS = [1,2,3].map(n => SAVE_KEY + ".aside" + n);
+
+function savesSetAside(){
+  const out = [];
+  for(const key of SET_ASIDE_KEYS){
+    let raw = null;
+    try { raw = localStorage.getItem(key); } catch(e){}
+    if(raw) out.push(Object.assign({ key, raw }, readSave(raw)));
+  }
+  return out;
+}
+
+/* Returns false, with the current save untouched, if it could not be kept. */
+function setSaveAside(){
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch(e){ return true; }   // no store, nothing to lose
+  if(!raw) return true;
+  try {
+    const held = savesSetAside();
+    let key = SET_ASIDE_KEYS.filter(k => !held.some(h => h.key === k))[0];
+    // All three in use: the SHORTEST run makes way, not the oldest, or three quick restarts would push
+    // out somebody's hundred hours. One that cannot be read counts as the longest.
+    if(!key) key = held.sort((a,b) => (a.save ? a.save.day : Infinity) - (b.save ? b.save.day : Infinity))[0].key;
+    localStorage.removeItem(SAVE_KEY);                 // make room first; put back below if it fails
+    localStorage.setItem(key, trimmedSave(raw));
+    return true;
+  } catch(e){
+    try { localStorage.setItem(SAVE_KEY, raw); } catch(e2){}
+    return false;
+  }
+}
+
+/* Swaps: whatever is current is set aside in its turn. */
+function bringBackSave(key){
+  let raw = null;
+  try {
+    raw = localStorage.getItem(key);
+    if(!raw) return false;
+    localStorage.removeItem(key);
+    if(!setSaveAside()){ localStorage.setItem(key, raw); return false; }
+    localStorage.setItem(SAVE_KEY, raw);
+    return true;
+  } catch(e){
+    try { if(raw) localStorage.setItem(key, raw); } catch(e2){}
+    return false;
+  }
 }
 
 /* ==========================================================================================
@@ -8885,46 +9020,75 @@ function buildChefPicker(){
 /* PICK UP WHERE YOU LEFT OFF, offered before any of the choices -- because if there is a run to
    continue, starting a new one is almost never what somebody came back for. */
 function buildContinue(near){
-  if(!near || !near.parentNode || !hasSave() || $("#continuebox")) return;
+  if(!near || !near.parentNode) return;
+  const old = $("#continuebox");
+  if(old && old.remove) old.remove();
+
+  const aside = savesSetAside();
+  if(!hasSave() && !aside.length) return;
 
   const wrap = document.createElement("div");
   wrap.id = "continuebox";
   wrap.style.margin = "0 0 22px";
-
-  // THE CARD HAS TO KNOW THE GAME IS OVER. The audit found it offering "Carry on — day 270, ★1"
-  // into a restaurant the bank had already wound up: not a soft-lock (Start Again sits beside it),
-  // but exactly the seam that makes a game feel unfinished. A closed save is something you can
-  // revisit to read; it is not something you carry on.
-  let when = "", ended = null;
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
-    ended = raw && raw.closed ? raw.closed : null;
-    when = raw ? `day ${raw.day}, ${money(Math.round(raw.cash))} in the bank` +
-                 (raw.goals && raw.goals.stars ? `, ${"★".repeat(raw.goals.stars)}` : ``) : "";
-  } catch(e){}
-
-  const go = document.createElement("button");
-  go.className = ended ? "btn" : "btn primary";
-  go.textContent = ended
-    ? `Look at how it ended — closed on day ${ended.day}`
-    : "Carry on" + (when ? " — " + when : "");
-  go.onclick = ()=>{
-    if(!loadGame()){ say("warn", "That save could not be read. Starting fresh."); wipeSave(); return; }
-    $("#setup").hidden = true;
-    $("#game").hidden = false;
-    $("#brand").textContent = "The Pass";
-    $("#brandsub").textContent = G.site.name + (G.concept ? " · " + G.concept : " · dinner service");
-    $("#seedline").textContent = "seed " + (G.seed>>>0).toString(16);
-    render();
+  const note = text => {
+    const p = document.createElement("p");
+    p.className = "hint"; p.style.margin = "10px 0";
+    p.textContent = text;
+    wrap.appendChild(p);
   };
-  wrap.appendChild(go);
+  const button = (text, primary, fn) => {
+    const b = document.createElement("button");
+    b.className = primary ? "btn primary" : "btn";
+    b.textContent = text;
+    b.onclick = fn;
+    wrap.appendChild(b);
+    return b;
+  };
+  const describe = save => `day ${save.day}, ${money(Math.round(save.cash))} in the bank` +
+    (save.goals && save.goals.stars ? `, ${"★".repeat(save.goals.stars)}` : ``);
 
-  const fresh = document.createElement("button");
-  fresh.className = ended ? "btn primary" : "btn";
-  fresh.textContent = ended ? "Start a new restaurant" : "Start again instead";
-  fresh.title = "Throws the saved restaurant away.";
-  fresh.onclick = ()=>{ wipeSave(); wrap.remove(); };
-  wrap.appendChild(fresh);
+  if(hasSave()){
+    const read = readSave(localStorage.getItem(SAVE_KEY));
+    if(read.save){
+      // THE CARD HAS TO KNOW THE GAME IS OVER. The audit found it offering "Carry on — day 270, ★1"
+      // into a restaurant the bank had already wound up: not a soft-lock (Start Again sits beside it),
+      // but exactly the seam that makes a game feel unfinished. A closed save is something you can
+      // revisit to read; it is not something you carry on.
+      const ended = read.save.closed;
+      button(ended ? `Look at how it ended — closed on day ${ended.day}`
+                   : "Carry on — " + describe(read.save), !ended, ()=>{
+        if(!loadGame()){
+          note("That save could not be opened. It has not been deleted, and starting a new " +
+               "restaurant will keep it.");
+          return;
+        }
+        $("#setup").hidden = true;
+        $("#game").hidden = false;
+        $("#brand").textContent = "The Pass";
+        $("#brandsub").textContent = G.site.name + (G.concept ? " · " + G.concept : " · dinner service");
+        $("#seedline").textContent = "seed " + (G.seed>>>0).toString(16);
+        render();
+      });
+      const fresh = button(ended ? "Start a new restaurant" : "Start again instead", !!ended, ()=>{
+        if(setSaveAside()) buildContinue(near);
+        else note("There is no room to keep the old restaurant, so nothing has been changed.");
+      });
+      fresh.title = "Keeps this restaurant, so you can bring it back.";
+    } else {
+      note(`Your saved restaurant cannot be opened: ${read.why}. It has not been deleted, and ` +
+           `starting a new restaurant will keep it.`);
+    }
+  }
+
+  const readable = aside.filter(a => a.save);
+  if(readable.length) note("Restaurants you set aside:");
+  for(const a of readable)
+    button("Bring back — " + describe(a.save), false, ()=>{
+      if(bringBackSave(a.key)) buildContinue(near);
+      else note("That restaurant could not be brought back. Nothing has been changed.");
+    });
+  for(const a of aside.filter(x => !x.save))
+    note(`One more saved restaurant is being kept but cannot be opened: ${a.why}.`);
 
   near.parentNode.insertBefore(wrap, near.parentNode.firstChild);
 }
@@ -9278,6 +9442,8 @@ function fitOutOpening(concept){
 }
 
 function start(site, conceptId){
+  // The first night's autosave would overwrite whatever run is already stored.
+  setSaveAside();
   const seed = (Date.now() ^ 0x9e3779b9) >>> 0;
   const concept = conceptId ? conceptById(conceptId) : null;
   G = newGame(site, seed);

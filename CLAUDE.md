@@ -3580,6 +3580,10 @@ A ticket does not know whether it came from a dine-in table or a delivery order.
   exploit, the equipment/cook ratio, and the false win rate. All four came from Aaron playing.
   **The ratio of effort should keep shifting toward playing from here.** Tests are still written
   first for exit criteria and still pin every fix, but they are a ratchet, not a search.
+- **A player's save is never deleted or overwritten** (Aaron approved 2027-01-02). Runs are set
+  aside instead, and can be brought back. A new saved field needs a default in `newSite` or `newGame`
+  and nothing else. When a change alters what is saved, add a save from the build before it to
+  `tools/saves/` and run `tools/probe-oldsaves.js`.
 - **PUSH AFTER EVERY COMMIT. Aaron asked for this explicitly:** *"I want it to be able to
   update all the time when we make updates."* That is standing authorisation for `git push` —
   it does not need asking each time. The remote is `github.com/aspector57/RestuarantEmpire`

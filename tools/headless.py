@@ -18,6 +18,7 @@ read from the page, so the model half runs unmodified. Anything that touches ren
 no-op. Your probe script is appended after the model and can use G, RECIPES, EQUIPMENT, SITES,
 newGame, runDay, forecastDay, autopsy — whatever the build defines.
 """
+import json
 import pathlib
 import subprocess
 import sys
@@ -53,6 +54,11 @@ var console = { log: function(){
 """
 
 
+def old_saves():
+    """Real saves written by older builds, as OLD_SAVES[commit] = the raw stored text."""
+    return {f.stem: f.read_text() for f in sorted((ROOT / "tools" / "saves").glob("*.json"))}
+
+
 def find_build():
     """pass.html lives in the scratchpad, not the repo. Take a path or go looking."""
     for candidate in ROOT.rglob("pass.html"):
@@ -71,7 +77,7 @@ def main():
     js = html[html.index("<script>") + 8:html.rindex("</script>")]
 
     bundle = ROOT / "tools" / ".headless-bundle.js"
-    bundle.write_text(DOM_STUB + js + "\n" + probe)
+    bundle.write_text(DOM_STUB + "var OLD_SAVES = " + json.dumps(old_saves()) + ";\n" + js + "\n" + probe)
 
     if not pathlib.Path(JSC).exists():
         raise SystemExit("JavaScriptCore CLI not found at " + JSC)
