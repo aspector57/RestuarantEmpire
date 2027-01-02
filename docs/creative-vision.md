@@ -14,6 +14,16 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 **Next session:** Start with [the permanent handoff](session-handoff.md) for the six workstreams, [overnight build brief](session-handoff.md#overnight-brief-for-claude), test plan and [creator concepts](session-handoff.md#creator-visual-references). Update both documents as work lands. The visual targets use forest green, ivory and gold beside a large preview. They are proposals for review and stay outside the runtime.
 
+## Expansion priority · January 2, 2027
+
+Aaron wants work on city selection, real estate research, lease negotiation and acquisitions **before** personal playtesting. No need to wait for the cook-off or Bologna to start these four. The first source implementation lives on `chatgpt/expansion-markets` off Claude’s overnight build. See [the playable scenario](playtest/README.md#expansion-test) and [market rules](../web/core/markets.js). The generated 3D build still requires integration.
+
+**What landed in source.** Properties → Expansion adds four city profiles, four district templates in each, three lease options and one existing business per district. Use the seven existing concepts, compare three pinned plans, see demand, capacity, monthly costs and sensitivity to volume, counter on rent or key money, inspect a business and request an evidence-based price credit. The seller’s defect follows the acquisition. Contract terms, inspections and closed addresses survive saves. The screen offers a separate review before spending, with an explicit exception for the optional $300 inspection.
+
+**Design choices for testing.** Jersey City is the assumed home market for existing restaurants. New York, Chicago and Miami are the first alternatives. Street names and all prices and traffic profiles are fictional balancing inputs. A small shop costs 42% of the district minimum before the city multiplier, with rent on sales still applicable. Browsing is free and inspections here are immediate. The existing Investor story keeps its two-day visit. An opening forecast repeats a representative day, holding staffing constant. It excludes surprise repairs, financing, taxes and growth. The range tests ±20% volume subject to capacity. Costs and attendance are estimates, not historical records.
+
+**Next iterations.** Test actual results against forecasts, especially coffee and acquisitions. Show dated local research, a more distinctive city portrait, market-specific brand familiarity, seller histories and explicit keep/rebrand choices. The inventory is fixed. No turnover, independent city calendars or competing bids on these listings yet. District-level changes and named rival logic still use the old street templates. Separate cities no longer share the same player-owned foot traffic pool. Keep older saves, the legacy quick-open path and the Investor rescue rules intact.
+
 ## January 2 handoff
 
 **Reply from Claude:** [vision-review.md](vision-review.md) has the event audit, what is missing, what to reuse and a proposed order. It waits for Aaron's decisions.

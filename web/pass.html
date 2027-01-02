@@ -570,6 +570,34 @@ body::before{
 @media(max-width:880px){.console .main{order:-1}}
 @media(max-width:520px){.wrap .fieldTip{display:block}.wrap .fieldTip button{margin-top:8px}}
 @media(prefers-reduced-motion:no-preference){.fieldTip{animation:fieldEnter .2s ease-out}@keyframes fieldEnter{from{opacity:.4;transform:translateY(-5px)}}}
+
+/* Properties: market desk */
+.mk{--pine:#153e34;--fog:#f5f2e8;--gold:#f7cf72;display:grid;gap:13px;min-width:0;line-height:1.45}
+.mk *{box-sizing:border-box}
+.mk .mk-head{background:var(--pine);color:var(--fog);padding:18px;border-radius:12px}
+.mk .mk-head strong{display:block;font:normal clamp(24px,3vw,34px) Georgia,serif;letter-spacing:-.03em;color:#fff8e9}
+.mk .mk-head small{color:var(--gold);letter-spacing:.13em;font-weight:700;font-size:10px;text-transform:uppercase}
+.mk .mk-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px;justify-content:space-between}
+.mk .mk-row>*{min-width:0}
+.mk .mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:10px}
+.mk .mk-box{display:grid;align-content:start;gap:7px;border:1px solid var(--line);padding:13px;border-radius:9px;min-width:0}
+.mk .mk-box strong{font:normal 20px Georgia,serif;color:inherit}
+.mk button,.mk select{border:1px solid var(--line);color:inherit;background:var(--surface);font:inherit;font-weight:600;min-height:39px;padding:8px 11px;border-radius:7px;line-height:1.25;cursor:pointer;max-width:100%;white-space:normal}
+.mk button:hover,.mk button:focus-visible,.mk select:focus-visible{outline:2px solid #bd8f39;outline-offset:1px}
+.mk button[aria-pressed=true],.mk button.mk-main{background:var(--pine);border-color:var(--pine);color:#fff8e9}
+.mk button.mk-gold{background:var(--gold);color:#17372d;border-color:var(--gold)}
+.mk button:disabled{opacity:.55;cursor:default}
+.mk .mk-note{font-size:13px;border-left:3px solid #b39459;padding:5px 10px}
+.mk .mk-chip{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.mk .mk-bar{display:flex;gap:3px;height:36px;align-items:end}
+.mk .mk-bar i{flex:1;background:#98a99b;border-radius:3px 3px 0 0}
+.mk .mk-bar i.hot{background:#ce922e}
+.mk .mk-rules{border-top:1px solid var(--line);padding-top:9px}
+.mk .mk-mid{color:var(--muted);font-size:12px}
+.mk .mk-price{font-variant-numeric:tabular-nums;font-weight:bold}
+.mk .mk-flex{flex:1 1 105px}
+.mk .mk-box[data-choice=true]{border-color:#ca9638;box-shadow:inset 0 0 0 1px #ca9638}
+
 </style>
 
 <div class="wrap">
@@ -743,7 +771,7 @@ body::before{
 <script src="core/inherited.js"></script>
 <script src="core/advisor.js"></script>
 <script src="core/floor.js"></script>
-<script src="core/sim.js"></script>
+<script src="core/markets.js"></script><script src="core/sim.js"></script>
 <script>
 "use strict";
 
@@ -971,14 +999,24 @@ function pressTwice(b, ask, fn){
   if(b.dataset.sure) return fn();
   b.dataset.sure = "1"; b.textContent = ask;
 }
+function showMarketDesk(){
+  if(LIVE)return;
+  TAB="build";
+  render();
+  $("#panel [data-card=expansion]")?.scrollIntoView?.({block:"start"});
+}
 function renderSiteStrip(){
   const strip = $("#sitestrip");
   if(!strip) return;
 
-  const affordable = SITES.filter(s => canOpenSite(s));
-  if(G.sites.length === 1 && !affordable.length){ strip.innerHTML = ""; return; }
-
-  let html = "";
+  const affordable = SITES.filter(s=>canOpenSite(s));
+  let html = LIVE ? "" : '<button type="button" id="scoutMarket">Explore markets →</button>';
+  if(G.sites.length===1 && !affordable.length){
+    strip.innerHTML=html;
+    const b=strip.querySelector("#scoutMarket");
+    if(b)b.onclick=showMarketDesk;
+    return;
+  }
   G.sites.forEach((s, i) => {
     const covers = s.recent.length ? Math.round(s.recent[s.recent.length-1].covers) : 0;
     html += `<button data-goto="${i}" class="${i===G.active?"here":""}" ` +
@@ -1005,6 +1043,8 @@ function renderSiteStrip(){
           CONCEPTS.map(c => `<option value="${c.id}"${OPEN_AS === c ? " selected" : ""}>Open as: ${c.name}</option>`).join("") + `</select>`;
 
   strip.innerHTML = html;
+  const scout=strip.querySelector("#scoutMarket");
+  if(scout)scout.onclick=showMarketDesk;
   const openAs = strip.querySelector("#openas");
   if(openAs) openAs.onchange = e => { OPEN_AS = CONCEPTS.find(c => c.id === e.target.value) || null; render(); };
 
@@ -2242,7 +2282,130 @@ function smallThingsCard(){
     c.appendChild(row);
   }
 }
+
+// One view shared by the office in the 3D room and the standalone page.
+// Drafts are local to this visit. Only a paid inspection or signed deal persists.
+let marketDraft=null;
+function expansionPanel(){
+  if(!marketDraft || marketDraft.game!==G) marketDraft={game:G,city:0,district:2,index:null,concept:"coffee-counter",offer:"ask",pins:[],step:"cities",notice:""};
+  const d=marketDraft, box=card("Expansion"), root=document.createElement("div");
+  root.className="mk";box.appendChild(root);
+  const money=formatMoney, exact=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const btn=(action,label,cls="",disabled=false,pressed=null)=>'<button type="button" data-market="'+action+'" class="'+cls+'"'+(disabled?' disabled':'')+(pressed==null?'':' aria-pressed="'+pressed+'"')+'>'+label+'</button>';
+  const line=(a,b)=>'<div class="mk-row"><span>'+a+'</span><span class="mk-price">'+b+'</span></div>';
+  const note=t=>'<div class="mk-note">'+t+'</div>';
+  const small=t=>'<div class="mk-mid">'+t+'</div>';
+  const chip=t=>'<div class="mk-chip">'+t+'</div>';
+  const code=(i=d.index,city=d.city)=>[city,d.district,i].join("-");
+  const quote=(i,offer="ask",city=d.city)=>marketQuote({code:code(i,city),concept:d.concept,offer});
+  const key=q=>q.code+"_"+q.concept;
+  const pin=q=>btn("pin-"+q.code,d.pins.some(p=>p.key===key(q))?"Unpin":"Pin plan");
+  const hours=q=>q.estimate.hours+" h";
+  const summary=q=>{
+    const e=q.estimate;
+    return small(conceptById(q.concept).name+" · "+e.seats+" seats · "+q.property.maxArea+" sq ft")+
+      line("Rent minimum",money(q.property.rent)+"/mo")+line(q.buy?"Asking price":"To open",money(e.cost))+
+      line("Guests / day","≈ "+e.covers)+line("30-day result",money(e.gross));
+  };
+  function draw(){
+    const city=MARKETS[d.city],district=SITES[d.district];
+    let html='<div class="mk-head"><small>Expansion &nbsp; / &nbsp; '+(d.step==="cities"?"Find a market":district.name)+'</small><strong>'+city.name+'</strong>'+city.pitch+'</div>';
+    html+='<div class="mk-row">'+btn("cities","Cities","",false,d.step==="cities")+btn("list","Properties","",false,d.step==="list")+btn("compare","Compare ("+d.pins.length+")","",!d.pins.length,d.step==="compare")+'<b>'+money(G.cash)+' cash</b></div>';
+    if(d.notice)html+='<div role="status">'+note(d.notice)+'</div>';
+    const signed=G.sites[G.active].contract;
+    if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo.");
+    let current=null;
+    if(["cities","list"].includes(d.step)){
+      html+='<div class="mk-grid"><label>Opening concept<br><select data-mk-select="concept">'+CONCEPTS.map(c=>'<option value="'+c.id+'" '+(d.concept===c.id?"selected":"")+'>'+c.name+'</option>').join("")+'</select></label><label>District<br><select data-mk-select="district">'+SITES.map((s,j)=>'<option value="'+j+'" '+(d.district===j?"selected":"")+'>'+s.name+'</option>').join("")+'</select></label></div>';
+    }
+    if(d.step==="cities"){
+      html+='<div class="mk-row">'+btn("prev","‹ Previous city")+btn("list","Scout "+city.name,"mk-main")+btn("next","Next city ›")+'</div>';
+      html+=chip("Compare the same transit corner in four cities")+small("Game estimates for your menu and hours. City profiles are fictional. Select a district or change your concept to test the fit.");
+      html+='<div class="mk-grid">'+MARKETS.map((m,i)=>{
+        const q=quote(1,"ask",i),e=q.estimate;
+        return '<div class="mk-box" data-choice="'+(i===d.city)+'">'+chip(m.tag)+'<strong>'+m.name+'</strong>'+line("Interested / day",e.demand)+line("Can serve",e.covers)+line("Minimum rent",money(q.property.rent))+line("30-day result",money(e.gross))+small("Peak "+e.peak+":00 · "+e.constraint+" limit"+(q.sold?" · Reference only":""))+btn("city-"+i,"Scout "+m.name,"mk-main")+'</div>';
+      }).join("")+'</div>';
+    }else if(d.step==="list"){
+      html+=note(district.blurb+" The trading business keeps its existing menu. Other plans use your selected concept.");
+      html+='<div class="mk-grid">'+PROPERTIES.map((p,i)=>{
+        const q=quote(i);
+        return '<div class="mk-box">'+chip(q.buy?"For sale":"For lease")+'<strong>'+q.property.address+'</strong>'+q.name+(q.sold?note("Off the market"):summary(q)+'<div class="mk-row">'+btn("open-"+i,"Research","mk-main")+pin(q)+'</div>')+'</div>';
+      }).join("")+'</div>';
+    }else if(d.step==="compare"){
+      const qs=d.pins.map(p=>marketQuote(p));
+      html+=chip("Pinned plans · current asking terms")+'<div class="mk-grid">'+qs.map((q,i)=>'<div class="mk-box"><strong>'+q.property.name+'</strong>'+summary(q)+small(q.sold?"Off the market":q.why||"Available")+'<div class="mk-row">'+btn("jump-"+i,"Review","mk-main",q.sold)+btn("remove-"+i,"Remove")+'</div></div>').join("")+'</div>';
+      if(qs.length>1){
+        const base=qs[0];html+=qs.slice(1).map(q=>{
+          const x=q.estimate,y=base.estimate;
+          return note(q.property.address+" vs "+base.property.address+" · "+money(x.sales-y.sales)+" sales difference less "+money((x.sales-x.gross)-(y.sales-y.gross))+" cost difference = "+money(x.gross-y.gross)+" over 30 days.");
+        }).join("");
+      }
+    }else{
+      const q=current=quote(d.index,d.offer),e=q.estimate,p=q.property,l=marketListing(q.code);
+      html+='<div class="mk-row">'+chip((q.buy?"Acquire":"Lease")+" · "+p.address)+btn("list","Back to listings")+'</div>';
+      if(d.step==="research"){
+        const max=Math.max(...p.traffic);
+        html+='<div class="mk-box"><strong>'+q.name+'</strong>'+summary(q)+line("Service hours",hours(q))+line("Demand / day",e.demand)+line("Likely limit",e.constraint)+
+        '<div class="mk-bar" aria-hidden="true">'+p.traffic.map((v,h)=>'<i title="'+h+':00" class="'+(h===e.peak?"hot":"")+'" style="height:'+Math.round(100*v/max)+'%"></i>').join("")+'</div>'+small("Street traffic · midnight to midnight. Open-hours peak in gold at "+e.peak+":00.")+'</div>';
+        html+=note(e.demand>e.covers+2?"Around "+(e.demand-e.covers)+" potential guests a day exceed this setup’s capacity. Check "+(e.constraint==="seats"?"seating and table service":"the kitchen")+" before paying for more traffic.":"The street sets the pace here. Try different hours or a different menu before paying for more space.");
+        html+=chip("Research · 30 similar days")+line("Sales",money(e.sales))+line("Food + labor",money(e.food+e.payroll))+line("Running costs",money(e.running))+line("Projected rent",money(e.rent))+line("Operating result",money(e.gross));
+        html+=line("If volume changes ±20%",money(e.low)+" to "+money(e.high))+small("Illustrative range with the same staff, limited by seats and kitchen. You can compare up to three plans.");
+        if(q.buy)html+=note((q.inspected?"Inspection · ":"What you notice · ")+q.condition)+(q.repair?note(q.repair):"")+(q.inspected?"":btn("inspect","Buy an inspection · $300","",G.cash<300||q.sold));
+        html+='<div class="mk-row">'+pin(q)+btn("terms","Negotiate terms","mk-main",q.sold)+'</div>';
+      }else{
+        html+=note("“"+l.space.landlord+"”")+line(q.buy?"Seller’s ask":"Listed key money",money(q.asking));
+        if(d.step==="terms"){
+          const opts=q.buy?[["ask","Asking price"],["low","Offer 15% less"],["credit","Request inspection credit"]]:[["ask","Listed terms"],["defer","Lower upfront"],["advance","Lower rent"],["low","Cut both by 15%"]];
+          html+='<div class="mk-row">'+opts.map(([id,label])=>btn("offer-"+id,label,"mk-flex",false,d.offer===id)).join("")+'</div>'+note(q.reply);
+        }else html+=chip("Final review · "+conceptById(q.concept).name);
+        html+=line(q.buy?"Purchase price":"Key money",money(q.price))+(q.buy?small("Includes trading name, fitted room, equipment, opening stock and team. Building remains leased.")+note(q.inspected?q.condition:"Uninspected. You inherit any existing problem.") :line("Fit-out and stock",exact(e.cost-q.price)))+
+          line("Minimum rent",money(p.rent)+"/mo")+small("Monthly rent is the higher of this minimum or "+(100*e.rate).toFixed(1)+"% of sales under current terms.")+
+          line("30-day result",money(e.gross))+line("Due at signing",exact(e.cost))+line("Cash remaining",q.gap<0?money(q.gap):exact(q.gap));
+        if(!q.buy && d.offer!=="ask" && d.offer!=="low"){
+          const ask=quote(d.index);html+=note("Versus asking terms · "+money(q.price-q.asking)+" upfront, "+money(p.rent-ask.property.rent)+" monthly minimum. Over 24 months at the minimum, the difference is "+money(q.price-q.asking+24*(p.rent-ask.property.rent))+".");
+        }
+        if(q.why)html+=note(q.why);
+        html+='<div class="mk-row">'+btn(d.step==="terms"?"research":"terms","Back")+btn("list","Walk away")+(d.step==="terms"?btn("review","Review deal","mk-main",!!q.why):btn("sign",q.buy?"Buy business":"Sign lease & open","mk-gold",!!q.why))+'</div>';
+      }
+    }
+    root.innerHTML=html+small("Forecast only · opening staff and menu repeated for 30 days, before tax, debt, repairs and startup costs. Results change with demand and staffing.");
+    root.onchange=ev=>{
+      const which=ev.target.dataset.mkSelect;if(!which)return;
+      d[which]=which==="district"?+ev.target.value:ev.target.value;d.notice="";draw();
+    };
+    root.onclick=ev=>{
+      const b=ev.target.closest("[data-market]");if(!b||b.disabled)return;
+      const [act,...rest]=b.dataset.market.split("-"),value=rest.join("-");
+      d.notice="";
+      if(act==="prev"||act==="next")d.city=(d.city+(act==="next"?1:-1)+MARKETS.length)%MARKETS.length;
+      else if(act==="city"){d.city=+value;d.step="list";}
+      else if(act==="open"){d.index=+value;d.step="research";d.offer="ask";}
+      else if(act==="offer")d.offer=value;
+      else if(act==="pin"){
+        const q=marketQuote({code:value,concept:d.concept}),i=d.pins.findIndex(p=>p.key===key(q));
+        if(i>=0)d.pins.splice(i,1);
+        else if(d.pins.length<3)d.pins.push({code:value,concept:q.concept,key:key(q)});
+        else d.notice="Remove a plan in Compare before pinning another.";
+      }else if(act==="remove"){d.pins.splice(+value,1);if(!d.pins.length)d.step="list";}
+      else if(act==="jump"){
+        const p=d.pins[+value];[d.city,d.district,d.index]=p.code.split("-").map(Number);d.concept=p.concept;d.offer="ask";d.step="research";
+      }else if(act==="inspect"||act==="sign"){
+        const result=SIM.do(act==="sign"?"signProperty":"inspectProperty",current);
+        d.notice=result.why||"Inspection complete. The seller will consider a credit.";
+        if(result.ok){
+          if(act==="sign"){d.step="list";d.notice="Opened "+current.property.name+". Review your team and opening hours before service.";}
+          if(!saveGame())d.notice+=" Save failed. Export a copy before leaving.";
+          render();return;
+        }
+      }else d.step=act;
+      draw();
+    };
+  }
+  draw();
+}
+
 function panelBuild(){
+  if(!LIVE) expansionPanel();
   panelIdentity();
   smallThingsCard();
 
