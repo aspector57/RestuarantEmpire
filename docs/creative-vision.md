@@ -4,6 +4,10 @@
 
 This is a living design brief for Aaron, Claude and ChatGPT. It records the conversation through January 1, 2027. Code references describe the integration snapshot at `05768b5`. Check the latest branch before implementing. **Direction** records the product priorities. **Proposals** are designs to test. **Open** items still need a decision. A roadmap entry does not establish that a feature ships or authorize a change to existing careers.
 
+**Standing instruction from Aaron.** Update this document whenever we develop a new creative direction, settle a design question or revise a proposal. Keep the rationale, owner and next test alongside the change. If a proposal is superseded, mark what replaced it. Use the latest integrated copy when available.
+
+**January 1 update.** [Empire progression and a living competitive world](#empire-progression-and-a-living-competitive-world) expands the plan from one room to 50+ locations. Start by testing the second restaurant and its effect on the first. This is design work. Implementation remains open.
+
 ## Start here, Claude
 
 1. Confirm the current integration branch and reconcile this brief with the latest pacing audit, tutorial handoff and work in progress. Flag conflicts and existing features we can reuse.
@@ -31,6 +35,89 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 | Established empire | Compete with other groups, expand internationally, develop successors, sell or retain the original restaurant | Do the people and business built over years affect the final decisions? |
 
 These are experience goals. Audit existing multi-site, rival, property, franchise, build and takeover systems before adding mechanics. Keep the original room emotionally valuable even when selling it makes financial sense.
+
+## Empire progression and a living competitive world
+
+**Direction agreed with Aaron, January 1, 2027.** Make the owner's job change as the business grows. Other owners pursue their own ambitions, compete for talent and sites, build chains and sometimes fail while the player is occupied elsewhere. Keep the personal relationships that made the first room matter. The mechanics below are proposals for playtesting.
+
+**The first big question is “Can this place run without me?”** The second is “Which part of what made it work can I take with me?” An excellent chef, a beloved corner table and a lunch crowd from the office upstairs have very different answers.
+
+### What changes at 1, 2, 5, 10 and 50 locations
+
+Use these as playtest saves. Show tools when the player has a reason to use them. Keep room-level control available at every scale.
+
+| Scale | The decision that makes this stage fun | What the player sees and delegates | A satisfying payoff |
+| --- | --- | --- | --- |
+| 1 · Owner on the floor | Spend the next surplus on capacity, a better dish or training someone to cover a rush? | See where guests walk away, who kept up and what cash survived the week. Pick a deputy for one shift. | Watch a profitable service run in your absence. The deputy remembers the trust. |
+| 2 · Owner of two rooms | Who stays with the regulars and who opens the new place? Copy the first menu, try a different crowd or rescue an existing business? | Compare both rooms on one screen. Set manager authority, spending limits and when to call. Choose where to spend tonight. | Both restaurants make money in the same week. See which customers and employees moved and whether the group actually gained. |
+| 5 · Builder of a management team | Give the best operator a turnaround, a new opening or responsibility for mentoring managers? | Compare results by concept and neighborhood. Apply one policy to several rooms with local exceptions. Delegate routine hiring and service recovery. | A struggling site recovers under someone the player trained. A new manager is ready for the next opening. |
+| 10 · Operator of several brands | Buy a competitor, protect a flagship, franchise a proven concept or adapt to a changing district? | Compare cash needs, debt, same-store results, management coverage, quality and nearby competition by brand or market. | Grow earnings through better operations or a good acquisition even in a year with no new openings. |
+| 50+ · Steward of the group | Pause expansion to repair standards, sell a division, enter another country or hand a region to a successor? | Regional leaders summarize exceptions. Inspect a troubled unit, change terms for future partners or visit the original dining room at will. | The group survives a leadership change. A former trainee runs a region and the oldest restaurant still has its own identity. |
+
+**Keep several ways to win.** A premium group can outperform a sprawling chain on earnings and prestige. A turnaround specialist can create value by fixing and selling. An owner who chooses one exceptional room can pursue the World's Table. Show owned restaurants, franchises, profitable locations and closed locations separately. Compare group earnings, reputation and reach independently so the largest chain does not automatically win every comparison.
+
+### First playable sequence · Two sets of keys
+
+1. **Spot the opportunity.** A rail station is coming to a quiet district. A rival starts looking at a lease. The player can inspect the street, an existing struggling restaurant nearby, or the cost of expanding the original room. Waiting is viable. The district changes even if the player passes.
+2. **Price the decision.** Compare upfront cash, payroll, rent, debt service, remaining cash runway and a range of break-even covers. Show what drives uncertainty. A second shop nearby could pull customers from the first. A distant one needs a new following.
+3. **Pick the opening team.** Send the trusted deputy, hire outside or run the opening yourself. Preview the hole each move leaves in the original schedule. Give the person left in charge authority to handle ordinary problems. Let the player trial that arrangement for a night before signing.
+4. **Watch the consequences.** Follow either room. The other runs real service and records choices. A manager handling a late table within budget belongs in the closing report. An imminent payroll shortfall belongs in front of the owner.
+5. **Read the first week together.** Show what changed at the flagship, what the new site contributed, which costs were one-time and how much cash remains. Offer actions grounded in evidence, such as changing lunch hours, returning a cook or postponing another lease. Record the first night both rooms stood on their own in the scrapbook.
+
+**Illustrative weekly report.** The original restaurant used to earn $2,400. It now earns $1,700 and the new room earns $1,100 on the same operating basis. The group is ahead **$400 a week** before financing and setup costs. Show that difference beside the new site's $1,100. Only attribute the $700 decline to customers switching locations when the simulation can support it. A player should be able to investigate labor, demand and service separately.
+
+**If the player waits**, let them train a deputy, keep the money or scout another district. If the rival signs, show the opening and its actual effect. If the player struggles, offer a smaller experiment, a management change or an exit with a clear cost. Preserve the story of a sold location and avoid trapping the player in a cycle of rescue prompts.
+
+### What the owner opens each morning
+
+- **Group overview.** Lead with cash runway, operating earnings against the previous comparable period, and what genuinely needs the owner. A quiet morning can simply say “All locations covered.” Show the next opportunity without opening a dialog.
+- **Locations.** Each row shows the operator, trend, explanation and next decision. Filter by owned or franchised, concept, market and exception. Clicking a row opens the restaurant and the relevant evidence. Keep sales at franchisees distinct from royalties earned by the group.
+- **People.** Show who can run a shift, who is ready for a bigger job, who wants one and who would replace them. Base readiness on observed performance. Include a manager's recent decisions and let the owner adjust authority.
+- **City and trade paper.** Inspect available premises, demand changes, nearby competition and deals. A weekly edition tells a few consequential stories. Following a person or brand adds coverage to the paper without adding forced pauses.
+
+Set standing instructions once, with local overrides. Owners retain control of leases, acquisitions, major debt and sales unless they explicitly delegate. Combine related problems into one decision. If eight stores share a supplier problem, show the affected locations and one group response. Test the existing quiet-day target across the entire company.
+
+### How competitors earn their place in the world
+
+**Build on what exists.** [Rival](../web/core/rival.js) already gives one persistent owner a personality, relationship history, staff offers, price moves, site bids, contests, financial health and a possible buyout or closure. [Streets](../web/core/streets.js) changes local demand over time. [Franchising](../web/core/franchise.js) already models operators, terms, oversight and monthly results. [Career progress](../web/core/career.js) counts proven owned sites and profitable franchises toward the 50-location goal. Preserve those distinctions. The proposed multi-owner economy extends this foundation.
+
+**First test market.** Keep the familiar rival as a person the player knows. Add a second independent operator with a contrasting ambition. Allow a former employee to enter when their history and financing support it. Illustrative behaviors:
+
+| Owner | What they pursue | What the player can notice or do |
+| --- | --- | --- |
+| Neighborhood institution | Keep the team and own the building | They decline a lucrative lease to buy their home site. Collaborate on a festival or compete for regulars. |
+| Value chain | Repeat a profitable format near commuter traffic | They move quickly but stretch supervisors thin. Compete on convenience or acquire a neglected branch. |
+| Culinary perfectionist | Develop chefs and chase prestigious tables | They recruit a promising cook and enter a signature dish. Offer mentorship, a partnership or a different career path. |
+| Former head chef | Independence, with a relationship shaped by the departure | A backer makes a nearby opening possible. The chef might offer a collaboration, recruit old colleagues or compete directly. |
+
+**Monthly decisions behind the headlines**
+
+1. Resolve each operator's trading results from local demand, concept fit, staffing, costs and recent actions. Carry forward cash, obligations, reputation and management capacity. Use a lightweight monthly model outside watched service.
+2. Compare reinvestment, hiring, training, opening, bidding, borrowing, selling, closing or doing nothing. A viable opening needs a real site, funding and an operator. A strong independent may stay small for years.
+3. Resolve competing bids once per property. Apply changes to the same customer and labor markets the player uses. Avoid charging the same lost customer through both generic competition and named rivals. Give advance signals for major threats.
+4. Develop people over time. A sous chef can learn under a rival, win a competition, attract financing and later open independently. Preserve identity across employers, promotions and acquisitions. A bad exit alone cannot fund a restaurant.
+5. If losses persist, let owners cut costs, seek backing, sell a site, accept a takeover or go bankrupt. Let a buyer inspect lease obligations, retained staff, brand value, repair costs and recent results. Closing frees premises and talent. An owner can return later if they find resources.
+6. Generate news from resolved events. Keep the simulation advancing when the player skips days or ignores the paper. Store stable identities and outcomes so reloading preserves the same history. Competitors should be able to fail without the player's involvement and thrive without getting free money to match the player.
+
+**Example trade paper, year seven**
+
+> **Marco's opens its twelfth restaurant at Union Station**  
+> Seven years ago Marco worked the line at your first restaurant. His new location is his third commuter lunch counter. The manager is Ana Ruiz, who trained at your original shop.
+
+A player with eight locations can inspect Marco's expansion, scout Ana's former team, compare earnings or simply keep reading. The paper should use those details only if each is true in the save. The emotional payoff is recognizing both people. Opening a ninth restaurant is one possible response.
+
+### Delivery and evidence
+
+| Order | Build together | A convincing test |
+| --- | --- | --- |
+| 1 | Two sets of keys, manager authority and the combined weekly report | Run the same opportunity three ways. Expand, wait, or buy an existing site. Explain each outcome from the books and staffing records. |
+| 2 | Two independent owners, one contested district and an optional trade paper | Simulate a year without player expansion. Verify the owners' resources, premises, staff changes and headlines against history. Check for duplicate demand losses. |
+| 3 | Employee departures, backing, acquisition and closure | Compare supportive and bitter departures. Trace one former employee through a job change, an opening and a possible sale. Ensure old saves retain the familiar rival. |
+| 4 | Group policies, regional oversight and succession | Compare 1, 2, 5, 10 and 50-location saves at normal and accelerated speed. Inspect requests per company, simulation speed, financial reconciliation, save continuity and the ability to intervene at one site. |
+
+ChatGPT owns the comparison screens, manager conversations, trade paper, story callbacks and player-facing tests. Claude owns company finances, offscreen decisions, market effects, delegation rules, persistence and simulation tests. Agree on the data shown in the first weekly report before building either side.
+
+**Open design decisions.** Test how much financial information competitors should reveal, whether managers can take on multiple owned sites, and how much of a purchased brand can be retained. Start with public openings, closures and reputation, private competitor finances, and fuller disclosure during a sale. Keep succession and generational play exploratory until the core expansion loop proves satisfying.
 
 ## What we can build on
 
