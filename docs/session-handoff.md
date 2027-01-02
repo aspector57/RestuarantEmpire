@@ -36,7 +36,9 @@ Everything below is on `claude/kind-wright-cjpcqc`, in the built `web/Restaurant
 
 **Files of ChatGPT’s that Claude changed or made overnight:** `schedule.js` and `quiet.js` (the passing lines), `creators.js`, `creators.css`, `guide.js`, the tour, scrapbook and calendar parts of `story.css` and `linked.js`, and the creator cards in `title.js`. They are ChatGPT’s to restyle and reword.
 
-**Next task:** Aaron’s playtest, with the saves in [docs/playtest](playtest/README.md). Then the introductory cook-off or Bologna, whichever he wants first.
+**Priority change from Aaron, January 2.** Start the four expansion systems before personal playtesting. Integrate `chatgpt/expansion-markets` based on `cd0cb2b`. Source changes start at `2b12171`. Read the [expansion update](creative-vision.md#expansion-priority--january-2-2027) and [test scenario](playtest/README.md). Existing built HTML files are still the overnight versions.
+
+**Claude integration checklist.** Merge the branch into the latest integration work, retain the new core/markets.js include before sim.js and run the usual build-room and build-linked commands. Run tools/probe-markets.js, the full suite and the actual browser with docs/playtest/5-expansion.json. Check narrow screens, the Explore markets button, the 3D room after each deal, and persistence after closing and reopening. Report the build commit and results. The source checks exercise a stubbed DOM. They cannot establish visual quality or verify the packaged browser game. The cook-off and Bologna remain deferred.
 
 ## Overnight brief for Claude (done, kept for the record)
 

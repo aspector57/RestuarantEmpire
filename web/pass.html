@@ -999,14 +999,24 @@ function pressTwice(b, ask, fn){
   if(b.dataset.sure) return fn();
   b.dataset.sure = "1"; b.textContent = ask;
 }
+function showMarketDesk(){
+  if(LIVE)return;
+  TAB="build";
+  render();
+  $("#panel [data-card=expansion]")?.scrollIntoView?.({block:"start"});
+}
 function renderSiteStrip(){
   const strip = $("#sitestrip");
   if(!strip) return;
 
-  const affordable = SITES.filter(s => canOpenSite(s));
-  if(G.sites.length === 1 && !affordable.length){ strip.innerHTML = ""; return; }
-
-  let html = "";
+  const affordable = SITES.filter(s=>canOpenSite(s));
+  let html = LIVE ? "" : '<button type="button" id="scoutMarket">Explore markets →</button>';
+  if(G.sites.length===1 && !affordable.length){
+    strip.innerHTML=html;
+    const b=strip.querySelector("#scoutMarket");
+    if(b)b.onclick=showMarketDesk;
+    return;
+  }
   G.sites.forEach((s, i) => {
     const covers = s.recent.length ? Math.round(s.recent[s.recent.length-1].covers) : 0;
     html += `<button data-goto="${i}" class="${i===G.active?"here":""}" ` +
@@ -1033,6 +1043,8 @@ function renderSiteStrip(){
           CONCEPTS.map(c => `<option value="${c.id}"${OPEN_AS === c ? " selected" : ""}>Open as: ${c.name}</option>`).join("") + `</select>`;
 
   strip.innerHTML = html;
+  const scout=strip.querySelector("#scoutMarket");
+  if(scout)scout.onclick=showMarketDesk;
   const openAs = strip.querySelector("#openas");
   if(openAs) openAs.onchange = e => { OPEN_AS = CONCEPTS.find(c => c.id === e.target.value) || null; render(); };
 

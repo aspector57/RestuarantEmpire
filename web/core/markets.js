@@ -9,7 +9,7 @@ const MARKETS = [
   {id:"mia",name:"Miami",tag:"After sunset",cost:1.19,flow:[.77,.97,1.18,1.65],streets:["Flagler Way","Brickell Ave","Coral Way","Ocean Dr"],pitch:"Quiet mornings give way to a long night. Late service has a shot at a second rush."}
 ];
 const PROPERTIES = [
-  {label:"Side street",area:540,rent:.59,key:.6,flow:.71,landlord:"I can wait for the right rent. I’ll take less up front."},
+  {label:"Side street",area:540,rent:.42,key:.6,flow:.71,landlord:"I can wait for the right rent. I’ll take less up front."},
   {label:"Transit corner",area:970,rent:1.08,key:1,flow:1.38,landlord:"Pay more now and I can move on the monthly minimum."},
   {label:"Former hall",area:2180,rent:1.62,key:1.4,flow:1.14,landlord:"It’s been empty since spring. I’ll trade the first payment for higher rent."},
   {label:"Trading business",area:1430,rent:.93,key:1,flow:1.02,landlord:"I’m selling the business with the lease. I’ll consider a credit for a documented problem."}
