@@ -49,6 +49,27 @@ Work from the latest integration branch. Check for concurrent work and create on
 5. **If stable, improve the view.** Reuse existing lights, rooms and people for seasonal street cues. Start a read-only calendar from real scheduled dates. If time remains, prototype the creator views below with supported model choices and saved IDs on a separate feature branch. Preserve quick start and old saves. Report unsupported controls rather than displaying a fake interactive option.
 6. **Stop for Aaron’s playtest before the cook-off.** Keep the complete Bologna trip, winter dinner and deeper after-hours system for the next pass. Do not rewrite the competition ladder, ambition rules, core economy or city simulation as part of this run.
 
+### Morning report, January 2
+
+**Play it:** open `web/Restaurant3D.html` (83.4 MB, one offline file) from `claude/kind-wright-cjpcqc`. Main is unchanged and there is no pull request.
+
+**First month, 24 simulated games of each career, before and after**
+
+| Career | Days that ask nothing, 1 to 14 | 15 to 30 | Questions a day, 1 to 14 | 15 to 30 | Month’s sales |
+| --- | --- | --- | --- | --- | --- |
+| The Heir | 1% → 38% | 5% → 41% | 2.59 → 0.98 | 1.62 → 0.72 | $57.8k → $58.0k |
+| The Chef | 2% → 38% | 8% → 45% | 1.95 → 0.85 | 1.43 → 0.64 | $46.8k → $45.1k |
+| The Entrepreneur | 3% → 40% | 12% → 46% | 2.14 → 0.93 | 1.48 → 0.70 | $72.0k → $71.8k |
+
+Five quiet days in the first 14 is met. Eight in the next 16 is missed by about one. Sandbox goes from about 20% to 50%. **Costs:** the Chef is worth about a quarter less at day 30 ($38.7k → $29.1k). The month’s books differ by less than $1,000, so nearly all of that is what a buyer would pay, which multiplies a thin monthly profit. A group of four
+hears about fewer good things (37% → 15% of days). These are simulations, not people.
+
+**Found on the way:** with a floor plan, “Expected guests” said about 5 on nights that served 50. Fixed, and `probe-fullhouse.js` watches it. The Advisor reads the same forecast, so its advice on busy nights should be better too. The table was measured before this fix; The Chef was measured again after it and did not change.
+
+**Saves:** one restaurant at day 60 is 180 KB, four at day 101 about 700 KB. An uploaded logo adds at most 60 KB, once. Old saves load. A browser allows about 5 MB in total.
+
+**Checks:** 91 of 92 in the full suite, including the three room tests and the linked game. The one failure, `probe-poaching.js`, counted on one lucky game; it was corrected and passes by itself. Seven browser tests pass on the built game: career, menu, tour, one month of each career, creators. All four playtest saves open in it. `dotnet test` was not run: .NET is not installed on this machine, and no C# changed.
+
 ### Prove what works
 
 Run the repository’s build and check instructions on the integrated sources. Include the full check suite, tour and month probes, pacing audit, old-save checks and browser tests on the actual build. Verify both new and resumed games. Check build size against the current distribution limit and report save size. The previous 83 MB estimate leaves little room for art. Never include these reference JPEGs in the runtime.

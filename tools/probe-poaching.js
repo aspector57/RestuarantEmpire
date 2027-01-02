@@ -102,8 +102,7 @@ if(p2){
 // ----------------------------------------------------- 4. letting them go is a choice you can make
 console.log("");
 console.log("PASSING IS A DECISION, NOT ONLY A FAILURE TO ACT");
-open(); hire(1.0, 0.88);
-var p3 = untilApproached();
+var p3 = anApproach();
 if(p3){
   check("there is an explicit way to decline", letThemGo(p3) && G.servers.length === 0);
 } else check("there is an explicit way to decline", false, "nobody was approached");
