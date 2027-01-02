@@ -56,6 +56,13 @@ const TITLE=(()=>{
   heading('New game','Choose a mode');
   box.append(button('Career',()=>go('career'),'choice','Take over a struggling restaurant and give it a future.'),
    button('Sandbox',()=>launch(false),'choice','Choose your location, menu, and opening budget.'));
+  /* Optional, and kept for next time. */
+  const d=CREATOR.kept(),mine=el('div',null,'mine'),face=d.owner&&portrait({owner:d.owner});
+  const you=button(d.owner?d.player||'Your owner':'Create your owner',()=>CREATOR.open('owner',{draft:d,back:()=>{},done(x){CREATOR.keep({...CREATOR.kept(),owner:x.owner,player:x.player});go('new')}}),'',d.owner?'Change your owner':'Optional');
+  const place=button(d.brand?d.name||'Your restaurant':'Create your restaurant',()=>CREATOR.open('restaurant',{draft:d,name:'',back:()=>{},done(x){CREATOR.keep({...CREATOR.kept(),brand:x.brand,name:x.name,logo:x.logo||null,look:x.look});go('new')}}),'',d.brand?'For a Sandbox game':'Optional, for Sandbox');
+  if(face){const i=el('img');i.alt='';i.src=face;you.prepend(i)}
+  if(d.brand){const i=el('img');i.alt='';i.src=SIGN.picture(d.brand,d.name||'P',108);i.style.background=d.brand.colors[0];place.prepend(i)}
+  mine.append(you,place);box.append(mine);
  }
  function career(){
   heading('Career','Your beginning');
@@ -132,6 +139,7 @@ const TITLE=(()=>{
    const row=el('div',null,'save');
    row.append(el('div','Slot '+s.n+(s.saved?'  ·  '+line(s):''),'overline'),
     el('div',s.saved?s.name:s.broken?'Unreadable save':'Empty','saveName'));
+   const face=s.owner&&portrait({owner:s.owner});if(face){const i=el('img',null,'saveFace');i.alt='';i.src=face;row.prepend(i)}
    if(s.saved)row.append(button('Play',()=>result(GAME.load(s.n))),button('Save a copy',()=>copy(s)));
    if(s.saved||s.broken)row.append(button('Delete',()=>{removing=s;go('confirm')},'danger'));
    else row.append(button('New game',()=>{draft.slot=s.n;go('new')}));
@@ -177,15 +185,18 @@ const TITLE=(()=>{
  function show(why){
   if(!real||titleUp)return;
   GAME.keep();titleUp=true;waiting=false;
-  draft={player:'',difficulty:'standard',guided:true};
+  draft={player:CREATOR.kept().player||'',difficulty:'standard',guided:true};
   document.body.classList.add('titled');
   root=el('div');root.id='title-screen';root.setAttribute('role','navigation');root.setAttribute('aria-label','The Pass');
   document.body.append(root);go(why?'saves':'home',why);
+  scene();
+  if(GAME.isApp())GAME.startSound();
+ }
+ function scene(){
   GAME.scene.alive(true,{tables:6});
   const z=GAME.scene.depth()-4.2;
   const a=[3.35,1.32,z],b=[2.3,1.22,z-.35];
   GAME.scene.play([{from:a,to:b,look:'room',seconds:28,fov:48},{from:b,to:a,look:'room',seconds:28,fov:48}],{loop:true});
-  if(GAME.isApp())GAME.startSound();
  }
  function hide(started=false){
   if(!titleUp)return;
@@ -200,7 +211,7 @@ const TITLE=(()=>{
   return true;
  }
  if(real)window.addEventListener('keydown',e=>{
-  if(waiting||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+  if(waiting||CREATOR.opened()||e.defaultPrevented||document.querySelector('dialog[open]'))return;
   if(!titleUp){
    if(e.key==='Escape'&&GAME.playing()&&!document.querySelector('#backroom:not([hidden])'))show();
    return;
@@ -214,5 +225,5 @@ const TITLE=(()=>{
    items[at<0?(down?0:items.length-1):(at+(down?1:-1)+items.length)%items.length]?.focus();
   }
  });
- return Object.freeze({show,hide,wanted,start});
+ return Object.freeze({show,hide,wanted,start,scene});
 })();

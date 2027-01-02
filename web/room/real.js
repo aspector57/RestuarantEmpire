@@ -14,7 +14,7 @@ const FLOORS=['walnut','marble','oak','checker','terracotta','concrete'],FACES=[
 const trimOf=part=>part==='trim'&&trimId===3?finish('paint',0xe6e0d2):finish('wood',[0xffffff,'pale','ebony','pale'][trimId]);
 /* Wallpaper and glazed tile come in the room's color, a little lighter than its paint. */
 const faceOf=()=>finish(FACES[faceId],['paper','glazed'].includes(FACES[faceId])?'#'+new T.Color(PAINT[wallId]).lerp(new T.Color(0xffffff),.16).getHexString():0xffffff);
-let hideFromMirror=()=>{};
+let hideFromMirror=()=>{},snapshot=()=>null;
 let fitting=false;                    // true while the building itself is being put together, as opposed to what stands in it
 const dressed3=mat=>mat==='wood'?trimOf(fitting?'trim':'wood'):mat==='wallface'?faceOf():finish(mat,tintOf(mat));
 const dressing=(m,mat)=>{if(DRESSED.has(mat))m.userData.paint=mat==='wood'&&fitting?'trim':mat};
@@ -297,7 +297,7 @@ if(props){
  const outer=new T.OrthographicCamera(-7,7,6,-6,.1,100);
  function showWalls(){
   if(!walls)return;
-  if(block)block.visible=!inside;
+  if(block)block.visible=!inside||FRONT.out;
   if(walls[3].userData.view)walls[3].userData.view.visible=inside;
   if(inside){walls.forEach(w=>w.visible=true);lampShapes.visible=true;return}
   walls[0].visible=cam.position.z>0;walls[1].visible=cam.position.x>0;walls[2].visible=cam.position.x<0;walls[3].visible=cam.position.z<centerZ;lampShapes.visible=false;
@@ -418,7 +418,7 @@ if(props){
   row3(partition,'glazing',[-4,-3,-2,-1,1,2,3,4].map(x=>[x,0,0]));
   prop(partition,'doorcase',0,0,0);
   for(const side of [-1,1]){const leaf=group(partition,side*.46);prop(leaf,'swingdoor',0,0,0,side===1?Math.PI:0);serviceDoors.push({leaf,side})}
-  drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();SEASONS.built();
+  drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();SEASONS.built();FRONT.gone();
  };
  /* The block around the restaurant, for the view from above only. Nothing stands close enough to come between the camera and the room. */
  let block,glowPool;
@@ -519,6 +519,15 @@ if(props){
    previews.set(key,c2.toDataURL());
   }
   return '<img alt="" width="100%" style="display:block;border-radius:5px" src="'+previews.get(key)+'">';
+ };
+ /* A head and shoulders, for a photograph. */
+ snapshot=(subject,[x,y,z],size)=>{
+  const s=size*2,out=new T.WebGLRenderTarget(s,s),px=new Uint8Array(s*s*4),lens3=new T.PerspectiveCamera(12.5,1,.3,12);
+  studio.add(subject);setEnv(1.15);key3.intensity=1.5;scene.userData.night=null;lens3.position.set(x+.1,y+.05,z+1.55);lens3.lookAt(x,y-.03,z);lens3.updateMatrixWorld();
+  const was=inside,fog=studio.background;inside=false;studio.background=new T.Color(0x5a4a3c);develop(studio,lens3,out,s,s);inside=was;studio.background=fog;key3.intensity=2.4;
+  gl.readRenderTargetPixels(out,0,0,s,s,px);out.dispose();studio.remove(subject);
+  const a=document.createElement('canvas');a.width=a.height=s;const q=a.getContext('2d'),img=q.createImageData(s,s);
+  for(let r=0;r<s;r++)img.data.set(px.subarray((s-1-r)*s*4,(s-r)*s*4),r*s*4);q.putImageData(img,0,0);return a.toDataURL('image/jpeg',.9);
  };
  buildRoom();drawRoom();
  /* a cover until every picture is unpacked */

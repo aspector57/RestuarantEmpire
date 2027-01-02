@@ -532,7 +532,7 @@ function linkedFrame(now){
    motionBlend=1-Math.exp(-dt/45);paint(true);
   }
  }
- const since=Math.min(100,Math.max(0,now-(last||now)));last=now;sceneFrame(now,since);requestAnimationFrame(linkedFrame);
+ const since=Math.min(100,Math.max(0,now-(last||now)));last=now;CREATOR.frame(now);sceneFrame(now,since);requestAnimationFrame(linkedFrame);
 }
 /* THE SCRAPBOOK ON ITS STAND, by the door, once there is something in it. Pressing it opens the book. */
 let keepsake=null,keepsakeKey='';
@@ -670,7 +670,7 @@ function backToRoom(){
 function enterRoom(){
  STORY.reset();
  people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();GUIDE.begin();
- layoutFromRestaurant();resumeEvening(engine.room());
+ layoutFromRestaurant();CREATOR.begin(GAME.takeLooks(),false);resumeEvening(engine.room());
 }
 function resumeEvening(room){
  if(!room)return showDesk();
@@ -719,7 +719,7 @@ function showDesk(summary='',report=false){
  (restaurant.opensIn?'<p class="note">The team is training. The doors open in '+restaurant.opensIn+(restaurant.opensIn===1?' day':' days')+'.</p>':'')+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
  '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
- '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showCalendar()">Calendar</button><button onclick="showScrapbook()">Scrapbook</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
+ '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showCalendar()">Calendar</button><button onclick="showScrapbook()">Scrapbook</button><button onclick="CREATOR.edit(&quot;owner&quot;)">You</button><button onclick="CREATOR.edit(&quot;restaurant&quot;)">Sign &amp; uniforms</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
  (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
  '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options()+GUIDE.again();
  $('hint').textContent='';lastPanel='';showSituations(null);STORY.look();
@@ -785,7 +785,7 @@ function boot(){
  if(!r.ok){layoutFromRestaurant();showDesk();if(title)TITLE.show();else newGame();$('hint').textContent=r.why;return}
  layoutFromRestaurant();
  if(fromOld&&old.openingCash!=null)engine.back.keep({openingCash:old.openingCash,speed:old.speed});
- resumeEvening(r.room);if(title)TITLE.show();
+ CREATOR.resume();resumeEvening(r.room);if(title)TITLE.show();
 }
 prepareRoomControls();
 boot();

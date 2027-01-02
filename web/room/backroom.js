@@ -52,7 +52,7 @@ const engine=((outer,store)=>{
    slots:()=>[1,2,3].map(n=>{
     const text=store()?.getItem(drawer(n)+SAVE_KEY);if(!text)return {n,saved:false};
     try{const s=JSON.parse(text),at=s.sites[s.active]||s.sites[0];return {n,saved:true,name:at.name,day:s.closed?s.closed.day:s.day,cash:s.cash,stars:s.goals?.stars||0,closed:!!s.closed,
-      player:s.chefName||null,background:s.chapter?.id||null,mode:s.chapter?'career':'sandbox',difficulty:s.difficulty||'standard',street:at.site?.name||null,restaurants:s.sites.length,savedAt:+(store().getItem(drawer(n)+'when')||0)||null}}
+      player:s.chefName||null,owner:s.owner||null,background:s.chapter?.id||null,mode:s.chapter?'career':'sandbox',difficulty:s.difficulty||'standard',street:at.site?.name||null,restaurants:s.sites.length,savedAt:+(store().getItem(drawer(n)+'when')||0)||null}}
     catch{return {n,saved:false,broken:true}}
    }),
    choose(n){store()?.setItem(SLOT_KEY,String(n))},

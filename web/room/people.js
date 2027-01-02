@@ -1,6 +1,8 @@
 /* People: Microsoft Rocketbox characters (MIT) with recorded motion. tools/art/people.py makes web/room/people.bin.
    Without that file (tests, the layout sandbox, software graphics) everybody is drawn by person() in view.js instead. */
 const cast=artFile('people-art');
+let guestPerson=()=>null;
+const MENU={cover:null};                     // the front of the menus, when the restaurant has a design of its own
 const TALL=.665;                       // room units in a meter
 const joints=cast?.index.joints||[],J=Object.fromEntries(joints.map((n,i)=>[n,i])),bodies=new Map(),moves={};
 /* Light spreads a little through skin and hair, red furthest, so shade arrives softly. Eyes are wet. Hair fades out at the ends
@@ -205,6 +207,7 @@ function realPerson(name,job,look){
   }
   g.morsel=box(g.fork,0xa8622c,0,.01,.14,.028,.02,.028,ball);
   g.book=group(form);
+  if(MENU.cover)for(const j of [-1,1]){const c=new T.Mesh(new T.PlaneGeometry(.196,.286),new T.MeshStandardMaterial({map:MENU.cover,roughness:.7}));c.position.set(j*.1,0,.0062);c.rotation.y=j*.22;g.book.add(c)}
   for(const j of [-1,1]){
    box(g.book,0x4a1a17,j*.1,0,0,.2,.29,.008).rotation.y=j*.22;
    box(g.book,0xf6eedc,j*.1,0,-.007,.19,.275,.003).rotation.y=j*.22;
@@ -404,14 +407,16 @@ if(cast){
   const two=p.count===2&&pairs[p.knownId];
   if(two)return two.map(n=>realPerson(n,'guest'));
   if(!p.look)return seat(p,i);
-  const mix=x=>{x=Math.imul(x^x>>>15,0x2c1b3c6d);x=Math.imul(x^x>>>12,0x297a2d39);return (x^x>>>15)>>>0},base=mix(visualSeed(p.look.key)),here=new Set();
-  return Array.from({length:p.count},(_,n)=>{
-   const k=p.row*2+n,body=p.look.body;
-   const from=!k&&body?body==='woman'?women:men:k===1&&body&&p.kind==='RomanticCouple'?body==='woman'?men:women:guests;
+  const here=new Set();
+  return Array.from({length:p.count},(_,n)=>guestAs(p.look,p.row*2+n,p.kind,here));
+ };
+ guestPerson=look=>guestAs(look,0,null,new Set());
+ function guestAs(look,k,kind,here){
+  const mix=x=>{x=Math.imul(x^x>>>15,0x2c1b3c6d);x=Math.imul(x^x>>>12,0x297a2d39);return (x^x>>>15)>>>0},base=mix(visualSeed(look.key)),body=look.body;
+   const from=!k&&body?body==='woman'?women:men:k===1&&body&&kind==='RomanticCouple'?body==='woman'?men:women:guests;
    let i=base+k*5,name;do name=from[i++%from.length];while(here.has(name));      // never twins at one table
    here.add(name);return realPerson(name,'guest',mix(base+k*977)>>>4);
-  });
- };
+ }
  const sexOf=n=>n.includes('Female')?'woman':'man';
  /* body: 'man' or 'woman' when it is known. others: those still to be drawn, so somebody nobody has described does not take the only one who fits. */
  person=(c,chef=false,id=0,staffIndex=0,look=null,body=null,others=[])=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);

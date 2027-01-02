@@ -1,0 +1,21 @@
+/* THE OWNER AND THE SIGN: kept, checked, and no help to anybody. */
+let bad = 0; const ok = (n, p, more = "") => { if(!p) bad++; print(p ? "ok   " : "FAIL ", n, more); };
+const look = { person:"Female_Adult_11", skin:4, hair:2, shirt:0, apron:0, build:1 }, brand = { mark:"tomato", colors:["#1F4A37", "#efe3c8", "#8e2f2a"], cook:{ cut:"bib", color:0 }, server:{ cut:"waist", color:2 }, menu:1 };
+let n = 0; const go = (a, x) => SIM.do(a, x, "k" + n++);
+SIM.start({ seed:9, background:"heir", chefName:"Sam Reed" });
+ok("nobody has to make one", SIM.company().owner === null && SIM.restaurant().brand === null);
+ok("an owner, with a name everybody uses", go("setOwner", { look, name:"Alex <b>Rivera" }).ok && SIM.company().owner.skin === 4 && SIM.company().player === "Alex bRivera" && SIM.story().player === "Alex bRivera");
+ok("a sign, and the name over the door", go("setBrand", { brand, name:"Sunday’s" }).ok && SIM.restaurant().brand.colors[0] === "#1f4a37" && SIM.restaurant().name === "Sunday’s");
+ok("nonsense is refused and changes nothing", !go("setOwner", { look:{ person:"<img>" } }).ok && !go("setBrand", { brand:{ ...brand, colors:["red", "#000000", "#ffffff"] } }).ok && !go("setBrand", { brand:{ ...brand, mark:"own" } }).ok && SIM.company().owner.skin === 4 && SIM.restaurant().brand.mark === "tomato");
+ok("out of range is as they came", (go("setOwner", { look:{ ...look, skin:99, build:7 } }), SIM.company().owner.skin === null && SIM.company().owner.build === 0));
+const logo = "data:image/png;base64," + "A".repeat(4000);
+ok("a picture of your own, if it is a small picture", !go("setLogo", { picture:"data:image/svg+xml;base64,AAAA" }).ok && !go("setLogo", { picture:"data:image/png;base64," + "A".repeat(70000) }).ok && go("setLogo", { picture:logo }).ok && go("setBrand", { brand:{ ...brand, mark:"own" } }).ok);
+const text = JSON.stringify(SIM.save()); ok("kept, once", text.split("A".repeat(4000)).length === 2); SIM.load(JSON.parse(text)); ok("and the same afterwards", JSON.stringify(SIM.save()) === text && SIM.logo() === logo);
+G.cash = 1e6; G.rep.word = 20000; openSite(SITES.find(s => s.id !== G.site.id), CONCEPTS[1]);
+ok("the next restaurant opens under the same sign", SIM.restaurant(1).brand.mark === "own");
+go("setBrand", { brand:{ ...brand, mark:"fish", colors:["#1d2740", "#e6c98a", "#5c2a3e"] } }); ok("until it has its own", SIM.restaurant(1).brand.mark === "fish" && SIM.restaurant(0).brand.mark === "own");
+go("setLogo", { picture:null }); ok("a picture taken away leaves a letter", SIM.restaurant(0).brand.mark === "letter" && SIM.restaurant(1).brand.mark === "fish");
+const old = JSON.parse(text); delete old.owner; delete old.logo; for(const s of old.sites) delete s.brand; ok("a save from before loads", SIM.load(old).ok !== false && SIM.company().owner === null && SIM.restaurant().brand === null);
+const run = f => { SIM.start({ seed:31 }); if(f) { go("setOwner", { look }); go("setBrand", { brand }); } SIM.skip(8); return SIM.company().cash + "/" + SIM.company().restaurants[0].standing + "/" + G.metrics.map(m => m.covers); };
+ok("the same eight nights either way", run(false) === run(true));
+print(bad ? bad + " CHECKS FAILED" : "all good"); if(bad) throw Error(bad + " failed");

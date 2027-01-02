@@ -59,7 +59,7 @@ function restaurantNow(i){
     const machines = [], person = p => ({ id:p.id, name:p.name, you:!!(G.chefIsYou && p === G.cooks[0]), body:staffBody(p) });
     for(const st in G.stations) G.stations[st].forEach((u, index) => machines.push({ id:u.uid, station:st, index, model:u.id, name:(EQUIPMENT.find(e => e.id === u.id) || u).name || u.id,
       plates:u.holds || 1, condition:+unitCondition(u).toFixed(2), broken:!!u.down, size:u.foot }));
-    return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
+    return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, brand:brandOf(i), concept:G.concept || null,
       seats:G.seats, servable:servableSeats(), floorArea:G.floorArea, freeArea:Math.round(freeArea()), comfort:+comfortOf().toFixed(2), fittings:G.fittings,
       machines, cooks:G.cooks.map(person), servers:G.servers.map(person), staff:staffBook(),
       menu:RECIPES.filter(r => G.onMenu.has(r.id)).map(r => ({ id:r.id, name:r.name, course:r.cat, station:r.station, price:G.prices[r.id], tags:r.tags, featured:G.featured === r.id, inStock:canCook(r) })),
@@ -102,19 +102,20 @@ const SIM_ACTIONS = {
   ...STORY_ACTIONS,
   ...TUTORIAL_ACTIONS,
   ...LEAD_ACTIONS,
+  ...BRAND_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
 };
 /* The night belongs to the restaurant it is happening in, so these wait until the doors are shut. */
-const NOT_DURING = new Set(["openRestaurant", "sellRestaurant", "setFloorPlan", "setHours", "sellMachine"]);
+const NOT_DURING = new Set(["openRestaurant", "sellRestaurant", "setFloorPlan", "setHours", "sellMachine", "setOwner", "setBrand", "setLogo"]);
 
 let SIM_DONE = {};                // requests already carried out: key -> what was returned
 let SIM_PART = 0;                 // the part of a minute left over from the last tick
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "quiet", "calendar", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "quiet", "calendar", "brand", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -131,7 +132,7 @@ const SIM = Object.freeze({
   },
 
   company(){
-    return justData({ version:SIM_VERSION, day:G.day, season:seasonOf(G.day), cash:Math.round(G.cash * 100) / 100, worth:groupWorth(), closed:G.closed || null, live:!!LIVE, active:G.active, difficulty:G.difficulty, firsts:G.firsts || {},
+    return justData({ version:SIM_VERSION, day:G.day, season:seasonOf(G.day), cash:Math.round(G.cash * 100) / 100, worth:groupWorth(), closed:G.closed || null, live:!!LIVE, active:G.active, difficulty:G.difficulty, owner:G.owner || null, player:(G.chapter && G.chapter.player) || chosenName || null, firsts:G.firsts || {},
       restaurants:G.sites.map((s, i) => ({ index:i, id:s.id, name:s.name || s.site.name, street:s.site.id, standing:Math.round(s.rep.standing * 100), seats:s.seats })),
       desk:situations().filter(x => x.opened == null), careers:careerBook(), project:projectBook(), streets:streetBook(), lasting:yearsBook(),
       news:G.interrupt ? { kind:G.interrupt.kind || null, title:G.interrupt.title, body:G.interrupt.body || null, why:G.interrupt.why || null } : null,
@@ -153,7 +154,7 @@ const SIM = Object.freeze({
   /* everything that has been said so far, oldest first; empty in a sandbox game */
   storyHistory:() => justData(storyHistory()),
   /* the scrapbook: see memories.js */
-  memories:() => justData(memoryBook()), quiet:() => justData(quietNow()), calendar:() => justData(calendarBook()),
+  memories:() => justData(memoryBook()), quiet:() => justData(quietNow()), calendar:() => justData(calendarBook()), logo:() => G.logo || null,
   /* the tutorial step to show; null when none is running. See tutorial.js */
   tutorial:() => justData(tutorialBook()),
   tutorialSteps:TUTORIAL,                                   // the steps themselves, so that one can be tried from the console before it is in the file

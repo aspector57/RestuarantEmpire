@@ -1,0 +1,35 @@
+/* Create your owner, create your restaurant. Green ledger on the left, the room itself on the right. */
+#creator{--gold:#f2c35e;--ivory:#f6ecd2;--line:#ead9ac66;position:fixed;inset:0;z-index:35;pointer-events:none;color:var(--ivory);font:16px/1.4 system-ui,sans-serif}
+#creator>*{pointer-events:auto}
+#creator .panel3{position:absolute;inset:0 auto 0 0;width:clamp(360px,38.5vw,600px);display:flex;flex-direction:column;padding:clamp(14px,2.6vh,28px) clamp(18px,2.2vw,36px);background:radial-gradient(120% 80% at 20% 0,#14362a,#0b2119 60%,#081a14);border-right:1px solid #e9cf8f88;box-shadow:8px 0 40px #0007}
+#creator .maker{display:flex;align-items:center;gap:14px;font:500 17px Georgia,serif;letter-spacing:.2em}#creator .maker svg{width:44px;color:var(--ivory)}#creator .maker i{flex:1;height:1px;background:var(--gold);opacity:.75}
+#creator h2{font:600 clamp(31px,3.35vw,54px)/1.02 Didot,'Bodoni 72','Playfair Display',Georgia,serif;letter-spacing:-.02em;margin:clamp(8px,2vh,20px) 0 clamp(10px,2vh,18px);color:var(--ivory)}
+#creator .scroll{flex:1;min-height:0;overflow:auto;padding:3px 6px 12px 3px;margin:0 -6px 0 -3px;scrollbar-width:thin;scrollbar-color:#ead9ac55 transparent}
+#creator button{font:600 15px/1.2 system-ui;color:inherit;background:none;border:1.5px solid var(--line);border-radius:9px;cursor:pointer;min-height:40px}
+#creator button:hover{border-color:var(--gold)}#creator :is(button,input):focus-visible{outline:2px solid #fff;outline-offset:2px}
+#creator .field{display:flex;align-items:center;gap:16px;font-weight:600}#creator .field input{flex:1;min-width:0;font:500 20px system-ui;color:#fff;background:#0004;border:1.5px solid var(--line);border-radius:9px;padding:10px 15px}#creator .field input::placeholder{color:#f6ecd277}
+#creator .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:16px 0 8px}#creator .faces button{padding:0;overflow:hidden;aspect-ratio:1/1.08;border-width:2px;border-radius:13px;background:#2a241f}#creator .faces img{width:100%;height:100%;object-fit:cover;display:block}#creator .faces img:not([src]){opacity:0}
+#creator [aria-pressed=true]{border-color:var(--gold)!important;box-shadow:0 0 0 2px var(--gold)}
+#creator .pager{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:4px}#creator .pager button{min-height:32px;min-width:36px;font-size:18px;padding:0 8px 3px}#creator .pager .link{margin-left:auto}
+#creator .link{border:0;color:var(--gold);font:600 14px system-ui;padding:6px 4px;text-decoration:underline;text-underline-offset:4px}
+#creator h3{display:flex;align-items:center;justify-content:space-between;font:600 16px system-ui;margin:16px 0 9px;color:var(--ivory)}#creator .asis{min-height:28px;font-size:12.5px;padding:3px 11px;border-radius:20px}
+#creator .dots{display:flex;flex-wrap:wrap;gap:clamp(7px,.8vw,14px)}#creator .dots button,#creator .any{width:clamp(31px,2.7vw,42px);height:clamp(31px,2.7vw,42px);min-height:0;padding:0;border-radius:50%;background:var(--c);border:1.5px solid #f6ecd2aa}
+#creator .dots.small button,#creator .any{width:30px;height:30px}#creator .any{position:relative;overflow:hidden;background:conic-gradient(#d55,#dc5,#5b5,#5bc,#55c,#b5b,#d55);cursor:pointer}#creator .any input{position:absolute;inset:-8px;width:60px;height:60px;opacity:0;cursor:pointer}
+#creator hr{border:0;border-top:1px solid var(--line);margin:18px 0 14px}
+#creator .stepper{display:flex;align-items:center;gap:14px;margin:9px 0;font-weight:600}#creator .stepper>span{flex:0 0 31%}#creator .stepper>div{flex:1;display:flex;align-items:center;border:1.5px solid var(--line);border-radius:9px;min-height:44px}#creator .stepper output{flex:1;text-align:center;font-weight:500;color:#fff}#creator .stepper button{border:0;font:400 27px/1 system-ui;width:48px;padding:0 0 4px}#creator .stepper button:hover{color:var(--gold)}
+#creator .tabs3{display:flex;gap:7px;margin:14px 0 4px}#creator .tabs3 button{flex:1;padding:11px 4px}#creator .tabs3 [aria-selected=true],#creator .use{background:linear-gradient(#f6cd70,#e9ae3e);color:#14261d;border-color:#ffe2a0}
+#creator .presets{display:flex;gap:7px}#creator .presets button{flex:1;background:var(--a);color:var(--b);font:italic 700 16px Georgia,serif;padding:10px 4px}
+#creator .logos{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:9px}#creator .logos button{aspect-ratio:1.15;padding:7px;display:grid;place-items:center;background:#0003;overflow:hidden}#creator .logos img{width:100%;height:100%;object-fit:contain;max-width:62px}
+#creator .upload{display:inline-flex;align-items:center;gap:12px;padding:9px 18px;margin-top:11px}#creator .upload svg{width:21px}#creator .problem{color:#ffc1a8;margin:8px 0 0;font-size:14px}
+#creator .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:11px}#creator .colors button{height:52px;background:var(--c);display:flex;align-items:end;padding:5px 9px}#creator .colors span{font-size:11px;background:#0b2119cc;color:#fff;border-radius:5px;padding:2px 6px}
+#creator .foot{padding-top:12px;text-align:center}#creator .use{display:block;width:100%;font:700 clamp(20px,1.8vw,28px) Georgia,serif;padding:14px;border-radius:11px;border-width:1.5px}#creator .use:hover{filter:brightness(1.06)}
+#creator .turn{position:absolute;right:26px;bottom:24px;border:0;padding:8px;background:#0005;border-radius:50%;width:62px;height:62px;display:grid;place-items:center}#creator .turn svg{width:40px}
+#creator .insets{position:absolute;right:20px;bottom:20px;display:flex;gap:16px}#creator .insets[hidden]{display:none}#creator .insets img{width:clamp(92px,10vw,170px);aspect-ratio:1/1.1;object-fit:cover;border:2px solid #f6e6bd;border-radius:11px;box-shadow:0 8px 24px #0008;background:#46372b}
+#creator .plainroom{position:absolute;right:24px;top:20px;max-width:300px;background:#0b2119dd;padding:10px 14px;border-radius:9px}
+body.creating #title-screen,body.creating #guide,body.creating #guideRing,body.creating #talk{visibility:hidden}
+#title-screen .mine{display:flex;gap:12px;margin:6px 0 0;padding-top:18px;border-top:1px solid var(--rule)}#title-screen .mine button{flex:1;display:flex;gap:11px;align-items:center;padding:8px;border:1px solid var(--rule);border-radius:8px;font:500 15px/1.3 system-ui}#title-screen .mine img{width:54px;height:54px;border-radius:7px;object-fit:cover;flex:none}#title-screen .mine .detail{font-size:12.5px;margin:2px 0 0;max-width:none}
+#title-screen .save{position:relative}#title-screen .saveFace{float:right;width:62px;height:62px;border-radius:9px;object-fit:cover;margin:2px 0 0 12px}
+@media(max-width:820px){
+ #creator .panel3{inset:auto 0 0 0;width:auto;height:60%;border-right:0;border-top:1px solid #e9cf8f88;padding:10px 18px}#creator .maker{display:none}#creator h2{font-size:27px;margin:4px 0 8px}
+ #creator .turn{bottom:calc(60% + 12px);right:12px}#creator .insets{bottom:calc(60% + 10px);right:10px}#creator .insets img{width:70px}#creator .use{padding:10px}
+}

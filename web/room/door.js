@@ -2,6 +2,7 @@
    adding is free; changing or removing anything here has to be agreed there first.
    Everything that acts returns { ok, why }. `why` is a sentence for the player. Nothing here draws a menu. */
 const GAME=(()=>{
+ let looks=null;                                            // what the player made on the title, for the game about to begin
  const ok=(more)=>({ok:true,why:null,...more}),no=why=>({ok:false,why}),PENDING='one-street-start';
  const box=()=>{try{return typeof sessionStorage!=='undefined'?sessionStorage:null}catch{return null}};
  const clean=(s,n)=>String(s??'').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,n);
@@ -14,7 +15,14 @@ const GAME=(()=>{
  }
  const emptyPlace=()=>engine.back.slots().find(s=>!s.saved&&!s.broken)?.n||null;
  function begin(job){
-  if(job.kind==='sandbox'){TITLE.hide(true);engine.back.setup();return}
+  looks=CREATOR.kept();
+  if(job.kind==='sandbox'){
+   TITLE.hide(true);engine.back.setup();
+   for(const [id,v] of [['#yourname',looks.player],['#housename',looks.name]]){const i=v&&engine.back.find(id);if(i){i.value=v;i.oninput?.()}}
+   return;
+  }
+  // An inherited restaurant keeps its own name and its own room until the player changes them.
+  looks={...looks,name:'',player:'',look:null,brand:null,logo:null};
   engine.back.career(job);TITLE.hide(true);
  }
  /* A game belongs to one of three places, fixed when the page loads. Another place loads the page again and goes on there. */
@@ -67,6 +75,7 @@ const GAME=(()=>{
   bringIn(text,slot){const n=slot??emptyPlace();if(!n)return no(FULL);if(engine.back.slots()[n-1].saved)return no('There is a restaurant in that place already.');const r=engine.back.bring(n,text);return r.ok?ok({slot:n,reloading:n===engine.back.slot&&(location.reload(),true)}):no(r.why)},
   /* the restaurant waiting behind the menu */
   playing:()=>engine.back.entered(),
+  takeLooks(){const l=looks;looks=null;return l},
   inService:()=>!!(sim&&!sim.done),
   keep(){keepNow();return ok()},
   /* the tutorial: how to use it is in docs/tutorial-handoff.md */
