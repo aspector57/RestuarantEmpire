@@ -14,6 +14,6 @@ Made by `python3 tools/playtest-saves.py`; nobody has played these days by hand.
 [5-expansion.json](5-expansion.json) starts Sunday's with extra test capital and high awareness. Import it after rebuilding with the expansion branch. Between services, open **Properties → Expansion** or **Explore markets**. The existing four quick-opening buttons are separate and still open immediately.
 
 1. Select Coffee and counter and Business District. Compare the same transit corner across all four cities. Scout Jersey City and pin the side street, corner and hall. Compare guests with monthly results. Change the concept and see whether the more expensive corner earns its rent.
-2. Research a lease. Compare lower upfront with lower rent, try a double discount, then review or walk away. Check both cash and the sales percentage. No fee for a lease quote.
+2. Research a lease. Compare lower upfront with lower rent, try a double discount, then review or walk away. Less today adds a fixed sum to every month's rent, more today takes one off; the screen says after how many months the two are even. No fee for a lease quote.
 3. In New York's Business District research the trading business. Buy the $300 inspection once, read the kitchen report, request a credit and review the acquisition. The credit changes the price. The equipment still needs attention.
 4. Sign one deal, reopen the save and check cash, staffing, the Properties screen and the original restaurant. A completed listing should stay off market.

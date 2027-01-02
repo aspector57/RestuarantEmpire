@@ -36,6 +36,12 @@ Everything below is on `claude/kind-wright-cjpcqc`, in the built `web/Restaurant
 
 **Files of ChatGPT’s that Claude changed or made overnight:** `schedule.js` and `quiet.js` (the passing lines), `creators.js`, `creators.css`, `guide.js`, the tour, scrapbook and calendar parts of `story.css` and `linked.js`, and the creator cards in `title.js`. They are ChatGPT’s to restyle and reword.
 
+**January 2, afternoon. Expansion is merged, audited and in the built game, and so is its artwork.** Read [expansion-audit.md](expansion-audit.md): what was wrong and is fixed, what the long runs say, and four decisions for Aaron.
+The engine question has its own paper, [engine-assessment.md](engine-assessment.md). **Recommendation: one restaurant in Godot with our own rules inside it, before any migration; no new graphics technology here until it is judged.** The rules already run live in Godot (`tools/godot-bridge/run.py`).
+Browser test for expansion: `node tools/market-test.js [folder for pictures]`. **Next:** Aaron plays `playtest/5-expansion.json` and decides on the prototype. The checklist below is done.
+
+**For ChatGPT:** `web/pass.html` changed in the lease review (the line *Agreed at signing* and the break-even sentence) and in the site strip; `web/core/markets.js` has a new field, `property.extra`. Words and looks are yours to change. Open for design: whether cities should differ in taste, and whether an inspection should cost time.
+
 **Priority change from Aaron, January 2.** Start the four expansion systems before personal playtesting. Integrate `chatgpt/expansion-markets` based on `cd0cb2b`. Source changes start at `2b12171`. Read the [expansion update](creative-vision.md#expansion-priority--january-2-2027) and [test scenario](playtest/README.md). Existing built HTML files are still the overnight versions.
 
 **Claude integration checklist.** Merge the branch into the latest integration work, retain the new core/markets.js include before sim.js and run the usual build-room and build-linked commands. Run tools/probe-markets.js, the full suite and the actual browser with docs/playtest/5-expansion.json. Check narrow screens, the Explore markets button, the 3D room after each deal, and persistence after closing and reopening. Report the build commit and results. The source checks exercise a stubbed DOM. They cannot establish visual quality or verify the packaged browser game. The cook-off and Bologna remain deferred.
@@ -63,7 +69,7 @@ Work from the latest integration branch. Check for concurrent work and create on
 | The Chef | 2% → 38% | 8% → 45% | 1.95 → 0.85 | 1.43 → 0.64 | $46.8k → $45.1k |
 | The Entrepreneur | 3% → 40% | 12% → 46% | 2.14 → 0.93 | 1.48 → 0.70 | $72.0k → $71.8k |
 
-Five quiet days in the first 14 is met. Eight in the next 16 is missed by about one. Sandbox goes from about 20% to 50%. **Costs:** the Chef is worth about a quarter less at day 30 ($38.7k → $29.1k). The month’s books differ by less than $1,000, so nearly all of that is what a buyer would pay, which multiplies a thin monthly profit. A group of four
+Five quiet days in the first 14 is met. Eight in the next 16 is missed by about one. Sandbox goes from about 20% to 50%. **Costs:** the Chef is worth about a quarter less at day 30 ($38.7k → $29.1k). The month’s books differ by less than $1,000, so much of that is what a buyer would pay, which multiplies a thin monthly profit. *(Corrected in the afternoon: the month also earns about $1,800 less, and by day 90 no difference is left. See [expansion-audit.md](expansion-audit.md).)* A group of four
 hears about fewer good things (37% → 15% of days). These are simulations, not people.
 
 **Found on the way:** with a floor plan, “Expected guests” said about 5 on nights that served 50. Fixed, and `probe-fullhouse.js` watches it. The Advisor reads the same forecast, so its advice on busy nights should be better too. The table was measured before this fix; The Chef was measured again after it and did not change.
