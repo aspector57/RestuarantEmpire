@@ -38,7 +38,7 @@ header b,.row b{white-space:nowrap}.check[disabled]{cursor:default}
 @media(min-width:761px){html,body{height:100%;overflow:hidden}}
 .titled header,.titled aside,.titled footer,.titled #hint{display:none}.titled main{display:block;height:100dvh}.titled section{height:100%}
 .check b,.check span:last-child{white-space:nowrap}
-#unsaved{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:45;max-width:min(560px,92vw);padding:12px 16px;background:#7c2316;color:#fff9ec;border-radius:8px;font-size:14px;line-height:1.4}#unsaved[hidden]{display:none}#unsaved button{margin-left:8px;background:none;border:1px solid #fff9ec;color:inherit;border-radius:5px;padding:3px 9px}
+#unsaved{position:fixed;left:max(8px,min(36vw,calc(100vw - 460px)));top:94px;z-index:45;max-width:min(440px,92vw);padding:12px 16px;background:#7c2316;color:#fff9ec;border-radius:8px;font-size:14px;line-height:1.4}#unsaved[hidden]{display:none}#unsaved button{margin-left:8px;background:none;border:1px solid #fff9ec;color:inherit;border-radius:5px;padding:3px 9px}
 header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;display:block}
 
 #title-screen{
@@ -8389,7 +8389,9 @@ function deserialiseSite(raw){
   const fresh = newSite(raw.site, raw.id, raw.name), s = Object.assign({}, fresh, raw);
   for(const k of ["prices", "ledger", "today", "rep"]) s[k] = Object.assign({}, fresh[k], raw[k]);
   if(raw.rep && raw.rep.word == null) s.rep.word = s.rep.meals;      // before word of mouth, the count of meals was it
-  if(raw.rep && raw.rep.floor == null) s.rep.floor = 0;              // and nobody knew a place before it opened
+  // Two where a save without one means something else than a new restaurant does: never taxed yet, and a cook who is paid.
+  if(raw.taxedTo === undefined) s.taxedTo = null;
+  if(raw.chefIsYou === undefined) s.chefIsYou = false;
   s.onMenu = new Set(raw.onMenu || fresh.onMenu);
   adoptOldRegulars(s);
   s.guests = s.guests || [];
@@ -18950,9 +18952,12 @@ function closeNight(){
   LIVE_DONE = { S, before:LIVE.before };      // advance() banks it the same way as a skipped night
   LIVE = null;
   G.interrupt = null;
+  const was = Object.assign({}, G.books.by);
   advance(1, true);
+  // What came and went at closing besides the evening itself: rent, the month's bills, tax, the bank.
+  const bills = Object.keys(G.books.by).filter(k => !["sales", "food", "wages"].includes(k)).map(k => ({ name:BOOK[k][1], amount:Math.round(G.books.by[k] - (was[k] || 0)) })).filter(b => b.amount);
   const rows = G.sites[S.site].metrics;
-  return { events, day:rows[rows.length-1] };
+  return { events, day:rows[rows.length-1], bills };
 }
 
 /* ---------- saving ----------
@@ -19363,7 +19368,7 @@ const SIM = Object.freeze({
     const told = LIVE.S.told || [], i = key ? told.findIndex(e => e.key === key) : -1;
     return justData(told.slice(i + 1));
   },
-  close(){ const night = LIVE && LIVE.S.nightId, r = closeNight(); return r && justData({ night, events:r.events, day:r.day, report:dayReport() }); },
+  close(){ const night = LIVE && LIVE.S.nightId, r = closeNight(); return r && justData({ night, events:r.events, day:r.day, bills:r.bills, report:dayReport() }); },
   skip(days = 1){ if(LIVE) return null; const from = G.day; advance(days, true); return justData({ days:G.day - from, company:SIM.company() }); },
   visit(i){ if(!G.sites[i]) return null; G.active = i; return SIM.restaurant(i); },
 
@@ -23116,7 +23121,7 @@ function finishLinked(){
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Service report';
  const change=engineCash()-openingCash;
- showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
+ showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;

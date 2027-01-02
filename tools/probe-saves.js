@@ -78,6 +78,8 @@ begin("suburban-high-street", 41); for(let d = 0; d < 50; d++) advance(1, false)
   for(const k of company){ const went = plays(s => { delete s[k]; }); if(went) lost.push("company " + k + ": " + went); }
   for(const [a, b] of [["prices", "margherita"], ["ledger", "labor"], ["rep", "word"], ["rep", "floor"]]){ const went = plays(s => { delete s.sites[0][a][b]; }); if(went) lost.push(a + "." + b + ": " + went); }
   ok(`any of ${fields.length + company.length} saved fields can be missing, or the save is refused`, !lost.length, lost.join("; ")); loadState(JSON.parse(good));
+  { const s = JSON.parse(good); for(const x of s.sites){ delete x.taxedTo; delete x.chefIsYou; delete x.rep.floor; } loadState(s);
+    ok("and a missing field keeps its old meaning: no back tax, the cook is staff, known as before", taxOwed() === 0 && !G.chefIsYou && G.rep.floor === REP.unknownShare); loadState(JSON.parse(good)); }
   const odd = copy(); odd.sites[0].stations.oven.push({ id:"steam-engine", uid:"m9999", speed:1, foot:10, holds:1 }); ok("a machine the game no longer has is left out and named", loadState(odd) && /steam-engine/.test(LOAD_NOTES.join()) && !G.stations.oven.some(u => u.id === "steam-engine")); loadState(JSON.parse(good)); }
 { // A browser with no room left.
   const kept = {}, was = globalThis.localStorage; let most = Infinity; globalThis.localStorage = { getItem:k => kept[k] || null, setItem(k, v){ if(v.length > most) throw new Error("QuotaExceededError"); kept[k] = v; }, removeItem:k => { delete kept[k]; } };

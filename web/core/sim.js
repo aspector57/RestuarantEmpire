@@ -179,7 +179,7 @@ const SIM = Object.freeze({
     const told = LIVE.S.told || [], i = key ? told.findIndex(e => e.key === key) : -1;
     return justData(told.slice(i + 1));
   },
-  close(){ const night = LIVE && LIVE.S.nightId, r = closeNight(); return r && justData({ night, events:r.events, day:r.day, report:dayReport() }); },
+  close(){ const night = LIVE && LIVE.S.nightId, r = closeNight(); return r && justData({ night, events:r.events, day:r.day, bills:r.bills, report:dayReport() }); },
   skip(days = 1){ if(LIVE) return null; const from = G.day; advance(days, true); return justData({ days:G.day - from, company:SIM.company() }); },
   visit(i){ if(!G.sites[i]) return null; G.active = i; return SIM.restaurant(i); },
 

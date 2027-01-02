@@ -299,9 +299,12 @@ function closeNight(){
   LIVE_DONE = { S, before:LIVE.before };      // advance() banks it the same way as a skipped night
   LIVE = null;
   G.interrupt = null;
+  const was = Object.assign({}, G.books.by);
   advance(1, true);
+  // What came and went at closing besides the evening itself: rent, the month's bills, tax, the bank.
+  const bills = Object.keys(G.books.by).filter(k => !["sales", "food", "wages"].includes(k)).map(k => ({ name:BOOK[k][1], amount:Math.round(G.books.by[k] - (was[k] || 0)) })).filter(b => b.amount);
   const rows = G.sites[S.site].metrics;
-  return { events, day:rows[rows.length-1] };
+  return { events, day:rows[rows.length-1], bills };
 }
 
 /* ---------- saving ----------

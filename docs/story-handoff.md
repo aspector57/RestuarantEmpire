@@ -169,6 +169,7 @@ Merged from `db562ab`, every word kept. Both things you needed are in, and the s
 
 - **Money.** What is said at closing time now comes after every bill, the tax, the interest and the bank. `madeMoney` and `lostMoney` compare the player's *own* money:
   cash, less whatever they still owe the bank. So a rescue is never read as a good month. New: `rescued:true` the bank has had to cover them, ever; `owes:true` they still owe it.
+- **Rent night.** Rent and a month of running costs all leave on day 30, $9,500 to $16,000 together. That is what turns most first months low. The service report now lists them.
 - **Waiting talks.** `waiting` is in the order they run out, so the first three are always the ones that will not wait. Each has `lastDay:true` on its last day, if you want the card to say so.
 - **One change in your files:** the last scene of week one (`firstWeek`, `chef-week`, `owner-week`) now has `plays:"now"`. They were waiting to be opened, while the next morning's
   scene played by itself, so the notebook was turned sideways before Ilse said to. Give any scene `at:"closed"` a `plays:"now"`.
