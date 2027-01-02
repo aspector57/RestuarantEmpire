@@ -308,7 +308,7 @@ function express(g,mood,{t,talk,chew,bite,down,ease}){
  both('OuterEyebrow',0,.0015*cross-.002*sad+.0045*lift);shift('MMiddleEyebrow',0,-.0035*cross+.002*sad+.003*lift);
  for(const s of 'LR')turn(s+'Eye',face.pitch,face.yaw);
  const a=(t%4.3)/.17,b=(t%7.9)/.16,wink=Math.max(a<1?Math.sin(Math.PI*a):0,b<1?Math.sin(Math.PI*b):0);
- const lid=Math.max(wink,Math.min(.55,Math.max(0,face.pitch)*1.1+.06+.14*cross+.1*sad)-.12*lift);
+ const lid=Math.max(wink,Math.min(.55,Math.max(0,face.pitch)*1.1+.16+.14*cross+.1*sad)-.12*lift);
  both('EyeBlinkTop',0,-.0125*lid,.0022*Math.sin(Math.PI*Math.min(1,lid)));both('EyeBlinkBottom',0,.0018*joy+.0018*wink);
 }
 const _fq=qt(),_fq2=qt(),_fq3=qt(),_fv=vec(),_fe=new T.Euler();

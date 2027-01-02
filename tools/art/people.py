@@ -217,7 +217,7 @@ class Pack:
 
 # Whose hair is laid in locks (hair.py). Curls, a bun and short hair look right as they come.
 LOCKS = ["Female_Adult_15", "Female_Adult_08", "Female_Adult_03", "Female_Adult_05", "Female_Adult_14", "Business_Female_03", "Regular_Female_1", "Regular_Female_2", "Regular_Female_3"]
-MATCH = ["Male_Adult_02", "Male_Adult_08", "Male_Adult_03", "Male_Adult_07", "Female_Adult_09"]      # short hair whose strips did not match the head under them
+MATCH = ["Male_Adult_02", "Male_Adult_08", "Male_Adult_03", "Male_Adult_07", "Female_Adult_09", "Medical_Male_01", "Business_Male_02"]      # short hair whose strips did not match the head under them
 BADGE = {"Medical_Male_01": (.425, .627, .035, .118)}      # a hospital card and pens, which a cook does not wear: where they are on the picture
 
 

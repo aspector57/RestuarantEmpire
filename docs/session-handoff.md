@@ -70,6 +70,10 @@ hears about fewer good things (37% → 15% of days). These are simulations, not 
 
 **Checks:** 91 of 92 in the full suite, including the three room tests and the linked game. The one failure, `probe-poaching.js`, counted on one lucky game; it was corrected and passes by itself. Seven browser tests pass on the built game: career, menu, tour, one month of each career, creators. All four playtest saves open in it. `dotnet test` was not run: .NET is not installed on this machine, and no C# changed.
 
+### After Aaron's first look, January 2
+
+Aaron saw a cook with a pale patch on his hair, wide eyes and pans with no bottom. Fixed: two men's fringes (`MATCH` in `people.py`), everybody's eyelids rest lower, and every open pan, cup and bowl has an inside. Pan and utensil handles are thicker. Still to do: Walter (`Male_Adult_03`) with his hair dyed dark shows light streaks, and his jacket color runs onto his shirt.
+
 ### Prove what works
 
 Run the repository’s build and check instructions on the integrated sources. Include the full check suite, tour and month probes, pacing audit, old-save checks and browser tests on the actual build. Verify both new and resumed games. Check build size against the current distribution limit and report save size. The previous 83 MB estimate leaves little room for art. Never include these reference JPEGs in the runtime.
