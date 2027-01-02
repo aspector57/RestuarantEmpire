@@ -547,6 +547,29 @@ body::before{
  .wrap .who{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){.wrap button,.deskbar button{transition:none}}
+/* Office navigation and first-use notes */
+#cash{color:var(--ink)}#cash.bad{color:var(--bad)}#cash.warn{color:var(--warn)}
+.wrap .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px;gap:4px;background:color-mix(in srgb,var(--cool) 6%,var(--surface))}
+.wrap .tabs .tab{padding:10px 3px;min-height:42px;letter-spacing:0}
+.wrap .tabs .tab[aria-selected=true]{background:var(--ink);color:var(--surface);box-shadow:0 2px 5px #161a1926}
+.wrap .btn:focus-visible,.wrap .tab:focus-visible,.wrap input:focus-visible{outline:2px solid var(--cool);outline-offset:3px}
+.wrap .btn:active:enabled,.wrap .tab:active{transform:translateY(1px)}
+.wrap .card{padding:clamp(14px,2vw,24px);min-width:0}
+.wrap .card h3{font:400 24px/1.14 Georgia,serif;letter-spacing:-.025em}
+.wrap .dish{border-radius:12px;padding:16px}
+.wrap .dish .priceline{padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--cool) 7%,var(--surface))}
+.wrap .dish .priceline .num:first-child{font:600 17px system-ui;font-variant-numeric:tabular-nums}
+.wrap .priceline input[type=range]{accent-color:var(--cool);cursor:pointer;min-height:30px}
+.wrap .guideTarget{outline:2px solid var(--cool);outline-offset:3px}
+.wrap .fieldTip{grid-column:1/-1;scroll-margin-block-start:90px;border-radius:12px;background:#143d33;color:#fff8e9;padding:17px 19px;box-shadow:inset 4px 0 #e8bb75,0 5px 16px #12352d18;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 14px;margin:8px 0 14px}
+.wrap .fieldTip strong{font:400 22px/1.2 Georgia,serif}
+.wrap .fieldTip p{margin:0;line-height:1.5;font:14px/1.5 system-ui;grid-column:1}
+.wrap .fieldTip .btn{grid-column:2;grid-row:1/3;background:#ffedc9;color:#133b31;border:0}
+.wrap .fieldTip .btn:focus-visible{outline-color:white}
+@media(max-width:1060px){.wrap .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:880px){.console .main{order:-1}}
+@media(max-width:520px){.wrap .fieldTip{display:block}.wrap .fieldTip button{margin-top:8px}}
+@media(prefers-reduced-motion:no-preference){.fieldTip{animation:fieldEnter .2s ease-out}@keyframes fieldEnter{from{opacity:.4;transform:translateY(-5px)}}}
 </style>
 
 <div class="wrap">
@@ -650,6 +673,16 @@ body::before{
     <div id="interruptSlot"></div>
     <div id="situationSlot" aria-live="polite"></div>
 
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="service" aria-selected="true">Service</button>
+      <button class="tab" role="tab" data-tab="menu" aria-selected="false">Menu &amp; prices</button>
+      <button class="tab" role="tab" data-tab="pantry" aria-selected="false">Supplies</button>
+      <button class="tab" role="tab" data-tab="build" aria-selected="false">Properties</button>
+      <button class="tab" role="tab" data-tab="team" aria-selected="false">Staff</button>
+      <button class="tab" role="tab" data-tab="books" aria-selected="false">Finances</button>
+    </div>
+
+    <div class="panel" id="panel"></div>
     <div class="card advisor" id="advisorCard">
       <div class="fchead">
         <span class="k" data-gloss="advisor">What I would work on</span>
@@ -671,16 +704,7 @@ body::before{
       </div>
     </div>
 
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="service" aria-selected="true">Service</button>
-      <button class="tab" role="tab" data-tab="menu" aria-selected="false">Menu</button>
-      <button class="tab" role="tab" data-tab="pantry" aria-selected="false">Pantry</button>
-      <button class="tab" role="tab" data-tab="build" aria-selected="false">Build</button>
-      <button class="tab" role="tab" data-tab="team" aria-selected="false">Team</button>
-      <button class="tab" role="tab" data-tab="books" aria-selected="false">Books</button>
-    </div>
 
-    <div class="panel" id="panel"></div>
   </div>
 </div>
 
@@ -1222,6 +1246,8 @@ function interruptionsCard(){
 function card(title, note){
   const c = document.createElement("div");
   c.className = "card";
+  const guide = {"The books":"takings",Maintenance:"oven",Sourcing:"larder","Who works here":"crew","Getting the word out":"name",Equipment:"machine","When to stop you":"service"}[title];
+  if(guide)c.dataset.guide=guide;
   c.innerHTML = (title?`<h3>${title}</h3>`:"") + (note?`<p class="note">${note}</p>`:"");
   $("#panel").appendChild(c);
   return c;

@@ -261,7 +261,7 @@ function beginLinked(room){
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
  $('phase').textContent='Day '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
  $('panel').scrollTop=0;
- $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
+ $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div>'+(newTip('speed')?'<div class="shiftTip"><button onclick="this.parentElement.remove()">Got it</button><b>Your first shift</b><p>Pause to look around. Click a guest to see how their meal is going. Choose 1× to resume at normal speed.</p></div>':'')+'<div id="checks"></div>';
  $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setRoomSpeed(3);lastPanel='';
 }
 function restoreLinked(room){
@@ -453,7 +453,10 @@ function showSituations(room){
  const html=open.filter(s=>s.choices?.length).map(s=>'<div class="quote"><small>'+(s.tables?.length?(/^table$/i.test(s.place||'')?'':esc(s.place||'Restaurant')+' · ')+s.tables.map(t=>'Table '+(linkedTiles.indexOf(tableTiles.get(t))+1)).join(', '):esc(s.place||'Restaurant'))+'</small><h3>'+esc(s.title)+'</h3><p>'+esc(s.body)+'</p>'+s.choices.map(c=>'<button '+(c.affordable===false?'disabled ':'')+'onclick="chooseLinked('+c.index+','+JSON.stringify(s.uid).replaceAll('"','&quot;')+')">'+esc(c.label)+'</button><p>'+esc(c.hint)+'</p>').join('')+'</div>').join('');
  if(html!==lastPanel){
   $('story').innerHTML=html;lastPanel=html;
-  if(pending&&html)$('panel').scrollTop=0;
+  if(pending&&html){
+   $('panel').scrollTop=0;
+   if(newTip('decision'))$('story').insertAdjacentHTML('afterbegin','<p class="shiftTip"><b>Service is waiting for you.</b> Read the text below each choice, then pick one to continue. Dimmed choices cost more than you have.</p>');
+  }
  }
 }
 function updateLinked(room){
@@ -557,7 +560,61 @@ function prepareRoomControls(){
  $('lost').previousElementSibling.textContent='Lost guests';
  $('hint').setAttribute('role','status');
 }
-function toOffice(tab){if(engine.story()&&!engine.company().live)engine.do('storySaw',{tab:tab||'service'});if(!engine.back.open(tab))$('hint').textContent='Close the restaurant for the night first.'}
+// Local presentation history only. A manual walkthrough request always wins.
+const firstVisit=new Set();
+function newTip(id){
+ const s=engine.story();if(!s?.guided)return false;
+ const key='pass-tour-v1:'+engine.back.slot+':'+s.chapter+':'+id;
+ if(firstVisit.has(key))return false;
+ firstVisit.add(key);
+ try{if(localStorage.getItem(key))return false;localStorage.setItem(key,'1')}catch{}
+ return true;
+}
+const officeTips={
+ menu:['prices','How much do you keep per plate?','Subtract the ingredient cost from the price. What’s left pays for labor and rent. Drag the slider to change the price, or leave it alone.'],
+ team:['crew','Meet the team','Check each person’s pay and energy. A tired cook may need a lighter shift, even if the kitchen has enough people.'],
+ pantry:['larder','What arrives in the kitchen','Compare price and freshness. A supplier change affects every dish, so check what’s going to waste before you switch.'],
+ books:['takings','Read the bottom line','Revenue is what guests paid. Net is what’s left after expenses. Equipment purchases are listed separately below it.'],
+ build:['oven','Repair or replace?','Look at the condition of your machines. Compare repairs here with the price of new equipment before you spend.'],
+ service:['service','Decide when to step in','Choose which situations should stop service. For everything else, your team can handle it if you’re busy.']
+};
+function officeGuide(root,tab,aim){
+ const intro=officeTips[tab];
+ if(!root||!intro)return;
+ root.querySelector('.fieldTip')?.remove();
+ root.querySelector('.guideTarget')?.classList.remove('guideTarget');
+ if(!newTip(tab)&&!aim)return;
+ const [id,title,body]=aim?[aim.id,aim.title,aim.body]:intro;
+ const dish=root.querySelector('#panel .dish .priceline input[type=range]')?.closest('.dish');
+ const site=root.querySelector('#sitestrip [data-open]')?.parentElement;
+ const target=(id==='prices'||id==='card'?dish:id==='second'?site:root.querySelector('[data-guide="'+id+'"]'))||root.querySelector('#panel .card');
+ if(!target)return;
+ const tip=document.createElement('div'),h=document.createElement('strong'),p=document.createElement('p'),close=document.createElement('button');
+ tip.className='fieldTip';tip.tabIndex=-1;tip.setAttribute('role','note');
+ h.textContent=title;p.textContent=body;
+ close.type='button';close.className='btn';close.textContent='Got it';
+ close.onclick=()=>{tip.remove();target.classList.remove('guideTarget');target.tabIndex=-1;target.focus({preventScroll:true})};
+ tip.append(h,p,close);target.classList.add('guideTarget');target.before(tip);
+ tip.focus({preventScroll:true});tip.scrollIntoView({block:'start'});
+}
+function toOffice(tab='service',aim=null){
+ const s=engine.story();
+ if(s&&!engine.company().live)engine.do('storySaw',{tab});
+ if(!engine.back.open(tab)){$('hint').textContent='Close the restaurant for the night first.';return}
+ const root=document.getElementById('backroom')?.shadowRoot;
+ if(!root)return;
+ if(!root.querySelector('.tabs').dataset.tour){
+  root.querySelector('.tabs').dataset.tour='1';
+  root.addEventListener('click',e=>{
+   const page=e.target.closest?.('.tab')?.dataset.tab;
+   if(!page||!engine.story())return;
+   engine.do('storySaw',{tab:page});
+   officeGuide(root,page);
+  });
+ }
+ if(s)officeGuide(root,tab,aim);
+}
+
 /* Whatever was done in the office, the room catches up. */
 function backToRoom(){
  if(!engine.back.entered()){TITLE.show();return}
@@ -614,7 +671,7 @@ function showDesk(summary='',report=false){
  '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
  '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
  (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
- '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>';
+ '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options();
  $('hint').textContent='';lastPanel='';showSituations(null);STORY.look();
 }
 let adviceView=[];
