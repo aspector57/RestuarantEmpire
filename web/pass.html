@@ -2371,7 +2371,7 @@ function expansionPanel(){
     if(browsing) html+='<div class="mk-tabs">'+MARKETS.map((m,i)=>btn("focus-"+i,scene(i)+m.name,"",false,i===d.city)).join("")+'</div>';
     if(d.notice)html+='<div role="status">'+note(d.notice)+'</div>';
     const signed=G.sites[G.active].contract;
-    if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo.");
+    if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo"+(G.site.extra?", and "+money(Math.abs(G.site.extra))+(G.site.extra>0?" a month added":" a month taken off")+" under your lease":"")+".");
     let current=null;
     if(["cities","list"].includes(d.step)){
       html+='<div class="mk-grid"><label>Opening concept<br><select data-mk-select="concept">'+CONCEPTS.map(c=>'<option value="'+c.id+'" '+(d.concept===c.id?"selected":"")+'>'+c.name+'</option>').join("")+'</select></label><label>District<br><select data-mk-select="district">'+SITES.map((s,j)=>'<option value="'+j+'" '+(d.district===j?"selected":"")+'>'+s.name+'</option>').join("")+'</select></label></div>';
@@ -2422,9 +2422,11 @@ function expansionPanel(){
         }else html+=chip("Final review · "+conceptById(q.concept).name);
         html+=line(q.buy?"Purchase price":"Key money",money(q.price))+(q.buy?small("Includes trading name, fitted room, equipment, opening stock and team. Building remains leased.")+note(q.inspected?q.condition:"Uninspected. You inherit any existing problem.") :line("Fit-out and stock",exact(e.cost-q.price)))+
           line("Minimum rent",money(p.rent)+"/mo")+small("Monthly rent is the higher of this minimum or "+(100*e.rate).toFixed(1)+"% of sales under current terms.")+
+          (p.extra?line("Agreed at signing",(p.extra>0?"+":"−")+money(Math.abs(p.extra))+"/mo")+small((p.extra>0?"Added to":"Taken off")+" every month’s rent, in a good month or a bad one."):"")+
           line("30-day result",result(e.gross))+'<div class="mk-total">'+line("Due at signing",exact(e.cost))+line("Cash remaining",q.gap<0?money(q.gap):exact(q.gap))+'</div></div>';
         if(!q.buy && d.offer!=="ask" && d.offer!=="low"){
-          const ask=quote(d.index);html+=note("Versus asking terms · "+money(q.price-q.asking)+" upfront, "+money(p.rent-ask.property.rent)+" monthly minimum. Over 24 months at the minimum, the difference is "+money(q.price-q.asking+24*(p.rent-ask.property.rent))+".");
+          const less=q.price<q.asking,even=Math.round(Math.abs((q.price-q.asking)/p.extra));
+          html+=note("Against the listed terms · "+money(Math.abs(q.price-q.asking))+(less?" less":" more")+" today, "+money(Math.abs(p.extra))+" a month "+(less?"more":"less")+" after that. The two are even after "+even+" months.");
         }
         if(q.why)html+=note(q.why);
         html+='<div class="mk-row">'+btn(d.step==="terms"?"research":"terms","Back")+btn("list","Walk away")+(d.step==="terms"?btn("review","Review deal","mk-main",!!q.why):btn("sign",q.buy?"Buy business":"Sign lease & open","mk-gold",!!q.why))+'</div>';

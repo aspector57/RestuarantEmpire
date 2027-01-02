@@ -315,6 +315,8 @@ function rememberVisit(seen, luck, present){
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
   p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1) * comesWith("back")));
+  // Somebody who has come for years and found no table tries again tomorrow. Mrs. Okafor's first scene was missed for good in one Heir game of nine.
+  if(mood === "turned_away" && p.before != null && seen.why === TURNED_AWAY.no_table) p.next = G.day + 1;
 
   if(mood !== "turned_away"){
     p.visits++;
@@ -398,7 +400,7 @@ function guestAtRisk(){
     const r = dishOf(p.favorite), acts = [];
     if(changedLately(r.id) || (G.onMenu.has(r.id) && changedLately("__card"))) continue;      // not to undo this month what was decided this month
     if(!G.onMenu.has(r.id) && cookable(r))
-      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); noteDecision(r.id, `put back for ${p.name}`); return true; } });
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { putOnCard(r.id, `put back for ${p.name}`); return true; } });
     else if(G.onMenu.has(r.id) && G.prices[r.id] > p.budget){
       const to = Math.floor(p.budget * 100) / 100;               // down, so it clears the line
       acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; noteDecision(r.id, `brought down to $${to.toFixed(2)} for ${p.name}`); return true; } });

@@ -415,6 +415,7 @@ function saveState(){
    looks back further than a year. Only ever called because a save did not fit. */
 function slimGame(){
   for(const s of G.sites) if(s.metrics.length > 400) s.metrics.splice(0, s.metrics.length - 400);
+  for(const s of G.sites) for(const m of s.metrics.slice(0, -7)) m.tables = null;
   if(G.log.length > 1500) G.log.length = 1500;                                        // newest first
   if(G.history.length > 1500) G.history.splice(0, G.history.length - 1500);
 }

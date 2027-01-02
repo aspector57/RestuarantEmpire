@@ -42,7 +42,7 @@ function rememberLeaver(p, how){
 const wageLevel = () => (G && G.story && G.story.wages) || 1;
 const crewShare = () => (G && G.story && G.story.share) || 0;
 /* Nobody pays rent on their own building. */
-const rentDue = sales => G.owned || rentHoliday() ? 0 : Math.max(G.site.rent, Math.round(sales * rentShare()));
+const rentDue = sales => G.owned || rentHoliday() ? 0 : Math.max(0, Math.max(G.site.rent, Math.round(sales * rentShare())) + (G.site.extra || 0));   // extra: what was traded at signing
 const namedPull = id => G.named && G.named.dish === id ? 1.15 : 1;
 const growerFactor = () => G.grower && G.grower.until >= G.day ? G.grower.factor : 1;
 function yearsMonth(){                                   // company bills, once a month

@@ -144,6 +144,31 @@ function hoursAdvice(){
     leave:"Short hours done well are a choice too. Some places are only ever open for dinner." };
 }
 
+/* More hands than work. Somebody who kept hiring was told about prices, and then to sell, with 29 cooks doing the work of ten.
+   Found by trying tomorrow with fewer, keeping the best. Two to spare is a cushion and is left alone. */
+function crewAdvice(){
+  const nights = G.metrics.slice(-7), lost = lostLately();
+  if(nights.length < 7 || lost.gaveUp > lost.covers * 0.1) return null;      // a kitchen that loses people at the table is not overstaffed until that is understood
+  const before = forecastDay(), enough = f => f.covers >= before.covers * 0.99 && f.kitchenCeil >= Math.min(f.seatCeil, f.demand) * 1.15;
+  for(const role of ["cooks", "servers"]){
+    const crew = G[role], n = crew.length, best = crew.slice().sort((a, b) => b.skill - a.skill);
+    if(n < 5) continue;
+    let need = n;
+    while(need > 2 && enough(tryOut(() => { G[role] = best.slice(0, need - 1); }))) need--;
+    if(n - need < 3) continue;
+    const p = best.slice(need).filter(p => !(G.chefIsYou && p === G.cooks[0]) && p.id !== G.leadId && !p.loan).sort((a, b) => b.wage / b.skill - a.wage / a.skill)[0];
+    if(!p) continue;
+    const base = nightlyTake(before), month = Math.round((nightlyTake(tryOut(() => { G[role] = crew.filter(x => x !== p); })) - base) * 30 / 10) * 10;
+    if(month < ADVICE.worth) continue;
+    return { id:"overstaffed", when:"later", rank:3, size:n - need, lesson:"committed",
+      head:`You have ${n} ${role}, and ${need} could do the work.`,
+      body:`Tomorrow would serve as many people with ${need}. Every one of the others is paid whether or not there is anything for them to do.`,
+      options:[asOption({ id:"letgo", label:`Let ${p.name} go`, month, covers:0, cost:0, monthly:0, but:"There is no asking them back. Keep a few spare if you mean to grow.", act:() => letGo(p) })],
+      leave:"Worth paying for if more seats or longer hours are coming." };
+  }
+  return null;
+}
+
 /* ---------- what is said ---------- */
 const adviceLevel = () => prefs().advice || "guide";                       // guide | brief | off
 const setAdviceLevel = level => setPrefs({ advice:level });
@@ -191,6 +216,7 @@ function counsel(all){
   }
   if(tight.length || lostLately().nights >= 3){ const c = capacityAdvice(tight); if(c) out.push(c); }
   if(!found.some(a => ["shut", "empty", "menu"].includes(a.id))){ const h = hoursAdvice(); if(h) out.push(h); }
+  const crew = crewAdvice(); if(crew) out.push(crew);
   const aim = towardAmbition(); if(aim) out.push(aim);
   // Not to start what it would tell you to stop.
   const bills = monthlyCommitments();

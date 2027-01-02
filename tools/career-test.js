@@ -9,7 +9,7 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   const ask = (f, a) => page.evaluate(f, a), shot = async n => { if (folder) await page.screenshot({ path:path.join(folder, n + '.png') }); };
   await page.goto('file://' + path.resolve(__dirname, '../web/Restaurant3D.html'));
   await page.waitForFunction(() => typeof GAME !== 'undefined' && titleUp && !document.getElementById('studio'), null, { timeout:90000 });
-  const r = await ask(() => GAME.startCareer({ background:'heir', player:'Sam Reed', difficulty:'standard' }));
+  const r = await ask(() => { const now = Date.now; Date.now = () => 20270102; try { return GAME.startCareer({ background:'heir', player:'Sam Reed', difficulty:'standard' }); } finally { Date.now = now; } });      // the same first night every time: in one of nine she finds no table and comes the next day (probe-firstguest.js)
   step(r.ok && await ask(() => GAME.playing() && !titleUp), 'The Heir starts');
   await page.waitForFunction(() => STORY.talking()); await page.waitForTimeout(2500); await shot('heir-1');
   step(await ask(() => engine.story().now.lines.length && sceneAlive && CAMERA.playing()), 'somebody is talking, the staff are in the room and the camera moves');

@@ -2311,6 +2311,7 @@ function deadOnTheCard(dp){
     if(!G.onMenu.has(r.id)) return false;
     if(r.dayparts.length && !r.dayparts.includes(dp || "dinner")) return false;
     const line = G.dishHistory[r.id] || [];
+    if(G.decisions.some(d => d.dish === r.id && /^put /.test(d.what) && G.day - d.day < DEAD_DISH_DAYS)) return false;      // it has not had its two weeks yet
     return line.slice(-DEAD_DISH_DAYS).reduce((a,b) => a + b, 0) === 0;
   });
 }
@@ -3556,6 +3557,8 @@ function finishService(S){
     lookedFull: d.lookedFull || 0
   });
   if(G.metrics.length > 4000) G.metrics.shift();
+  const before = G.metrics[G.metrics.length - 8];                       // what was said at each table is read for last night only, and was most of a save
+  if(before) before.tables = null;
 
   // A DISH'S SALES OVER TIME, which the menu matrix cannot show. Star/Plowhorse/Puzzle/Dog is
   // a SNAPSHOT — what a dish is right now. It cannot answer "what did my last decision do to
@@ -4822,8 +4825,8 @@ function dishToAdd(dp){
   return RECIPES.filter(r => r.cat !== "drink" && !G.onMenu.has(r.id) && !r.licence && stationUnits(r.station) > 0 &&
                              (!r.dayparts.length || r.dayparts.includes(dp))).sort((a, b) => wants(b) - wants(a))[0] || null;
 }
-function putOnCard(id){
-  G.onMenu.add(id); noteDecision(id, "put on the menu");
+function putOnCard(id, why){
+  G.onMenu.add(id); noteDecision(id, why || "put on the menu");
   for(const k in dishOf(id).ing) if(stockOf(k) < dishOf(id).ing[k] * 6) orderStock(k, Math.ceil(perPlateNeed(k) * 12));
 }
 function restockNow(){
@@ -6679,7 +6682,7 @@ function billTheMonth(){
     say("money", `${siteLabel()}Running costs — ${formatMoney(run.total)} out, mostly ${worst[0]}.`);
   }
 
-  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent > G.site.rent ? `, ${Math.round(rentShare()*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
+  say("money", `${siteLabel()}Rent day — $${rent.toLocaleString()} out${rent - (G.site.extra || 0) > G.site.rent ? `, ${Math.round(rentShare()*100)}% of your sales` : ""}. Cash now ${formatMoney(G.cash)}.`);
 
   maybeTheRentGoesUp();
   maybeARivalOpens();

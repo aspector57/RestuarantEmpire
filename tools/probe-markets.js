@@ -18,8 +18,9 @@
  check(JSON.stringify(SIM.save())===before,"research changed a save or random stream");
  check(q("0-2-0","ask","fine-dining").why,"oversized concept");
  check(q("1-1-1").estimate.covers!==q("1-1-0").estimate.covers,"different premises");
- check(q("2-1-1","defer").price<q("2-1-1").price && q("2-1-1","defer").property.rent>q("2-1-1").property.rent,"deferral");
- check(q("2-1-1","advance").price>q("2-1-1").price && q("2-1-1","advance").property.rent<q("2-1-1").property.rent,"prepayment");
+ check(q("2-1-1","defer").price<q("2-1-1").price && q("2-1-1","defer").property.extra>0,"deferral");
+ check(q("2-1-1","advance").price>q("2-1-1").price && q("2-1-1","advance").property.extra<0,"prepayment");
+ check(q("2-1-1","defer").estimate.gross<q("2-1-1").estimate.gross && q("2-1-1","advance").estimate.gross>q("2-1-1").estimate.gross,"what was traded reaches the rent, whichever way it is worked out");
  check(!SIM.do("signProperty",q("1-2-0","low")).ok,"unaccepted offer");
  const stale=q("0-2-1");G.cash--;
  check(!SIM.do("signProperty",stale).ok,"expired quote");G.cash++;
@@ -39,7 +40,8 @@
    check(Math.abs(result.cash+plan.estimate.cost)<.01,"quote differed "+code);
    check(Math.abs(reconcile().off)<.01,"books");
    check(!SIM.do("signProperty",plan).ok,"duplicate signature");
-   check(SIM.load(SIM.save()).ok && G.site.rent===plan.property.rent && q(code).sold,"rent and inventory reload");
+   check(restaurantValue(G.sites.length-1).total<=plan.estimate.cost,"signing and selling the same day makes money "+code);
+   check(SIM.load(SIM.save()).ok && G.site.rent===plan.property.rent && G.site.extra===plan.property.extra && q(code).sold,"rent and inventory reload");
    check(G.floorArea===plan.property.maxArea,"space");
    if(buy)check(G.sites[G.active].takenOver.flaw && plan.price<plan.asking,"takeover defect");
    if(code==="1-2-1")check(shareOfTheStreet()===1,"different cities");

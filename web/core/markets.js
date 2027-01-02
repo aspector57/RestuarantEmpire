@@ -49,18 +49,19 @@ function marketTerms(list,offer){
   const credit={kit:9,crew:6,card:4,name:10}[list.flaw];
   const months=list.space===PROPERTIES[2]?16:list.space===PROPERTIES[1]?10:12;
   const asking=buy?Math.round(takeoverPrice(site,concept)*TAKEOVER.askShare*(perk("investor") ? .88 : 1)*comesWith("deals")/100)*100:siteKey(site);
-  let key=site.key, rent=site.rent, price=asking, accepted=true, reply="I can sign on those terms.";
+  // What moves between today and later is a monthly sum of its own. On the minimum it did nothing: after a year every lease tested paid a share of sales.
+  let key=site.key, extra=0, price=asking, accepted=true, reply="I can sign on those terms.";
   if(buy){
     if(offer==="credit" && inspected){price=Math.round(asking*(1-credit/100));reply=credit+"% off. The work is yours to do.";}
     else if(offer!=="ask"){accepted=false;reply=inspected?"That’s too low. I can come down "+credit+"% with your inspection.":"Bring me an inspection before we talk about a credit.";}
   }else if(offer==="defer"){
-    key=Math.round(key*.40); rent+=Math.ceil((asking-siteKey({...site,key}))/months);
-    reply="Less today. My rent minimum goes up for the life of the lease.";
+    key=Math.round(key*.40); extra=Math.ceil((asking-siteKey({...site,key}))/months);
+    reply="Less today. You pay "+formatMoney(extra)+" on top of every month’s rent for as long as you stay.";
   }else if(offer==="advance"){
-    key+=Math.round(site.key*.8);rent-=Math.floor((siteKey({...site,key})-asking)/(months+6));
-    reply="More today buys a lower rent minimum. The sales percentage still applies.";
+    key+=Math.round(site.key*.8);extra=-Math.floor((siteKey({...site,key})-asking)/(months+6));
+    reply="More today. Every month’s rent is "+formatMoney(-extra)+" lower for as long as you stay.";
   }else if(offer!=="ask"){accepted=false;reply="I won’t cut both. Offer more up front for a lower rent.";}
-  const terms={...site,key,rent};
+  const terms={...site,key,...(extra?{extra}:{})};
   if(!buy)price=siteKey(terms);
   return {site:terms,asking,price,accepted,reply};
 }
@@ -120,7 +121,7 @@ function marketQuote(a){
     card:"Compare menu prices with costs. Test a lower price before buying ads.",
     name:"High awareness can coexist with low standing. Rebuild trust through repeat visits."
   })[l.flaw]:null;
-  const token=JSON.stringify([G.seed,G.day,G.sites[G.active].id,a.code,c.id,offer,est.cost,site.rent,est.rate,l.inspected,G.cash]);
+  const token=JSON.stringify([G.seed,G.day,G.sites[G.active].id,a.code,c.id,offer,est.cost,site.rent,site.extra||0,est.rate,l.inspected,G.cash]);
   return {code:a.code,concept:c.id,offer,property:site,price:terms.price,asking:terms.asking,reply:terms.reply,
     inspected:l.inspected,buy:l.buy,sold:l.sold,condition:l.buy?(l.inspected?FLAWS[l.flaw].truth:FLAWS[l.flaw].sign):null,
     name:l.buy?l.seller:l.space.label,estimate:est,gap,why,token,repair};
