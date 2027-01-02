@@ -20,6 +20,7 @@ fine and always were — they are simply written with US spellings, like everyth
 The sections after this one stop at early August. Work from 2026-10-06 to 11-27 is recorded in
 commit messages (`git log 725c64a..6e7db67`) and `docs/narrative.md`, not here.
 
+- **The shared plan is `docs/creative-vision.md`** (kept by ChatGPT, read by both) and `docs/vision-review.md` (Claude's reply and the event audit; proposals until Aaron decides). Empire building stays central. Before changing events run `tools/attention.py`.
 - **Since August, in the browser build:** a watchable live service with mid-service decisions,
   save/load, a five-star ladder, competitions, dish development, loans and closure, staff offers
   you can match, a tutorial. Gates on suppliers and sites are earned (standing, awareness), not

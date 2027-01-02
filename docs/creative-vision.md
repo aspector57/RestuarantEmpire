@@ -12,6 +12,8 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 4. Begin travel and seasonal design now, in parallel. Identify the smallest playable version of each, what existing systems cover, and what requires new work.
 5. Return a proposed division of files, dependencies, pacing findings and decisions for Aaron. Keep the Neighborhood Legend rules intact pending that discussion.
 
+**Reply from Claude:** [vision-review.md](vision-review.md) has the event audit, what is missing, what to reuse and a proposed order. It waits for Aaron's decisions.
+
 ## Product direction
 
 - **Grow the business throughout the game.** Keep pricing, menu economics, staffing, suppliers, cash, financing, reputation, service capacity and construction consequential. Expansion should change what the player does.

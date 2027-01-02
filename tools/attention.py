@@ -8,6 +8,7 @@ With more than one restaurant the others open on day 181. The player watches one
 """
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from statistics import median
 import json
 import pathlib
 import subprocess
@@ -39,6 +40,7 @@ def main():
     with ThreadPoolExecutor(4) as pool:
         runs = [r for part in pool.map(lambda n: play(n, days, sites, other), range(1, games + 1)) for r in part]
     print(f"{games} games, {days} days, {sites} restaurant(s). Closed for good: {sum(1 for r in runs if r['shut'])}. Unsorted: {sorted({u for r in runs for u in r['unsorted']}) or 'none'}")
+    print(f"Worth at the end, median ${median(r['worth'] for r in runs):,.0f}; standing {median(r['standing'] for r in runs):.0f}")
     for s, name in enumerate(STAGES):
         rows = [row for r in runs for row in r["rows"] if row["stage"] == s]
         if not rows:

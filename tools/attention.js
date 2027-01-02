@@ -1,6 +1,6 @@
 // What the game asks of a player, and what it gives without asking. Run by attention.py; one line of JSON a game.
 // Every night is watched and every question answered. FROM, SEEDS, DAYS, SITES_WANTED and TRY come from outside.
-// TRY: { career:"heir" } plays a career, { manager:1 } has one from day 61, { pace:{...} } tries other values of EVENTS_PACE, { calm:n } rations trouble.
+// TRY: { career:"heir" } plays a career, { manager:1 } has one from day 61, { pace:{...} } tries other values of EVENTS_PACE, { calm:n } rations trouble, { rest:x, fresh:y } the chance ones.
 // KIND is what a moment feels like; whether it asks for an answer is measured, not assumed.
 const KIND = {}, kinds = {
   // Something has gone wrong in the running of the place.
@@ -16,6 +16,9 @@ const KIND = {}, kinds = {
 };
 for(const k in kinds) for(const id of kinds[k].split(" ")) KIND[id] = k;
 Object.assign(EVENTS_PACE, TRY.pace);
+// A breather: after a night with a question, tonight's chance ones come up only this often. Promises always keep.
+let askedLast = false;
+if(TRY.rest != null){ const plans = planTonight; planTonight = S => { const out = plans(S), keep = G.day === 1 || S.eventLuck() < (askedLast ? TRY.rest : TRY.fresh == null ? 1 : TRY.fresh); return keep ? out : out.filter(x => !x.slot); }; }
 if(TRY.calm) for(const e of HOUSE_EVENTS) if(e.trouble) e.cooldown *= TRY.calm;
 const LATEST = [14, 30, 60, 180, 365, 730, 1095], stageOf = d => LATEST.findIndex(n => d <= n);
 
@@ -66,8 +69,9 @@ for(let n = FROM; n < FROM + SEEDS; n++){
       const c = pick(x.choices); answerSituation(x.uid, c == null ? x.safe : c);
     }
     const m = rivalMove(); if(m && m.acts.length) m.acts[n % m.acts.length].fn();
+    askedLast = today.some(m => m[2]);
     rows.push({ d, stage:stageOf(d), sites:G.sites.length, met:today });
   }
   raise = wasRaised;
-  print(JSON.stringify({ n, shut:isClosed() ? G.day : 0, unsorted:[...unsorted], rows }));
+  print(JSON.stringify({ n, shut:isClosed() ? G.day : 0, worth:Math.round(groupWorth()), standing:Math.round(G.rep.standing * 100), unsorted:[...unsorted], rows }));
 }
