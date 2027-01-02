@@ -261,6 +261,29 @@ Before any binding action, show a single review with the address, counterparty, 
 - Browsing and drafting spend nothing. State any inspection or reservation fee before charging it. Recheck funds and availability when signing. Save the deal once, with no duplicate lease, purchase charge or fit-out after reload.
 - Offer a quiet opening, a preview for regulars or a public launch with explicit costs and capacity risks. Show the first ticket, the manager taking charge and a keepsake for the scrapbook. Allow the player to skip the ceremony.
 
+### Choose a city · Franchise-style market selection
+
+**Aaron’s direction, January 2, 2027.** Give entering a new market the sense of occasion of choosing an expansion city in a sports franchise mode. Use Madden’s quick city comparison and NBA 2K’s market economics as references. Keep the presentation original to Restaurant Empire. The player is growing a group and keeps the restaurants already open.
+
+**Proposed screen · Where should we open next?** Choose an existing concept or browse with no concept selected. Move left and right through real cities. The selected city fills the screen with a skyline, its name, one memorable sentence about the dining scene and a consistent set of market indicators. A small locator map can show existing locations and the selected city. Browsing works entirely through the city cards. Skip straight to available properties when opening another location in a familiar market.
+
+| Indicator | What it tells the owner |
+| --- | --- |
+| Market size | How deep the pool of potential diners is and how much room there may be for several locations |
+| Dining habits | Who eats out, when they go and what they value, with differences between districts |
+| Interest in your concept | Evidence for this particular menu, price and service style. Recalculate when the player switches concepts. |
+| Brand recognition | How many people already know the company through nearby sites, publicity, competitions or pop-ups |
+| Competition | Established operators serving the same customers, including the strongest familiar rival |
+| Cost to enter | A range based on available properties, fit-out and staffing, with the largest unknown called out |
+
+**Give each city a pitch and a catch.** For a quick-service pasta brand, one illustrative city card might read, “Office workers line up for lunch here. Most are back at their desks in half an hour.” A second might read, “Your weekend pop-up sold out twice. We still know very little about weekdays.” These lines should reflect the save. Use “Unscouted” where evidence is thin. Changing to a date-night trattoria should change the advice even though the market size stays put.
+
+**Compare and commit in stages.** Pin up to three cities side by side. Show one reason to expand and one risk for each. Offer **Scout market**, **View neighborhoods** and **Shortlist**. Carry the selected concept and research into the neighborhood, property and negotiation screens. Returning to the city picker preserves the comparison. Scouting discloses any fee. Browsing never commits the player to a lease or forces relocation.
+
+**Give the milestone a payoff.** When the first deal in a new city closes, show the restaurant name on a local storefront and add the city to the group’s footprint. At opening, save a dated clipping in the scrapbook. In the first-month review, revisit the original pitch and show whether the expected crowd actually turned up.
+
+**Test.** A player should be able to explain the difference between two cities quickly, change their preference after switching concepts, and still find a poor lease in their favorite city. Avoid one universal city score that decides for them.
+
 ### Geography beyond the first city
 
 Give the owner three plausible moves. **Stay close** to share training and suppliers while risking lost sales at an existing shop. **Cross town** to capture another daypart or test a concept against a new audience. **Enter another city** to reach fresh demand with weaker local recognition and greater dependence on a trusted operator. Show which assets travel with the brand and which must be earned locally.
