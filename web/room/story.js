@@ -1,6 +1,6 @@
 /* In-room dialogue. The engine owns the script, decisions, and saved position. */
 const STORY=(()=>{
- let box=null,beat=null,line=0,after=null,staged=false,report='',looked=0,note=null;
+ let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null;
  const now=()=>engine.story()?.now||null,talking=()=>!!(beat||after);
  const send=(name,args)=>engine.do(name,args||{});
  function make(){if(box)return;box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-live','polite');box.setAttribute('aria-label','Conversation');box.tabIndex=-1;canvas.parentElement.append(box)}
@@ -16,7 +16,8 @@ const STORY=(()=>{
   if(b.shots.length)CAMERA.play(b.shots,{stay:true});
  }
  const jobs={sal:'Head cook',nico:'Cook',dolores:'Floor lead',pete:'Server',bea:'Bookkeeper',
-  ilse:'Your mentor',tomas:'Cook',wren:'Cook',celeste:'Floor and cellar',hugo:'Server',dana:'Bookkeeper',you:'Owner'};
+  ilse:'Your mentor',tomas:'Cook',wren:'Cook',celeste:'Floor and cellar',hugo:'Server',dana:'Bookkeeper',
+  priya:'Head cook',sol:'Cook',kit:'Cook',lena:'Runs the floor',omar:'Server',bridget:'Server',vince:'Sold you the restaurant',nadia:'Your friend at the bank',you:'Owner'};
  function answer(c){
   const price=c.cost?' <span class="price">'+esc(cash(c.cost))+'</span>':'';
   return '<button data-pick="'+c.index+'"'+(c.can?'':' disabled')+'>'+price+
@@ -52,7 +53,7 @@ const STORY=(()=>{
   beat=null;after=null;CAMERA.stop();
   if(now()){look();return}
   box.hidden=true;stage(false);keepLinked();
-  if(!(sim&&!sim.done)){layoutFromRestaurant();showDesk(report)}
+  if(!(sim&&!sim.done)){layoutFromRestaurant();showDesk(report,closing)}
  }
  return Object.freeze({
   talking,look,
@@ -64,9 +65,9 @@ const STORY=(()=>{
     (s.aim?'<div class="lesson"><small>Worth trying</small><h3>'+esc(s.aim.title)+'</h3><p>'+esc(s.aim.body)+'</p>'+(s.aim.where?'<button onclick="toOffice(&quot;'+s.aim.where+'&quot;)">Show me</button> ':'')+'<button onclick="STORY.pass(&quot;'+esc(s.aim.id)+'&quot;)">Skip tip</button> <button onclick="STORY.quiet()">Turn off tips</button></div>':'');
   },
   pass(id){send('aimSkip',{id});keepLinked();showDesk()},quiet(){send('storyGuided',{on:false});keepLinked();showDesk()},
-  keepReport(html){report=html},
+  keepReport(html,after){report=html;closing=after},
   /* A game that was left or swapped while somebody was talking. */
-  reset(){beat=null;after=null;report='';if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
+  reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
   frame(){
    const t=Date.now();if(t-looked<400)return;looked=t;
    if(staged&&!stand&&!titleUp){standIns(0);sceneAlive=true;if(beat?.shots.length)CAMERA.play(beat.shots.slice(-1),{stay:true})}          // a menu has been up in between

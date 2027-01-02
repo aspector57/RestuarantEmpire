@@ -52,6 +52,30 @@ const INHERITED = {
       yun:    { kind:"Local",          persona:"enthusiast", size:2, favorite:"caprese-salad",   visits:38, loyalty:0.70, every:9,  next:1, taste:"refined", server:"celeste", room:1.60 },
       frankie:{ kind:"Local",          persona:"neighbor",   size:1, favorite:"margherita",      visits:54, loyalty:0.68, every:6,  next:2, taste:"classic", server:"hugo",    room:1.50 }
     }
+  },
+  /* A decent kitchen run badly, in several places at once: shut at breakfast and open for an empty evening, more crew than
+     work, the dearest ingredients under modest prices. No one of them put right is enough; most of them together are. Its
+     advertising promises the wrong thing but does bring people in: stopping it costs more than it saves. The most money. */
+  entrepreneur: {
+    street:"business-district", concept:"neighborhood-standard", supplier:"premium-harvest",
+    cash:38000, standing:0.42, known:0.20, campaign:{ channel:"influencer", claim:"room" },
+    card:["margherita", "house-focaccia", "caprese-salad", "sea-bass", "eggs-benedict"],
+    price:0.90,
+    hours:"Lunch + dinner",
+    seats:36, comfort:0.55, yearsOfChairs:1,
+    kitchen:[["oven-commercial", 0.8], ["grill-chargrill", 0.8], ["gm-basic", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
+    staff:{
+      priya:  { role:"cook",   body:"woman", skill:0.72, best:0.84, trait:"steady",    pay:1.0,  years:5,   morale:0.50 },
+      sol:    { role:"cook",   body:"man", skill:0.50, best:0.66, trait:"loyal",     pay:1.0,  years:3,   morale:0.56 },
+      kit:    { role:"cook",   skill:0.38, best:0.70, trait:"ambitious", pay:1.05, years:0.5, morale:0.54 },
+      lena:   { role:"server", body:"woman", skill:0.68, best:0.80, trait:"mentor",    pay:1.0,  years:5,   morale:0.54 },
+      omar:   { role:"server", body:"man", skill:0.52, best:0.72, trait:"talented",  pay:1.0,  years:1.5, morale:0.58 },
+      bridget:{ role:"server", body:"woman", skill:0.44, best:0.58, trait:"hothead",   pay:1.05, years:2,   morale:0.52 }
+    },
+    regulars:{
+      walter: { kind:"BusinessLuncher", persona:"executive", size:1, favorite:"house-focaccia", visits:70, loyalty:0.70, every:5, next:0, taste:"quick",   server:"omar", room:1.70 },
+      jo:     { kind:"BusinessLuncher", persona:"executive", size:2, favorite:"caprese-salad",  visits:22, loyalty:0.60, every:8, next:2, taste:"light",   server:"lena", room:1.60 }
+    }
   }
 };
 chefStart.push((id, b = backgroundById(id)) => b && INHERITED[id] ? { ...b, cash:INHERITED[id].cash } : null);
@@ -68,7 +92,7 @@ function inherit(id, { seed, player, name, guided }){
   renameSite(0, name || c.restaurant);
   G.concept = h.concept; G.supplier = h.supplier;
   for(const [model, years] of h.kitchen){ buyEquipSilent(model); const st = EQUIPMENT.find(e => e.id === model).station; G.stations[st][G.stations[st].length - 1].fitted = back(years); }
-  G.licence = !!h.licence;
+  G.licence = !!h.licence; G.campaign = h.campaign ? { ...h.campaign } : null;
   G.seats = h.seats; G.fittings = [{ seats:h.seats, comfort:h.comfort, installedOn:back(h.yearsOfChairs) }];
   G.onMenu = new Set(h.card);
   for(const r of RECIPES) G.prices[r.id] = Math.round(designedPrice(r) * h.price * 2) / 2;

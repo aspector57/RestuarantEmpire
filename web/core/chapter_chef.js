@@ -9,7 +9,7 @@ CHAPTERS.chef = {
     ilse:    { as:"guest", name:"Ilse Maren",      job:"retired chef",        about:"Taught you to cook. Her knees gave out before she did." },
     tomas:   { as:"staff", name:"Tomas Reyes",     about:"Ran the kitchen for Ilse these last years. Thought it would be his." },
     wren:    { as:"staff", name:"Wren Adeyemi",    about:"Started in the spring. Writes everything down." },
-    celeste: { as:"staff", name:"Celeste Roy",     about:"Runs the floor, and the cellar." },
+    celeste: { as:"staff", name:"Celeste Roy", body:"woman", about:"Runs the floor, and the cellar." },
     hugo:    { as:"staff", name:"Hugo Lind",       about:"Server. Came for a summer, six years ago." },
     marcus:  { as:"guest", name:"Marcus Bell",     job:"gallery owner",       about:"Has had the same table since the street had a theater." },
     yun:     { as:"guest", name:"Yun Park",        job:"wine importer",       about:"Sells Celeste half the cellar, and drinks some of it." },
@@ -44,7 +44,7 @@ CHAPTERS.chef = {
       choices:[
         { label:"Buy from somebody less expensive", hint:"Food costs about a third less, and is not quite as good. Ilse's supplier only takes back a restaurant with a strong name.", does:{ supplier:"valley-produce" }, then:"The new driver does not know which door to use. Wren draws a map." },
         { label:"Keep the best, and make the menu say so", hint:"The same food, and every price up 15%.", does:{ prices:1.15 }, then:"Celeste reads the new prices aloud, slowly, to hear whether they sound reasonable." },
-        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Pantry and Menu pages.", then:"Wren signs for the crates." }
+        { label:"Leave it as it is", hint:"Nothing changes. Both can be changed later, on the Supplies and Menu pages.", then:"Wren signs for the crates." }
       ] },
     { id:"the-rent", at:"morning", when:{ day:2 }, plays:"now", title:"Dana calls about the rent",
       lines:[

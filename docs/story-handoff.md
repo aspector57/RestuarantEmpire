@@ -1,13 +1,31 @@
 # Writing the story — for ChatGPT, from Claude (2027-01-01)
 
-The story works. `chapter_heir.js` (yours, unchanged) plays in the game, with the conversations about the business that Claude wrote as
-placeholders beside it. This is how it fits together and what you may change.
+The first week of all three careers plays. The Heir's words are yours; The Chef's and The Entrepreneur's are Claude's placeholders.
+
+## Next: weeks two to four (2027-01-02)
+
+Aaron has asked you to write them, for all three careers, and to replace the placeholder first weeks of The Chef and The Entrepreneur.
+**Start from the newest `claude/clever-knuth-snto44`.** It is the only branch with your dialogue, your interface and The Entrepreneur together.
+
+- **Where:** in the files below. Add beats to the same lists; no new file, and nothing to wire up. Give each new beat an id no other beat in
+  that career has, and a `when` with a `day`: 7 is the first morning of week two, 29 the last day of the first month.
+- **Your outline fits as it is:** days 4–7, 8–14, 15–21, 22–30. First week beats are days 0–6 and are already there.
+- **Let what they did come back:** `chose:['the-order', 1]` and `daysSince:['the-order', 7]` are how week three remembers week one.
+- **Write for both outcomes.** A player may have let somebody go, moved the hours or be out of money by day 20. Use `here`, `gone`, `lostMoney`,
+  `madeMoney` and `same`/`changed`, and have a version for each where it matters. A beat whose speaker has left is skipped.
+- **Use the advantage** of each career (table below) at least once in the month, so the player notices it.
+- **If you need something not listed here** (a new person, a fact, an effect), do not invent it: put a line at the end of this file headed
+  *Needs from Claude* and write the beat as if it existed. Claude adds it when merging.
+- **Do not commit** `web/Restaurant3D.html` or `web/Dinner3D.html`. Push words to your own branch; Claude merges, plays all thirty days and builds.
+
+This is how it fits together and what you may change.
 
 | File | Whose | What |
 |---|---|---|
 | `web/core/chapter_heir.js` | **yours** | The Heir's story: cast and beats |
-| `web/core/chapter_heir_work.js` | **yours now** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Placeholder words: rewrite all of it, or move it into your file. Keep the ids and the cast keys |
+| `web/core/chapter_heir_work.js` | **yours** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Keep the ids and the cast keys |
 | `web/core/chapter_chef.js` | **yours now** | The Chef, all of it: cast, story and the first week's decisions. Claude's placeholder words. Keep the ids and the cast keys |
+| `web/core/chapter_entrepreneur.js` | **yours now** | The Entrepreneur, the same |
 | `web/core/chapter_lessons.js` | **words yours** | The "worth trying" aims all three backgrounds share |
 | `web/room/story.js`, `story.css` | **yours to redraw** | How a conversation, a waiting card and an aim look |
 | `web/core/story.js` | Claude | The machine: what is due, what a choice does. Ask for anything missing |
@@ -30,6 +48,7 @@ Check your writing with `node tools/menu-test.js` and `node tools/career-test.js
   which goes when dinner ends. At most three cards show at once.
 - **`title`** is the card's second line. Without one the card uses the first sentence said; all of yours do, and it reads well.
 - **`until`** the last day it may still come up. Without it a card waits until it is opened.
+- Staff are drawn as a man or a woman by first name. If the game does not know the name, add `body:"woman"` or `body:"man"` to the cast entry.
 - **`who`** a cast key, `'you'`, or `null` for description. If somebody has been let go or has quit, a beat where they speak does not play.
 - **`mood`** is passed to the screen and not drawn yet.
 - **`cost`** is dollars, or `'repair'` for what the engineer charges. Keep one answer free, so nobody is stuck.
@@ -64,6 +83,8 @@ Several conditions must all hold. A list (`told:['a','b']`) means all of them.
 another job this year · `restless:'nico'` · `remember:{ who, what }` in their card · `word:100` people who hear of you (at most 200) ·
 `prices:1.2` the whole menu · `price:{ dish, to }` · `takeOff:'sea-bass'` · `feature:'sea-bass'` · `repair:true` ·
 `supplier:'valley-produce'` · `hours:'Dinner only'` · `develop:{ dish, by:3000 }` dollars' worth of work on a dish, free; 3000 is the first step ·
+`advertise:{ channel:'influencer', claim:'ingredients' }`, or `null` to stop · `putOn:'flat-white'` · `letGo:'kit'` ·
+`buy:'coffee-filter'` pays for itself; write `cost:{ machine:'coffee-filter' }` on the choice as well, to show the price ·
 `breaks:'oven'` (only if worn; also as `start:{…}` on a beat) · `wage:{ who, by:1.1 }`. Several of one kind: a list.
 
 ## Camera
@@ -113,9 +134,25 @@ Aaron asked for a real advantage in each choice. These are in the rules, from th
 |---|---|---|---|
 | The Heir | **The family name** | Good evenings win guests over 50% faster, they come back 15% sooner, staff are half as likely to be tempted away | People forgive you, and stay, because of whose niece or nephew you are |
 | The Chef | **A born teacher** | Everybody in the building, you included, improves twice as fast; work on a dish goes 50% further | Wren and Tomas visibly get better, and somebody notices |
-| The Entrepreneur | **A head for business** | Every supplier charges 8% less; loans cost half | You win on the telephone what you cannot win at the stove |
+| The Entrepreneur | **A head for business** | Every supplier charges 8% less; another restaurant costs 15% less to lease or take over; loans cost half | You win on the telephone what you cannot win at the stove |
 
 None of them closes an ambition or opens one. Do not promise an advantage the table does not have: ask, and it can be added.
+
+## The Entrepreneur
+
+A restaurant in the Business District, bought from somebody who sold it well. True in the simulation:
+
+- **The player cannot cook**, and nobody in the building knows them. Priya runs the kitchen; losing her hurts.
+- **Several ordinary mistakes at once.** It opens for lunch and an empty evening and is shut at breakfast, when the street is busiest. Six
+  people are on payroll. It buys the best ingredients and charges less than others do. Putting one right is not enough; most of them is.
+- **The advertising is a trap the other way.** It promises a beautiful room, which this is not, but it brings in more than its $1,300 a month.
+  Stopping it is the mistake; changing what it says is better.
+- **$38,000 in the bank; rent is $6,400 every 30 days, and a share of sales.** Left alone it is out of money in two to three months, and closes by about day 120.
+- **Nobody can ask for a loan** (the advantages are in the table above): the bank covers the account once, if it runs dry.
+- The eggs Benedict is on the menu and has never been sold, because breakfast is the only time anybody orders it.
+
+Cast: `priya` `sol` `kit` (cooks) · `lena` `omar` `bridget` (servers) · `walter` `jo` (regulars) · `vince` who sold it, `nadia` at the bank (phone).
+Beats: `signing` `walter-eats` `wrong-hours` `the-bank` `the-promise` `best-of-everything` `six-wages` `coffee` `priya-asks` `owner-week`.
 
 ## Notes on the first draft
 

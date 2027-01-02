@@ -26,7 +26,7 @@ const PERSONAS = {
   family:    { label:"family",          kinds:["Family"],                              budget:1.0,  picky:1.0,  generosity:0.4, every:1.0, brings:"party",
                jobs:["nurse","electrician","schoolteacher","bus driver"] },
   executive: { label:"business executive", kinds:["BusinessLuncher"],                  budget:1.35, picky:1.05, generosity:0.7, every:0.8, brings:"catering",
-               jobs:["sales director","solicitor","bank manager","architect"] },
+               jobs:["sales director","attorney","bank manager","architect"] },
   bargain:   { label:"bargain hunter",  kinds:["Local","Family"],                      budget:0.95, picky:1.0,  generosity:0.1, every:0.9, brings:"friend",
                jobs:["student","market trader","pensioner","delivery rider"] },
   tourist:   { label:"tourist",         kinds:["RomanticCouple","Family","Local"],     budget:1.2,  picky:0.9,  generosity:0.5, every:4.0, brings:null,
@@ -395,11 +395,12 @@ function guestAtRisk(){
     const gripe = guestComplaint(p);
     if(!gripe) continue;
     const r = dishOf(p.favorite), acts = [];
+    if(changedLately(r.id) || (G.onMenu.has(r.id) && changedLately("__card"))) continue;      // not to undo this month what was decided this month
     if(!G.onMenu.has(r.id) && cookable(r))
-      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); didThat(`Put the ${r.name} back for ${p.name}.`); return true; } });
+      acts.push({ label:`Put the ${r.name} back`, fn:() => { G.onMenu.add(r.id); noteDecision(r.id, `put back for ${p.name}`); return true; } });
     else if(G.onMenu.has(r.id) && G.prices[r.id] > p.budget){
       const to = Math.floor(p.budget * 100) / 100;               // down, so it clears the line
-      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; didThat(`Brought the ${r.name} down to $${to.toFixed(2)} for ${p.name}.`); return true; } });
+      acts.push({ label:`Price it at $${to.toFixed(2)}`, fn:() => { G.prices[r.id] = to; noteDecision(r.id, `brought down to $${to.toFixed(2)} for ${p.name}`); return true; } });
     }
     return { name:p.name, gripe, days:Math.max(0, p.next - G.day), acts };
   }

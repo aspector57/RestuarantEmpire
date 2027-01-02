@@ -22,8 +22,8 @@ const BACKGROUNDS = [
   { id:"entrepreneur", name:"The Entrepreneur", line:"You left a good job and put your savings into a restaurant that is losing money.",
     strengths:["The most money","Time to put things right before it runs out"],
     limits:["You can barely cook","Nobody in the building knows you"],
-    edge:{ name:"A head for business", does:["Every supplier charges you 8% less","The bank charges you half the interest"] },
-    skill:0.25, fame:0.05, perks:{ food:0.92, loan:0.5 } }
+    edge:{ name:"A head for business", does:["Every supplier charges you 8% less","Another restaurant costs you 15% less, and the bank charges half the interest"] },
+    skill:0.25, fame:0.05, perks:{ food:0.92, loan:0.5, deals:0.85 } }
 ];
 const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || null;
 /* The background being played, or null in a sandbox game and in every save from before careers. */

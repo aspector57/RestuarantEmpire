@@ -5,7 +5,7 @@ or fix `web/core/` directly and say what was wrong. `git log 36b8c45..HEAD` has 
 How to connect the room: `interface.md`. Balance findings: `audit.md`.
 
 **Since 2027-01-01 ChatGPT owns the menu, the story's words and the look of the interface.** Start with `menu-handoff.md` and
-`story-handoff.md`. Career Mode exists: The Heir and The Chef are playable, The Entrepreneur is next. A restaurant that is left alone
+`story-handoff.md`. Career Mode exists: all three backgrounds are playable. A restaurant that is left alone
 closes in four to six months; one that is run sensibly has doubled its money in half a year (`tools/probe-careeryear.js`).
 
 **The game will be a download for Mac and Windows, not a web page** (decided 2027-01-01). Nothing needs rebuilding: the same file goes inside an app. Not started.

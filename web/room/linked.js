@@ -605,7 +605,7 @@ function showDesk(summary='',report=false){
   return;
  }
  $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
- STORY.keepReport(summary);
+ STORY.keepReport(summary,report);
  const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
  $('panel').innerHTML=summary+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
  (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+

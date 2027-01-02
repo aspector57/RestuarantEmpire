@@ -4760,6 +4760,10 @@ function switchSupplier(id){
 }
 
 /* The dish this street would most like at that hour, that the kitchen could cook today. */
+/* A dish somebody has just changed is left alone until it has shown what the change did. "__card" is every price at once. */
+const changedLately = (dish, days) => G.decisions.some(d => d.dish === dish && G.day - d.day < (days || 30) && !/featured/.test(d.what));
+/* Taking it off would leave one thing to eat, or nothing, at a time we are open. */
+const leavesThin = id => G.windows.some(w => { const c = cardFor(daypartAt(w.from)).filter(r => r.cat !== "drink"); return c.length < 3 && c.some(r => r.id === id); });
 function dishToAdd(dp){
   const crowd = likelyAt(dp, G.site.id), wants = r => crowd.reduce((a, k) => a + r.tags.reduce((x, t) => x + (ARCHETYPES[k].pull[t] || 0), 0), 0);
   return RECIPES.filter(r => r.cat !== "drink" && !G.onMenu.has(r.id) && !r.licence && stationUnits(r.station) > 0 &&
@@ -5044,7 +5048,7 @@ function advise(){
       const ranked = cardFor(dpNow)
         .map(r => ({ r, share: totalSold() > 0 ? (G.sold[r.id]||0)/totalSold() : 0, cook: soloCookTime(r) }))
         .sort((a,b) => b.share - a.share);
-      const worstDrop = ranked.slice(1)
+      const worstDrop = ranked.slice(1).filter(x => !leavesThin(x.r.id) && !changedLately(x.r.id))
         .sort((a,b) => (b.cook * (1 - b.share)) - (a.cook * (1 - a.share)))
         .map(x => x.r)[0];
 

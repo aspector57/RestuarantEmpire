@@ -122,9 +122,13 @@ const DOES = {
   supplier: id => { switchSupplier(id); },
   hours: name => { const h = HOUR_PRESETS.find(h => h.name === name); if(h){ G.windows = JSON.parse(JSON.stringify(h.w)); G.suggest = null; } },
   develop: ({ dish, by }) => { developDish(dish, Math.max(0, Math.min(3000, by))); },      // dollars' worth of work on a dish, at most its first step
+  advertise: c => { home().campaign = c; },                                   // { channel, claim }, or null to stop
+  buy: id => { const e = EQUIPMENT.find(e => e.id === id); if(e) buyEquip(e); },       // pays for itself: give the choice cost:{ machine:id } as well
+  putOn: id => { if(!home().onMenu.has(id)) putOnCard(id); },
+  letGo: who => { const p = castMember(who); if(p) letGo(p); },
   hint: () => {}
 };
-const costOf = ch => ch.cost === "repair" ? withSite(0, () => downUnits().reduce((a, d) => a + repairCostOf(d.u), 0)) : ch.cost || 0;
+const costOf = ch => ch.cost && ch.cost.machine ? EQUIPMENT.find(e => e.id === ch.cost.machine).cost : ch.cost === "repair" ? withSite(0, () => downUnits().reduce((a, d) => a + repairCostOf(d.u), 0)) : ch.cost || 0;
 function carryOut(does){ withSite(0, () => { for(const k of Object.keys(does || {})) for(const v of [].concat(does[k])) DOES[k](v); }); }
 
 /* ---------- time ---------- */
@@ -218,7 +222,7 @@ const STORY_ACTIONS = {
     if(!ch) return "That is not one of the answers.";
     const cost = costOf(ch);
     if(G.cash < cost) return `It costs ${formatMoney(cost)} and there is ${formatMoney(G.cash)}.`;
-    if(ch.cost && ch.cost !== "repair") withSite(0, () => bankIt("events", -cost));
+    if(typeof ch.cost === "number" && ch.cost) withSite(0, () => bankIt("events", -cost));
     carryOut(ch.does);
     G.chapter.chose[b.id] = a.index;
     G.chapter.says = ch.then ? { id:b.id, text:fillIn(ch.then) } : null;

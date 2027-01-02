@@ -26,8 +26,8 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   const minute = await ask(() => engine.room().minute); await page.waitForTimeout(700);
   step(await ask(() => engine.room().minute) === minute, 'and dinner waits while they talk');
   await ask(() => { for (let i = 0; i < 9; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); });
-  await ask(() => skipLinked()); await page.waitForFunction(() => !engine.company().live); await page.waitForTimeout(800); await shot('heir-5');
-  step(await ask(() => /Guests served/.test(document.getElementById('panel').textContent)), 'then the report');
+  await ask(() => { for (let i = 0; i < 40 && sim && !sim.done; i++) { skipLinked(); if (pending) { const p = pending; console.log('asked: ' + p.uid); engine.answer(p.uid, p.safe); pending = null; } } }); await page.waitForFunction(() => !engine.company().live);   // a skip stops for anything that needs an answer await page.waitForTimeout(800); await shot('heir-5');
+  step(await ask(() => /Sales.*Guests served.*Closing balance/.test(document.querySelector('.receipt')?.textContent) && document.getElementById('title').textContent === 'Service report'), 'then the report');
   await ask(() => { for (let i = 0; i < 9; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); });
   await page.waitForTimeout(500); await shot('heir-6');
   step(await ask(() => /wants a word/.test(document.getElementById('panel').textContent) && /Worth trying/.test(document.getElementById('panel').textContent)), 'somebody wants a word, and one thing is worth trying');
@@ -39,6 +39,12 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
   step(await ask(() => GAME.latest().background === 'chef' && GAME.saves().filter(s => s.saved).length === 2), 'The Chef starts beside it, in its own place');
   await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="0"]').click(); document.querySelector('#talk [data-go=done]').click(); });
   step(await ask(() => !STORY.talking() && engine.company().cash === 9000), 'answered, with $9,000 and the keys'); await page.waitForTimeout(600); await shot('chef-3');
+  await ask(() => { TITLE.show(); GAME.startCareer({ background:'entrepreneur', player:'Sam Reed', difficulty:'standard' }); });
+  await page.waitForTimeout(500); await page.waitForFunction(() => typeof GAME !== 'undefined' && typeof engine !== 'undefined' && engine.story()?.chapter === 'entrepreneur' && STORY.talking(), null, { timeout:90000 });
+  await page.waitForTimeout(folder ? 7000 : 500); await shot('owner-1');
+  step(await ask(() => GAME.latest().background === 'entrepreneur' && GAME.saves().filter(s => s.saved).length === 3 && GAME.backgrounds().every(b => b.ready)), 'The Entrepreneur in the third place, and nobody is left to come');
+  await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="1"]').click(); document.querySelector('#talk [data-go=done]').click(); });
+  step(await ask(() => !STORY.talking() && engine.company().cash === 38000), 'answered, with $38,000 and six people waiting'); await page.waitForTimeout(600); await shot('owner-2');
   step(!errors.length, 'no errors ' + errors.join('; '));
   await browser.close(); console.log('CAREER TEST PASS');
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

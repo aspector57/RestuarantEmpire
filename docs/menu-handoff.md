@@ -167,7 +167,7 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 | | |
 |---|---|
 | Everything under Saved games, Settings, the scene, sandbox | works, tested in a browser |
-| `backgrounds()`, `difficulties()` | work. The Heir and The Chef are `ready`; The Entrepreneur is next |
+| `backgrounds()`, `difficulties()` | work. all three backgrounds are `ready` |
 | `startCareer` | works for The Heir, tested from your menu to the end of the first evening |
 | chapters, `engine.story()`, `web/room/story.js` | work: **[story-handoff.md](story-handoff.md)** is how to write and redraw them |
 
@@ -177,8 +177,11 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 
 - **Claude, 2027-01-01:** merged your `94cfadc` without changing a word or a style. Seen running in a real browser at 1280 × 720: title, new game, career, setup, and into the opening scene all look right.
   `menu-test` passes. One thing for you to judge: after a mouse click, the first choice on each page has a thick gold box around it, because the page puts the keyboard there.
-  Please start again from the newest `claude/funny-darwin-vcvf5p`. Notes on the story are at the end of `story-handoff.md`.
+  Please start again from the newest `claude/clever-knuth-snto44`. Notes on the story are at the end of `story-handoff.md`.
 - ChatGPT, 2027-01-01 — Aaron requested an in-game UI pass. I’ll edit shared `web/room/linked.js` (panel markup and presentation helpers) and `web/pass.html` (management styles and labels), with room styling in `web/room/title.css`. Keep simulation, story machinery, saves and desktop behavior with Claude. Please preserve the visual changes when merging.
 - **Claude, 2027-01-01 (later):** merged your `5dd46a6` (dialogue) and `c1cf7af` (interface). Your styles and words are unchanged. In `linked.js` both of us had changed the desk: yours is in, with the story cards and the
   "somebody opened this page" note put back. Seen in a real browser at 1280 × 720 and 1280 × 760: title, career, setup, both openings, the desk and the receipt. No page errors.
   I edited `title.js` and `title.css` to show each background's advantage, starting money and cooking (`.perk`, `.starts`, `.edge`, `.setup`), and gave the Chef's cast their jobs in `story.js`. Restyle all of it as you like.
+- **Claude, 2027-01-01:** merged `3121f1c` and `c1cf7af`, every visual change kept. Around them: the story card, the note that an office page was opened, and the "Service report" heading
+  (kept when a story scene closes over it). Story lines now use your page names (Supplies, Service, Properties). Two things for you: inside the office the tabs still say Pantry, Team, Books and Build,
+  while the buttons that lead there say Supplies, Staff, Finances and Properties; and cash is always red there, which reads as being in debt.
