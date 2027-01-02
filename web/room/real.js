@@ -14,6 +14,7 @@ const FLOORS=['walnut','marble','oak','checker','terracotta','concrete'],FACES=[
 const trimOf=part=>part==='trim'&&trimId===3?finish('paint',0xe6e0d2):finish('wood',[0xffffff,'pale','ebony','pale'][trimId]);
 /* Wallpaper and glazed tile come in the room's color, a little lighter than its paint. */
 const faceOf=()=>finish(FACES[faceId],['paper','glazed'].includes(FACES[faceId])?'#'+new T.Color(PAINT[wallId]).lerp(new T.Color(0xffffff),.16).getHexString():0xffffff);
+let hideFromMirror=()=>{};
 let fitting=false;                    // true while the building itself is being put together, as opposed to what stands in it
 const dressed3=mat=>mat==='wood'?trimOf(fitting?'trim':'wood'):mat==='wallface'?faceOf():finish(mat,tintOf(mat));
 const dressing=(m,mat)=>{if(DRESSED.has(mat))m.userData.paint=mat==='wood'&&fitting?'trim':mat};
@@ -142,6 +143,7 @@ if(props){
  for(const z of [-5,3])put(0xc8d4e8,2.,-9.8,1.2,z,.1,3.2,4);
  const bake=new T.PMREMGenerator(gl);scene.environment=bake.fromScene(glowScene,.09).texture;
  scene.background=new T.Color(0x0b0e13);scene.fog=new T.Fog(0x0b0e13,60,90);
+ hideFromMirror=()=>structure.children.forEach(o=>{if(o.userData.outside&&!hiddenFromMirror.includes(o))hiddenFromMirror.push(o)});
  let envPower=1;
  const setEnv=k=>{
   envPower=k;for(const [key,m] of finishes)m.envMapIntensity=k*(key.startsWith('glass')?2.4:key.startsWith('pane')?1.7:key.startsWith('floor')?.72:1);
@@ -315,15 +317,15 @@ if(props){
 
  /* ---- the evening ---- */
  sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=3;
- const cityGlass=new T.MeshBasicMaterial({map:shot3('city',true,0),toneMapped:false}),dayTint=new T.Color(1.9,1.75,1.6),nightTint=new T.Color(1.05,1.05,1.2);
+ const cityGlass=new T.MeshBasicMaterial({map:shot3('city',true,0),toneMapped:false}),nightTint=new T.Color();
  lightDinner=minutes=>{
-  const t=Math.min(1,Math.max(0,(minutes-12)/135)),night=t*t*(3-2*t),key=night+'/'+lighting+'/'+inside+'/'+finishes.size;
+  const look=SEASONS.look,t=Math.min(1,Math.max(0,(minutes-12+look.early)/135)),night=t*t*(3-2*t),key=night+'/'+lighting+'/'+inside+'/'+finishes.size+'/'+SEASONS.name;
   if(scene.userData.night===key)return;scene.userData.night=key;
   const mood=[1,1.3,.72][lighting],warm=[0xffc88e,0xffe4c6,0xffa860][lighting];
-  sun.intensity=(inside?.75-.45*night:1.75-.95*night)*mood;sun.color.setRGB(1,.84-.12*night,.68-.12*night);
-  skylight.intensity=(inside?.16:.42-.2*night)*mood;skylight.color.setRGB(.66,.76,1);skylight.groundColor.setHex(0x3a2a20);
+  sun.intensity=(inside?.75-.45*night:1.75-.95*night)*mood*look.power;sun.color.setRGB(look.sun[0],look.sun[1]-.12*night,look.sun[2]-.12*night);
+  skylight.intensity=(inside?.16:.42-.2*night)*mood;skylight.color.setRGB(...look.sky);skylight.groundColor.setHex(0x3a2a20);
   for(const l of pendants){l.intensity=(inside?2.5:3.1)*(.8+.45*night)*mood;l.color.setHex(warm)}
-  cityGlass.color.copy(dayTint).lerp(nightTint,night).multiplyScalar(inside?1:.8);
+  cityGlass.color.setRGB(...look.day).lerp(nightTint.setRGB(...look.night),night).multiplyScalar(inside?1:.8);
   glowing.value=5.5*(.75+.4*night)*(lighting===2?.85:1);finish('shade').emissiveIntensity=(1.3+night)*mood;
   setEnv((inside?.8:.75)*(1-.22*night)*mood);
  };
@@ -375,6 +377,7 @@ if(props){
    }
    piers.push([along(K+.06),0,0]);if(start-K>.3)piers.push([along(start),0,0]);
    for(const [x] of piers)lights.push([x,1.5,.07]);
+   g.userData.panes=windows.map(([x])=>[x,1.5,1.7,1.26]);
    row3(g,'wainscot',bays);row3(g,'cornice',bays);row3(g,'pier',piers);row3(g,'sconce',lights);
    if(windows.length)row3(g,'bigwindow',windows);if(frames.length)row3(g,'frame',frames);
   }
@@ -415,7 +418,7 @@ if(props){
   row3(partition,'glazing',[-4,-3,-2,-1,1,2,3,4].map(x=>[x,0,0]));
   prop(partition,'doorcase',0,0,0);
   for(const side of [-1,1]){const leaf=group(partition,side*.46);prop(leaf,'swingdoor',0,0,0,side===1?Math.PI:0);serviceDoors.push({leaf,side})}
-  drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();
+  drawnAs=D+'/'+kitchenRows;fitting=false;styleRoom();homeView();SEASONS.built();
  };
  /* The block around the restaurant, for the view from above only. Nothing stands close enough to come between the camera and the room. */
  let block,glowPool;
@@ -434,7 +437,7 @@ if(props){
   for(const x of [-12.2,-4.4,2,9.8])trees.push([x,-.03,far+.6,x]);for(const s of [-1,1])trees.push([s*8.72,-.03,F+1.9,s],[s*13.2,-.03,F+1.9,s*2]);
   for(let x=-8;x<9;x+=4)trees.push([x,-.03,back-1.72,x]);
   ['house1','house2','house3'].forEach((k,i)=>houses[i].length&&row3(block,k,houses[i]));['car1','car2','car3'].forEach((k,i)=>cars[i].length&&row3(block,k,cars[i]));
-  row3(block,'tree',trees);
+  row3(block,'tree',trees).name='tree';
   for(let i=0;i<7;i++)box(block,0xb9b3a4,-1.5+i*.5,-.166,front+2.3,.27,.004,3.9);                         // the crossing at the door
   if(!glowPool){
    const C=document.createElement('canvas');C.width=C.height=64;const x=C.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);

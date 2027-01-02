@@ -114,7 +114,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "quiet", "calendar", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "schedule", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -153,7 +153,7 @@ const SIM = Object.freeze({
   /* everything that has been said so far, oldest first; empty in a sandbox game */
   storyHistory:() => justData(storyHistory()),
   /* the scrapbook: see memories.js */
-  memories:() => justData(memoryBook()),
+  memories:() => justData(memoryBook()), quiet:() => justData(quietNow()), calendar:() => justData(calendarBook()),
   /* the tutorial step to show; null when none is running. See tutorial.js */
   tutorial:() => justData(tutorialBook()),
   tutorialSteps:TUTORIAL,                                   // the steps themselves, so that one can be tried from the console before it is in the file

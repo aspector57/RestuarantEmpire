@@ -51,13 +51,13 @@ function guestMoment(p, what){
 /* ---------- people ---------- */
 const moodOf = s => s >= 0.74 ? "delighted" : s >= 0.60 ? "content" : s >= 0.46 ? "disappointed" : "upset";
 const isRegular = p => p.visits >= GUESTS.regularVisits && p.loyalty >= GUESTS.regularLoyalty;
-const yearDay = d => ((d % 365) + 365) % 365;
+const yearDay = d => ((d % 360) + 360) % 360;      // a year is four seasons of ninety days; it was 365 here once, so stored dates are read through this
 const between = (luck, [lo, hi]) => lo + Math.floor(luck() * (hi - lo + 1));
 function cookable(r){ return (G.stations[r.station] || []).length > 0; }
 function dishFood(r){ return ratingFor(r).food * 5; }
 function dishOf(id){ return RECIPES.find(x => x.id === id); }
 function celebrating(p, day){
-  return yearDay(day) === p.birthday ? "birthday" : p.anniversary === yearDay(day) ? "anniversary" : null;
+  return yearDay(day) === yearDay(p.birthday) ? "birthday" : p.anniversary != null && yearDay(p.anniversary) === yearDay(day) ? "anniversary" : null;
 }
 /* Days until their next birthday or anniversary. */
 function daysToOccasion(p){
@@ -96,7 +96,7 @@ function newGuest(seen, luck){
     price: fav ? G.prices[fav.id] : null, food: fav ? dishFood(fav) : null,
     budget: +((fav ? G.prices[fav.id] : ARCHETYPES[seen.kind].ph) * (1.1 + luck() * 0.3) * sort.budget).toFixed(2),
     loyalty: seen.mood === "delighted" ? 0.45 : 0.35, visits: 1, since: G.day, every, next: G.day + every,
-    birthday: seen.occasion === "birthday" ? yearDay(G.day) : Math.floor(luck() * 365),
+    birthday: seen.occasion === "birthday" ? yearDay(G.day) : yearDay(Math.floor(luck() * 365)),
     anniversary: seen.occasion === "anniversary" ? yearDay(G.day)
                : seen.kind === "RomanticCouple" ? Math.floor(luck() * 365) : null,
     history: [{ day:G.day, mood:seen.mood, dish:seen.dish, why:seen.why, occasion:seen.occasion }]
@@ -428,7 +428,7 @@ function adoptOldRegulars(site){
     id:"g-old" + i + "-" + site.id, name:p.name, kind:"Local", size:2, taste:"classic", patience:30, picky:1,
     favorite:p.dish, tally:{ [p.dish]:p.visits || 1 }, price:p.price, food:p.food, budget:+(p.price * 1.2).toFixed(2),
     loyalty:0.65, visits:Math.max(GUESTS.regularVisits, p.visits), since:p.since, every:p.every, next:p.next,
-    birthday:(p.since * 37) % 365, anniversary:null, history:[]
+    birthday:yearDay(p.since * 37), anniversary:null, history:[]
   })));
   delete site.regulars;
 }

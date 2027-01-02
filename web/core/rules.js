@@ -3201,6 +3201,7 @@ function seatParty(S, m, forced){
         emit(S, m + wait, "plate_comped", { party, plate, dish:pick.id });
       } else d.revenue += G.prices[pick.id];
       d.covers++;
+      quietPlate(S, party, pick, g === 0 ? known : null, m + wait, m);
       G.sold[pick.id] = (G.sold[pick.id]||0) + 1;
       G.soldToday[pick.id] = (G.soldToday[pick.id]||0) + 1;
       G.lostStreak = 0;

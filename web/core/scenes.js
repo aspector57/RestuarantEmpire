@@ -69,7 +69,7 @@ HOUSE_EVENTS.push(
         body:`One of them has just whispered it to ${s ? s.name : "your server"}.`, why:"A small thing now is the kind of evening people tell, and come back for." }; },
     choices: (S, f) => [
       { label:"Dessert with a candle", hint:`${formatMoney(f.cost)}.`, cost:f.cost, cue:"carry_cake",
-        run(){ spend(f.cost, "goodwill"); f.party.treated = true; please(S, f.party, 0.12); const g = befriend(S, f.party, 0.08, `had a candle on their ${f.what}`);
+        run(){ spend(f.cost, "goodwill"); f.party.treated = true; please(S, f.party, 0.12); noticed(S, "candle", { party:f.party.party, at:S.m }); const g = befriend(S, f.party, 0.08, `had a candle on their ${f.what}`);
                return `A candle and a delighted table.${g && g.visits <= 1 ? ` ${g.name} asked for the number.` : ""}`; } },
       { label:"Get everybody to sing", hint:"Free. The floor stops for a few minutes, and not everybody likes it.", cue:"staff_sing",
         run(){ f.party.treated = true; sour(S, 0.96, 20); const shy = S.eventLuck() < 0.3; please(S, f.party, shy ? -0.05 : 0.12); talk(80);
@@ -90,7 +90,7 @@ HOUSE_EVENTS.push(
         run(){ spend(45, "goodwill"); const shy = S.eventLuck() < 0.2; please(S, f.party, shy ? 0.02 : 0.25); if(!shy) talk(350);
                befriend(S, f.party, 0.15, "got engaged here"); return shy ? "They said yes, and would rather nobody had looked." : "They said yes. Half the room cried."; } },
       { label:"Keep people away from the table", hint:"Free. A server stands off for a quarter of an hour.", cue:"proposal_quiet",
-        run(){ const s = serverAt(f.party); if(s) away(S, s, 15); please(S, f.party, 0.12); befriend(S, f.party, 0.1, "got engaged here"); return "They said yes, quietly."; } },
+        run(){ const s = serverAt(f.party); if(s) away(S, s, 15); please(S, f.party, 0.12); befriend(S, f.party, 0.1, "got engaged here"); noticed(S, "quiet_yes", { party:f.party.party, at:S.m }); return "They said yes, quietly."; } },
       { label:"Stay out of it", hint:"Nothing risked.", cue:"proposal_quiet", run(){ please(S, f.party, 0.04); return "They said yes. You heard about it from the table next to them."; } }
     ]
   },
@@ -181,7 +181,7 @@ HOUSE_EVENTS.push(
         run(){
           spend(f.cost, "goodwill"); const c = cooksOn()[0]; if(c) away(S, c, 10);
           if(S.eventLuck() < 0.35 + kitchenSkill() * 0.6){
-            please(S, f.party, 0.2); talk(120); const g = befriend(S, f.party, 0.12, `you cooked them ${f.dish ? "a " + f.name : f.name}`);
+            please(S, f.party, 0.2); talk(120); noticed(S, "off_menu", { party:f.party.party, at:S.m }); const g = befriend(S, f.party, 0.12, `you cooked them ${f.dish ? "a " + f.name : f.name}`);
             if(f.dish) later("asked-again", 8, { dish:f.dish, name:f.name });
             return `It came out beautifully.${g ? ` ${g.name} has promised to be back.` : ""}`;
           }
@@ -601,7 +601,7 @@ HOUSE_EVENTS.push(
                const n = newGuest(Object.assign({}, f.party.seen, { size:2 }), S.eventLuck); if(n){ n.next = G.day + 5 + Math.floor(S.eventLuck() * 6); guestMoment(n, `was brought in by ${f.who}`); }
                return n ? `${n.name}, ${f.who}'s friend, left already planning to come back.` : `${f.who} was pleased you came over.`; } },
       { label:"Let the floor look after them", hint:"Costs nothing.",
-        run(){ if(S.eventLuck() < 0.3){ const n = newGuest(Object.assign({}, f.party.seen, { size:2 }), S.eventLuck); if(n) guestMoment(n, `was brought in by ${f.who}`); }
+        run(){ noticed(S, "friend", { party:f.party.party, at:S.m, guest:f.who }); if(S.eventLuck() < 0.3){ const n = newGuest(Object.assign({}, f.party.seen, { size:2 }), S.eventLuck); if(n) guestMoment(n, `was brought in by ${f.who}`); }
                return `${f.who} and their friend had a pleasant evening.`; } }
     ]
   }

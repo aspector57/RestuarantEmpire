@@ -76,7 +76,7 @@ swap('<button id="nextCam" onclick="turn(1)">Rotate ↷</button>', '<button id="
 # The credits as the title screen shows them: the same file, without its marks.
 plain = re.sub(r'\*\*|`|^#+ ', '', (web / 'room/CREDITS.md').read_text(), flags=re.M)
 boot = 'edit();requestAnimationFrame(frame);'
-linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'story', 'noticing', 'guide', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
+linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'seasons', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'story', 'noticing', 'guide', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
 # The studio's card comes first in the page, so it is on screen while everything after it is still being read.

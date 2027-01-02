@@ -471,6 +471,8 @@ function dayReport(){
   const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [], page = memoryOf(last.day);
   // One highlight: a page in the scrapbook is the same news as somebody's first return or the first regular.
   if(G.firstNews && G.firstNews.day === last.day && !(page && ["again", "regular"].includes(G.firstNews.id))) moments.unshift(G.firstNews.line);
+  const quiet = !page && quietOf(last.day, G.sites[G.active].id);           // what was seen in the room has been seen
+  if(quiet) moments.unshift(quiet);
   if(page) moments.unshift(page);
   for(const v of last.guests){
     const p = v.id && G.guests.find(x => x.id === v.id);

@@ -400,7 +400,7 @@ function saveState(){
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
     stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null, tour: G.tour || null,
-    memories: G.memories || [], askedOn: G.askedOn || [], storyAsked: G.storyAsked == null ? null : G.storyAsked, keys: G.keys || null, keysNews: G.keysNews || null,
+    memories: G.memories || [], quiet: G.quiet || [], askedOn: G.askedOn || [], storyAsked: G.storyAsked == null ? null : G.storyAsked, keys: G.keys || null, keysNews: G.keysNews || null,
     lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
     // What has just been said and not yet read, when it is only words.
     ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
@@ -527,6 +527,6 @@ function restoreState(save){
     if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
   bindActiveSite(G);                           // rebind, or every site field reads undefined
-  G.memories = save.memories || []; G.askedOn = save.askedOn || []; G.storyAsked = save.storyAsked == null ? null : save.storyAsked; G.keys = save.keys || null; G.keysNews = save.keysNews || null;
+  G.memories = save.memories || []; G.quiet = save.quiet || []; G.askedOn = save.askedOn || []; G.storyAsked = save.storyAsked == null ? null : save.storyAsked; G.keys = save.keys || null; G.keysNews = save.keysNews || null;
   G.unitSeq = save.unitSeq || 0; G.ambition = save.ambition || null; G.interrupt = save.news || null;
 }

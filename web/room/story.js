@@ -1,6 +1,6 @@
 /* In-room dialogue. The engine owns the script, decisions, and saved position. */
 const STORY=(()=>{
- let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null,aside=null;
+ let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null,aside=null,asked=0;
  const heard=new Set();
  const now=()=>engine.story()?.now||null,talking=()=>!!(beat||after);
  const send=(name,args)=>engine.do(name,args||{});
@@ -54,11 +54,20 @@ const STORY=(()=>{
  function passing(t){
   if(aside){if(t<aside.until&&!titleUp&&!talking())return;aside.box.remove();aside=null}
   if(talking()||titleUp||engine.back.shown())return;
-  const s=engine.story(),next=s?.overheard.find(o=>!heard.has(engine.back.slot+s.chapter+o.id));if(!next)return;
-  heard.add(engine.back.slot+s.chapter+next.id);
+  const s=engine.story();let next=s?.overheard.find(o=>!heard.has(engine.back.slot+s.chapter+o.id)),key=next&&engine.back.slot+s.chapter+next.id;
+  if(!next&&sim&&!sim.done&&t-asked>700){                        // or something small that has just happened at a table
+   asked=t;const q=engine.quiet();if(q&&!heard.has(engine.back.slot+q.uid)){next=q;key=engine.back.slot+q.uid;glow(q.table)}
+  }
+  if(!next)return;
+  heard.add(key);
   const p=document.createElement('div');p.id='overheard';p.setAttribute('role','status');
   p.innerHTML=(next.who?'<b>'+esc(next.who.name)+'</b> ':'')+esc(next.say);canvas.parentElement.append(p);
   aside={box:p,until:t+4000+next.say.length*55};
+ }
+ /* A little light on the table it happened at. Nothing to press, and the camera stays where it was. */
+ function glow(table){
+  const t=tableTiles.get(table);if(t==null)return;
+  const [x,z]=point(t),l=new T.PointLight(0xffc978,1.6,1.7,1.6);l.position.set(x,1.05,z);l.name='quiet';scene.add(l);setTimeout(()=>l.removeFromParent(),7000);
  }
  function finish(){
   beat=null;after=null;CAMERA.stop();

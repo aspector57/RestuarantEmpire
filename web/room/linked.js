@@ -509,8 +509,14 @@ function listen(now){
  SOUND.update({seated:parties.filter(p=>p.stage!=='arriving').reduce((n,p)=>n+p.size,0),cooking:parties.reduce((n,p)=>n+p.plates.filter(x=>x.state==='cooking').length,0),
   speed:room?speed:0,paused:!room||!speed||!!pending,inside,style:restaurant?.concept});
 }
+/* Outside the windows: what day it is, and whatever is falling. */
+let seasonNext=0,seasonAt=0;
+function seasonFrame(now){
+ if(now>seasonNext){seasonNext=now+1000;const c=engine.company();if(c)SEASONS.set(c.season,c.day);drawKeepsake()}
+ SEASONS.frame(Math.min(100,Math.max(0,now-(seasonAt||now))));seasonAt=now;
+}
 function linkedFrame(now){
- listen(now);STORY.frame();GUIDE.frame();
+ listen(now);STORY.frame();GUIDE.frame();seasonFrame(now);
  if(sim&&!sim.done&&!pending&&speed&&!titleUp&&!STORY.talking()){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
@@ -527,6 +533,27 @@ function linkedFrame(now){
   }
  }
  const since=Math.min(100,Math.max(0,now-(last||now)));last=now;sceneFrame(now,since);requestAnimationFrame(linkedFrame);
+}
+/* THE SCRAPBOOK ON ITS STAND, by the door, once there is something in it. Pressing it opens the book. */
+let keepsake=null,keepsakeKey='';
+function drawKeepsake(){
+ const pages=engine.memories().pages,key=pages.length+'/'+roomDepth+'/'+engine.company().active;
+ if(key===keepsakeKey&&keepsake?.parent)return;
+ keepsakeKey=key;keepsake?.removeFromParent();keepsake=null;if(!pages.length)return;
+ const g=keepsake=group(scene,1.28,roomDepth-3.74);g.name='keepsake';
+ box(g,wood,0,.02,0,.24,.04,.24);box(g,wood,0,.4,0,.05,.74,.05);
+ const top=group(g,0,0);top.position.y=.8;top.rotation.x=-.42;                              // tilted back towards whoever is standing at it
+ box(top,wood,0,0,0,.5,.03,.36);box(top,wood,0,.03,.17,.5,.05,.02);
+ box(top,0x31513f,0,.03,0,.45,.022,.32);
+ for(const s of [-1,1]){const leaf=box(top,cream,s*.104,.05,0,.2,.016,.29);leaf.rotation.z=s*.06;
+  for(let i=0;i<3;i++)box(top,0x8b8374,s*.104,.063,.06+i*.03,.13-i*.02,.003,.006)}
+ box(top,0x9a6a4a,-.104,.064,-.06,.12,.004,.1);box(top,0xd9b88a,-.104,.067,-.06,.095,.004,.076);box(top,brass,.104,.064,-.06,.05,.006,.05,round);
+ box(top,0x8e2f2a,.01,.055,.15,.022,.006,.1);
+}
+function onKeepsake(e){
+ if(!keepsake?.parent||building||titleUp)return false;
+ const r=canvas.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},inside?eye:cam);
+ keepsake.updateMatrixWorld(true);return ray.intersectObject(keepsake,true).length>0;
 }
 function buyLinked(id){
  const result=engine.do('buyTouch',{id},'touch-'+engine.company().active+'-'+id+'-'+(++requestSeq));
@@ -557,8 +584,25 @@ function showScrapbook(){
  const book=engine.memories(),said=engine.storyHistory();
  $('title').textContent='Scrapbook';
  $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+(book.pages.length?'':'<p class="note">'+esc(book.empty)+'</p>')+
-  book.pages.map(p=>'<div class="quote"><small>'+esc(p.restaurant)+'</small><h3>'+esc(p.title)+'</h3>'+p.lines.map(l=>'<p><small>Day '+(l.day+1)+'</small><br>'+esc(l.say)+'</p>').join('')+'</div>').join('')+
+  book.pages.map(p=>'<article class="page"><small>'+esc(p.restaurant)+'</small><h3>'+esc(p.title)+'</h3>'+guestPicture(p.guest)+p.lines.map(l=>'<p>'+esc(l.say)+'<small>'+dateOf(l.day)+'</small></p>').join('')+'</article>').join('')+
   (said.length?'<details><summary>Conversations <span>'+said.length+'</span></summary>'+said.map(b=>'<p><small>Day '+(b.day+1)+(b.title?' · '+esc(b.title):'')+'</small><br>'+b.lines.map(l=>(l.who?'<b>'+esc(l.who.name)+'</b> ':'')+esc(l.say)).join('<br>')+(b.answer?'<br><em>'+esc(b.answer.label)+'</em>':'')+'</p>').join('')+'</details>':'');
+}
+/* The day a page was written, the way the rest of the game counts. */
+const dateOf=day=>'Day '+(day+1);
+/* A photograph of a guest, kept as who they are and drawn when it is looked at. */
+function guestPicture(g){
+ const src=typeof portrait==='function'&&g?.key?portrait({guest:g}):null;
+ return src?'<figure><img alt="" src="'+src+'"><figcaption>'+esc(g.name)+'</figcaption></figure>':'';
+}
+const DATE_ICON={season:'☼',competition:'★',money:'$',restaurant:'⌂',promise:'✎',guest:'♥',street:'◈'};
+function showCalendar(){
+ const c=engine.calendar(),cap=s=>s[0].toUpperCase()+s.slice(1),when=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
+ $('panel').scrollTop=0;$('title').textContent='Calendar';
+ $('panel').innerHTML='<button onclick="showDesk()">← Back</button><div class="seasonbar" style="--at:'+(c.seasonDay/90*100).toFixed(1)+'%"><b>'+cap(c.season)+', year '+c.year+'</b><span>'+cap(c.next.season)+' in '+c.next.days+(c.next.days===1?' day':' days')+'</span><i></i></div>'+
+  [['This week',0,7],['This month',8,30],['Later',31,999]].map(([name,a,b])=>{
+   const list=c.dates.filter(d=>d.days>=a&&d.days<=b);
+   return list.length?'<h4>'+name+'</h4><ul class="dates">'+list.map(d=>'<li class="'+d.kind+'"><i aria-hidden="true">'+DATE_ICON[d.kind]+'</i><div><b>'+esc(d.title)+'</b>'+(d.say?'<p>'+esc(d.say)+'</p>':'')+(d.site?'<p>'+esc(d.site)+'</p>':'')+'</div><span>'+when(d.days)+'</span></li>').join('')+'</ul>':'';
+  }).join('');
 }
 /* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
 const ROOMS=[
@@ -675,7 +719,7 @@ function showDesk(summary='',report=false){
  (restaurant.opensIn?'<p class="note">The team is training. The doors open in '+restaurant.opensIn+(restaurant.opensIn===1?' day':' days')+'.</p>':'')+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
  '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
- '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showScrapbook()">Scrapbook</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
+ '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showCalendar()">Calendar</button><button onclick="showScrapbook()">Scrapbook</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
  (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
  '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options()+GUIDE.again();
  $('hint').textContent='';lastPanel='';showSituations(null);STORY.look();
@@ -748,7 +792,8 @@ boot();
 // A page may make no sound until somebody has touched it.
 for(const k of ['click','keydown'])document.addEventListener?.(k,e=>{if(e.isTrusted)SOUND.start()},true);
 canvas.onpointerdown=wallDown;canvas.onpointermove=wallMove;canvas.onpointerup=wallUp;canvas.onpointercancel=canvas.onpointerleave=()=>{if(!dragging)wallGhost.clear()};
-canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done){inspectAt(e);if(inspected)NOTICE.what('guest')}};
+canvas.addEventListener?.('pointermove',e=>{const on=(!sim||sim.done)&&onKeepsake(e);canvas.title=on?'Scrapbook':'';canvas.classList?.toggle('onKeepsake',!!on)});
+canvas.onclick=e=>{if(building&&wallTool)return;if((!sim||sim.done)&&onKeepsake(e))return showScrapbook();if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done){inspectAt(e);if(inspected)NOTICE.what('guest')}};
 window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){if(wallTool)chooseWall(wallTool);else endLinkedBuild()}else rotateLinked()}},true);
 window.addEventListener('pagehide',keepNow);
 // An evening in progress is written down every minute, in case the power goes.
