@@ -72,6 +72,7 @@ function incomeStatement(){
   const out = { days:n, sales:sum("revenue"), food:sum("food"), spoiled:sum("spoiled"), wages:sum("labor"),
                 rent:rentDue(sum("revenue")), running,
                 other:sum("other"), licence:G.licence ? LICENCE_RENEWAL : 0, marketing:marketingSpend() };
+  out.oneOff = out.other;                  // before the crew's share, which does come back every month
   if(crewShare()) out.other -= Math.max(0, out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing) * crewShare();
   out.profit = out.sales + out.other - out.food - out.spoiled - out.wages - out.rent - out.running - out.licence - out.marketing;
   return out;

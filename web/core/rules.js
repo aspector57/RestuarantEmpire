@@ -6979,7 +6979,9 @@ function restaurantValue(i){
   const was = G.active;
   G.active = i;
   let earns;
-  try { earns = trailingMonthlyProfit(); } finally { G.active = was; }
+  // A buyer pays for what comes back every month. A wedding or a comped dinner was this month's: counted here, each
+  // dollar of it moved the price by four.
+  try { earns = trailingMonthlyProfit(); if(earns != null) earns -= incomeStatement().oneOff; } finally { G.active = was; }
 
   const fitOut = Math.round(propertyAt(s) * RESALE_RATE);
   const goodwill = earns && earns > 0 ? Math.round(earns * GOODWILL_MONTHS) : 0;

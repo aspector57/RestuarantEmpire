@@ -60,7 +60,7 @@ const SCHEDULE = {
     }
   },
   entrepreneur:{
-    days:{ "best-of-everything":[7, 16], "priya-asks":[12, 20], "coffee":[16, 22], "filter":[18, 26], "cart":[8, 14], "rota":[8, 14], "locked":[8, 10], "tomato":[11, 16], "ad-gone":[11, 16], "kit-stays":[12, 16], "kit-cut":[12, 16],
+    days:{ "best-of-everything":[4, 16], "priya-asks":[12, 20], "coffee":[16, 22], "filter":[18, 26], "cart":[8, 14], "rota":[8, 14], "locked":[8, 10], "tomato":[11, 16], "ad-gone":[11, 16], "kit-stays":[12, 16], "kit-cut":[12, 16],
       "pay-slip":[21, 26], "second-chair":[21, 26], "checks":[21, 26] },
     heard:{
       "cart":["lena", "The man at the coffee cart came over before his shift. He wanted to know where we got our gloves."],
