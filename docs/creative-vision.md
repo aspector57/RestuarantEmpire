@@ -22,6 +22,18 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 ## Product direction
 
+### How players see the city
+
+**Aaron’s direction.** Use real cities with fictional restaurants, owners and competitors. The restaurant is the main playable space. From inside, players can see a small stretch of street and a few neighboring storefronts. There is no open-world exploration, outdoor player movement or driving. City choices and launch locations remain open.
+
+Make that small view worth watching. A “For Lease” sign across the street can come down, renovation work can begin and a former chef’s name can appear above the door. Morning commuters, a line at a rival’s counter, rain against the glass and holiday lights communicate local conditions while the player watches service.
+
+Manage the wider city through listings and reports, with an optional map view for comparing districts, rivals and properties. Select an owned location to switch directly to its room. A scouting visit can open a fixed property view or inspection report. Culinary travel can cut straight to a hosted experience. No route planning or travel controls are needed.
+
+**Design check.** Can a player notice a nearby change, research a distant site, sign a lease and switch restaurants without controlling a character outdoors or needing the map?
+
+### Principles
+
 - **Grow the business throughout the game.** Keep pricing, menu economics, staffing, suppliers, cash, financing, reputation, service capacity and construction consequential. Expansion should change what the player does.
 - **Make a shift worth watching.** A player who touches nothing for a minute should still see relationships and a functioning restaurant.
 - **Give players something to anticipate.** Let them see a date, prepare for it and decide whether it fits their plans.
@@ -129,7 +141,7 @@ ChatGPT owns the comparison screens, manager conversations, trade paper, story c
 
 ### What the player sees
 
-Put **Expand** on the group overview. It opens a city map with a sortable list beside it. The list offers the same actions as the map. Return to the same shortlist after checking the books or visiting a restaurant. Let players browse before they can afford a deal.
+Put **Expand** on the group overview. It opens a sortable property list. If a map is included, offer it as an alternate view with the same actions. Return to the same shortlist after checking the books or visiting a restaurant. Let players browse before they can afford a deal.
 
 | View | Question it answers | Main actions |
 | --- | --- | --- |
@@ -261,7 +273,7 @@ Build one short path through two districts using existing site and concept data.
 
 | Owner | Deliverable |
 | --- | --- |
-| ChatGPT | Map and list layout, property cards, comparison and signature screens, seller dialogue, concept builder, opening sequence and weekly review copy |
+| ChatGPT | Property list and optional map layout, property cards, comparison and signature screens, seller dialogue, concept builder, opening sequence and weekly review copy |
 | Claude | Listing identities, availability, reusable quotes, market demand, contract terms, staff transfers, ledger entries, save continuity and forecast checks |
 | Together | Agree on the fields for a listing, draft plan, quoted terms, signed deal and actual weekly result. Reuse existing site opening, takeover, rival bidding and franchise logic. |
 
