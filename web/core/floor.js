@@ -400,7 +400,7 @@ function saveState(){
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
-    stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null,
+    stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null, tour: G.tour || null,
     lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
     // What has just been said and not yet read, when it is only words.
     ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
@@ -408,6 +408,15 @@ function saveState(){
   };
   saved.night = packNight(saved);
   return JSON.parse(JSON.stringify(saved));             // a picture of now: playing on must not change it
+}
+
+/* A browser keeps about five million characters for all three restaurants together, and a game grows by about a
+   thousand a day, nearly all of it one row a night. When there is no room left, the old rows go: nothing in the rules
+   looks back further than a year. Only ever called because a save did not fit. */
+function slimGame(){
+  for(const s of G.sites) if(s.metrics.length > 400) s.metrics.splice(0, s.metrics.length - 400);
+  if(G.log.length > 1500) G.log.length = 1500;                                        // newest first
+  if(G.history.length > 1500) G.history.splice(0, G.history.length - 1500);
 }
 
 /* HOW AN OLDER SAVE BECOMES THIS ONE, a step at a time. A new kind of save adds a step; none is ever edited.
@@ -433,6 +442,7 @@ function dropTheUnknown(save){
     const used = new Set(); for(const r of RECIPES) for(const k in r.ing) used.add(k);
     for(const id of Object.keys(s.pantry || {})) if(!(id in INGREDIENTS) && !used.has(id)){ gone.add("the ingredient " + id); delete s.pantry[id]; }
     for(const id of Object.keys(s.prices || {})) if(!known(RECIPES, id)) delete s.prices[id];
+    for(const st in s.stations || {}) s.stations[st] = s.stations[st].filter(u => known(EQUIPMENT, u.id) || !gone.add("the machine " + u.id));
     s.threads = (s.threads || []).filter(t => eventById(t.id) || !gone.add("something you were waiting for (" + t.id + ")"));
   }
   return [...gone].map(x => `This version no longer has ${x}, so it was left out.`);
@@ -446,6 +456,8 @@ function loadState(save){
   const was = { G, LIVE, LIVE_DONE, chosenChef, chosenName, chosenHouse };
   try {
     save = JSON.parse(JSON.stringify(save));             // what is loaded never shares anything with what was saved
+    // Everything else missing has a sensible value. Without these there is no restaurant to go back to.
+    for(const s of save.sites) for(const k of ["site", "stations", "cooks", "servers", "seats"]) if(s[k] == null) throw new Error("no " + k);
     for(let v = save.v; v < SAVE_VERSION; v++){ save = MIGRATIONS[v](save); save.v = v + 1; }
     const notes = dropTheUnknown(save);
     LIVE = null; LIVE_DONE = null;
@@ -489,7 +501,7 @@ function restoreState(save){
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
   G.lastAdvice = save.lastAdvice; G.firsts = save.firsts || {}; G.difficulty = difficultyById(save.difficulty).id;
-  G.streets = save.streets || null; G.story = save.story || null; G.chapter = save.chapter || null;
+  G.streets = save.streets || null; G.story = save.story || null; G.chapter = save.chapter || null; G.tour = save.tour || null;
 
   G.eventSeq = save.eventSeq || 0;
   G.sites = (save.sites || []).map(deserialiseSite);

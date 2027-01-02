@@ -19,11 +19,12 @@ function safely(answer, job) {
 function warn(error) {                                     // a full disk must be said, once, and must not stop the game
   if (problem || !win) return;
   problem = true;
+  if (process.env.THE_PASS_HOME) return;                   // a test cannot close a dialog
   require('electron').dialog.showMessageBox(win, { type: 'warning', message: 'Your restaurant could not be saved.', detail: `${error.message}\n\nSaves are kept in ${saves.folder}` });
 }
 const ours = e => win && e.sender === win.webContents;
 ipcMain.on('save:all', e => safely(e, () => ours(e) ? saves.all() : {}));
-ipcMain.on('save:set', (e, k, v) => safely(e, () => ours(e) && typeof k === 'string' && typeof v === 'string' && saves.set(k, v)));
+ipcMain.on('save:set', (e, k, v) => safely(e, () => ours(e) && typeof k === 'string' && typeof v === 'string' && (saves.set(k, v), problem = false, true)));      // the page is told whether it was written, and says so until it is
 ipcMain.on('save:remove', (e, k) => safely(e, () => ours(e) && typeof k === 'string' && saves.remove(k)));
 ipcMain.on('app:quit', e => ours(e) && app.quit());
 ipcMain.on('app:full', e => ours(e) && win.setFullScreen(!win.isFullScreen()));

@@ -3993,8 +3993,12 @@ function serialiseSite(s){
   return out;
 }
 function deserialiseSite(raw){
-  const s = Object.assign({}, raw);
-  s.onMenu = new Set(raw.onMenu || []);
+  // Filled from a new restaurant, then overwritten, so a field added after this save was made has a value.
+  const fresh = newSite(raw.site, raw.id, raw.name), s = Object.assign({}, fresh, raw);
+  for(const k of ["prices", "ledger", "today", "rep"]) s[k] = Object.assign({}, fresh[k], raw[k]);
+  if(raw.rep && raw.rep.word == null) s.rep.word = s.rep.meals;      // before word of mouth, the count of meals was it
+  if(raw.rep && raw.rep.floor == null) s.rep.floor = 0;              // and nobody knew a place before it opened
+  s.onMenu = new Set(raw.onMenu || fresh.onMenu);
   adoptOldRegulars(s);
   s.guests = s.guests || [];
   s.threads = s.threads || [];
@@ -6848,9 +6852,6 @@ function advance(days, stopOnInterrupt){
       G.stoppedFor = "rival"; G.stoppedOnDay = G.day;
     }
 
-    // Somebody in the story wants an answer, or has something to say.
-    if([storyTime("closed"), storyTime("morning")][1] && stopOnInterrupt !== false && !interrupted) interrupted = { at:0, kind:null, story:true };
-
     // The podium is always worth stopping for -- it is rare, it was paid for, and it is the one
     // night the whole restaurant was being compared to somebody else's.
     // If something else has already stopped today, the result waits for the next free day.
@@ -6880,6 +6881,10 @@ function advance(days, stopOnInterrupt){
     settleLoanIfDue();
     if(G.day % 30 === 0) closeTheBooks();
     if(isClosed()){ stoppedOn = i + 1; stoppedOn_why = "the loan could not be paid"; break; }
+
+    // Somebody in the story wants an answer, or has something to say. After the bank and every bill, so that
+    // what they say about the money is about what is left.
+    if([storyTime("closed"), storyTime("morning")][1] && stopOnInterrupt !== false && !interrupted) interrupted = { at:0, kind:null, story:true };
 
     if(interrupted){
       G.active = interrupted.at;

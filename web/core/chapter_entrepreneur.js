@@ -103,7 +103,7 @@ CHAPTERS.entrepreneur = {
         { label:"Show Priya the books", hint:"Free. She is pleased to be asked.", does:{ morale:{ who:"priya", by:0.08 } }, then:"She pulls up a second chair. “You’re going to want to sit down for this.”" },
         { label:"I sign the checks.", hint:"No cost. Priya loses morale and starts looking for work.", does:{ restless:"priya", morale:{ who:"priya", by:-0.12 } }, then:"Priya pushes the chair back under the table. “So did Vince.”" }
       ] },
-    { id:"owner-week", at:"closed", when:{ day:6 },
+    { id:"owner-week", at:"closed", plays:"now", when:{ day:6 },
       shots:[ { from:"pass", look:"room", seconds:5 } ],
       lines:[
         { who:"vince", say:"It’s Vince! How’s my beautiful room? You know, I could take it off your hands if you’ve had second thoughts." },

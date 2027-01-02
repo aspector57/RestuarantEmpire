@@ -174,13 +174,13 @@ const TITLE=(()=>{
   root.scrollTop=0;
   if(keyboard)box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
  }
- function show(){
+ function show(why){
   if(!real||titleUp)return;
   GAME.keep();titleUp=true;waiting=false;
   draft={player:'',difficulty:'standard',guided:true};
   document.body.classList.add('titled');
   root=el('div');root.id='title-screen';root.setAttribute('role','navigation');root.setAttribute('aria-label','The Pass');
-  document.body.append(root);go('home');
+  document.body.append(root);go(why?'saves':'home',why);
   GAME.scene.alive(true,{tables:6});
   const z=GAME.scene.depth()-4.2;
   const a=[3.35,1.32,z],b=[2.3,1.22,z-.35];

@@ -213,6 +213,7 @@ function selectLinkedTile(tile){
 function showBuild(message=''){
  if(!building)$('panel').scrollTop=0;
  if(engine.company().live)return;
+ NOTICE.what('arrange');
  sim=null;building=true;grid.visible=true;selected=buildTile;drawRoom();
  if(inside)setInside(false);
  canvas.classList?.add('building');
@@ -261,7 +262,7 @@ function beginLinked(room){
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
  $('phase').textContent='Day '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
  $('panel').scrollTop=0;
- $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+')">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div>'+(newTip('speed')?'<div class="shiftTip"><button onclick="this.parentElement.remove()">Got it</button><b>Your first shift</b><p>Pause to look around. Click a guest to see how their meal is going. Choose 1× to resume at normal speed.</p></div>':'')+'<div id="checks"></div>';
+ $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+');NOTICE.what(&quot;speed&quot;)">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div>'+(newTip('speed')?'<div class="shiftTip"><button onclick="this.parentElement.remove()">Got it</button><b>Your first shift</b><p>Pause to look around. Click a guest to see how their meal is going. Choose 1× to resume at normal speed.</p></div>':'')+'<div id="checks"></div>';
  $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setRoomSpeed(3);lastPanel='';
 }
 function restoreLinked(room){
@@ -630,11 +631,17 @@ function resumeEvening(room){
  const kept=engine.back.evening();
  openingCash=kept.openingCash??engineCash();restoreLinked(room);setRoomSpeed(kept.speed??3);
 }
-function newGame(){engine.back.setup()}
+/* Never over a restaurant that is already there: another place, or the list of them if all three are taken. */
+function newGame(){
+ const here=engine.back.slots()[engine.back.slot-1];
+ if(!here.saved&&!here.broken)return engine.back.setup();
+ const r=GAME.startSandbox();if(!r.ok)TITLE.show(r.why);
+}
 function keepNow(){if(engine.back.entered())keepLinked()}
 function skipLinkedDays(n){
  const had=engineCash(),r=engine.skip(n);
  if(!r)return;
+ NOTICE.what('skip');
  layoutFromRestaurant();keepLinked();
  const change=engineCash()-had;
  $('title').textContent='Before service';$('phase').textContent='Day '+engineDay();
@@ -676,6 +683,7 @@ function showDesk(summary='',report=false){
 }
 let adviceView=[];
 function showLinkedAdvice(){
+ NOTICE.what('advisor');
  $('panel').scrollTop=0;
  adviceView=engine.advice();
  $('title').textContent='The Advisor';
@@ -723,7 +731,7 @@ function drawTouches(){
 engine.start({seed:57,street:'suburban-high-street',concept:'neighborhood-standard'});
 showBlock(false);lockRoom();layoutFromRestaurant();styleRoom();$('familyButton').hidden=true;
 $('title').textContent='Opening night';
-engine.back.listen(backToRoom,enterRoom);
+engine.back.listen(backToRoom,enterRoom);engine.back.onSaved(NOTICE.saved);
 function boot(){
  if(GAME.pending())return;
  // A game saved by the first 3D build lives under its own key. It is read once and kept.
@@ -741,7 +749,7 @@ boot();
 // A page may make no sound until somebody has touched it.
 for(const k of ['click','keydown'])document.addEventListener?.(k,e=>{if(e.isTrusted)SOUND.start()},true);
 canvas.onpointerdown=wallDown;canvas.onpointermove=wallMove;canvas.onpointerup=wallUp;canvas.onpointercancel=canvas.onpointerleave=()=>{if(!dragging)wallGhost.clear()};
-canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done)inspectAt(e)};
+canvas.onclick=e=>{if(building&&wallTool)return;if(building)selectLinkedTile(pick(e));else if(sim&&!sim.done){inspectAt(e);if(inspected)NOTICE.what('guest')}};
 window.addEventListener('keydown',e=>{if(!building||['INPUT','SELECT'].includes(e.target?.tagName))return;if(e.key==='Escape'||e.key.toLowerCase()==='r'){e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape'){if(wallTool)chooseWall(wallTool);else endLinkedBuild()}else rotateLinked()}},true);
 window.addEventListener('pagehide',keepNow);
 // An evening in progress is written down every minute, in case the power goes.

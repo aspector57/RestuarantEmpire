@@ -728,6 +728,8 @@ body::before{
 <script src="core/streets.js"></script>
 <script src="core/years.js"></script>
 <script src="core/story.js"></script>
+<script src="core/tutorial.js"></script>
+<script src="core/tutorial_steps.js"></script>
 <script src="core/chapter_lessons.js"></script>
 <script src="core/chapter_heir.js"></script>
 <script src="core/chapter_heir_work.js"></script>
@@ -749,7 +751,8 @@ page.goTo     = tab => { TAB = tab; };
 function saveGame(){
   if(!G) return false;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saveState()));
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveState())); }
+    catch(full){ slimGame(); localStorage.setItem(SAVE_KEY, JSON.stringify(saveState())); }
     return true;
   } catch(e){
     // A full or blocked store must not take the game down mid-service.
@@ -1248,6 +1251,7 @@ function card(title, note){
   c.className = "card";
   const guide = {"The books":"takings",Maintenance:"oven",Sourcing:"larder","Who works here":"crew","Getting the word out":"name",Equipment:"machine","When to stop you":"service"}[title];
   if(guide)c.dataset.guide=guide;
+  if(title) c.dataset.card = title.toLowerCase().replace(/[^a-z]+/g, "-");      // a name to point at: [data-card=opening-hours]
   c.innerHTML = (title?`<h3>${title}</h3>`:"") + (note?`<p class="note">${note}</p>`:"");
   $("#panel").appendChild(c);
   return c;
@@ -1839,6 +1843,7 @@ function panelMenu(){
     const on = G.onMenu.has(r.id);
     const d = document.createElement("div");
     d.className = "dish";
+    d.dataset.dish = r.id;
     const rt = ratingFor(r);
     const sold = (G.sold[r.id]||0) > 0;
     const cost = plateCost(r);

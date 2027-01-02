@@ -170,6 +170,7 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 | `backgrounds()`, `difficulties()` | work. all three backgrounds are `ready` |
 | `startCareer` | works for The Heir, tested from your menu to the end of the first evening |
 | chapters, `engine.story()`, `web/room/story.js` | work: **[story-handoff.md](story-handoff.md)** is how to write and redraw them |
+| the tutorial's engine, `GAME.tutorial` | works, with no steps in it yet: **[tutorial-handoff.md](tutorial-handoff.md)** is how to write them |
 
 ## Requests and notes, either way
 

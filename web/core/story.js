@@ -46,6 +46,8 @@ function fillIn(text){
    Every condition a chapter may use. `n` is what it wrote; true or false. */
 const home = () => G.sites[0];
 const lastNight = () => home().metrics[home().metrics.length - 1] || null;
+/* What is theirs: a rescue by the bank is not money they have made. */
+const ownMoney = () => G.cash - (G.loan ? G.loan.owed : 0);
 const weekOf = k => home().metrics.slice(-7).reduce((a, m) => a + (m[k] || 0), 0);
 /* What they have done since taking over, compared with how it was. */
 function inventoryOf(s){
@@ -70,8 +72,10 @@ const FACTS = {
   servedUnder: n => !!lastNight() && lastNight().covers < n,
   walkouts: n => !!lastNight() && lastNight().walkouts >= n,
   binned: n => weekOf("spoiled") >= n,                                       // dollars of food, this week
-  lostMoney: () => home().metrics.length > 0 && G.cash < G.chapter.cash,
-  madeMoney: () => home().metrics.length > 0 && G.cash >= G.chapter.cash,
+  lostMoney: () => home().metrics.length > 0 && ownMoney() < G.chapter.cash,             // since the beginning, after every bill, what the bank lent not counted
+  madeMoney: () => home().metrics.length > 0 && ownMoney() >= G.chapter.cash,
+  rescued: yes => ((G.books.by.loan || 0) > 0) === yes,                      // the bank has had to cover the account, whether or not it is paid back
+  owes: yes => !!G.loan === yes,
   cashUnder: n => G.cash < n, cashOver: n => G.cash >= n,
   standingUnder: n => home().rep.standing * 100 < n, standingOver: n => home().rep.standing * 100 >= n,
   knownUnder: n => withSite(0, () => awareness()) * 100 < n,
@@ -205,7 +209,8 @@ function storyBook(){
       shots:(b.shots || []).map(x => ({ ...x, from:realPlace(x.from), to:realPlace(x.to), look:realPlace(x.look), lookTo:realPlace(x.lookTo) })),
       choices:(b.choices || []).map((ch, index) => { const cost = costOf(ch); return { index, label:fillIn(ch.label), hint:fillIn(ch.hint || ""), cost, can:G.cash >= cost }; }) },
     said:s.says || null,                       // what came of the last answer, to show once
-    waiting:s.waiting.map(id => { const w = c.beats.find(b => b.id === id), l = w.lines.find(l => l.who && l.who !== "you"); return { id, who:speaker(l && l.who), title:fillIn(w.title || (w.lines[0].say.match(/^.*?[.?!]/) || [w.lines[0].say])[0]), at:w.at }; }),
+    // Whoever will not wait comes first: the screen has room for three.
+    waiting:s.waiting.map(id => c.beats.find(b => b.id === id)).sort((a, b) => (b.at === "service") - (a.at === "service") || (a.until == null ? 1e9 : a.until) - (b.until == null ? 1e9 : b.until)).map(({ id }) => { const w = c.beats.find(b => b.id === id), l = w.lines.find(l => l.who && l.who !== "you"); return { id, who:speaker(l && l.who), title:fillIn(w.title || (w.lines[0].say.match(/^.*?[.?!]/) || [w.lines[0].say])[0]), at:w.at, lastDay:w.until != null && w.until <= G.day }; }),
     aim:aimView(aims.find(a => { const x = s.aims[a.id]; return x && x.done == null && x.skipped == null; })) || null,
     done:aims.filter(a => (s.aims[a.id] || {}).done != null && s.aims[a.id].opened != null).map(a => ({ id:a.id, title:fillIn(a.title), day:s.aims[a.id].done })),
     cast:Object.keys(c.cast).map(k => ({ ...speaker(k), here:!!castMember(k) }))

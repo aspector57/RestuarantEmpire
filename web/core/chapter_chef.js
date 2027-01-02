@@ -88,7 +88,7 @@ CHAPTERS.chef = {
         { label:"Feed Frankie’s crew", hint:"$350 of food. About 200 more people hear of you.", cost:350, does:{ word:200, loyalty:{ who:"frankie", by:0.08 } }, then:"The doorman asks for two menus. One for each pocket." },
         { label:"Pass on the supper", hint:"No expense. Frankie loses a little loyalty.", does:{ loyalty:{ who:"frankie", by:-0.05 } }, then:"“Fair enough. I’ll tell him the place is open to the public.”" }
       ] },
-    { id:"chef-week", at:"closed", when:{ day:6 },
+    { id:"chef-week", at:"closed", plays:"now", when:{ day:6 },
       shots:[ { from:"pass", look:"room", seconds:5 } ],
       lines:[
         { who:null,  say:"As you hang up the last pan, Ilse calls. You can hear the quiz show she watches with the sound turned all the way up." },

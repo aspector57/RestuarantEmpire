@@ -14,7 +14,7 @@ const GAME=(()=>{
  }
  const emptyPlace=()=>engine.back.slots().find(s=>!s.saved&&!s.broken)?.n||null;
  function begin(job){
-  if(job.kind==='sandbox'){TITLE.hide(true);newGame();return}
+  if(job.kind==='sandbox'){TITLE.hide(true);engine.back.setup();return}
   engine.back.career(job);TITLE.hide(true);
  }
  /* A game belongs to one of three places, fixed when the page loads. Another place loads the page again and goes on there. */
@@ -69,6 +69,12 @@ const GAME=(()=>{
   playing:()=>engine.back.entered(),
   inService:()=>!!(sim&&!sim.done),
   keep(){keepNow();return ok()},
+  /* the tutorial: how to use it is in docs/tutorial-handoff.md */
+  tutorial:Object.freeze({
+   now:()=>engine.tutorial(),start:from=>engine.do('tutorialStart',{from}),next:()=>engine.do('tutorialNext'),back:()=>engine.do('tutorialBack'),
+   leave:()=>engine.do('tutorialLeave'),resume:()=>engine.do('tutorialResume'),
+   show:()=>{NOTICE.show();return ok()},spot:()=>NOTICE.spot(engine.tutorial()?.point),where:p=>NOTICE.spot(p)
+  }),
   /* settings */
   settings:()=>{SOUND.settings();return ok()},
   sound:changes=>changes?SOUND.settings(changes):{...SOUND.stats().settings},

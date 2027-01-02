@@ -66,7 +66,7 @@ CHAPTERS.heir = {
       ]
     },
     {
-      id:'firstWeek',at:'closed',when:{day:6},
+      id:'firstWeek',at:'closed',plays:'now',when:{day:6},
       shots:[{from:'pass',look:'door',seconds:5}],
       lines:[
         {who:null,say:'You finally open the envelope. The lease for {restaurant}, a receipt for two door repairs, and a blank guest check.'},
