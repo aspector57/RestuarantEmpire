@@ -169,3 +169,21 @@ main footer button:enabled:hover{background:#ffffff20}
  #panel{padding-inline:12px}
 }
 @media(prefers-reduced-motion:reduce){main button,main summary{transition:none;transform:none!important}}
+#title-screen form label:has(input[type=checkbox]){display:block;padding:13px 0;border-block:1px solid var(--rule);cursor:pointer}
+#title-screen form label .detail{padding-left:23px}
+#panel .desk button{text-align:left;padding:14px 10px 12px;line-height:1.35;border-radius:12px}
+#panel .desk button:enabled:hover{background:#fffefa;border-color:#76998c;box-shadow:0 4px 10px #173e3115}
+#panel .desk em{display:block;margin-top:4px}
+#panel .desk svg{color:#996035}
+#panel .desk button:hover svg{color:var(--pine)}
+#panel .outlook{padding:12px 0;border-bottom:1px solid var(--edge)}
+#panel .receipt .row:last-child{font-weight:600;border-top:1px solid var(--edge);padding-top:9px}
+#panel .receipt .row:last-child b{font:22px Georgia,serif}
+#panel .lesson.walk,#panel .shiftTip{margin:0 0 13px;padding:15px;border-radius:12px;border:0;background:#e0ebe1;box-shadow:inset 3px 0 #477c64;color:#14392f}
+#panel .walk small{color:#426558;letter-spacing:.12em;font:650 10px system-ui;text-transform:uppercase}
+#panel .walk p,#panel .shiftTip p{margin:5px 0 10px;color:#344e44}
+#panel .walkActs{display:flex;gap:5px;flex-wrap:wrap}
+#panel .walkActs button:not(.route),#panel .shiftTip button{background:none;border-color:transparent;color:#244e40;min-height:32px;padding:6px 8px;font-size:12px}
+#panel .walkActs button:not(.route):hover,#panel .shiftTip button:hover{background:#cbded1;color:#123f31}
+#panel .shiftTip button{float:right}
+#tools+.shiftTip,#panel #story+.shiftTip{margin-top:10px}

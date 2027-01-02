@@ -61,10 +61,21 @@ const STORY=(()=>{
   /* who wants a word, and the one thing worth trying */
   card(){
    const s=engine.story();if(!s)return '';
-   return s.waiting.slice(0,3).map(w=>'<button class="check word" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('')+
-    (s.aim?'<div class="lesson"><small>Worth trying</small><h3>'+esc(s.aim.title)+'</h3><p>'+esc(s.aim.body)+'</p>'+(s.aim.where?'<button onclick="toOffice(&quot;'+s.aim.where+'&quot;)">Show me</button> ':'')+'<button onclick="STORY.pass(&quot;'+esc(s.aim.id)+'&quot;)">Skip tip</button> <button onclick="STORY.quiet()">Turn off tips</button></div>':'');
+   const a=s.aim,department=a&&ROOMS.find(r=>r[0]===a.where);
+   const next=a?'<section class="lesson walk"><small>Worth trying'+(s.done.length?' · '+s.done.length+' complete':'')+'</small><h3>'+esc(a.title)+'</h3><p>'+esc(a.body)+'</p>'+
+    '<div class="walkActs">'+(department?'<button class="route" onclick="STORY.route()">Open '+esc(department[1])+' →</button>':'')+
+    '<button onclick="STORY.pass(&quot;'+esc(a.id)+'&quot;)">Skip tip</button></div></section>':'';
+   const chats=s.waiting.slice(0,3).map(w=>'<button class="check word" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('');
+   return next+chats;
   },
-  pass(id){send('aimSkip',{id});keepLinked();showDesk()},quiet(){send('storyGuided',{on:false});keepLinked();showDesk()},
+  options(){
+   const s=engine.story();if(!s)return '';
+   return '<details><summary>Walkthrough <span>'+(s.guided?'On':'Off')+'</span></summary><p>Get a short tip when you first visit each department. Story conversations continue either way.</p><button onclick="STORY.guide('+!s.guided+')">'+(s.guided?'Turn off tips':'Resume walkthrough')+'</button></details>';
+  },
+  route(){const a=engine.story()?.aim;if(a?.where)toOffice(a.where,a)},
+  pass(id){send('aimSkip',{id});keepLinked();showDesk(report,closing)},
+  guide(on){send('storyGuided',{on});keepLinked();showDesk(report,closing)},
+  quiet(){STORY.guide(false)},
   keepReport(html,after){report=html;closing=after},
   /* A game that was left or swapped while somebody was talking. */
   reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},

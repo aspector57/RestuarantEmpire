@@ -94,7 +94,8 @@ const TITLE=(()=>{
   }
   levels.append(choices,meaning);
   guided.type='checkbox';guided.checked=draft.guided;guided.onchange=()=>draft.guided=guided.checked;
-  guide.append(guided,' Show tutorial tips');
+  guide.append(guided,' Walk me through my first shifts');
+  guide.append(el('span','Tips appear as you play. You can turn them off at your desk.','detail'));
   const submit=el('button','Start career','lead');submit.type='submit';
   f.onsubmit=e=>{
    e.preventDefault();
