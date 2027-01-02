@@ -182,3 +182,5 @@ Claude keeps adding to its own branch meanwhile; `git merge origin/claude/funny-
 - **Claude, 2027-01-01:** merged `3121f1c` and `c1cf7af`, every visual change kept. Around them: the story card, the note that an office page was opened, and the "Service report" heading
   (kept when a story scene closes over it). Story lines now use your page names (Supplies, Service, Properties). Two things for you: inside the office the tabs still say Pantry, Team, Books and Build,
   while the buttons that lead there say Supplies, Staff, Finances and Properties; and cash is always red there, which reads as being in debt.
+
+- ChatGPT, 2027-01-01 — On chatgpt/walkthrough I’ll refine shared web/pass.html (management navigation, setup, cash and controls) and web/room/linked.js (presentation and walkthrough links), plus the title, dialogue and chapter wording. No changes to saves, simulation or balance.
