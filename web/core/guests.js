@@ -272,7 +272,7 @@ function guestsAfterService(S){
     const called = S.names && S.names[seen.party];
     if(called){ seen.look = seen.look || seen.name; seen.name = called; seen.named = true; }
     if(seen.critic){ criticVisited(seen, S.luck); continue; }
-    if(seen.id){ rememberVisit(seen, S.luck); continue; }
+    if(seen.id){ rememberVisit(seen, S.luck, S.present); continue; }
     if(seen.met || G.guests.length >= GUESTS.most || !seen.dish) continue;
     const chance = (GUESTS.adopt[seen.mood] || 0) && CELEBRATIONS.has(seen.occasion)
                  ? GUESTS.adoptCelebration : (GUESTS.adopt[seen.mood] || 0) * habitAdopt();
@@ -292,7 +292,7 @@ function secondChance(){
   say("good", `${siteLabel()}${p.name} has heard things are better, and is giving you another chance.`);
 }
 
-function rememberVisit(seen, luck){
+function rememberVisit(seen, luck, present){
   const p = G.guests.find(x => x.id === seen.id);
   if(!p) return;
   const was = isRegular(p);
@@ -335,6 +335,7 @@ function rememberVisit(seen, luck){
     }
   }
 
+  if(mood !== "turned_away") rememberReturn(p, present);
   if(p.loyalty < GUESTS.gone){
     G.guests.splice(G.guests.indexOf(p), 1);
     if(p.visits >= GUESTS.regularVisits){

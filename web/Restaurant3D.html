@@ -39,6 +39,7 @@ header b,.row b{white-space:nowrap}.check[disabled]{cursor:default}
 .titled header,.titled aside,.titled footer,.titled #hint{display:none}.titled main{display:block;height:100dvh}.titled section{height:100%}
 .check b,.check span:last-child{white-space:nowrap}
 #unsaved{position:fixed;left:max(8px,min(36vw,calc(100vw - 460px)));top:94px;z-index:45;max-width:min(440px,92vw);padding:12px 16px;background:#7c2316;color:#fff9ec;border-radius:8px;font-size:14px;line-height:1.4}#unsaved[hidden]{display:none}#unsaved button{margin-left:8px;background:none;border:1px solid #fff9ec;color:inherit;border-radius:5px;padding:3px 9px}
+#overheard{position:absolute;left:50%;top:68px;transform:translateX(-50%);z-index:6;max-width:min(480px,90%);padding:10px 16px;border-radius:10px;background:#102823d9;color:#fff6e4;font:16px/1.4 Georgia,serif;pointer-events:none}.titled #overheard{display:none}
 header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;display:block}
 
 #title-screen{
@@ -278,6 +279,24 @@ main footer button:enabled:hover{background:#ffffff20}
  #talk button{transition:background-color .16s,border-color .16s}
  @keyframes talkIn{from{opacity:.7;transform:translateY(3px)}}
 }
+
+#guide{position:fixed;z-index:28;width:min(372px,calc(100vw - 28px));max-height:calc(100dvh - 90px);overflow:auto;background:linear-gradient(118deg,#142e29fc,#0e201efc);color:#fff6e3;border:1px solid #ecd3a23d;border-top:2px solid #f2cb91;border-radius:14px;padding:14px 18px 16px;box-shadow:0 14px 38px #08090570}
+#guide[hidden],#guideRing[hidden]{display:none}
+#guide .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#guide small{color:#f2cb91;font:600 11px system-ui;letter-spacing:.1em;text-transform:uppercase}
+#guide .top button{border:0;background:none;font:22px/1 system-ui;padding:6px 8px;margin:-6px -8px -6px 0;min-height:36px;min-width:36px;text-align:center}
+#guide h3{font:400 22px/1.2 Georgia,serif;margin:5px 0 7px}
+#guide p{font:15px/1.5 system-ui;margin:0 0 10px;color:#efe8d8}
+#guide .ask{color:#fff;font-weight:600;border-left:3px solid #f2cb91;padding-left:10px}
+#guide .tick{color:#9fd8a4;font-weight:700}
+#guide .acts{display:flex;gap:8px;margin-top:4px}
+#guide button{color:inherit;background:#fff1;border:1px solid #ecd3a23d;border-radius:9px;padding:9px 14px;font:600 14px system-ui;min-height:40px;cursor:pointer}
+#guide .main{margin-left:auto;background:#f2cb91;color:#142823;border-color:transparent}
+#guide button:focus-visible{outline:2px solid #f2cb91;outline-offset:3px}
+#guide.small{width:min(300px,calc(100vw - 28px));padding:10px 14px 12px}#guide.small h3{font-size:18px}
+#guideRing{position:fixed;z-index:27;border:2px solid #f2cb91;border-radius:12px;box-shadow:0 0 0 4px #f2cb9140,0 0 22px #f2cb9180;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#guideRing{animation:guideRing 1.8s ease-in-out infinite}@keyframes guideRing{50%{box-shadow:0 0 0 9px #f2cb9118,0 0 26px #f2cb9160}}}
+@media(max-width:760px){#guide{padding:10px 14px 12px}#guide h3{font-size:19px}#guide p{font-size:14px}}
 </style>
 <div id="studio" role="img" aria-label="Spector Brothers Studios"><i></i></div>
 <style>#studio{position:fixed;inset:0;z-index:60;background:#0d0b14;transition:opacity .7s;cursor:pointer}#studio.gone{opacity:0;pointer-events:none}
@@ -4398,7 +4417,7 @@ const engine=((outer,store)=>{
  if(real){
   host=outer.createElement('div');host.id='backroom';host.hidden=true;outer.body.append(host);
   root=host.attachShadow({mode:'open'});
-  root.innerHTML='<div class="desktop"><div class="deskbar"><b></b><button type="button" class="btn primary">Back to the restaurant</button></div><div class="pagebody">'+"<style>\n:host{\n  --ground:#14120f; --surface:#1c1a16; --raised:#242019; --line:#332d24;\n  --ink:#efe8dc; --muted:#a79b89; --faint:#7a6f60;\n  --heat:#ff9147; --heat-dim:#b8622a;\n  --cool:#48bcab; --cool-dim:#2b7d72;\n  --good:#63c98d; --warn:#f0c65c; --bad:#ef6a5c;\n  --paper:#1f1c17;\n  --serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,Georgia,\"Times New Roman\",serif;\n  --sans:ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;\n  --mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,monospace;\n}\n@media all{\n  :host{\n    --ground:#e6dfd1; --surface:#f7f2e8; --raised:#fffcf4; --line:#d4c9b4;\n    --ink:#221d16; --muted:#6b6053; --faint:#948877;\n    --heat:#c2571a; --heat-dim:#e08a4d;\n    --cool:#0e7c6f; --cool-dim:#63b5aa;\n    --good:#2f8a58; --warn:#9c7410; --bad:#b8352c;\n    --paper:#fffdf8;\n  }\n}\n:host([data-theme=\"light\"]){\n  --ground:#e6dfd1; --surface:#f7f2e8; --raised:#fffcf4; --line:#d4c9b4;\n  --ink:#221d16; --muted:#6b6053; --faint:#948877;\n  --heat:#c2571a; --heat-dim:#e08a4d;\n  --cool:#0e7c6f; --cool-dim:#63b5aa;\n  --good:#2f8a58; --warn:#9c7410; --bad:#b8352c;\n  --paper:#fffdf8;\n}\n:host([data-theme=\"dark\"]){\n  --ground:#14120f; --surface:#1c1a16; --raised:#242019; --line:#332d24;\n  --ink:#efe8dc; --muted:#a79b89; --faint:#7a6f60;\n  --heat:#ff9147; --heat-dim:#b8622a;\n  --cool:#48bcab; --cool-dim:#2b7d72;\n  --good:#63c98d; --warn:#f0c65c; --bad:#ef6a5c;\n  --paper:#1f1c17;\n}\n\n*{box-sizing:border-box}\n.pagebody{\n  margin:0; background:var(--ground); color:var(--ink);\n  font-family:var(--sans); font-size:15px; line-height:1.5;\n  -webkit-font-smoothing:antialiased;\n}\nh1,h2,h3{margin:0; text-wrap:balance; font-weight:600}\nbutton{font:inherit; color:inherit; cursor:pointer}\n.num{font-variant-numeric:tabular-nums; font-family:var(--mono)}\n.eyebrow{\n  font-family:var(--mono); font-size:10.5px; letter-spacing:.14em;\n  text-transform:uppercase; color:var(--faint);\n}\n\n/* ---------- shell ---------- */\n.wrap{max-width:1240px; margin:0 auto; padding:20px 18px 64px}\n\n.masthead{\n  display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 16px;\n  padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:18px;\n}\n.masthead h1{font-family:var(--serif); font-size:26px; letter-spacing:-.01em}\n.masthead .sub{color:var(--muted); font-size:13px}\n.masthead .spacer{flex:1}\n\n/* ---------- setup ---------- */\n.setup{max-width:760px; margin:0 auto}\n.setup .lede{color:var(--muted); margin:14px 0 22px; font-size:15.5px}\n.sites{display:grid; gap:12px}\n.site{\n  display:grid; grid-template-columns:1fr auto; gap:4px 18px; align-items:center;\n  text-align:left; background:var(--surface); border:1px solid var(--line);\n  border-left:3px solid var(--heat-dim); border-radius:3px; padding:14px 16px;\n  transition:border-color .15s, background .15s;\n}\n.site:hover,.site:focus-visible{border-left-color:var(--heat); background:var(--raised)}\n.site h3{font-family:var(--serif); font-size:18px}\n.site p{margin:2px 0 0; color:var(--muted); font-size:13.5px; max-width:56ch}\n.site .fig{text-align:right; font-family:var(--mono); font-size:12.5px; color:var(--muted); line-height:1.7}\n.site .fig b{display:block; color:var(--ink); font-size:15px; font-weight:600}\n\n/* ---------- console ---------- */\n.console{display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start}\n@media (max-width:880px){ .console{grid-template-columns:1fr} }\n.console > *, #panel, #panel > .card{min-width:0}                 /* a wide table scrolls inside its card */\n\n.pass{\n  background:var(--surface); border:1px solid var(--line); border-radius:3px;\n  padding:16px; position:sticky; top:16px; display:grid; gap:14px;\n}\n@media (max-width:880px){ .pass{position:static} }\n\n.clock{display:grid; gap:2px}\n.clock .date{font-family:var(--mono); font-size:19px; letter-spacing:-.01em}\n.clock .state{font-size:12.5px; color:var(--muted)}\n.clock .state.open{color:var(--good)}\n\n.readout{display:grid; gap:9px; padding:12px 0; border-block:1px solid var(--line)}\n.row{display:flex; justify-content:space-between; align-items:baseline; gap:10px}\n.row .k{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint)}\n.row .v{font-family:var(--mono); font-size:15px; font-variant-numeric:tabular-nums}\n.v.good{color:var(--good)} .v.bad{color:var(--bad)} .v.warn{color:var(--warn)}\n\n.meter{height:5px; background:var(--line); border-radius:3px; overflow:hidden; position:relative}\n.meter i{display:block; height:100%; background:var(--heat); transition:width .5s ease}\n.meter .cap{position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--ink); opacity:.75}\n.repnote{font-size:12px; color:var(--muted); line-height:1.4}\n.forecast{margin-bottom:12px}\n.fchead{display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px}\n.fcbound{font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:2px 7px; border-radius:2px;\n         border:1px solid var(--line); color:var(--muted); white-space:nowrap}\n.fcbound.seats{color:var(--warn); border-color:var(--warn)}\n.fcbound.kitchen{color:var(--bad); border-color:var(--bad)}\n.fcbound.demand{color:var(--good); border-color:var(--good)}\n.fcreads{font-size:14px; line-height:1.5; margin-bottom:11px}\n.fcbars{display:grid; gap:5px; font-size:11px; color:var(--muted)}\n.fcbar{display:grid; grid-template-columns:64px 1fr 52px; gap:9px; align-items:center}\n.fcbar .t{background:var(--line); height:5px; border-radius:3px; overflow:hidden}\n.fcbar .t i{display:block; height:100%; background:var(--muted); border-radius:3px}\n.fcbar.binds .t i{background:var(--warn)}\n.fcbar .n{text-align:right; font-variant-numeric:tabular-nums}\n.fcafter{margin-top:12px; padding-top:11px; border-top:1px solid var(--line)}\n.fcahead{font-size:13px; margin-bottom:6px}\n.fclist{margin:0; padding-left:17px; font-size:12px; color:var(--muted); line-height:1.55}\n.sugg{color:var(--warn); border-bottom:1px dotted currentColor; cursor:help}\n.transcript{\n  width:100%; height:340px; margin-top:10px; padding:10px 12px;\n  background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:2px;\n  font-family:var(--mono); font-size:11.5px; line-height:1.5; white-space:pre; resize:vertical;\n}\n#company{font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin-bottom:2px}\n.who{display:flex; gap:18px; flex-wrap:wrap; margin-top:18px}\n.who label{display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--muted)}\n.who input{background:var(--surface); border:1px solid var(--line); color:var(--ink);\n  border-radius:7px; padding:9px 11px; font:inherit; min-width:230px}\n.who input:focus{outline:2px solid var(--heat); outline-offset:1px}\n.steph{font-size:15px; letter-spacing:.04em; text-transform:uppercase; opacity:.75;\n  margin:22px 0 10px; font-weight:600}\n.site.picked{border-color:var(--good); box-shadow:inset 0 0 0 1px var(--good)}\n#sitestrip{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}\n#sitestrip button{\n  background:var(--panel); border:1px solid var(--line); color:var(--dim);\n  border-radius:999px; padding:3px 11px; font-size:12px; cursor:pointer}\n#sitestrip button.here{border-color:var(--good); color:var(--fg)}\n#sitestrip button:disabled{opacity:.45; cursor:default}\n.btn.tiny{padding:2px 8px; font-size:11px; white-space:nowrap}\n.coursehead{font-size:11px; letter-spacing:.10em; text-transform:uppercase; color:var(--muted);\n  margin:18px 0 2px; padding-bottom:5px; border-bottom:1px solid var(--line)}\n.needslicence{font-size:12px; color:var(--warn); line-height:1.45}\n.advisor{margin-bottom:12px}\n.advcount{font-size:11px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase}\n.advitem{padding:10px 0; border-top:1px solid var(--line); display:grid; gap:5px}\n.advitem:first-child{border-top:none; padding-top:2px}\n.advhead{font-size:13.5px; font-weight:600; line-height:1.4}\n.advbody{font-size:12.5px; color:var(--muted); line-height:1.55}\n.advquiet{font-size:13px; color:var(--muted); line-height:1.5}\n.advitem .btn{justify-self:start; margin-top:3px}\n.advitem .btn.quiet{border:none; background:none; padding:2px 0; color:var(--muted); text-decoration:underline; font-size:11.5px}\n.advgroup{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:10px 0 2px}\n.advteach{font-size:12.5px; line-height:1.55; border-left:2px solid var(--line); padding-left:9px}\n.advopt{display:flex; gap:12px; justify-content:space-between; align-items:center; font-size:12.5px; line-height:1.5; padding:7px 9px; border:1px solid var(--line); border-radius:4px}\n.advopt i{color:var(--muted)}\n.advopt .btn{flex:none; margin:0}\n.trendrow{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted)}\n.spark{width:96px; height:22px; flex:0 0 auto; overflow:visible}\n.sparkfill{fill:var(--line); opacity:.7}\n.sparkline{fill:none; stroke:var(--muted); stroke-width:1.4; stroke-linejoin:round}\n.sparkdot{fill:var(--heat)}\n.trendnum{font-variant-numeric:tabular-nums; white-space:nowrap}\n.trendnum.up{color:var(--good)}\n.trendnum.down{color:var(--bad)}\n.trendwhy{font-style:italic}\n.rail .you .t{color:var(--heat)}\n.ticket.advice{border-left-color:var(--cool); font-style:italic}\n.ticket.day{border-left-color:color-mix(in oklab, var(--line) 60%, transparent)}\n.repnote.falling{color:var(--bad)}\n\n.controls{display:grid; gap:7px}\n.controls .grid{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}\n.btn{\n  background:var(--raised); border:1px solid var(--line); border-radius:2px;\n  padding:8px 6px; font-family:var(--mono); font-size:12px; letter-spacing:.04em;\n  transition:border-color .12s, color .12s;\n}\n.btn:hover,.btn:focus-visible{border-color:var(--heat); color:var(--heat)}\n.btn[disabled]{opacity:.4; cursor:not-allowed}\n.btn.wide{width:100%; padding:9px}\n.btn.primary{background:var(--heat); border-color:var(--heat); color:#12161b; font-weight:600}\n:host([data-theme=\"light\"]) .btn.primary{color:#fffdf8}\n@media all{ .btn.primary{color:#fffdf8} }\n\n/* ---------- main ---------- */\n.main{display:grid; gap:16px; min-width:0}\n.tabs{display:flex; gap:2px; border-bottom:1px solid var(--line); flex-wrap:wrap}\n.tab{\n  background:none; border:0; border-bottom:2px solid transparent; padding:8px 13px;\n  font-family:var(--mono); font-size:11.5px; letter-spacing:.1em; text-transform:uppercase;\n  color:var(--faint);\n}\n.tab:hover{color:var(--ink)}\n.tab[aria-selected=\"true\"]{color:var(--heat); border-bottom-color:var(--heat)}\n\n.panel{display:grid; gap:12px; min-width:0}\n.card{background:var(--surface); border:1px solid var(--line); border-radius:3px; padding:15px 16px}\n.card h3{font-family:var(--serif); font-size:17px; margin-bottom:3px}\n.card .note{color:var(--muted); font-size:13px; margin:0 0 12px; max-width:66ch}\n\n/* dupe rail */\n.rail{display:grid; gap:5px; max-height:520px; overflow-y:auto; padding-right:4px}\n.ticket{\n  background:var(--paper); border:1px solid var(--line); border-left:3px solid var(--faint);\n  border-radius:2px; padding:8px 11px; font-family:var(--mono); font-size:12.5px;\n  display:grid; grid-template-columns:auto 1fr; gap:12px; align-items:baseline;\n  animation:print .25s ease-out;\n}\n@keyframes print{from{opacity:0; transform:translateY(-4px)}to{opacity:1; transform:none}}\n@media (prefers-reduced-motion:reduce){ .ticket{animation:none} }\n.ticket time{color:var(--faint); font-size:11.5px}\n.ticket.good{border-left-color:var(--good)}\n.ticket.warn{border-left-color:var(--warn)}\n.ticket.bad{border-left-color:var(--bad)}\n.ticket.money{border-left-color:var(--heat)}\n\n/* interrupt */\n.interrupt{\n  background:var(--raised); border:1px solid var(--heat); border-left:4px solid var(--heat);\n  border-radius:3px; padding:16px 18px; display:grid; gap:10px;\n}\n.interrupt h3{font-family:var(--serif); font-size:18px; color:var(--heat)}\n.interrupt p{margin:0; font-size:14px; color:var(--ink); max-width:70ch}\n.interrupt .why{color:var(--muted); font-size:13.5px}\n.interrupt .acts{display:flex; gap:8px; flex-wrap:wrap; margin-top:2px}\n\n/* dish rows */\n.dish{display:grid; gap:9px; padding:13px 0; border-bottom:1px solid var(--line)}\n.dish:last-child{border-bottom:0; padding-bottom:0}\n.dish .head{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap}\n.dish .name{font-family:var(--serif); font-size:16.5px}\n.dish .verdict{font-size:13px; color:var(--muted)}\n.stars{font-family:var(--mono); letter-spacing:.16em; color:var(--heat); font-size:14px; white-space:nowrap}\n.stars .off{color:var(--faint)}\n.bars{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}\n.bar{display:grid; gap:3px}\n.bar .lab{font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}\n.bar .track{height:4px; background:var(--line); border-radius:2px; overflow:hidden}\n.bar .track i{display:block; height:100%; background:var(--muted); transition:width .4s}\n.bar.weak .track i{background:var(--bad)}\n.priceline{display:flex; align-items:center; gap:10px; flex-wrap:wrap}\n.priceline input[type=range]{flex:1; min-width:130px; accent-color:var(--heat)}\n.tag{\n  font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase;\n  padding:2px 7px; border:1px solid var(--line); border-radius:2px; color:var(--muted);\n}\n.tag.star{color:var(--good); border-color:var(--good)}\n.tag.puzzle{color:var(--warn); border-color:var(--warn)}\n.tag.dog{color:var(--bad); border-color:var(--bad)}\n/* The five things a restaurant is judged on. Laid out so the eye can rank them without reading:\n   a label, a bar, a number. The worst one is marked, by DRAG rather than by raw score -- a weak\n   room costs a fraction of weak food, and ranking on the score alone would send the player off to\n   fix the cheapest thing on the card. */\n.scorecard{display:flex; flex-direction:column; gap:5px; margin-top:10px;\n  padding-top:9px; border-top:1px solid var(--line)}\n.scorecard .ax{display:grid; grid-template-columns:62px 1fr 30px; align-items:center; gap:7px}\n.scorecard .lab{font-size:11.5px; color:var(--muted); letter-spacing:.02em}\n.scorecard .trk{height:5px; border-radius:3px; background:color-mix(in oklab, var(--line) 70%, transparent); overflow:hidden}\n.scorecard .trk i{display:block; height:100%; background:var(--cool); border-radius:3px}\n.scorecard .num{font-size:11.5px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted)}\n.scorecard .ax.worst .lab{color:var(--bad)}\n.scorecard .ax.worst .trk i{background:var(--bad)}\n.scorecard .ax.worst .num{color:var(--bad)}\n.scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}\n\n/* Development sits on the card because it is a decision about the card. */\n.devrow{display:flex; gap:7px; flex-wrap:wrap; margin:7px 0 4px}\n.devrow select{font:inherit; font-size:12px; padding:5px 7px; border-radius:6px;\n  border:1px solid var(--line); background:var(--paper); color:var(--ink)}\n\n/* THE CLIMB. Five stars, the one you are on, and what it is waiting for. Deliberately the same\n   label/bar/number grammar as the scorecard -- the goal and the verdict are one instrument. */\n#ladder{display:flex; flex-direction:column; gap:8px}\n#ladder .stars{font-size:19px; letter-spacing:3px; line-height:1; color:var(--heat)}\n#ladder .stars i{color:color-mix(in oklab, var(--line) 85%, transparent); font-style:normal}\n#ladder .tier{font-size:12.5px; font-weight:600}\n#ladder .blurb{font-size:11px; color:var(--faint); line-height:1.45}\n#ladder ul{list-style:none; display:flex; flex-direction:column; gap:5px; margin-top:2px}\n#ladder li{display:grid; grid-template-columns:14px 1fr; gap:6px; font-size:11.5px; line-height:1.4;\n  color:var(--muted)}\n#ladder li .tick{color:var(--faint)}\n#ladder li.on .tick{color:var(--good)}\n#ladder li.on{color:var(--faint); text-decoration:line-through}\n#ladder li .at{display:block; color:var(--faint); font-size:10.5px; font-variant-numeric:tabular-nums}\n#ladder .unlocks{font-size:10.5px; color:var(--faint); font-style:italic;\n  border-top:1px solid var(--line); padding-top:6px}\n#ladder .won{font-size:11.5px; color:var(--good); line-height:1.45}\n\n/* THE SERVICE, AS IT HAPPENS. Two gauges and a ticker: the room, the pass, and what just went\n   wrong. Deliberately the same visual language as the scorecard -- a label, a bar, a number -- so\n   the live view and the verdict read as the same instrument rather than two different screens. */\n#liveface{display:none; flex-direction:column; gap:6px; margin-bottom:9px}\n#liveface.on{display:flex}\n#liveface .clock{font-size:25px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.01em}\n#liveface .clock small{font-size:11.5px; color:var(--faint); letter-spacing:.03em; margin-left:7px}\n#liveface .gauge{display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:7px;\n  font-size:11.5px; color:var(--muted)}\n#liveface .gauge .track{height:6px; border-radius:3px; overflow:hidden;\n  background:color-mix(in oklab, var(--line) 70%, transparent)}\n#liveface .gauge .track i{display:block; height:100%; border-radius:3px; background:var(--cool);\n  transition:width .18s linear}\n#liveface .gauge.hot .track i{background:var(--heat)}\n#liveface .gauge .n{font-variant-numeric:tabular-nums; min-width:46px; text-align:right}\n#liveface .tally{display:flex; gap:11px; font-size:11.5px; color:var(--muted);\n  font-variant-numeric:tabular-nums; padding-top:2px}\n#liveface .tally b{color:var(--ink); font-weight:600}\n#liveface .feed{display:flex; flex-direction:column; gap:3px; min-height:62px; font-size:11px;\n  color:var(--faint); line-height:1.4; border-top:1px solid var(--line); padding-top:6px}\n#liveface .feed div{animation:fadein .2s ease-out}\n#liveface .feed .bad{color:var(--bad)}\n@keyframes fadein{from{opacity:0} to{opacity:1}}\n@media (prefers-reduced-motion:reduce){\n  #liveface .feed div{animation:none}\n  #liveface .gauge .track i{transition:none}\n}\n#livespeeds .btn[aria-pressed=\"true\"]{border-color:var(--heat); color:var(--heat)}\n/* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells\n   at all, and the old card gave it the same quiet grey tag as a dish that was working. */\n.tag.nostation{color:var(--bad); border-color:var(--bad); background:color-mix(in oklab, var(--bad) 12%, transparent)}\n\n/* shop */\n.shop{display:grid; gap:8px}\n.item{\n  display:grid; grid-template-columns:1fr auto auto; gap:14px; align-items:center;\n  padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:2px;\n}\n.item .meta{font-family:var(--mono); font-size:11.5px; color:var(--muted)}\n.item .nm{font-size:14px}\n@media (max-width:560px){ .item{grid-template-columns:1fr auto} .item .meta{grid-column:1/-1} .item.stack{grid-template-columns:1fr} }\n\ntable{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}\nth,td{text-align:right; padding:6px 8px; border-bottom:1px solid var(--line)}\nth:first-child,td:first-child{text-align:left}\nth{font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--faint); font-weight:500}\ntd.num{font-variant-numeric:tabular-nums}\n.scroll{overflow-x:auto}\n\n.hint{font-size:12.5px; color:var(--faint); font-style:italic}\n[title]{cursor:help}\n.k[title], .tag[title], .verdict[title]{border-bottom:1px dotted var(--faint)}\n.seg{display:flex; gap:6px; flex-wrap:wrap}\n.seg .btn.on{border-color:var(--heat); color:var(--heat)}\n\n/* =========================================================================\n   THE PASS \u2014 the screen as the place a chef actually stands.\n   Warm steel lit from above, dockets on the rail, menu type where the\n   restaurant speaks and thermal-printer mono where the kitchen does.\n   ========================================================================= */\n\n/* HEAT LAMPS. A pass is lit warm from overhead, and it is the one image that\n   places the whole interface in a kitchen rather than a spreadsheet. */\n.pagebody{ position:relative; }\n.pagebody::before{\n  content:\"\"; position:fixed; inset:0 0 auto 0; height:340px; pointer-events:none; z-index:0;\n  background:\n    radial-gradient(80% 130% at 50% -30%, color-mix(in oklab, var(--heat) 16%, transparent) 0%, transparent 62%),\n    linear-gradient(to bottom, color-mix(in oklab, var(--heat) 5%, transparent), transparent 70%);\n}\n.wrap{ position:relative; z-index:1; }\n\n/* THE MASTHEAD reads as the menu board, not a page title. */\n.masthead{ padding-block:26px 20px; }\n#brand{\n  font-family:var(--serif); font-size:clamp(30px, 4.4vw, 44px); font-weight:400;\n  letter-spacing:-.015em; line-height:1;\n}\n.masthead .sub{\n  font-family:var(--mono); font-size:11px; letter-spacing:.22em; text-transform:uppercase;\n  color:var(--faint);\n}\n.masthead .eyebrow{ font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; color:var(--faint); }\n\n/* THE RAIL: brushed steel, and dockets pinned to it. */\n.pass{\n  background:linear-gradient(160deg, var(--raised), var(--surface) 60%);\n  border:1px solid var(--line); border-radius:4px; padding:16px;\n  box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 7%, transparent) inset;\n}\n.clock .date{\n  font-family:var(--serif); font-size:20px; letter-spacing:0;\n}\n.readout .row{ border-bottom:1px dotted color-mix(in oklab, var(--line) 70%, transparent); }\n.readout .v{ font-family:var(--mono); font-variant-numeric:tabular-nums; }\n\n/* Cash is the number you look at first. Let it be a number you can see. */\n#cash{ font-size:19px; letter-spacing:-.01em; color:var(--heat); }\n\n/* DOCKETS. A ticket off a thermal printer has a perforated head and a torn foot. */\n.ticket{ position:relative; border-radius:0 2px 2px 0; }\n.ticket::after{\n  content:\"\"; position:absolute; left:0; right:0; bottom:-1px; height:2px;\n  background:repeating-linear-gradient(90deg,\n    color-mix(in oklab, var(--line) 90%, transparent) 0 3px, transparent 3px 6px);\n  opacity:.55;\n}\n.ticket.you{ border-left-color:var(--heat); background:color-mix(in oklab, var(--heat) 5%, var(--paper)); }\n\n/* Cards get a hairline of light on top, like something under a lamp. */\n.card{ box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 5%, transparent) inset; }\n.card h3{ letter-spacing:-.005em; }\n\n/* Section rules read as a menu, not a form. */\n.coursehead{ font-family:var(--mono); }\n\n/* Every figure lines up. */\n.num, td, th, .v, .trendnum, .fcbar .n{ font-variant-numeric:tabular-nums; }\n\n/* The forecast bars are the one live diagram; give them some light. */\n.fcbar .t i{ background:linear-gradient(90deg, var(--faint), var(--muted)); }\n.fcbar.binds .t i{ background:linear-gradient(90deg, var(--heat-dim), var(--heat)); }\n\n/* Keyboard focus has to be visible \u2014 it was relying on colour alone. */\n:where(button, [tabindex], input, select):focus-visible{\n  outline:2px solid var(--heat); outline-offset:2px; border-radius:2px;\n}\n\n/* The primary action should look like the only one that matters. */\n.btn.primary{ box-shadow:0 0 0 1px color-mix(in oklab, var(--heat) 40%, transparent),\n                         0 6px 18px -8px var(--heat); }\n\n@media (prefers-reduced-motion:reduce){ *{ animation-duration:.01ms !important; } }\n\n/* =========================================================================\n   TWO HUES, AND ONLY TWO. Amber owns money and action; verdigris owns\n   information. Copper going to patina is in this subject's own world and is\n   a true complement to the amber, so the pair reads as chosen rather than\n   as a second colour picked at random. Everything else stays quiet \u2014 the\n   boldness is spent in one place, deliberately.\n   ========================================================================= */\n\n/* The lamps pick up a cool bounce at the edges, the way a warm light does\n   against steel. Two stops instead of one, and the page stops being brown. */\n.pagebody::before{\n  background:\n    radial-gradient(78% 120% at 50% -28%, color-mix(in oklab, var(--heat) 18%, transparent) 0%, transparent 60%),\n    radial-gradient(60% 90% at 88% -10%, color-mix(in oklab, var(--cool) 13%, transparent) 0%, transparent 62%),\n    linear-gradient(to bottom, color-mix(in oklab, var(--heat) 5%, transparent), transparent 70%);\n}\n\n/* Tabs: the section you are in is the live one, so it takes the accent. */\n.tab[aria-selected=\"true\"]{ color:var(--heat); border-bottom-color:var(--heat); }\n.tab:hover{ color:var(--cool); }\n\n/* THE FORECAST is a diagram, not a control \u2014 verdigris, with the binding\n   ceiling in amber so the thing that is actually stopping you pops. */\n.fcbar .t i{ background:linear-gradient(90deg, var(--cool-dim), var(--cool)); }\n.fcbar.binds .t i{ background:linear-gradient(90deg, var(--heat-dim), var(--heat)); }\n.fcbound.demand{ color:var(--good); border-color:color-mix(in oklab, var(--good) 55%, transparent); }\n.fcbound.seats{ color:var(--cool); border-color:color-mix(in oklab, var(--cool) 55%, transparent); }\n.fcbound.kitchen{ color:var(--heat); border-color:color-mix(in oklab, var(--heat) 55%, transparent); }\n\n/* Standing is a slow, earned thing. Let it read cool and settled. */\n.meter i{ background:linear-gradient(90deg, var(--cool-dim), var(--cool)); }\n.repnote.falling{ color:var(--warn); }\n\n/* Sales trends are information too. */\n.sparkline{ stroke:var(--cool); }\n.sparkfill{ fill:color-mix(in oklab, var(--cool) 14%, transparent); opacity:1; }\n.sparkdot{ fill:var(--heat); }\n\n/* Advice is the game talking to you: give the heading the accent so it\n   never reads as another paragraph of body copy. */\n.advhead{ color:var(--ink); }\n.advitem{ border-top-color:color-mix(in oklab, var(--cool) 22%, var(--line)); }\n.advcount{ color:var(--cool); }\n\n/* Cards lift off the ground with a cool hairline rather than a grey box. */\n.card{\n  border-color:color-mix(in oklab, var(--cool) 9%, var(--line));\n  box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 5%, transparent) inset,\n             0 8px 24px -20px #000;\n}\n.card h3{ color:var(--ink); }\n\n/* Menu sections in the accent, small and quiet \u2014 a printed card, not a form. */\n.coursehead{ color:var(--cool); border-bottom-color:color-mix(in oklab, var(--cool) 28%, var(--line)); }\n\n/* Numbers carry meaning by colour as well as value. */\n.trendnum.up{ color:var(--good); }\n.trendnum.down{ color:var(--bad); }\n#menufit{ transition:color .2s; }\n\n/* Buttons: hover cool, act amber. The distinction is the point \u2014 one is\n   \"I am looking at this\", the other is \"this spends money\". */\n.btn:hover,.btn:focus-visible{ border-color:var(--cool); color:var(--cool); }\n.seg .btn.on{ border-color:var(--heat); color:var(--heat);\n              background:color-mix(in oklab, var(--heat) 8%, var(--raised)); }\n.btn.primary{ color:#14120f; }\n@media all{ .btn.primary{ color:#fffcf4; } }\n:host([data-theme=\"light\"]) .btn.primary{ color:#fffcf4; }\n:host([data-theme=\"dark\"])  .btn.primary{ color:#14120f; }\n/* Management and Sandbox. Shared by the standalone page and the room's office. */\n.desktop .pagebody{--faint:#606c63;--muted:#51625a;--cool:#176356;--heat:#a43d23;--ground:#f1ebdf;--line:#dbd1bf;--ink:#17372f;--surface:#fffdf7;--good:#206343;--warn:#855513}\n.desktop .deskbar{padding:10px clamp(12px,3vw,36px);background:#102b27;box-shadow:0 3px 12px #1727201a}\n.desktop .deskbar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.desktop .deskbar .btn.primary{flex:none;background:#edc48a;border-color:#edc48a;color:#132e27;box-shadow:none}\n.desktop .deskbar .btn.primary:hover{background:#ffdbab}\n.desktop .deskbar .btn:focus-visible{outline-color:white}\n.desktop .wrap{padding-top:18px}\n.wrap .btn,.deskbar .btn,.wrap .tab,.wrap .site,.wrap :is(input[type=text],input[type=number],select){border-radius:8px;font-family:var(--sans);letter-spacing:normal}\n.wrap .btn,.deskbar .btn,.wrap .tab{font-size:13px;font-weight:600;line-height:1.3;min-height:36px;text-transform:none;padding:8px 12px}\n.wrap .btn,.deskbar .btn,.wrap .site,.wrap .tab{transition:background-color .15s,border-color .15s,box-shadow .15s;cursor:pointer}\n.wrap .controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n.wrap .controls .grid .btn{padding-inline:4px}\n.wrap .btn.tiny{min-height:29px;padding:5px 8px;font-size:12px}\n.wrap .btn:disabled,.wrap .site:disabled{cursor:not-allowed;opacity:.55}\n.wrap .btn:enabled:hover,.wrap .tab:hover,.wrap .site:enabled:hover{background:color-mix(in srgb,var(--cool) 8%,var(--surface));border-color:var(--cool);color:var(--ink)}\n.wrap .btn.primary:enabled:hover{background:var(--heat);color:var(--ground);filter:brightness(1.08)}\n.desktop .wrap .btn.primary{color:#fffdf7}\n.wrap .tab[aria-selected=true],.wrap .seg .btn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}\n.wrap .tabs{padding:4px;gap:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}\n.wrap .tab{flex:auto;color:var(--muted)}\n.wrap .card,.wrap .pass{border-radius:12px;box-shadow:0 3px 9px #261b0907}\n.wrap .card h3{font-size:20px;font-weight:500}\n.wrap .site{border:1px solid var(--line);padding:15px 18px;gap:12px;min-width:0;scroll-margin-top:85px}\n.wrap .site h3{font:500 20px/1.2 var(--serif)}\n.wrap .site .fig{font:13px/1.5 var(--sans);font-variant-numeric:tabular-nums;max-width:240px}\n.wrap .site.picked{background:color-mix(in srgb,var(--cool) 7%,var(--surface));border-color:var(--cool);box-shadow:inset 3px 0 var(--cool)}\n.wrap .site.picked h3:before{content:\"\u2713 \";font-family:var(--sans);color:var(--cool)}\n.wrap .steph{font:400 25px/1.2 var(--serif);letter-spacing:-.02em;text-transform:none;opacity:1;margin:28px 0 12px}\n.wrap .who label{flex:1;min-width:175px}\n.wrap .who input{width:100%;padding:12px;font-size:16px}\n.wrap .sites{gap:8px}\n.wrap #sites{scroll-margin-top:100px}\n.wrap #sites .site h3:after{content:\" \u2192\";color:var(--heat)}\n.wrap input[type=range],.wrap input[type=checkbox]{accent-color:var(--cool)}\n.wrap :is(input,select,button):focus-visible{outline:3px solid var(--heat);outline-offset:2px}\n@media(min-width:720px){\n .wrap #levels{grid-template-columns:repeat(3,minmax(0,1fr))}\n .wrap #levels .site{display:block;align-self:stretch;text-align:left}\n .wrap #levels .site p+p{margin-top:10px}\n}\n@media(max-width:600px){\n .wrap .site{grid-template-columns:1fr}\n .wrap .site .fig{text-align:left;max-width:none}\n .wrap .tab{padding:8px 10px}\n .desktop .deskbar b{font-size:17px}\n .desktop .deskbar button{max-width:55%}\n .wrap .who{gap:8px}\n}\n@media(prefers-reduced-motion:reduce){.wrap button,.deskbar button{transition:none}}\n/* Office navigation and first-use notes */\n#cash{color:var(--ink)}#cash.bad{color:var(--bad)}#cash.warn{color:var(--warn)}\n.wrap .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px;gap:4px;background:color-mix(in srgb,var(--cool) 6%,var(--surface))}\n.wrap .tabs .tab{padding:10px 3px;min-height:42px;letter-spacing:0}\n.wrap .tabs .tab[aria-selected=true]{background:var(--ink);color:var(--surface);box-shadow:0 2px 5px #161a1926}\n.wrap .btn:focus-visible,.wrap .tab:focus-visible,.wrap input:focus-visible{outline:2px solid var(--cool);outline-offset:3px}\n.wrap .btn:active:enabled,.wrap .tab:active{transform:translateY(1px)}\n.wrap .card{padding:clamp(14px,2vw,24px);min-width:0}\n.wrap .card h3{font:400 24px/1.14 Georgia,serif;letter-spacing:-.025em}\n.wrap .dish{border-radius:12px;padding:16px}\n.wrap .dish .priceline{padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--cool) 7%,var(--surface))}\n.wrap .dish .priceline .num:first-child{font:600 17px system-ui;font-variant-numeric:tabular-nums}\n.wrap .priceline input[type=range]{accent-color:var(--cool);cursor:pointer;min-height:30px}\n.wrap .guideTarget{outline:2px solid var(--cool);outline-offset:3px}\n.wrap .fieldTip{grid-column:1/-1;scroll-margin-block-start:90px;border-radius:12px;background:#143d33;color:#fff8e9;padding:17px 19px;box-shadow:inset 4px 0 #e8bb75,0 5px 16px #12352d18;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 14px;margin:8px 0 14px}\n.wrap .fieldTip strong{font:400 22px/1.2 Georgia,serif}\n.wrap .fieldTip p{margin:0;line-height:1.5;font:14px/1.5 system-ui;grid-column:1}\n.wrap .fieldTip .btn{grid-column:2;grid-row:1/3;background:#ffedc9;color:#133b31;border:0}\n.wrap .fieldTip .btn:focus-visible{outline-color:white}\n@media(max-width:1060px){.wrap .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}\n@media(max-width:880px){.console .main{order:-1}}\n@media(max-width:520px){.wrap .fieldTip{display:block}.wrap .fieldTip button{margin-top:8px}}\n@media(prefers-reduced-motion:no-preference){.fieldTip{animation:fieldEnter .2s ease-out}@keyframes fieldEnter{from{opacity:.4;transform:translateY(-5px)}}}\n\n:host{ --ground:#efe5d2; --surface:#fffaf0; --raised:#fffdf7; --line:#dacfb9; --ink:#193e36; --muted:#5d6f66; --faint:#8a8f80; --heat:#b84327; --heat-dim:#d98a5c; --paper:#fffdf8; }\n:host([hidden]){ display:none }\n.desktop{ position:absolute; inset:0; overflow:auto; background:var(--ground) }\n.deskbar{ position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 22px; background:#102e2a; color:ivory; border-bottom:1px solid #ba9359 }\n.deskbar b{ font:normal 24px Georgia,serif }\n.pagebody{ min-height:100% } .masthead, #servicebox, #seedline{ display:none !important }\n.pass{ top:78px }\n[hidden]{ display:none !important }\n</style>\n\n<div class=\"wrap\">\n\n<div class=\"masthead\">\n  <h1 id=\"brand\">The Pass</h1>\n  <span class=\"sub\" id=\"brandsub\">a restaurant, from the kitchen side</span>\n  <span class=\"spacer\"></span>\n  <span class=\"eyebrow\" id=\"seedline\"></span>\n</div>\n\n<div id=\"setup\" class=\"setup\">\n  <p class=\"lede\">Choose your starting conditions. Selecting a location opens your restaurant.</p>\n  <div class=\"who\">\n    <label>Your name <input id=\"yourname\" type=\"text\" maxlength=\"28\" placeholder=\"Chef\"></label>\n    <label>The restaurant <input id=\"housename\" type=\"text\" maxlength=\"34\" placeholder=\"name it later if you like\"></label>\n  </div>\n\n  <h2 class=\"steph\">Difficulty</h2>\n  <div class=\"sites\" id=\"levels\"></div>\n\n  <h2 class=\"steph\">Your background</h2>\n  <div class=\"sites\" id=\"chefs\"></div>\n\n  <h2 class=\"steph\">Restaurant concept</h2>\n  <div class=\"sites\" id=\"concepts\"></div>\n\n  <h2 class=\"steph\">Choose a location to start</h2>\n  <div class=\"sites\" id=\"sites\"></div>\n  <p class=\"hint\">Opening cash also covers your kitchen, furniture, and initial supplies.</p>\n</div>\n\n<div id=\"game\" class=\"console\" hidden>\n  <aside class=\"pass\">\n    <div class=\"clock\">\n      <div id=\"company\"></div>\n      <div class=\"date num\" id=\"clock\">\u2014</div>\n      <div class=\"state\" id=\"state\">\u2014</div>\n      <div id=\"sitestrip\"></div>\n    </div>\n\n    <div class=\"readout\">\n      <div class=\"row\"><span class=\"k\" title=\"Money in the bank. Ingredients leave it on delivery, wages and rent as they fall due.\">Cash</span><span class=\"v\" id=\"cash\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"covers\">Covers today</span><span class=\"v\" id=\"covers\">\u2014</span></div>\n      <div class=\"row\">\n        <span class=\"k\" data-gloss=\"prime\">Prime cost</span><span class=\"v\" id=\"prime\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"standing\">Standing</span><span class=\"v\" id=\"standing\">\u2014</span></div>\n      <div class=\"meter\"><i id=\"repbar\"></i><span class=\"cap\" id=\"repcap\"></span></div>\n      <div class=\"repnote\" id=\"repnote\">\u2014</div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"awareness\">Heard of you</span><span class=\"v\" id=\"known\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"brigade\">Kitchen</span><span class=\"v\" id=\"brigade\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"menufit\">Card suits the street</span><span class=\"v\" id=\"menufit\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"seats\">Seats</span><span class=\"v\" id=\"seatstat\">\u2014</span></div>\n      <!-- WHAT GUESTS ARE SCORING IT ON. Every one of these numbers already drove the simulation\n           and every one was thrown away each night, blended into the single Standing figure above.\n           That is how a restaurant can be told \"the food took too long\" for six hundred days\n           without ever being shown that Speed was its worst axis and Food was fine. -->\n      <div class=\"scorecard\" id=\"scorecard\"></div>\n    </div>\n\n    <!-- THE LADDER. Kept in the sidebar rather than behind a tab because it is the answer to \"what am\n         I doing\": Aaron played thirty days with $21,000 in the bank and nothing asking anything of\n         him, which is the hole this fills. -->\n    <div class=\"controls\" id=\"ladderbox\">\n      <span class=\"eyebrow\">The climb</span>\n      <div id=\"ladder\"></div>\n    </div>\n\n    <div class=\"controls\">\n      <span class=\"eyebrow\">Advance</span>\n      <div class=\"grid\">\n        <button class=\"btn\" data-adv=\"1\">1 day</button>\n        <button class=\"btn\" data-adv=\"7\">1 week</button>\n        <button class=\"btn\" data-adv=\"30\">30 days</button>\n        <button class=\"btn\" data-adv=\"90\">90 days</button>\n      </div>\n      <button class=\"btn wide\" id=\"untilBtn\">Run until something happens</button>\n    </div>\n\n    <!-- SERVICE. The night as it happens, rather than the night as a summary. Paced like The Sims:\n         a game minute a second at 1x, so a five-hour dinner is about five minutes of watching.\n         The closed hours are skipped outright -- nobody wants to sit through nineteen hours of a\n         locked door to see the five that matter. -->\n    <div class=\"controls\" id=\"servicebox\">\n      <span class=\"eyebrow\">Service</span>\n      <div id=\"liveface\"></div>\n      <button class=\"btn wide\" id=\"doorsBtn\">Open the doors</button>\n      <div class=\"grid\" id=\"livespeeds\" hidden>\n        <button class=\"btn\" data-speed=\"0\">Pause</button>\n        <button class=\"btn\" data-speed=\"1\">1&times;</button>\n        <button class=\"btn\" data-speed=\"3\">3&times;</button>\n        <button class=\"btn\" data-speed=\"6\">6&times;</button>\n        <button class=\"btn\" data-speed=\"12\">12&times;</button>\n      </div>\n      <button class=\"btn wide\" id=\"closeBtn\" hidden>Skip to close</button>\n    </div>\n  </aside>\n\n  <div class=\"main\">\n    <div id=\"tutorialSlot\"></div>\n    <div id=\"interruptSlot\"></div>\n    <div id=\"situationSlot\" aria-live=\"polite\"></div>\n\n    <div class=\"tabs\" role=\"tablist\">\n      <button class=\"tab\" role=\"tab\" data-tab=\"service\" aria-selected=\"true\">Service</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"menu\" aria-selected=\"false\">Menu &amp; prices</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"pantry\" aria-selected=\"false\">Supplies</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"build\" aria-selected=\"false\">Properties</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"team\" aria-selected=\"false\">Staff</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"books\" aria-selected=\"false\">Finances</button>\n    </div>\n\n    <div class=\"panel\" id=\"panel\"></div>\n    <div class=\"card advisor\" id=\"advisorCard\">\n      <div class=\"fchead\">\n        <span class=\"k\" data-gloss=\"advisor\">What I would work on</span>\n        <span class=\"advcount\" id=\"advcount\"></span>\n      </div>\n      <div id=\"advlist\"></div>\n    </div>\n\n    <div class=\"card forecast\" id=\"forecastCard\">\n      <div class=\"fchead\">\n        <span class=\"k\" data-gloss=\"forecast\">Tonight, before it happens</span>\n        <span class=\"fcbound\" id=\"fcbound\">\u2014</span>\n      </div>\n      <div class=\"fcreads\" id=\"fcreads\">\u2014</div>\n      <div class=\"fcbars\" id=\"fcbars\"></div>\n      <div class=\"fcafter\" id=\"fcafter\" hidden>\n        <div class=\"fcahead\" id=\"fcahead\">\u2014</div>\n        <ul class=\"fclist\" id=\"fclist\"></ul>\n      </div>\n    </div>\n\n\n  </div>\n</div>\n\n</div>\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"+'</div></div>';
+  root.innerHTML='<div class="desktop"><div class="deskbar"><b></b><button type="button" class="btn primary">Back to the restaurant</button></div><div class="pagebody">'+"<style>\n:host{\n  --ground:#14120f; --surface:#1c1a16; --raised:#242019; --line:#332d24;\n  --ink:#efe8dc; --muted:#a79b89; --faint:#7a6f60;\n  --heat:#ff9147; --heat-dim:#b8622a;\n  --cool:#48bcab; --cool-dim:#2b7d72;\n  --good:#63c98d; --warn:#f0c65c; --bad:#ef6a5c;\n  --paper:#1f1c17;\n  --serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,Georgia,\"Times New Roman\",serif;\n  --sans:ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;\n  --mono:ui-monospace,SFMono-Regular,\"SF Mono\",Menlo,Consolas,monospace;\n}\n@media all{\n  :host{\n    --ground:#e6dfd1; --surface:#f7f2e8; --raised:#fffcf4; --line:#d4c9b4;\n    --ink:#221d16; --muted:#6b6053; --faint:#948877;\n    --heat:#c2571a; --heat-dim:#e08a4d;\n    --cool:#0e7c6f; --cool-dim:#63b5aa;\n    --good:#2f8a58; --warn:#9c7410; --bad:#b8352c;\n    --paper:#fffdf8;\n  }\n}\n:host([data-theme=\"light\"]){\n  --ground:#e6dfd1; --surface:#f7f2e8; --raised:#fffcf4; --line:#d4c9b4;\n  --ink:#221d16; --muted:#6b6053; --faint:#948877;\n  --heat:#c2571a; --heat-dim:#e08a4d;\n  --cool:#0e7c6f; --cool-dim:#63b5aa;\n  --good:#2f8a58; --warn:#9c7410; --bad:#b8352c;\n  --paper:#fffdf8;\n}\n:host([data-theme=\"dark\"]){\n  --ground:#14120f; --surface:#1c1a16; --raised:#242019; --line:#332d24;\n  --ink:#efe8dc; --muted:#a79b89; --faint:#7a6f60;\n  --heat:#ff9147; --heat-dim:#b8622a;\n  --cool:#48bcab; --cool-dim:#2b7d72;\n  --good:#63c98d; --warn:#f0c65c; --bad:#ef6a5c;\n  --paper:#1f1c17;\n}\n\n*{box-sizing:border-box}\n.pagebody{\n  margin:0; background:var(--ground); color:var(--ink);\n  font-family:var(--sans); font-size:15px; line-height:1.5;\n  -webkit-font-smoothing:antialiased;\n}\nh1,h2,h3{margin:0; text-wrap:balance; font-weight:600}\nbutton{font:inherit; color:inherit; cursor:pointer}\n.num{font-variant-numeric:tabular-nums; font-family:var(--mono)}\n.eyebrow{\n  font-family:var(--mono); font-size:10.5px; letter-spacing:.14em;\n  text-transform:uppercase; color:var(--faint);\n}\n\n/* ---------- shell ---------- */\n.wrap{max-width:1240px; margin:0 auto; padding:20px 18px 64px}\n\n.masthead{\n  display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 16px;\n  padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:18px;\n}\n.masthead h1{font-family:var(--serif); font-size:26px; letter-spacing:-.01em}\n.masthead .sub{color:var(--muted); font-size:13px}\n.masthead .spacer{flex:1}\n\n/* ---------- setup ---------- */\n.setup{max-width:760px; margin:0 auto}\n.setup .lede{color:var(--muted); margin:14px 0 22px; font-size:15.5px}\n.sites{display:grid; gap:12px}\n.site{\n  display:grid; grid-template-columns:1fr auto; gap:4px 18px; align-items:center;\n  text-align:left; background:var(--surface); border:1px solid var(--line);\n  border-left:3px solid var(--heat-dim); border-radius:3px; padding:14px 16px;\n  transition:border-color .15s, background .15s;\n}\n.site:hover,.site:focus-visible{border-left-color:var(--heat); background:var(--raised)}\n.site h3{font-family:var(--serif); font-size:18px}\n.site p{margin:2px 0 0; color:var(--muted); font-size:13.5px; max-width:56ch}\n.site .fig{text-align:right; font-family:var(--mono); font-size:12.5px; color:var(--muted); line-height:1.7}\n.site .fig b{display:block; color:var(--ink); font-size:15px; font-weight:600}\n\n/* ---------- console ---------- */\n.console{display:grid; grid-template-columns:300px 1fr; gap:18px; align-items:start}\n@media (max-width:880px){ .console{grid-template-columns:1fr} }\n.console > *, #panel, #panel > .card{min-width:0}                 /* a wide table scrolls inside its card */\n\n.pass{\n  background:var(--surface); border:1px solid var(--line); border-radius:3px;\n  padding:16px; position:sticky; top:16px; display:grid; gap:14px;\n}\n@media (max-width:880px){ .pass{position:static} }\n\n.clock{display:grid; gap:2px}\n.clock .date{font-family:var(--mono); font-size:19px; letter-spacing:-.01em}\n.clock .state{font-size:12.5px; color:var(--muted)}\n.clock .state.open{color:var(--good)}\n\n.readout{display:grid; gap:9px; padding:12px 0; border-block:1px solid var(--line)}\n.row{display:flex; justify-content:space-between; align-items:baseline; gap:10px}\n.row .k{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint)}\n.row .v{font-family:var(--mono); font-size:15px; font-variant-numeric:tabular-nums}\n.v.good{color:var(--good)} .v.bad{color:var(--bad)} .v.warn{color:var(--warn)}\n\n.meter{height:5px; background:var(--line); border-radius:3px; overflow:hidden; position:relative}\n.meter i{display:block; height:100%; background:var(--heat); transition:width .5s ease}\n.meter .cap{position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--ink); opacity:.75}\n.repnote{font-size:12px; color:var(--muted); line-height:1.4}\n.forecast{margin-bottom:12px}\n.fchead{display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px}\n.fcbound{font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:2px 7px; border-radius:2px;\n         border:1px solid var(--line); color:var(--muted); white-space:nowrap}\n.fcbound.seats{color:var(--warn); border-color:var(--warn)}\n.fcbound.kitchen{color:var(--bad); border-color:var(--bad)}\n.fcbound.demand{color:var(--good); border-color:var(--good)}\n.fcreads{font-size:14px; line-height:1.5; margin-bottom:11px}\n.fcbars{display:grid; gap:5px; font-size:11px; color:var(--muted)}\n.fcbar{display:grid; grid-template-columns:64px 1fr 52px; gap:9px; align-items:center}\n.fcbar .t{background:var(--line); height:5px; border-radius:3px; overflow:hidden}\n.fcbar .t i{display:block; height:100%; background:var(--muted); border-radius:3px}\n.fcbar.binds .t i{background:var(--warn)}\n.fcbar .n{text-align:right; font-variant-numeric:tabular-nums}\n.fcafter{margin-top:12px; padding-top:11px; border-top:1px solid var(--line)}\n.fcahead{font-size:13px; margin-bottom:6px}\n.fclist{margin:0; padding-left:17px; font-size:12px; color:var(--muted); line-height:1.55}\n.sugg{color:var(--warn); border-bottom:1px dotted currentColor; cursor:help}\n.transcript{\n  width:100%; height:340px; margin-top:10px; padding:10px 12px;\n  background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:2px;\n  font-family:var(--mono); font-size:11.5px; line-height:1.5; white-space:pre; resize:vertical;\n}\n#company{font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin-bottom:2px}\n.who{display:flex; gap:18px; flex-wrap:wrap; margin-top:18px}\n.who label{display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--muted)}\n.who input{background:var(--surface); border:1px solid var(--line); color:var(--ink);\n  border-radius:7px; padding:9px 11px; font:inherit; min-width:230px}\n.who input:focus{outline:2px solid var(--heat); outline-offset:1px}\n.steph{font-size:15px; letter-spacing:.04em; text-transform:uppercase; opacity:.75;\n  margin:22px 0 10px; font-weight:600}\n.site.picked{border-color:var(--good); box-shadow:inset 0 0 0 1px var(--good)}\n#sitestrip{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}\n#sitestrip button{\n  background:var(--panel); border:1px solid var(--line); color:var(--dim);\n  border-radius:999px; padding:3px 11px; font-size:12px; cursor:pointer}\n#sitestrip button.here{border-color:var(--good); color:var(--fg)}\n#sitestrip button:disabled{opacity:.45; cursor:default}\n.btn.tiny{padding:2px 8px; font-size:11px; white-space:nowrap}\n.coursehead{font-size:11px; letter-spacing:.10em; text-transform:uppercase; color:var(--muted);\n  margin:18px 0 2px; padding-bottom:5px; border-bottom:1px solid var(--line)}\n.needslicence{font-size:12px; color:var(--warn); line-height:1.45}\n.advisor{margin-bottom:12px}\n.advcount{font-size:11px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase}\n.advitem{padding:10px 0; border-top:1px solid var(--line); display:grid; gap:5px}\n.advitem:first-child{border-top:none; padding-top:2px}\n.advhead{font-size:13.5px; font-weight:600; line-height:1.4}\n.advbody{font-size:12.5px; color:var(--muted); line-height:1.55}\n.advquiet{font-size:13px; color:var(--muted); line-height:1.5}\n.advitem .btn{justify-self:start; margin-top:3px}\n.advitem .btn.quiet{border:none; background:none; padding:2px 0; color:var(--muted); text-decoration:underline; font-size:11.5px}\n.advgroup{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:10px 0 2px}\n.advteach{font-size:12.5px; line-height:1.55; border-left:2px solid var(--line); padding-left:9px}\n.advopt{display:flex; gap:12px; justify-content:space-between; align-items:center; font-size:12.5px; line-height:1.5; padding:7px 9px; border:1px solid var(--line); border-radius:4px}\n.advopt i{color:var(--muted)}\n.advopt .btn{flex:none; margin:0}\n.trendrow{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted)}\n.spark{width:96px; height:22px; flex:0 0 auto; overflow:visible}\n.sparkfill{fill:var(--line); opacity:.7}\n.sparkline{fill:none; stroke:var(--muted); stroke-width:1.4; stroke-linejoin:round}\n.sparkdot{fill:var(--heat)}\n.trendnum{font-variant-numeric:tabular-nums; white-space:nowrap}\n.trendnum.up{color:var(--good)}\n.trendnum.down{color:var(--bad)}\n.trendwhy{font-style:italic}\n.rail .you .t{color:var(--heat)}\n.ticket.advice{border-left-color:var(--cool); font-style:italic}\n.ticket.day{border-left-color:color-mix(in oklab, var(--line) 60%, transparent)}\n.repnote.falling{color:var(--bad)}\n\n.controls{display:grid; gap:7px}\n.controls .grid{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}\n.btn{\n  background:var(--raised); border:1px solid var(--line); border-radius:2px;\n  padding:8px 6px; font-family:var(--mono); font-size:12px; letter-spacing:.04em;\n  transition:border-color .12s, color .12s;\n}\n.btn:hover,.btn:focus-visible{border-color:var(--heat); color:var(--heat)}\n.btn[disabled]{opacity:.4; cursor:not-allowed}\n.btn.wide{width:100%; padding:9px}\n.btn.primary{background:var(--heat); border-color:var(--heat); color:#12161b; font-weight:600}\n:host([data-theme=\"light\"]) .btn.primary{color:#fffdf8}\n@media all{ .btn.primary{color:#fffdf8} }\n\n/* ---------- main ---------- */\n.main{display:grid; gap:16px; min-width:0}\n.tabs{display:flex; gap:2px; border-bottom:1px solid var(--line); flex-wrap:wrap}\n.tab{\n  background:none; border:0; border-bottom:2px solid transparent; padding:8px 13px;\n  font-family:var(--mono); font-size:11.5px; letter-spacing:.1em; text-transform:uppercase;\n  color:var(--faint);\n}\n.tab:hover{color:var(--ink)}\n.tab[aria-selected=\"true\"]{color:var(--heat); border-bottom-color:var(--heat)}\n\n.panel{display:grid; gap:12px; min-width:0}\n.card{background:var(--surface); border:1px solid var(--line); border-radius:3px; padding:15px 16px}\n.card h3{font-family:var(--serif); font-size:17px; margin-bottom:3px}\n.card .note{color:var(--muted); font-size:13px; margin:0 0 12px; max-width:66ch}\n\n/* dupe rail */\n.rail{display:grid; gap:5px; max-height:520px; overflow-y:auto; padding-right:4px}\n.ticket{\n  background:var(--paper); border:1px solid var(--line); border-left:3px solid var(--faint);\n  border-radius:2px; padding:8px 11px; font-family:var(--mono); font-size:12.5px;\n  display:grid; grid-template-columns:auto 1fr; gap:12px; align-items:baseline;\n  animation:print .25s ease-out;\n}\n@keyframes print{from{opacity:0; transform:translateY(-4px)}to{opacity:1; transform:none}}\n@media (prefers-reduced-motion:reduce){ .ticket{animation:none} }\n.ticket time{color:var(--faint); font-size:11.5px}\n.ticket.good{border-left-color:var(--good)}\n.ticket.warn{border-left-color:var(--warn)}\n.ticket.bad{border-left-color:var(--bad)}\n.ticket.money{border-left-color:var(--heat)}\n\n/* interrupt */\n.interrupt{\n  background:var(--raised); border:1px solid var(--heat); border-left:4px solid var(--heat);\n  border-radius:3px; padding:16px 18px; display:grid; gap:10px;\n}\n.interrupt h3{font-family:var(--serif); font-size:18px; color:var(--heat)}\n.interrupt p{margin:0; font-size:14px; color:var(--ink); max-width:70ch}\n.interrupt .why{color:var(--muted); font-size:13.5px}\n.interrupt .acts{display:flex; gap:8px; flex-wrap:wrap; margin-top:2px}\n\n/* dish rows */\n.dish{display:grid; gap:9px; padding:13px 0; border-bottom:1px solid var(--line)}\n.dish:last-child{border-bottom:0; padding-bottom:0}\n.dish .head{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap}\n.dish .name{font-family:var(--serif); font-size:16.5px}\n.dish .verdict{font-size:13px; color:var(--muted)}\n.stars{font-family:var(--mono); letter-spacing:.16em; color:var(--heat); font-size:14px; white-space:nowrap}\n.stars .off{color:var(--faint)}\n.bars{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}\n.bar{display:grid; gap:3px}\n.bar .lab{font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}\n.bar .track{height:4px; background:var(--line); border-radius:2px; overflow:hidden}\n.bar .track i{display:block; height:100%; background:var(--muted); transition:width .4s}\n.bar.weak .track i{background:var(--bad)}\n.priceline{display:flex; align-items:center; gap:10px; flex-wrap:wrap}\n.priceline input[type=range]{flex:1; min-width:130px; accent-color:var(--heat)}\n.tag{\n  font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase;\n  padding:2px 7px; border:1px solid var(--line); border-radius:2px; color:var(--muted);\n}\n.tag.star{color:var(--good); border-color:var(--good)}\n.tag.puzzle{color:var(--warn); border-color:var(--warn)}\n.tag.dog{color:var(--bad); border-color:var(--bad)}\n/* The five things a restaurant is judged on. Laid out so the eye can rank them without reading:\n   a label, a bar, a number. The worst one is marked, by DRAG rather than by raw score -- a weak\n   room costs a fraction of weak food, and ranking on the score alone would send the player off to\n   fix the cheapest thing on the card. */\n.scorecard{display:flex; flex-direction:column; gap:5px; margin-top:10px;\n  padding-top:9px; border-top:1px solid var(--line)}\n.scorecard .ax{display:grid; grid-template-columns:62px 1fr 30px; align-items:center; gap:7px}\n.scorecard .lab{font-size:11.5px; color:var(--muted); letter-spacing:.02em}\n.scorecard .trk{height:5px; border-radius:3px; background:color-mix(in oklab, var(--line) 70%, transparent); overflow:hidden}\n.scorecard .trk i{display:block; height:100%; background:var(--cool); border-radius:3px}\n.scorecard .num{font-size:11.5px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted)}\n.scorecard .ax.worst .lab{color:var(--bad)}\n.scorecard .ax.worst .trk i{background:var(--bad)}\n.scorecard .ax.worst .num{color:var(--bad)}\n.scorecard .why{font-size:11px; color:var(--faint); line-height:1.45; margin-top:2px}\n\n/* Development sits on the card because it is a decision about the card. */\n.devrow{display:flex; gap:7px; flex-wrap:wrap; margin:7px 0 4px}\n.devrow select{font:inherit; font-size:12px; padding:5px 7px; border-radius:6px;\n  border:1px solid var(--line); background:var(--paper); color:var(--ink)}\n\n/* THE CLIMB. Five stars, the one you are on, and what it is waiting for. Deliberately the same\n   label/bar/number grammar as the scorecard -- the goal and the verdict are one instrument. */\n#ladder{display:flex; flex-direction:column; gap:8px}\n#ladder .stars{font-size:19px; letter-spacing:3px; line-height:1; color:var(--heat)}\n#ladder .stars i{color:color-mix(in oklab, var(--line) 85%, transparent); font-style:normal}\n#ladder .tier{font-size:12.5px; font-weight:600}\n#ladder .blurb{font-size:11px; color:var(--faint); line-height:1.45}\n#ladder ul{list-style:none; display:flex; flex-direction:column; gap:5px; margin-top:2px}\n#ladder li{display:grid; grid-template-columns:14px 1fr; gap:6px; font-size:11.5px; line-height:1.4;\n  color:var(--muted)}\n#ladder li .tick{color:var(--faint)}\n#ladder li.on .tick{color:var(--good)}\n#ladder li.on{color:var(--faint); text-decoration:line-through}\n#ladder li .at{display:block; color:var(--faint); font-size:10.5px; font-variant-numeric:tabular-nums}\n#ladder .unlocks{font-size:10.5px; color:var(--faint); font-style:italic;\n  border-top:1px solid var(--line); padding-top:6px}\n#ladder .won{font-size:11.5px; color:var(--good); line-height:1.45}\n\n/* THE SERVICE, AS IT HAPPENS. Two gauges and a ticker: the room, the pass, and what just went\n   wrong. Deliberately the same visual language as the scorecard -- a label, a bar, a number -- so\n   the live view and the verdict read as the same instrument rather than two different screens. */\n#liveface{display:none; flex-direction:column; gap:6px; margin-bottom:9px}\n#liveface.on{display:flex}\n#liveface .clock{font-size:25px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.01em}\n#liveface .clock small{font-size:11.5px; color:var(--faint); letter-spacing:.03em; margin-left:7px}\n#liveface .gauge{display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:7px;\n  font-size:11.5px; color:var(--muted)}\n#liveface .gauge .track{height:6px; border-radius:3px; overflow:hidden;\n  background:color-mix(in oklab, var(--line) 70%, transparent)}\n#liveface .gauge .track i{display:block; height:100%; border-radius:3px; background:var(--cool);\n  transition:width .18s linear}\n#liveface .gauge.hot .track i{background:var(--heat)}\n#liveface .gauge .n{font-variant-numeric:tabular-nums; min-width:46px; text-align:right}\n#liveface .tally{display:flex; gap:11px; font-size:11.5px; color:var(--muted);\n  font-variant-numeric:tabular-nums; padding-top:2px}\n#liveface .tally b{color:var(--ink); font-weight:600}\n#liveface .feed{display:flex; flex-direction:column; gap:3px; min-height:62px; font-size:11px;\n  color:var(--faint); line-height:1.4; border-top:1px solid var(--line); padding-top:6px}\n#liveface .feed div{animation:fadein .2s ease-out}\n#liveface .feed .bad{color:var(--bad)}\n@keyframes fadein{from{opacity:0} to{opacity:1}}\n@media (prefers-reduced-motion:reduce){\n  #liveface .feed div{animation:none}\n  #liveface .gauge .track i{transition:none}\n}\n#livespeeds .btn[aria-pressed=\"true\"]{border-color:var(--heat); color:var(--heat)}\n/* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells\n   at all, and the old card gave it the same quiet grey tag as a dish that was working. */\n.tag.nostation{color:var(--bad); border-color:var(--bad); background:color-mix(in oklab, var(--bad) 12%, transparent)}\n\n/* shop */\n.shop{display:grid; gap:8px}\n.item{\n  display:grid; grid-template-columns:1fr auto auto; gap:14px; align-items:center;\n  padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:2px;\n}\n.item .meta{font-family:var(--mono); font-size:11.5px; color:var(--muted)}\n.item .nm{font-size:14px}\n@media (max-width:560px){ .item{grid-template-columns:1fr auto} .item .meta{grid-column:1/-1} .item.stack{grid-template-columns:1fr} }\n\ntable{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}\nth,td{text-align:right; padding:6px 8px; border-bottom:1px solid var(--line)}\nth:first-child,td:first-child{text-align:left}\nth{font-size:10px; letter-spacing:.11em; text-transform:uppercase; color:var(--faint); font-weight:500}\ntd.num{font-variant-numeric:tabular-nums}\n.scroll{overflow-x:auto}\n\n.hint{font-size:12.5px; color:var(--faint); font-style:italic}\n[title]{cursor:help}\n.k[title], .tag[title], .verdict[title]{border-bottom:1px dotted var(--faint)}\n.seg{display:flex; gap:6px; flex-wrap:wrap}\n.seg .btn.on{border-color:var(--heat); color:var(--heat)}\n\n/* =========================================================================\n   THE PASS \u2014 the screen as the place a chef actually stands.\n   Warm steel lit from above, dockets on the rail, menu type where the\n   restaurant speaks and thermal-printer mono where the kitchen does.\n   ========================================================================= */\n\n/* HEAT LAMPS. A pass is lit warm from overhead, and it is the one image that\n   places the whole interface in a kitchen rather than a spreadsheet. */\n.pagebody{ position:relative; }\n.pagebody::before{\n  content:\"\"; position:fixed; inset:0 0 auto 0; height:340px; pointer-events:none; z-index:0;\n  background:\n    radial-gradient(80% 130% at 50% -30%, color-mix(in oklab, var(--heat) 16%, transparent) 0%, transparent 62%),\n    linear-gradient(to bottom, color-mix(in oklab, var(--heat) 5%, transparent), transparent 70%);\n}\n.wrap{ position:relative; z-index:1; }\n\n/* THE MASTHEAD reads as the menu board, not a page title. */\n.masthead{ padding-block:26px 20px; }\n#brand{\n  font-family:var(--serif); font-size:clamp(30px, 4.4vw, 44px); font-weight:400;\n  letter-spacing:-.015em; line-height:1;\n}\n.masthead .sub{\n  font-family:var(--mono); font-size:11px; letter-spacing:.22em; text-transform:uppercase;\n  color:var(--faint);\n}\n.masthead .eyebrow{ font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; color:var(--faint); }\n\n/* THE RAIL: brushed steel, and dockets pinned to it. */\n.pass{\n  background:linear-gradient(160deg, var(--raised), var(--surface) 60%);\n  border:1px solid var(--line); border-radius:4px; padding:16px;\n  box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 7%, transparent) inset;\n}\n.clock .date{\n  font-family:var(--serif); font-size:20px; letter-spacing:0;\n}\n.readout .row{ border-bottom:1px dotted color-mix(in oklab, var(--line) 70%, transparent); }\n.readout .v{ font-family:var(--mono); font-variant-numeric:tabular-nums; }\n\n/* Cash is the number you look at first. Let it be a number you can see. */\n#cash{ font-size:19px; letter-spacing:-.01em; color:var(--heat); }\n\n/* DOCKETS. A ticket off a thermal printer has a perforated head and a torn foot. */\n.ticket{ position:relative; border-radius:0 2px 2px 0; }\n.ticket::after{\n  content:\"\"; position:absolute; left:0; right:0; bottom:-1px; height:2px;\n  background:repeating-linear-gradient(90deg,\n    color-mix(in oklab, var(--line) 90%, transparent) 0 3px, transparent 3px 6px);\n  opacity:.55;\n}\n.ticket.you{ border-left-color:var(--heat); background:color-mix(in oklab, var(--heat) 5%, var(--paper)); }\n\n/* Cards get a hairline of light on top, like something under a lamp. */\n.card{ box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 5%, transparent) inset; }\n.card h3{ letter-spacing:-.005em; }\n\n/* Section rules read as a menu, not a form. */\n.coursehead{ font-family:var(--mono); }\n\n/* Every figure lines up. */\n.num, td, th, .v, .trendnum, .fcbar .n{ font-variant-numeric:tabular-nums; }\n\n/* The forecast bars are the one live diagram; give them some light. */\n.fcbar .t i{ background:linear-gradient(90deg, var(--faint), var(--muted)); }\n.fcbar.binds .t i{ background:linear-gradient(90deg, var(--heat-dim), var(--heat)); }\n\n/* Keyboard focus has to be visible \u2014 it was relying on colour alone. */\n:where(button, [tabindex], input, select):focus-visible{\n  outline:2px solid var(--heat); outline-offset:2px; border-radius:2px;\n}\n\n/* The primary action should look like the only one that matters. */\n.btn.primary{ box-shadow:0 0 0 1px color-mix(in oklab, var(--heat) 40%, transparent),\n                         0 6px 18px -8px var(--heat); }\n\n@media (prefers-reduced-motion:reduce){ *{ animation-duration:.01ms !important; } }\n\n/* =========================================================================\n   TWO HUES, AND ONLY TWO. Amber owns money and action; verdigris owns\n   information. Copper going to patina is in this subject's own world and is\n   a true complement to the amber, so the pair reads as chosen rather than\n   as a second colour picked at random. Everything else stays quiet \u2014 the\n   boldness is spent in one place, deliberately.\n   ========================================================================= */\n\n/* The lamps pick up a cool bounce at the edges, the way a warm light does\n   against steel. Two stops instead of one, and the page stops being brown. */\n.pagebody::before{\n  background:\n    radial-gradient(78% 120% at 50% -28%, color-mix(in oklab, var(--heat) 18%, transparent) 0%, transparent 60%),\n    radial-gradient(60% 90% at 88% -10%, color-mix(in oklab, var(--cool) 13%, transparent) 0%, transparent 62%),\n    linear-gradient(to bottom, color-mix(in oklab, var(--heat) 5%, transparent), transparent 70%);\n}\n\n/* Tabs: the section you are in is the live one, so it takes the accent. */\n.tab[aria-selected=\"true\"]{ color:var(--heat); border-bottom-color:var(--heat); }\n.tab:hover{ color:var(--cool); }\n\n/* THE FORECAST is a diagram, not a control \u2014 verdigris, with the binding\n   ceiling in amber so the thing that is actually stopping you pops. */\n.fcbar .t i{ background:linear-gradient(90deg, var(--cool-dim), var(--cool)); }\n.fcbar.binds .t i{ background:linear-gradient(90deg, var(--heat-dim), var(--heat)); }\n.fcbound.demand{ color:var(--good); border-color:color-mix(in oklab, var(--good) 55%, transparent); }\n.fcbound.seats{ color:var(--cool); border-color:color-mix(in oklab, var(--cool) 55%, transparent); }\n.fcbound.kitchen{ color:var(--heat); border-color:color-mix(in oklab, var(--heat) 55%, transparent); }\n\n/* Standing is a slow, earned thing. Let it read cool and settled. */\n.meter i{ background:linear-gradient(90deg, var(--cool-dim), var(--cool)); }\n.repnote.falling{ color:var(--warn); }\n\n/* Sales trends are information too. */\n.sparkline{ stroke:var(--cool); }\n.sparkfill{ fill:color-mix(in oklab, var(--cool) 14%, transparent); opacity:1; }\n.sparkdot{ fill:var(--heat); }\n\n/* Advice is the game talking to you: give the heading the accent so it\n   never reads as another paragraph of body copy. */\n.advhead{ color:var(--ink); }\n.advitem{ border-top-color:color-mix(in oklab, var(--cool) 22%, var(--line)); }\n.advcount{ color:var(--cool); }\n\n/* Cards lift off the ground with a cool hairline rather than a grey box. */\n.card{\n  border-color:color-mix(in oklab, var(--cool) 9%, var(--line));\n  box-shadow:0 1px 0 color-mix(in oklab, var(--ink) 5%, transparent) inset,\n             0 8px 24px -20px #000;\n}\n.card h3{ color:var(--ink); }\n\n/* Menu sections in the accent, small and quiet \u2014 a printed card, not a form. */\n.coursehead{ color:var(--cool); border-bottom-color:color-mix(in oklab, var(--cool) 28%, var(--line)); }\n\n/* Numbers carry meaning by colour as well as value. */\n.trendnum.up{ color:var(--good); }\n.trendnum.down{ color:var(--bad); }\n#menufit{ transition:color .2s; }\n\n/* Buttons: hover cool, act amber. The distinction is the point \u2014 one is\n   \"I am looking at this\", the other is \"this spends money\". */\n.btn:hover,.btn:focus-visible{ border-color:var(--cool); color:var(--cool); }\n.seg .btn.on{ border-color:var(--heat); color:var(--heat);\n              background:color-mix(in oklab, var(--heat) 8%, var(--raised)); }\n.btn.primary{ color:#14120f; }\n@media all{ .btn.primary{ color:#fffcf4; } }\n:host([data-theme=\"light\"]) .btn.primary{ color:#fffcf4; }\n:host([data-theme=\"dark\"])  .btn.primary{ color:#14120f; }\n/* Management and Sandbox. Shared by the standalone page and the room's office. */\n.desktop .pagebody{--faint:#606c63;--muted:#51625a;--cool:#176356;--heat:#a43d23;--ground:#f1ebdf;--line:#dbd1bf;--ink:#17372f;--surface:#fffdf7;--good:#206343;--warn:#855513}\n.desktop .deskbar{padding:10px clamp(12px,3vw,36px);background:#102b27;box-shadow:0 3px 12px #1727201a}\n.desktop .deskbar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.desktop .deskbar .btn.primary{flex:none;background:#edc48a;border-color:#edc48a;color:#132e27;box-shadow:none}\n.desktop .deskbar .btn.primary:hover{background:#ffdbab}\n.desktop .deskbar .btn:focus-visible{outline-color:white}\n.desktop .wrap{padding-top:18px}\n.wrap .btn,.deskbar .btn,.wrap .tab,.wrap .site,.wrap :is(input[type=text],input[type=number],select){border-radius:8px;font-family:var(--sans);letter-spacing:normal}\n.wrap .btn,.deskbar .btn,.wrap .tab{font-size:13px;font-weight:600;line-height:1.3;min-height:36px;text-transform:none;padding:8px 12px}\n.wrap .btn,.deskbar .btn,.wrap .site,.wrap .tab{transition:background-color .15s,border-color .15s,box-shadow .15s;cursor:pointer}\n.wrap .controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n.wrap .controls .grid .btn{padding-inline:4px}\n.wrap .btn.tiny{min-height:29px;padding:5px 8px;font-size:12px}\n.wrap .btn:disabled,.wrap .site:disabled{cursor:not-allowed;opacity:.55}\n.wrap .btn:enabled:hover,.wrap .tab:hover,.wrap .site:enabled:hover{background:color-mix(in srgb,var(--cool) 8%,var(--surface));border-color:var(--cool);color:var(--ink)}\n.wrap .btn.primary:enabled:hover{background:var(--heat);color:var(--ground);filter:brightness(1.08)}\n.desktop .wrap .btn.primary{color:#fffdf7}\n.wrap .tab[aria-selected=true],.wrap .seg .btn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}\n.wrap .tabs{padding:4px;gap:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}\n.wrap .tab{flex:auto;color:var(--muted)}\n.wrap .card,.wrap .pass{border-radius:12px;box-shadow:0 3px 9px #261b0907}\n.wrap .card h3{font-size:20px;font-weight:500}\n.wrap .site{border:1px solid var(--line);padding:15px 18px;gap:12px;min-width:0;scroll-margin-top:85px}\n.wrap .site h3{font:500 20px/1.2 var(--serif)}\n.wrap .site .fig{font:13px/1.5 var(--sans);font-variant-numeric:tabular-nums;max-width:240px}\n.wrap .site.picked{background:color-mix(in srgb,var(--cool) 7%,var(--surface));border-color:var(--cool);box-shadow:inset 3px 0 var(--cool)}\n.wrap .site.picked h3:before{content:\"\u2713 \";font-family:var(--sans);color:var(--cool)}\n.wrap .steph{font:400 25px/1.2 var(--serif);letter-spacing:-.02em;text-transform:none;opacity:1;margin:28px 0 12px}\n.wrap .who label{flex:1;min-width:175px}\n.wrap .who input{width:100%;padding:12px;font-size:16px}\n.wrap .sites{gap:8px}\n.wrap #sites{scroll-margin-top:100px}\n.wrap #sites .site h3:after{content:\" \u2192\";color:var(--heat)}\n.wrap input[type=range],.wrap input[type=checkbox]{accent-color:var(--cool)}\n.wrap :is(input,select,button):focus-visible{outline:3px solid var(--heat);outline-offset:2px}\n@media(min-width:720px){\n .wrap #levels{grid-template-columns:repeat(3,minmax(0,1fr))}\n .wrap #levels .site{display:block;align-self:stretch;text-align:left}\n .wrap #levels .site p+p{margin-top:10px}\n}\n@media(max-width:600px){\n .wrap .site{grid-template-columns:1fr}\n .wrap .site .fig{text-align:left;max-width:none}\n .wrap .tab{padding:8px 10px}\n .desktop .deskbar b{font-size:17px}\n .desktop .deskbar button{max-width:55%}\n .wrap .who{gap:8px}\n}\n@media(prefers-reduced-motion:reduce){.wrap button,.deskbar button{transition:none}}\n/* Office navigation and first-use notes */\n#cash{color:var(--ink)}#cash.bad{color:var(--bad)}#cash.warn{color:var(--warn)}\n.wrap .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px;gap:4px;background:color-mix(in srgb,var(--cool) 6%,var(--surface))}\n.wrap .tabs .tab{padding:10px 3px;min-height:42px;letter-spacing:0}\n.wrap .tabs .tab[aria-selected=true]{background:var(--ink);color:var(--surface);box-shadow:0 2px 5px #161a1926}\n.wrap .btn:focus-visible,.wrap .tab:focus-visible,.wrap input:focus-visible{outline:2px solid var(--cool);outline-offset:3px}\n.wrap .btn:active:enabled,.wrap .tab:active{transform:translateY(1px)}\n.wrap .card{padding:clamp(14px,2vw,24px);min-width:0}\n.wrap .card h3{font:400 24px/1.14 Georgia,serif;letter-spacing:-.025em}\n.wrap .dish{border-radius:12px;padding:16px}\n.wrap .dish .priceline{padding:10px 12px;border-radius:9px;background:color-mix(in srgb,var(--cool) 7%,var(--surface))}\n.wrap .dish .priceline .num:first-child{font:600 17px system-ui;font-variant-numeric:tabular-nums}\n.wrap .priceline input[type=range]{accent-color:var(--cool);cursor:pointer;min-height:30px}\n.wrap .guideTarget{outline:2px solid var(--cool);outline-offset:3px}\n.wrap .fieldTip{grid-column:1/-1;scroll-margin-block-start:90px;border-radius:12px;background:#143d33;color:#fff8e9;padding:17px 19px;box-shadow:inset 4px 0 #e8bb75,0 5px 16px #12352d18;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 14px;margin:8px 0 14px}\n.wrap .fieldTip strong{font:400 22px/1.2 Georgia,serif}\n.wrap .fieldTip p{margin:0;line-height:1.5;font:14px/1.5 system-ui;grid-column:1}\n.wrap .fieldTip .btn{grid-column:2;grid-row:1/3;background:#ffedc9;color:#133b31;border:0}\n.wrap .fieldTip .btn:focus-visible{outline-color:white}\n@media(max-width:1060px){.wrap .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}\n@media(max-width:880px){.console .main{order:-1}}\n@media(max-width:520px){.wrap .fieldTip{display:block}.wrap .fieldTip button{margin-top:8px}}\n@media(prefers-reduced-motion:no-preference){.fieldTip{animation:fieldEnter .2s ease-out}@keyframes fieldEnter{from{opacity:.4;transform:translateY(-5px)}}}\n\n:host{ --ground:#efe5d2; --surface:#fffaf0; --raised:#fffdf7; --line:#dacfb9; --ink:#193e36; --muted:#5d6f66; --faint:#8a8f80; --heat:#b84327; --heat-dim:#d98a5c; --paper:#fffdf8; }\n:host([hidden]){ display:none }\n.desktop{ position:absolute; inset:0; overflow:auto; background:var(--ground) }\n.deskbar{ position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 22px; background:#102e2a; color:ivory; border-bottom:1px solid #ba9359 }\n.deskbar b{ font:normal 24px Georgia,serif }\n.pagebody{ min-height:100% } .masthead, #servicebox, #seedline{ display:none !important }\n.pass{ top:78px }\n[hidden]{ display:none !important }\n</style>\n\n<div class=\"wrap\">\n\n<div class=\"masthead\">\n  <h1 id=\"brand\">The Pass</h1>\n  <span class=\"sub\" id=\"brandsub\">a restaurant, from the kitchen side</span>\n  <span class=\"spacer\"></span>\n  <span class=\"eyebrow\" id=\"seedline\"></span>\n</div>\n\n<div id=\"setup\" class=\"setup\">\n  <p class=\"lede\">Choose your starting conditions. Selecting a location opens your restaurant.</p>\n  <div class=\"who\">\n    <label>Your name <input id=\"yourname\" type=\"text\" maxlength=\"28\" placeholder=\"Chef\"></label>\n    <label>The restaurant <input id=\"housename\" type=\"text\" maxlength=\"34\" placeholder=\"name it later if you like\"></label>\n  </div>\n\n  <h2 class=\"steph\">Difficulty</h2>\n  <div class=\"sites\" id=\"levels\"></div>\n\n  <h2 class=\"steph\">Your background</h2>\n  <div class=\"sites\" id=\"chefs\"></div>\n\n  <h2 class=\"steph\">Restaurant concept</h2>\n  <div class=\"sites\" id=\"concepts\"></div>\n\n  <h2 class=\"steph\">Choose a location to start</h2>\n  <div class=\"sites\" id=\"sites\"></div>\n  <p class=\"hint\">Opening cash also covers your kitchen, furniture, and initial supplies.</p>\n</div>\n\n<div id=\"game\" class=\"console\" hidden>\n  <aside class=\"pass\">\n    <div class=\"clock\">\n      <div id=\"company\"></div>\n      <div class=\"date num\" id=\"clock\">\u2014</div>\n      <div class=\"state\" id=\"state\">\u2014</div>\n      <div id=\"sitestrip\"></div>\n    </div>\n\n    <div class=\"readout\">\n      <div class=\"row\"><span class=\"k\" title=\"Money in the bank. Ingredients leave it on delivery, wages and rent as they fall due.\">Cash</span><span class=\"v\" id=\"cash\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"covers\">Covers today</span><span class=\"v\" id=\"covers\">\u2014</span></div>\n      <div class=\"row\">\n        <span class=\"k\" data-gloss=\"prime\">Prime cost</span><span class=\"v\" id=\"prime\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"standing\">Standing</span><span class=\"v\" id=\"standing\">\u2014</span></div>\n      <div class=\"meter\"><i id=\"repbar\"></i><span class=\"cap\" id=\"repcap\"></span></div>\n      <div class=\"repnote\" id=\"repnote\">\u2014</div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"awareness\">Heard of you</span><span class=\"v\" id=\"known\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"brigade\">Kitchen</span><span class=\"v\" id=\"brigade\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"menufit\">Card suits the street</span><span class=\"v\" id=\"menufit\">\u2014</span></div>\n      <div class=\"row\"><span class=\"k\" data-gloss=\"seats\">Seats</span><span class=\"v\" id=\"seatstat\">\u2014</span></div>\n      <!-- WHAT GUESTS ARE SCORING IT ON. Every one of these numbers already drove the simulation\n           and every one was thrown away each night, blended into the single Standing figure above.\n           That is how a restaurant can be told \"the food took too long\" for six hundred days\n           without ever being shown that Speed was its worst axis and Food was fine. -->\n      <div class=\"scorecard\" id=\"scorecard\"></div>\n    </div>\n\n    <!-- THE LADDER. Kept in the sidebar rather than behind a tab because it is the answer to \"what am\n         I doing\": Aaron played thirty days with $21,000 in the bank and nothing asking anything of\n         him, which is the hole this fills. -->\n    <div class=\"controls\" id=\"ladderbox\">\n      <span class=\"eyebrow\">The climb</span>\n      <div id=\"ladder\"></div>\n    </div>\n\n    <div class=\"controls\">\n      <span class=\"eyebrow\">Advance</span>\n      <div class=\"grid\">\n        <button class=\"btn\" data-adv=\"1\">1 day</button>\n        <button class=\"btn\" data-adv=\"7\">1 week</button>\n        <button class=\"btn\" data-adv=\"30\">30 days</button>\n        <button class=\"btn\" data-adv=\"90\">90 days</button>\n      </div>\n      <button class=\"btn wide\" id=\"untilBtn\">Run until something happens</button>\n    </div>\n\n    <!-- SERVICE. The night as it happens, rather than the night as a summary. Paced like The Sims:\n         a game minute a second at 1x, so a five-hour dinner is about five minutes of watching.\n         The closed hours are skipped outright -- nobody wants to sit through nineteen hours of a\n         locked door to see the five that matter. -->\n    <div class=\"controls\" id=\"servicebox\">\n      <span class=\"eyebrow\">Service</span>\n      <div id=\"liveface\"></div>\n      <button class=\"btn wide\" id=\"doorsBtn\">Open the doors</button>\n      <div class=\"grid\" id=\"livespeeds\" hidden>\n        <button class=\"btn\" data-speed=\"0\">Pause</button>\n        <button class=\"btn\" data-speed=\"1\">1&times;</button>\n        <button class=\"btn\" data-speed=\"3\">3&times;</button>\n        <button class=\"btn\" data-speed=\"6\">6&times;</button>\n        <button class=\"btn\" data-speed=\"12\">12&times;</button>\n      </div>\n      <button class=\"btn wide\" id=\"closeBtn\" hidden>Skip to close</button>\n    </div>\n  </aside>\n\n  <div class=\"main\">\n    <div id=\"interruptSlot\"></div>\n    <div id=\"situationSlot\" aria-live=\"polite\"></div>\n\n    <div class=\"tabs\" role=\"tablist\">\n      <button class=\"tab\" role=\"tab\" data-tab=\"service\" aria-selected=\"true\">Service</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"menu\" aria-selected=\"false\">Menu &amp; prices</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"pantry\" aria-selected=\"false\">Supplies</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"build\" aria-selected=\"false\">Properties</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"team\" aria-selected=\"false\">Staff</button>\n      <button class=\"tab\" role=\"tab\" data-tab=\"books\" aria-selected=\"false\">Finances</button>\n    </div>\n\n    <div class=\"panel\" id=\"panel\"></div>\n    <div class=\"card advisor\" id=\"advisorCard\">\n      <div class=\"fchead\">\n        <span class=\"k\" data-gloss=\"advisor\">What I would work on</span>\n        <span class=\"advcount\" id=\"advcount\"></span>\n      </div>\n      <div id=\"advlist\"></div>\n    </div>\n\n    <div class=\"card forecast\" id=\"forecastCard\">\n      <div class=\"fchead\">\n        <span class=\"k\" data-gloss=\"forecast\">Tonight, before it happens</span>\n        <span class=\"fcbound\" id=\"fcbound\">\u2014</span>\n      </div>\n      <div class=\"fcreads\" id=\"fcreads\">\u2014</div>\n      <div class=\"fcbars\" id=\"fcbars\"></div>\n      <div class=\"fcafter\" id=\"fcafter\" hidden>\n        <div class=\"fcahead\" id=\"fcahead\">\u2014</div>\n        <ul class=\"fclist\" id=\"fclist\"></ul>\n      </div>\n    </div>\n\n\n  </div>\n</div>\n\n</div>\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"+'</div></div>';
  }
  const document=real?{querySelector:q=>root.querySelector(q),querySelectorAll:q=>root.querySelectorAll(q),getElementById:q=>root.getElementById(q),
   createElement:n=>outer.createElement(n),addEventListener:(n,f)=>root.addEventListener(n,f),documentElement:host,body:host}:hush;
@@ -4896,7 +4915,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits:{}, touches:{},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, leadId: null, actingId: null, ledOn: null, leadAsked: null, opensOn: 0, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits:{}, touches:{},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -4935,7 +4954,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","touches","campaign",
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","leadId","actingId","ledOn","leadAsked","opensOn","bonds","tweakUntil","project","projectsTried","projectNews","habits","touches","campaign",
   "pulls","owned","fixedShare","shareAdd","named","grower",        // streets.js, years.js
   "declined","tried"        // advisor.js
 ];
@@ -6314,7 +6333,7 @@ const DOOR_FEEL = { doorFloor:0.85, doorCeiling:1.05 };
  *   card fees      2.6% of takings. Every card payment costs the merchant.
  *   utilities      gas, power, water. Scales with the KITCHEN -- more stations, more burn.
  *   supplies       cleaning, laundry, paper, breakage. Scales with covers served.
- *   admin          insurance, accountancy, licences, waste collection. Broadly fixed.
+ *   admin          insurance, accountancy, licenses, waste collection. Broadly fixed.
  *   payroll tax    on top of every wage, which is why a big brigade costs more than it looks.
  *   upkeep         equipment does not maintain itself. Scales with what you own.
  *
@@ -6325,7 +6344,7 @@ const RUNNING = {
   cardFeeShare:   0.026,
   utilityPerUnit: 46,      // per kitchen unit, per month
   suppliesPerCover: 0.55,
-  adminBase:      420,     // insurance, accountancy, licences, waste
+  adminBase:      420,     // insurance, accountancy, licenses, waste
   adminPerHead:   38,
   payrollTaxShare: 0.11,
   upkeepShare:    0.008,   // of what the kitchen cost, per month
@@ -6731,7 +6750,7 @@ function deadOnTheCard(dp){
    rather than a fault, and has to read differently or the advice cries wolf on a genuine Dog. */
 function whyDead(r){
   if(r.cat === "drink" && r.licence && !G.licence)
-    return { kind:"licence", say:`you have no liquor licence, and it cannot be served without one` };
+    return { kind:"licence", say:`you have no liquor license, and it cannot be served without one` };
 
   if(stationUnits(r.station) === 0)
     return { kind:"station", say:`there is no ${r.station} in this kitchen to cook it on`, station:r.station };
@@ -6879,7 +6898,7 @@ let chosenChef = "cook";
 let LAUNCH_SPEND = 0;
 const LAUNCHES = [
   { spend:0,     label:"Open quietly",            note:"Nobody knows yet. Word of mouth is all you get." },
-  { spend:3000,  label:"Local press and leaflets", note:"The neighbourhood will have heard of you." },
+  { spend:3000,  label:"Local press and leaflets", note:"The neighborhood will have heard of you." },
   { spend:9000,  label:"A proper launch",          note:"A full street, a guest list and some noise." }
 ];
 let chosenName = "";
@@ -7376,6 +7395,7 @@ function beginService(){
   night.expected = guestsExpected(night);
   night.eventLuck = rng(nightSeed(G.seed ^ 0x51ed270b, G.active, G.day));
   Object.assign(night, { ask:null, watched:false, boost:1, happened:[], parties:[], open:[], holds:[], strain:[], away:[], coming:[] });
+  leadOpens(night);
   night.agenda = planTonight(night);
   return night;
 }
@@ -7819,6 +7839,14 @@ function playMinutes(S, from, to){
 }
 
 /* Cash up, bill the day, write the metrics row. Everything that used to follow the loop. */
+/* Something that cost money tonight and that nobody was asked about: the biggest one, or nothing. */
+function unaskedCost(d){
+  const down = downUnits()[0], found = [];
+  if(down) found.push([Infinity, `The ${EQUIPMENT.find(e => e.id === down.u.id).name} is broken. It works at half speed until it is repaired.`]);
+  if((d.spoiled || 0) >= 40) found.push([d.spoiled, `${formatMoney(d.spoiled)} of food went off and was thrown out.`]);
+  if((d.wasted || 0) >= 40) found.push([d.wasted, `${d.remakes} plates had to be cooked again: ${formatMoney(d.wasted)} of food.`]);
+  return found.length ? found.sort((a, b) => b[0] - a[0])[0][1] : null;
+}
 function finishService(S){
   onNight(S, () => settleTheNight(S));
   const d = S.d, seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
@@ -7864,7 +7892,8 @@ function finishService(S){
 
   guestsAfterService(S);
   peopleAfterService(S);
-  G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
+  const led = leadCloses(S);
+  G.lastNight = { led, cost:unaskedCost(d), day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
                   lost:{ walked:d.walkouts, wait:d.balkedWait, price:d.balkedPrice, full:d.noTable },
                   takings:Math.round(d.revenue) };
 
@@ -8865,7 +8894,7 @@ const OBJECTIVES = {
                    note:"Not revenue — money you still have after everyone else has been paid.",
                    done: () => G.cash >= 50000,
                    at: () => formatMoney(Math.round(G.cash)) + "/$50,000" },
-  "licence":     { label:"Hold a liquor licence",
+  "licence":     { label:"Hold a liquor license",
                    note:"The highest-margin thing a restaurant sells, and it needs permission.",
                    done: () => G.sites.some(s => s.licence) },
 
@@ -9370,7 +9399,7 @@ function advise(){
             : why.kind === "stock"
               ? `Check the supplier carries it, and that the standing order has not been left at nothing.`
               : why.kind === "licence"
-                ? `Apply for the licence or take it off the card.`
+                ? `Apply for the license or take it off the card.`
                 : `Either reprice it, change what it is, or drop it and shorten the kitchen's work.`) +
         (others.length ? ` The same is true of ${others.map(x=>x.name).join(", ")}.` : ``),
       buy: kit || fridge || null,
@@ -9882,7 +9911,7 @@ function advise(){
 
   // Hoisted, because rule 3c below compares the same two numbers. They were scoped inside
   // the `if(lim)` and reading them from outside threw a ReferenceError that rendered the
-  // whole Advisor blank — the same shape as the `wrap` bug that hid the liquor licence for
+  // whole Advisor blank — the same shape as the `wrap` bug that hid the liquor license for
   // two sessions. A brace-balanced file is not a file that runs.
   const perHour     = lim ? lim.allows : 0;
   const roomPerHour = servableSeats() * (60/dwellNow());
@@ -10420,7 +10449,7 @@ function advise(){
   const lateHours = G.windows.some(w => daypartAt(w.from) === "latenight" || w.to < w.from || w.to === 0);
   if(!G.licence && lateHours && G.cash > LICENCE_FEE * 1.8)
     out.push({ rank:7, id:"licence", head:"We are open late with nothing late people actually want.",
-      body:`Nobody orders a main at one in the morning — they order a drink. A licence is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, plus somebody behind the bar for every open hour. Drinks carry a better margin than the kitchen, if enough people are in to buy them.` });
+      body:`Nobody orders a main at one in the morning — they order a drink. A license is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, plus somebody behind the bar for every open hour. Drinks carry a better margin than the kitchen, if enough people are in to buy them.` });
 
   // THE RUNWAY BRAKE, and it distinguishes ONGOING cost from CAPITAL. A restaurant with three
   // weeks of money should not be told to buy an oven. But suppressing ALL spending is a death
@@ -11053,7 +11082,7 @@ function billTheMonth(){
   // stops it being a cost you take once and forget.
   if(G.licence){
     bankIt("licence", -LICENCE_RENEWAL);
-    say("money", `${siteLabel()}Liquor licence renewed — $${LICENCE_RENEWAL} out.`);
+    say("money", `${siteLabel()}Liquor license renewed — $${LICENCE_RENEWAL} out.`);
   }
 
   if(campaign()){
@@ -11096,6 +11125,7 @@ function advance(days, stopOnInterrupt){
     let interrupted = null;
 
     for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++){
+      if(notOpenYet(G.sites[siteIndex])){ withSite(siteIndex, () => trainingDay(G.sites[siteIndex])); continue; }
       withSite(siteIndex, () => {
         // Taken before the night, from the state the player last saw — committing to a
         // belief is the whole mechanic, and a forecast computed afterwards would just be a
@@ -11214,6 +11244,7 @@ function advance(days, stopOnInterrupt){
     trackGoals();
     careerDay();
     yearsDay();
+    leadDay();
 
     // Same reason, and in this order: a pending ask is JUDGED on the night just traded before a new
     // one can be offered, so the two can never land on the same day and read as one event.
@@ -11230,7 +11261,7 @@ function advance(days, stopOnInterrupt){
       interrupted = { at:desk.site, kind:G.interrupt };
     }
     // What came of something you decided long ago, or a street that has changed.
-    const came = stopOnInterrupt !== false && !interrupted ? storyNews() : null;
+    const came = stopOnInterrupt !== false && !interrupted ? keysNews() || storyNews() : null;
     if(came){ G.interrupt = came; interrupted = { at:G.active, kind:came }; }
     // THE EVE OF JUDGING: the basket is revealed as a fact of the calendar (so a fast-forwarded
     // game still gets one), and the clock stops for the choice when somebody is watching.
@@ -11396,6 +11427,7 @@ function sellSite(i){
   if(!canSellSite(i)) return false;
 
   const s = G.sites[i];
+  keysBeforeSale(s);
   const v = restaurantValue(i);
   countForTax(s);
 
@@ -11491,6 +11523,7 @@ function openSite(site, concept){
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
           `fit-out, ${s.seats} covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
           `add seats, a cook and a server.`);
+  offerKeys(from, s);
   return s;
 }
 
@@ -11537,60 +11570,6 @@ function ratingFor(r){
   return { food, speed, service, value, room, stars:overall*5, weakest, verdict };
 }
 
-/* ==========================================================================================
- * THE FIRST FOUR THINGS. Before anything star-gated, before the ladder exists for the player,
- * before anything -- a brand-new kitchen walks a beginner through the moves they will make
- * every day of the game: put a dish on the card, price it, hire somebody, open up.
- *
- * Aaron's ask was literal: "teaches you how to make a dish and add something to the menu and
- * adjust prices... how to hire your first staff." Four moves, one each.
- *
- * EACH STEP IS DETECTED FROM REAL STATE, NEVER FROM A SCRIPTED CLICK. A tutorial that advances
- * because the player clicked the exact pixel it expected breaks the moment that button moves;
- * one that reads G.onMenu, G.prices and the headcount keeps working no matter how the panel
- * gets redrawn, and it cannot be faked by clicking blind -- the player has to have actually
- * done the thing.
- *
- * COMPANY-LEVEL, NOT A SITE FIELD -- see the save/load note below. And it is NEVER created for
- * a save that did not come through start() just now: a lazy default here (the goalsOf()
- * pattern) would pop a "first steps" banner on a years-old save the moment it loaded, because
- * nothing would distinguish "never offered" from "just began". tutorialStart() is the only
- * place G.tutorial is ever switched on.
- * ========================================================================================== */
-const TUTORIAL_STEPS = [
-  { id:"menu", tab:"menu",
-    title:"Put something else on the card",
-    body:"Three dishes are on the menu to start. Open a dish that isn't showing yet and click " +
-         "“Put on the menu” — any one you like.",
-    done: (snap) => G.onMenu.size > snap.menuSize },
-  { id:"price", tab:"menu",
-    title:"Set a price",
-    body:"Every dish prices on its own. Drag the slider under any dish, or use the suggested-" +
-         "price button where one shows up — it only appears when the price is well off the mark.",
-    done: (snap) => Object.keys(G.prices).some(id => Math.abs(G.prices[id] - (snap.prices[id]||0)) > 0.005) },
-  { id:"open", tab:"service",
-    title:"Open the doors",
-    body:"That's the card and the prices. Open up and watch a night happen, or jump ahead a day, " +
-         "before you spend anything on more staff.",
-    done: (snap) => G.day > snap.day },
-  { id:"staff", tab:"team",
-    title:"Do you need another pair of hands?",
-    body:() => {
-      const d = G.today || { covers:0, balkedWait:0, walkouts:0, noTable:0 };
-      return `Last night: ${d.covers} served, ${d.walkouts} walked out waiting, ${d.balkedWait} ` +
-             `parties left when they heard the wait, ${d.noTable} found no table. A wage is paid every ` +
-             `day, so hire only if people are waiting on your staff. Hire somebody, or open again ` +
-             `without hiring.`;
-    },
-    done: (snap) => (G.cooks.length + G.servers.length) > snap.staffCount || G.day > snap.day }
-];
-function tutorialSnapshot(){
-  return { menuSize: G.onMenu.size, prices: Object.assign({}, G.prices),
-           staffCount: G.cooks.length + G.servers.length, day: G.day };
-}
-function tutorialSkip(){
-  if(G.tutorial) G.tutorial.active = false;
-}
 
 // Which slice of the log is showing. Kept outside the render so it survives a redraw.
 let RAIL_FILTER = "all";
@@ -13272,7 +13251,7 @@ function guestsAfterService(S){
     const called = S.names && S.names[seen.party];
     if(called){ seen.look = seen.look || seen.name; seen.name = called; seen.named = true; }
     if(seen.critic){ criticVisited(seen, S.luck); continue; }
-    if(seen.id){ rememberVisit(seen, S.luck); continue; }
+    if(seen.id){ rememberVisit(seen, S.luck, S.present); continue; }
     if(seen.met || G.guests.length >= GUESTS.most || !seen.dish) continue;
     const chance = (GUESTS.adopt[seen.mood] || 0) && CELEBRATIONS.has(seen.occasion)
                  ? GUESTS.adoptCelebration : (GUESTS.adopt[seen.mood] || 0) * habitAdopt();
@@ -13292,7 +13271,7 @@ function secondChance(){
   say("good", `${siteLabel()}${p.name} has heard things are better, and is giving you another chance.`);
 }
 
-function rememberVisit(seen, luck){
+function rememberVisit(seen, luck, present){
   const p = G.guests.find(x => x.id === seen.id);
   if(!p) return;
   const was = isRegular(p);
@@ -13335,6 +13314,7 @@ function rememberVisit(seen, luck){
     }
   }
 
+  if(mood !== "turned_away") rememberReturn(p, present);
   if(p.loyalty < GUESTS.gone){
     G.guests.splice(G.guests.indexOf(p), 1);
     if(p.visits >= GUESTS.regularVisits){
@@ -13432,6 +13412,50 @@ function adoptOldRegulars(site){
   delete site.regulars;
 }
 
+/* MEMORIES -- what the company keeps when everything else has changed. A page is written from things that really happened, on
+   the day they happen, with the names as they were; selling the restaurant or renaming a guest later changes nothing on it,
+   and nothing is ever made up about the past. A page does nothing for the restaurant: no money, no name, no morale.
+
+     SIM.memories()      the pages, oldest first, and what to say when there are none
+
+   Kept in G.memories, facts only; the words are here. Load after guests.js. No page code and no chance. */
+"use strict";
+
+/* `away` is for a night the player was not in the room. */
+const MEMORY_WORDS = {
+  empty:"The first page is yours to fill.",
+  close:"A note went into the scrapbook.",
+  "guest.return":{ title:"A face I knew", lines:{
+    back:{ here:"{guest} came back. I knew the face before I knew the name.", away:"{guest} came back. We recognized the face this time." },
+    regular:{ here:"I wrote “{guest}” on the check today without asking.", away:"We wrote “{guest}” on the check today without asking." } } }
+};
+const pages = () => G.memories || (G.memories = []);
+const lineOf = (m, f) => MEMORY_WORDS[m.kind].lines[f.what][f.away ? "away" : "here"].replace("{guest}", f.guest);
+
+/* Somebody has just eaten here. The first stranger to come back gets a page, and it is finished on the night that same
+   person becomes a regular. If they stop coming first, it stays as it is and the next to come back starts another. */
+function rememberReturn(p, present){
+  if(isFamily(p) || p.before) return;
+  const here = G.sites[G.active].id, all = pages().filter(m => m.kind === "guest.return"), page = all.find(m => m.site === here && m.who === p.id);
+  const fact = what => ({ what, day:G.day, guest:p.name, away:!present });
+  if(page){
+    if(page.facts.length === 1 && wonRegular(p)) page.facts.push(fact("regular"));
+    return;
+  }
+  const waiting = m => m.facts.length === 1 && G.sites.some(s => s.id === m.site && s.guests.some(g => g.id === m.who));
+  if(p.visits !== 2 || all.some(m => m.facts.length > 1 || waiting(m))) return;
+  pages().push({ kind:"guest.return", site:here, restaurant:G.sites[G.active].name, who:p.id, look:p.look || p.name, facts:[fact("back")] });
+}
+/* The line for the closing report, if something was written down that day. */
+function memoryOf(day){
+  for(const m of pages()) for(const f of m.facts) if(f.day === day) return `${lineOf(m, f)} ${MEMORY_WORDS.close}`;
+  return null;
+}
+function memoryBook(){
+  return { empty:MEMORY_WORDS.empty, pages:pages().filter(m => MEMORY_WORDS[m.kind]).map((m, i) => ({ id:m.kind + "/" + i, kind:m.kind, title:MEMORY_WORDS[m.kind].title, restaurant:m.restaurant,
+    site:m.site, day:m.facts[0].day, guest:{ name:m.facts[m.facts.length - 1].guest, ...looksOf(m.look) }, lines:m.facts.map(f => ({ key:f.what, day:f.day, say:lineOf(m, f) })) })) };
+}
+
 /* SHIFTS -- who works which service. A person's `off` lists the services they sit out; no list
    means they work them all, so a restaurant with no rota behaves exactly as before. No page code. */
 "use strict";
@@ -13443,7 +13467,7 @@ function onDuty(list, service = DUTY){
   const on = list.filter(p => !(p.off && p.off.includes(service)));
   return on.length ? on : list;            // if everyone who was rostered has gone, the rest cover
 }
-function cooksOn(){ return onDuty(G.cooks); }
+function cooksOn(){ return onDuty(ownerOut() ? G.cooks.slice(1) : G.cooks); }      // you are not there on a night somebody else runs
 function serversOn(){ return onDuty(G.servers); }
 
 function withDuty(service, fn){
@@ -13550,7 +13574,10 @@ const EVENTS_PACE = {
   stays: 25,                                 // how long a question stays open
   most: 2,                                   // open at once
   asks: 3,                                   // in one night, promises aside
-  desk: 7                                    // days a question can wait between nights
+  desk: 7,                                   // days a question can wait between nights
+  rest: 0.1,                                 // the day after a question, chance ones come up this often
+  fresh: 0.75,                               // and after a day without one
+  calm: 2                                    // trouble in the room waits this many times longer before it repeats
 };
 
 /* ---------- what a choice can do ---------- */
@@ -13651,6 +13678,17 @@ function seatExtra(S, size, share, more){
   return { bill, paid: bill * (1 - (share || 0)), seated: S.d.covers - covers, party };
 }
 
+/* A BREATHER. Most days ask nothing: the evening after a question is nearly always quiet, unless something was promised.
+   A question counts whether or not anybody was watching, and only yesterday's count, so a watched night, a skipped one
+   and the order the restaurants play in cannot change what comes up. Something the story asks today counts too. */
+function asked(story){
+  const list = G.askedOn || (G.askedOn = []);
+  if(list[list.length - 1] !== G.day) list.push(G.day);
+  if(list.length > 7) list.shift();
+  if(story) G.storyAsked = G.day;
+}
+const resting = () => (G.askedOn || []).includes(G.day - 1) || G.storyAsked === G.day;
+
 /* ---------- the diary ---------- */
 function eventId(){ return "e" + (G.eventSeq = (G.eventSeq || 0) + 1); }
 /* Something that will happen. `must` things (a contract, a booking, a promise) wait as long as it takes;
@@ -13703,7 +13741,7 @@ function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor
 const peopleIn = d => [d && d.pid, d && d.id].filter(Boolean);
 const metLately = e => {
   const seen = G.eventsSeen || {}, wait = e.aim && G.ambition === e.aim ? 0.5 : 1;      // what you say you are after finds you sooner
-  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0) * wait) return true;
+  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0) * wait * (e.trouble ? EVENTS_PACE.calm : 1)) return true;
   return !!e.rare && G.sites.some(s => (s.eventsSeen || {})[e.id] != null && G.day - s.eventsSeen[e.id] < e.rare * wait);
 };
 
@@ -13737,6 +13775,7 @@ function planTonight(S){
            : G.day <= EVENTS_PACE.settleDays ? 1 + (luck() < EVENTS_PACE.second.opening ? 1 : 0)
            : G.day <= EVENTS_PACE.earlyDays ? 1 + (luck() < EVENTS_PACE.second.early ? 1 : 0)
            : luck() < EVENTS_PACE.later * 2 / (1 + G.sites.length) ? 1 : 0;
+  if(G.day > 1 && luck() >= (resting() ? EVENTS_PACE.rest : EVENTS_PACE.fresh)) want = 0;
   want = Math.max(0, want - asks);
   if(opening && want){ const first = planOpening(S); if(first){ out.push(first); want--; } }
   for(let i = 0; i < want; i++){
@@ -13847,11 +13886,12 @@ function raise(S, e, f, t){
   if(!e.quiet) S.asked = (S.asked || 0) + 1;
   S.quietUntil = S.m + EVENTS_PACE.gap;
 
-  const order = standingAnswer(e.id), boss = managerOf();
+  const order = standingAnswer(e.id), boss = S.led ? leadOf() : managerOf();
   const handled = e.quiet || ask.acts.length < 2 ? "nobody" : order != null ? "order"
-                : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
+                : S.led && boss ? (e.waits ? "nobody" : "lead") : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
+  if(!handled || handled === "nobody" && e.waits && ask.acts.length > 1) asked();
   if(!e.quiet) emit(S, S.m, "house_event", Object.assign(situationView(ask), { asked:!!S.watched && !handled }));
-  if(handled){ decide(S, ask, handled === "order" ? order : handled === "manager" ? managersChoice(S, e, ask, boss) : null, handled); return false; }
+  if(handled){ decide(S, ask, handled === "order" ? order : ["manager", "lead"].includes(handled) ? managersChoice(S, e, ask, boss) : null, handled); return false; }
   if(e.critical && !S.watched){ decide(S, ask, null, "nobody"); return false; }
   if(!e.critical) (S.open || (S.open = [])).push(ask);
   const pause = prefs().pause;
@@ -13863,10 +13903,10 @@ function raise(S, e, f, t){
 /* Good managers see what the moment needs. Weaker ones do the cautious thing. */
 function managersChoice(S, e, ask, boss){
   const best = typeof e.best === "function" ? e.best(S, ask.data) : e.best;
-  return best != null && ask.acts[best] && G.cash > ask.acts[best].cost * 10 && S.eventLuck() < 0.3 + boss.skill * 0.6 ? best : ask.safe;
+  return best != null && ask.acts[best] && G.cash > ask.acts[best].cost * 10 && S.eventLuck() < judgment(boss) ? best : ask.safe;
 }
 
-/* by: you | order | manager | nobody */
+/* by: you | order | manager | lead | nobody */
 function decide(S, ask, index, by){
   if(ask.state !== "open") return null;
   const e = eventById(ask.kind), nobody = by === "nobody";
@@ -13881,7 +13921,7 @@ function decide(S, ask, index, by){
                    seated:(S.parties || []).slice(here).map(p => p.party) };      // anybody it brought to a table
   S.happened.push({ uid:ask.uid, id:ask.kind, title:ask.title, choice:choice.label, said, auto:by !== "you", by });
   endSituation(S, ask, "resolved", result);
-  const boss = by === "manager" && managerOf();
+  const boss = by === "lead" ? leadOf() : by === "manager" && managerOf();
   if(said) say(by === "you" ? "you" : "", siteLabel() + (by !== "you" && ask.title ? `${ask.title} ${boss ? boss.name + " dealt with it: " : ""}${said}` : said));
   return said;
 }
@@ -13981,8 +14021,10 @@ function dayReport(){
   const last = G.lastNight;
   if(!last) return null;
   const lost = Object.entries(last.lost).sort((a, b) => b[1] - a[1])[0];
-  const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [];
-  if(G.firstNews && G.firstNews.day === last.day) moments.unshift(G.firstNews.line);
+  const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [], page = memoryOf(last.day);
+  // One highlight: a page in the scrapbook is the same news as somebody's first return or the first regular.
+  if(G.firstNews && G.firstNews.day === last.day && !(page && ["again", "regular"].includes(G.firstNews.id))) moments.unshift(G.firstNews.line);
+  if(page) moments.unshift(page);
   for(const v of last.guests){
     const p = v.id && G.guests.find(x => x.id === v.id);
     if(v.critic) moments.push("A food critic may have been in.");
@@ -14007,6 +14049,7 @@ function dayReport(){
   return {
     day:last.day, covers:last.covers, takings:last.takings,
     why: lost && lost[1] >= 4 ? LOST_BECAUSE[lost[0]](lost[1]) : null,
+    cost: last.cost || null, led: last.led || null,
     decisions: last.events.filter(e => e.said).map(e => e.said),
     project: G.projectNews ? G.projectNews.line : null,
     moments: moments.slice(0, 3), tomorrow: tomorrow.slice(0, 3)
@@ -14924,7 +14967,7 @@ const PEOPLE = {
   bond: 0.012,               // nightly chance two people become close, or fall out
   fades: 0.03,               // nightly chance a feud blows over by itself
   feud: 0.12, grief: 0.25,   // morale: a feud while it lasts, a friend leaving
-  managerRise: 1.15, managerDays: 150,
+  managerRise: 1.15, managerDays: 150, leadDays: 50,
   tweakDays: 60, tweak: 0.85
 };
 /* learn: how fast they improve · leaves: how takeable they are · plus what they bring up (HOUSE_EVENTS) */
@@ -14971,7 +15014,7 @@ function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
   return (t ? t.leaves : 1) * styleOf().leaves * hard("leaves") * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * comesWith("leaves") * (p.id === G.managerId ? 0.3 : 1);
 }
-function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
+function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1) * ledMistakes(); }
 
 /* Close of business: people learn from the night they worked, and from each other. */
 const workTogether = (a, b) => (G.windows || []).some(w => ![a, b].some(p => p.off && p.off.includes(w.name)));
@@ -14997,9 +15040,10 @@ function peopleAfterService(S){
     if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);
   }
+  besideTheLead();
   const team = hired(), luck = S.eventLuck;
-  G.bonds = (G.bonds || []).filter(b => [b.a, b.b].every(id => everyone().some(p => p.id === id)));
-  const old = G.bonds.find(b => b.kind === "feud");
+  G.bonds = (G.bonds || []).filter(b => [b.a, b.b].every(id => everyone().some(p => p.id === id) || onLoan(id)));
+  const old = G.bonds.find(b => b.kind === "feud" && ![b.a, b.b].some(onLoan));
   if(old && luck() < PEOPLE.fades){
     G.bonds = G.bonds.filter(b => b !== old);
     say("", `${siteLabel()}${everyone().find(p => p.id === old.a).name} and ${everyone().find(p => p.id === old.b).name} are speaking again.`);
@@ -15026,6 +15070,7 @@ function personLeft(person){
   }
   G.bonds = (G.bonds || []).filter(b => b.a !== person.id && b.b !== person.id);
   if(G.managerId === person.id) G.managerId = null;
+  if(G.leadId === person.id) G.leadId = null;
   // A good cook with nowhere to grow opens their own place, and becomes the rival you made.
   if(!G.rival && person.role === "cook" && person.skill >= 0.55 && workedDays(person) >= 60){
     const t = traitOf(person);
@@ -15061,7 +15106,7 @@ function staffBook(){
     const t = traitOf(p), known = t && traitKnown(p);
     return { id:p.id, name:p.name, role:p.role, you:!t, skill:p.skill, wage:p.wage, morale:p.morale == null ? null : p.morale,
              trait:known ? t : null, character:known ? TRAITS[t].label : null, says:known ? TRAITS[t].says : null,
-             days:workedDays(p), manager:p.id === G.managerId, restless:!!p.restless,
+             days:workedDays(p), manager:p.id === G.managerId, lead:p.id === G.leadId, led:p.led || 0, restless:!!p.restless,
              story:p.story || [], ownDish:p.ownDish ? (dishOf(p.ownDish) || {}).name : null,
              bonds:bondsOf(p).map(b => ({ kind:b.kind, id:(otherIn(b, p) || {}).id, name:(otherIn(b, p) || {}).name })).filter(b => b.name) };
   });
@@ -15136,11 +15181,11 @@ HOUSE_EVENTS.push(
     ]
   },
   {
-    id:"manager", minDay:PEOPLE.managerDays, cooldown:90, safe:2, waits:true, area:"staff", place:"pass",
+    id:"manager", minDay:PEOPLE.leadDays, cooldown:90, safe:2, waits:true, area:"staff", place:"pass",
     when(S, d){
       if(managerOf()) return d && d.id ? { over:true } : null;
       if(d && d.id) return personIn(d) ? d : { over:`${d.who} left before you made them manager.` };
-      const p = pickFrom(S, withTrait("loyal", PEOPLE.managerDays).concat(withTrait("steady", PEOPLE.managerDays), withTrait("mentor", PEOPLE.managerDays)));
+      const p = pickFrom(S, withTrait("loyal", PEOPLE.managerDays).concat(withTrait("steady", PEOPLE.managerDays), withTrait("mentor", PEOPLE.managerDays), hired().filter(p => (p.led || 0) >= LEAD.nights)));      // or has already shown it
       return p ? { id:p.id, who:p.name, to:+(p.wage * PEOPLE.managerRise).toFixed(2) } : null;
     },
     tell: f => ({ title:`${f.who} could be running this place day to day.`,
@@ -15164,6 +15209,210 @@ HOUSE_EVENTS.push(
         run(){ cheer(hired(), -0.04); if(S.eventLuck() < 0.5){ G.tweakUntil = G.day + PEOPLE.tweakDays; return "It took until two in the morning, and it works."; }
                return "By Thursday everything had drifted back."; } },
       { label:"It is fine as it is", hint:"No cost.", run(){ return `${f.who} shrugged and got on with it.`; } }
+    ]
+  }
+);
+
+/* SECOND-IN-COMMAND -- somebody you trust with the keys.
+
+   A lead      the site's `leadId`. Offered after a couple of months, or chosen on the Staff page. They can run a night without you
+               (`ledOn` is that day): you are not in the kitchen, they answer what comes up, and how well depends on who they are and
+               how many nights they have run. What only an owner can settle waits on the desk. Five nights and they can be manager.
+   The keys    opening another restaurant asks where the lead should be: at home, at the new place for a fortnight, or training
+               everybody there for a week before it opens. Two weeks later you hear what both restaurants really did.
+
+   Load after people.js. No page code; chance only where a question already has it (S.eventLuck). */
+"use strict";
+
+const LEAD = { from:PEOPLE.leadDays, worked:30, again:45, raise:1.05, nights:5, loan:14, train:7, after:14, teach:0.01 };
+const LEAD_WAY = { steady:0.05, loyal:0.05, mentor:0.05, ambitious:0, talented:-0.1, hothead:-0.1 };
+
+/* How likely they are to see what a moment needs: skill, nerves, and nights already run. */
+const judgment = p => Math.max(0.2, Math.min(0.95, 0.3 + p.skill * 0.6 + (LEAD_WAY[traitOf(p)] || 0) + Math.min(10, p.led || 0) * 0.02));
+const leadOf = () => everyone().find(p => p.id === G.leadId) || everyone().find(p => p.id === G.actingId) || managerOf();
+const bestToLead = (not, days = LEAD.worked) => hired().filter(p => p !== not && workedDays(p) >= days).sort((a, b) => judgment(b) - judgment(a))[0] || null;
+const ledTonight = () => G.ledOn === G.day && !!leadOf();
+const ownerOut = () => G.chefIsYou && ledTonight();                         // read by cooksOn()
+const ledMistakes = () => ledTonight() ? 1.3 - 0.35 * judgment(leadOf()) : 1;
+const placeOf = id => G.sites.findIndex(s => s.id === id);
+const notOpenYet = s => (s.opensOn || 0) > G.day;
+
+function giveKeys(p){
+  G.leadId = p.id; p.wage = Math.round(p.wage * LEAD.raise * 100) / 100;
+  staffMoment(p, "was given a set of keys"); cheer([p], 0.15); settled(p);
+}
+const LEAD_ACTIONS = {
+  setLead: a => { const p = hired().find(p => p.id === a.id); if(!p) return "They do not work here."; if(G.leadId === p.id) return "They have the keys already."; if(workedDays(p) < LEAD.worked) return `Give them ${LEAD.worked} days here first.`; giveKeys(p); didThat(`${siteLabel()}${p.name} has a set of keys.`); },
+  nightOff: a => {
+    if(LIVE) return "Wait until the doors are shut.";
+    if(a.on === false){ G.ledOn = null; return; }
+    const p = leadOf();
+    if(!p) return "Nobody here has the keys.";
+    if(notOpenYet(G.sites[G.active])) return "It is not open yet.";
+    if(G.cooks.length - (G.chefIsYou ? 1 : 0) < 1) return "You are the only cook. Somebody has to be in the kitchen.";
+    G.ledOn = G.day;
+  }
+};
+
+/* For a screen: who has the keys here, and why a night off is not possible, if it is not. */
+function leadView(){
+  const p = leadOf();
+  return p ? { id:p.id, name:p.name, nights:p.led || 0, tonight:ledTonight(), why:G.cooks.length - (G.chefIsYou ? 1 : 0) < 1 ? "You are the only cook." : null } : null;
+}
+
+/* ---------- a night somebody else runs ---------- */
+function leadOpens(S){ if(ledTonight()){ S.led = leadOf().id; S.hoped = Math.round(forecastDay(true).covers); } }
+function leadCloses(S){
+  const p = S.led && everyone().find(p => p.id === S.led);
+  if(!p) return null;
+  p.led = (p.led || 0) + 1; cheer([p], 0.05);
+  if(p.led === 1) staffMoment(p, "ran the place alone for the first time");
+  const at = G.sites[G.active].name, line = p.led === 1 ? `${p.name} closed ${at} for the first time. The keys are back on the hook.` : `${p.name} closed up. That makes ${p.led} nights.`;
+  say("good", line);
+  return { id:p.id, name:p.name, nights:p.led, line, covers:S.d.covers, expected:S.hoped, takings:Math.round(S.d.revenue), walkouts:S.d.walkouts };
+}
+
+/* ---------- two sets of keys ---------- */
+function moveStaff(p, from, to){
+  const list = s => p.role === "cook" ? s.cooks : s.servers;
+  list(from).splice(list(from).indexOf(p), 1); list(to).push(p);
+}
+/* Whether the restaurant can spare them: somebody else has to cook, and somebody else has to serve. */
+const canSpare = p => (p.role === "cook" ? G.cooks : G.servers).length > 1;
+const onLoan = id => G.sites.some(s => [...s.cooks, ...s.servers].some(p => p.id === id && p.loan));
+const usualNight = s => { const m = s.metrics.slice(-LEAD.after); return m.length ? { covers:m.reduce((a, x) => a + x.covers, 0) / m.length, takings:m.reduce((a, x) => a + x.revenue, 0) / m.length, walkouts:m.reduce((a, x) => a + x.walkouts, 0) / m.length } : null; };
+
+/* Called when another restaurant has just been opened from this one. */
+function offerKeys(from, to){
+  if(G.keys || !from || from === to) return;
+  const i = G.sites.indexOf(from);
+  withSite(i, () => {
+    const p = everyone().find(p => p.id === G.leadId) || managerOf() || bestToLead(null, 14);
+    if(!p) return;
+    const t = later("keys", 0, { id:p.id, who:p.name, home:from.id, site:to.id });
+    t.state = "asking"; t.until = G.day + EVENTS_PACE.desk; t.fresh = true;
+    asked();
+  });
+}
+function outlookFor(homeAt, newAt, id, sent){
+  const home = G.sites[homeAt], to = G.sites[newAt], keep = [home.cooks, home.servers, to.cooks, to.servers];
+  home.cooks = home.cooks.slice(); home.servers = home.servers.slice(); to.cooks = to.cooks.slice(); to.servers = to.servers.slice();
+  const covers = i => withSite(i, () => { const f = forecastDay(); return f ? Math.round(f.covers) : 0; });
+  try { if(sent) moveStaff([...home.cooks, ...home.servers].find(p => p.id === id), home, to); return { home:covers(homeAt), site:covers(newAt) }; }
+  finally { [home.cooks, home.servers, to.cooks, to.servers] = keep; }
+}
+let keysSeen = { key:null, found:null };                                  // a screen asks many times a second; the answer changes only with the crew and the day
+function keysFacts(d){
+  const h = placeOf(d.home), n = placeOf(d.site), p = h >= 0 && G.sites[h].cooks.concat(G.sites[h].servers).find(p => p.id === d.id);
+  if(n < 0) return { over:"The new restaurant was sold before anybody got the keys." };
+  if(!p) return { over:`${d.who} left before you decided who gets the keys.` };
+  const key = [G.seed, d.id, G.day, ...[h, n].flatMap(i => [G.sites[i].cooks, G.sites[i].servers].map(l => l.map(p => p.id).join("+")))].join("/");
+  if(keysSeen.key === key) return keysSeen.found;
+  const names = i => withSite(i, () => everyone().map(p => G.chefIsYou && p === G.cooks[0] ? "you" : firstName(p.name)).join(", "));
+  const found = withSite(h, () => {
+    const deputy = bestToLead(p, 0);
+    return { id:d.id, who:p.name, homeName:G.sites[h].name, siteName:G.sites[n].name, atHome:names(h), atSite:names(n), deputy:deputy ? deputy.name : null, deputyId:deputy ? deputy.id : null,
+      spare:canSpare(p) && !!deputy, fresh:!G.sites[n].metrics.length, stay:outlookFor(h, n, d.id, false), sent:canSpare(p) ? outlookFor(h, n, d.id, true) : null,
+      wages:Math.round(withSite(n, dailyWages) * LEAD.train) };
+  });
+  keysSeen = { key, found };
+  return found;
+}
+function keysGiven(d, how){
+  G.keys = { home:d.home, site:d.site, id:d.id, who:d.who, how, day:G.day, was:usualNight(G.sites[placeOf(d.home)]), due:G.day + LEAD.after + (how === "train" ? LEAD.train : 0) };
+}
+function sendLead(d, f){
+  const home = G.sites[placeOf(d.home)], to = G.sites[placeOf(d.site)], p = [...home.cooks, ...home.servers].find(p => p.id === d.id);
+  moveStaff(p, home, to);
+  p.loan = { home:home.id, back:G.day + LEAD.loan, off:p.off || null }; delete p.off;
+  if(home.leadId !== p.id && home.managerId !== p.id) home.leadId = p.id;
+  home.actingId = f.deputyId; to.leadId = p.id;
+  staffMoment(p, `went to open ${to.name}`);
+}
+/* Home again, or, if home has been sold, staying where they are. */
+function bringBack(p, from){
+  const home = G.sites.find(s => s.id === p.loan.home), off = p.loan.off;
+  delete p.loan;
+  if(!home) return;
+  moveStaff(p, from, home);
+  if(off) p.off = off;
+  home.actingId = null; staffMoment(p, `came back from ${from.name}`);
+  withSite(G.sites.indexOf(from), () => { const next = bestToLead(null, 0); G.leadId = next ? next.id : null; });
+}
+/* Before a restaurant is sold: nobody on loan is sold with it. */
+function keysBeforeSale(s){
+  for(const p of [...s.cooks, ...s.servers]) if(p.loan) bringBack(p, s);
+  if(G.keys && [G.keys.home, G.keys.site].includes(s.id)) G.keys = null;
+}
+/* A night beside somebody who knows how it is done. Nobody learns past what they could be. */
+function besideTheLead(){
+  const lead = everyone().find(p => p.loan);
+  if(lead) teachAll(1, lead);
+}
+function teachAll(nights, lead){
+  for(const p of hired()) if(p !== lead) p.skill = Math.max(p.skill, Math.min(p.potential == null ? 0.9 : p.potential, p.skill + nights * LEAD.teach * (0.6 + judgment(lead) * 0.8)));
+}
+/* A restaurant in its training week: wages and no sales. */
+function trainingDay(s){
+  bankIt("wages", -dailyWages());
+  for(const p of hired()) if(p.since == null){ p.since = G.day; staffMoment(p, "first day"); }
+  if(s.opensOn - G.day > 1) return;
+  const k = G.keys, home = k && G.sites.find(x => x.id === k.home), lead = home && [...home.cooks, ...home.servers].find(p => p.id === k.id);
+  if(lead) teachAll(LEAD.train * 1.5, lead);
+  cheer(hired(), 0.1); binWhatWentOff();
+  if(!G.supplierOut) for(const id of menuIngredients()) orderStock(id, suggestedOrder(id));
+  say("good", `${siteLabel()}The training week is over. The doors open tomorrow.`);
+}
+
+/* Once a day, after everybody has traded. */
+function leadDay(){
+  G.sites.forEach((s, i) => {
+    for(const p of [...s.cooks, ...s.servers]) if(p.loan && G.day >= p.loan.back) bringBack(p, s);
+    withSite(i, () => {
+      if(G.day < LEAD.from || leadOf() || (G.leadAsked != null && G.day - G.leadAsked < LEAD.again) || (G.threads || []).some(t => t.id === "second")) return;
+      const p = bestToLead();
+      if(p){ G.leadAsked = G.day; later("second", 0, { id:p.id, who:p.name }); }
+    });
+  });
+  const k = G.keys;
+  if(!k || G.day < k.due) return;
+  G.keys = null;
+  const home = G.sites.find(s => s.id === k.home), to = G.sites.find(s => s.id === k.site);
+  if(!home || !to || !to.metrics.length) return;
+  const a = usualNight(home), b = usualNight(to), n = x => Math.round(x);
+  const how = { home:`${k.who} stayed at ${home.name}.`, sent:`${k.who} is back from ${to.name}.`, train:`${to.name} has been open two weeks.` }[k.how];
+  G.keysNews = { kind:"keys", title:"Two weeks, two sets of keys.", acts:[],
+    body:`${how} ${home.name}: ${n(a.covers)} guests and ${formatMoney(n(a.takings))} a night${k.was ? `; it was ${n(k.was.covers)} and ${formatMoney(n(k.was.takings))} before` : ""}. ${to.name}: ${n(b.covers)} guests and ${formatMoney(n(b.takings))} a night.`,
+    why:a.walkouts + b.walkouts >= 3 ? `${n(a.walkouts)} a night gave up waiting at ${home.name}, and ${n(b.walkouts)} at ${to.name}.` : "Hardly anybody gave up waiting at either." };
+  say("", `${G.keysNews.title} ${G.keysNews.body}`);
+}
+function keysNews(){ const n = G.keysNews; G.keysNews = null; return n || null; }
+
+HOUSE_EVENTS.push(
+  {
+    id:"second", follow:true, safe:1, waits:true, area:"staff", place:"pass", cue:"ask_for_a_word",
+    when(S, d){ if(leadOf()) return { over:true }; return d && d.id && (personIn(d) ? d : { over:`${d.who} left before you gave them the keys.` }); },
+    lapse: () => null,
+    tell: f => ({ title:`${f.who} already closes up most nights.`, body:"The stock is counted, the burners are off, and the back door has been checked twice. They have never had a key of their own.",
+      why:"Somebody with the keys can run a night without you, and help open a second restaurant." }),
+    choices: (S, f) => [
+      { label:"Give them the keys", hint:`${Math.round((LEAD.raise - 1) * 100)}% more an hour. You can leave them in charge for a night whenever you like.`, run(){ const p = personIn(f); if(!p) return "They have gone."; giveKeys(p); return `${f.who} has a set of keys.`; } },
+      { label:"Not yet", hint:"No cost. You will be asked again in a while.", run(){ return `You still lock up yourself.`; } }
+    ]
+  },
+  {
+    id:"keys", follow:true, stops:true, safe:0, waits:true, area:"staff", place:"office",
+    when(S, d){ return d && d.home ? Object.assign({}, d, keysFacts(d)) : null; },
+    lapse(d){ if(placeOf(d.site) < 0 || placeOf(d.home) < 0) return null; keysGiven(d, "home"); return `Nobody was told otherwise, so ${d.who} stayed where they were.`; },
+    tell: f => ({ title:"Who gets the keys?", body:`${f.who} can train the team at ${f.siteName} or stay at ${f.homeName} to cover the weekend. ${f.homeName} has ${f.atHome}. ${f.siteName} has ${f.atSite}.`,
+      why:"In two weeks you will hear how both restaurants did." }),
+    choices: (S, f) => [
+      { label:`Keep ${firstName(f.who)} at ${f.homeName}`, hint:`About ${f.stay.home} guests a night there and ${f.stay.site} at ${f.siteName}, where the new team learns alone.`,
+        run(){ keysGiven(f, "home"); return `${f.who} keeps ${f.homeName} running.`; } },
+      ...(f.spare ? [{ label:`Send ${firstName(f.who)} to ${f.siteName}`, hint:`Two weeks. ${f.deputy} covers ${f.homeName}: about ${f.sent.home} guests a night there and ${f.sent.site} at ${f.siteName}, and the new team learns beside them.`,
+        run(){ keysGiven(f, "sent"); sendLead(f, f); return `${f.who} has gone to ${f.siteName} for two weeks. ${f.deputy} has the keys to ${f.homeName}.`; } }] : []),
+      ...(f.fresh ? [{ label:"Open a week later", hint:`${firstName(f.who)} trains them in the mornings and stays at ${f.homeName} at night. ${formatMoney(f.wages)} in wages and no sales there until then.`,
+        run(){ keysGiven(f, "train"); G.sites[placeOf(f.site)].opensOn = G.day + LEAD.train; return `${f.siteName} opens in a week, with a team that has done it before.`; } }] : [])
     ]
   }
 );
@@ -17061,12 +17310,37 @@ function dueNow(at){
     if(b.at !== at || s.told[b.id] != null || s.now === b.id || s.queue.includes(b.id) || s.waiting.includes(b.id)) continue;
     if(b.until && G.day > b.until || !isTrue(b.when) || !canPlay(b)) continue;
     if(at === "service" && (s.now || s.queue.length)) return false;          // one thing at a time while people are eating
+    if(isOverheard(b)){ overhear(b, at); if(at === "service") break; continue; }
     if(b.start) carryOut(b.start);
     (b.plays === "now" ? s.queue : s.waiting).push(b.id);
+    if((b.choices || []).length) asked(true);                               // the evening keeps quiet for it
     if(at === "service") break;
   }
   nextBeat(); tickAims();
   return !!s.now;
+}
+/* SOMETHING OVERHEARD asks nothing: one line in passing, no card and no button. It counts as told at once, so it can never be
+   left behind, and the whole of it is kept in storyHistory(). One that asks or does something is never overheard, whatever it
+   says it is: nobody's answer is given for them. */
+const isOverheard = b => b.plays === "overheard" && !(b.choices || []).length && !b.start;
+function overhear(b, at){
+  const s = G.chapter;
+  s.told[b.id] = G.day;
+  s.passing = (s.passing || []).filter(x => x.day === G.day).concat({ id:b.id, day:G.day, at });
+}
+/* The line that is heard: `heard` if the beat has one, otherwise the first thing anybody says. */
+function heardLine(b){
+  const first = b.lines.find(l => l.who) || b.lines[0], said = b.heard || first;
+  return { who:speaker(said.who), say:fillIn(said.say) };
+}
+/* Everything said so far, oldest first, with what the player answered. */
+function storyHistory(){
+  const c = chapterNow(), s = G && G.chapter;
+  if(!c) return [];
+  return c.beats.filter(b => s.told[b.id] != null).map((b, i) => ({ id:b.id, day:s.told[b.id], at:b.at, order:i, title:b.title ? fillIn(b.title) : null, overheard:isOverheard(b),
+    lines:(b.lines || []).map(l => ({ who:speaker(l.who), say:fillIn(l.say) })),
+    answer:s.chose[b.id] == null ? null : { label:fillIn(b.choices[s.chose[b.id]].label), then:b.choices[s.chose[b.id]].then ? fillIn(b.choices[s.chose[b.id]].then) : null } }))
+    .sort((a, b) => a.day - b.day || (a.at === "closed") - (b.at === "closed") || a.order - b.order).map(({ order, ...x }) => x);
 }
 function nextBeat(){ const s = G.chapter; if(!s.now && s.queue.length){ s.now = s.queue.shift(); s.line = 0; } }
 function endBeat(){ const s = G.chapter; s.told[s.now] = G.day; s.now = null; s.line = 0; nextBeat(); tickAims(); }
@@ -17112,6 +17386,7 @@ function storyBook(){
       shots:(b.shots || []).map(x => ({ ...x, from:realPlace(x.from), to:realPlace(x.to), look:realPlace(x.look), lookTo:realPlace(x.lookTo) })),
       choices:(b.choices || []).map((ch, index) => { const cost = costOf(ch); return { index, label:fillIn(ch.label), hint:fillIn(ch.hint || ""), cost, can:G.cash >= cost }; }) },
     said:s.says || null,                       // what came of the last answer, to show once
+    overheard:(s.passing || []).filter(x => x.day === G.day).map(x => { const b = c.beats.find(b => b.id === x.id); return b && { id:x.id, at:x.at, title:b.title ? fillIn(b.title) : null, ...heardLine(b) }; }).filter(Boolean),
     // Whoever will not wait comes first: the screen has room for three.
     waiting:s.waiting.map(id => c.beats.find(b => b.id === id)).sort((a, b) => (b.at === "service") - (a.at === "service") || (a.until == null ? 1e9 : a.until) - (b.until == null ? 1e9 : b.until)).map(({ id }) => { const w = c.beats.find(b => b.id === id), l = w.lines.find(l => l.who && l.who !== "you"); return { id, who:speaker(l && l.who), title:fillIn(w.title || (w.lines[0].say.match(/^.*?[.?!]/) || [w.lines[0].say])[0]), at:w.at, lastDay:w.until != null && w.until <= G.day }; }),
     aim:aimView(aims.find(a => { const x = s.aims[a.id]; return x && x.done == null && x.skipped == null; })) || null,
@@ -17187,6 +17462,8 @@ const LEARNED = Object.assign({}, FACTS, {
 });
 for(const k of STORY_ONLY) delete LEARNED[k];
 const tonightHeldBy = () => { const f = withSite(0, () => forecastDay()); return f ? f.constraint : null; };
+const namesDish = s => /\{(dish|price|plate|kept)\}/.test([s.title, s.body, s.ask, s.then].join(" "));
+const suits = s => learned(s.when) && !(namesDish(s) && !dishOf(tourDish()));
 const learned = when => Object.keys(when || {}).every(k => [].concat(PAIRS.has(k) ? [when[k]] : when[k]).every(v => LEARNED[k](v)));
 
 /* Words that are filled in with the numbers on the screen at that moment. */
@@ -17196,14 +17473,22 @@ const LIVE_WORDS = {
   seats: () => home().seats, tables: () => tablesFrom(home().seats), servable: () => withSite(0, servableSeats),
   cooks: () => home().cooks.length, servers: () => home().servers.length, dishes: () => home().onMenu.size,
   standing: () => Math.round(home().rep.standing * 100), known: () => Math.round(withSite(0, awareness) * 100) + "%",
-  expected: () => { const f = withSite(0, () => forecastDay()); return f ? Math.round(f.covers) : 0; },
-  held: () => ({ seats:"seats", kitchen:"kitchen", demand:"street" })[tonightHeldBy()] || "hours",
-  dish: () => dishOf(tourDish()).name, price: () => dollars(home().prices[tourDish()]), plate: () => dollars(plateOf(tourDish())), kept: () => dollars(home().prices[tourDish()] - plateOf(tourDish())),
+  expected: () => guessFor().covers, held: () => guessFor().held,
+  dish: () => dishOf(tourDish()).name, price: () => dollars(home().prices[tourDish()]), plate: () => dollars(plateOf(tourDish())), kept: () => dollars(home().prices[tourDish()] - plateOf(tourDish())),      // a step that names a dish is passed over while the menu is empty
   served: () => lastNight() ? lastNight().covers : 0, taken: () => formatMoney(lastNight() ? lastNight().revenue : 0),
   food: () => formatMoney(lastNight() ? lastNight().food : 0), wages: () => formatMoney(lastNight() ? lastNight().labor : 0),
   lost: () => { const m = lastNight(); return m ? m.noTable + m.balkWait + m.balkPrice + m.lostMenu + m.walkouts : 0; },
   advice: () => (counsel()[0] || { head:"nothing needs you right now" }).head
 };
+/* The estimate the player was shown, kept until the next step that asks for one: after a service a new one would be about tomorrow. */
+function guessFor(){
+  const t = G.tour, f = withSite(0, () => forecastDay());
+  const now = { site:home().id, day:G.day, covers:f ? Math.round(f.covers) : 0, held:!f || f.constraint === "closed" ? "hours" : f.demand - f.covers < f.demand * 0.1 ? "street" : ({ seats:"seats", kitchen:"kitchen" })[f.constraint] || "street" };      // one odd party turned away is not a limit
+  if(!t) return now;
+  // Kept while nothing has been served; from then on, the last thing it said before the doors opened.
+  if(!LIVE && (!t.guess || home().metrics.length === t.guess.nights)) t.guess = Object.assign(now, { nights:home().metrics.length });
+  return t.guess || now;
+}
 const dollars = n => "$" + n.toFixed(2);
 const plateOf = id => withSite(0, () => plateCost(dishOf(id)));
 const tourDish = () => [...home().onMenu].find(id => dishOf(id) && dishOf(id).cat !== "drink") || [...home().onMenu][0];
@@ -17213,7 +17498,7 @@ const stepNow = () => (G && G.tour && G.tour.finished == null && TUTORIAL.find(s
 function stepTo(i, by){
   const t = G.tour;
   t.since = asItIs(); t.did = false;
-  for(; i >= 0 && i < TUTORIAL.length; i += by) if(learned(TUTORIAL[i].when)){ t.step = TUTORIAL[i].id; lookAround(); return true; }
+  for(; i >= 0 && i < TUTORIAL.length; i += by) if(suits(TUTORIAL[i])){ t.step = TUTORIAL[i].id; lookAround(); return true; }
   return false;
 }
 /* Has it been done? Once it has, it stays done, even if it is undone again. */
@@ -17227,6 +17512,7 @@ function forward(){ const was = Object.assign({}, G.tour); if(!stepTo(TUTORIAL.i
 
 /* Where to point: a mark on the page as it was written, or a real person, table or machine. */
 function pointAt(p){
+  if(p === "dish") return `[data-dish="${tourDish()}"]`;                          // the one {dish} is about
   if(!p || typeof p !== "object" || Array.isArray(p)) return p || null;
   if(p.person){ const who = p.person === "cook" ? home().cooks[0] : p.person === "server" ? home().servers[0] : castMember(p.person); return who ? { person:who.id } : null; }
   if(p.station){ const u = (home().stations[p.station] || [])[0]; return u ? { machine:u.uid } : null; }
@@ -17236,10 +17522,12 @@ function tutorialBook(){
   const s = stepNow(), t = G && G.tour;
   if(!s) return null;
   nameTheMachines();
-  const i = TUTORIAL.indexOf(s);
-  return { id:s.id, at:i + 1, of:TUTORIAL.length, part:s.part || null, title:inWords(s.title), body:inWords(t.did && s.then ? s.then : s.body), ask:t.did ? null : inWords(s.ask), did:t.did, left:!!t.left,
-    where:s.where || null, point:pointAt(s.point), first:!TUTORIAL.slice(0, i).some(x => learned(x.when)), last:!TUTORIAL.slice(i + 1).some(x => learned(x.when)) };
+  const i = TUTORIAL.indexOf(s), mine = TUTORIAL.filter(x => x === s || suits(x) || comesLater(x));      // only the steps this restaurant will see are counted
+  return { id:s.id, at:mine.indexOf(s) + 1, of:mine.length, part:s.part || null, title:inWords(s.title), body:inWords(t.did && s.then ? s.then : s.body), ask:t.did ? null : inWords(s.ask), did:t.did, left:!!t.left,
+    where:s.where || null, during:inWords(s.during) || null, point:pointAt(s.point), first:!TUTORIAL.slice(0, i).some(suits), last:!TUTORIAL.slice(i + 1).some(suits) };
 }
+/* Not true yet, and only because too few nights have passed: it will be by the time they get there. */
+const comesLater = s => !!(s.when && s.when.nights) && (({ nights, ...rest }) => learned(rest))(s.when) && !(namesDish(s) && !dishOf(tourDish()));
 const noTour = "There is no tutorial running.";
 const TUTORIAL_ACTIONS = {
   tutorialStart: a => {
@@ -17261,11 +17549,66 @@ const TUTORIAL_ACTIONS = {
   }
 };
 
-/* THE TUTORIAL, step by step. Words, order and what it asks: ChatGPT's. Plain data, no functions.
-   Empty until it is written: the game offers no tutorial while it is. How to write one: docs/tutorial-handoff.md. */
+/* One optional tour. The career's own host introduces the first service.
+   The forecast is live, so only quote it before service. */
 "use strict";
 
 TUTORIAL.push(
+  { id:"welcome", part:"Your restaurant", title:"A night at {restaurant}",
+    body:"You have {cash} in the bank. Monthly rent is currently {rent}. Let’s see what one night can earn toward it. Skip any step with Next, or leave and come back later.",
+    where:"service", point:"#cash" },
+  { id:"room", part:"Your restaurant", title:"A seat is one guest at a time",
+    when:{sandbox:true}, point:"room",
+    body:"You have {seats} seats. A table can earn its keep twice if another party sits down after the first one leaves." },
+  { id:"name", part:"Your restaurant", title:"Will they walk in?",
+    where:"service", point:"#known",
+    body:"{known} of the neighborhood has heard of you. Standing measures what people think of you. Yours is {standing} out of 100. A good dinner gives them a reason to come back." },
+  { id:"menu", part:"The menu", title:"Follow one order",
+    body:"Your menu has {dishes} items. Let’s see where the money goes on one order.",
+    where:"menu", ask:"Open Menu & prices.", done:{on:"menu"}, go:true },
+  { id:"margin", when:{career:true}, part:"The menu", title:"What does one order earn?",
+    where:"menu", point:"dish", body:"{dish} sells for {price}. Ingredients cost {plate}. That leaves {kept} for wages, rent and other bills. Keep that figure in mind when the team talks prices." },
+  { id:"price", when:{sandbox:true}, part:"The menu", title:"What’s left from a sale?",
+    where:"menu", point:"dish", body:"{dish} sells for {price}. Ingredients cost {plate}, leaving {kept} toward wages, rent and other bills. Charging more may cost you orders.",
+    ask:"Try changing any price, or use Next to keep your menu as it is.", done:{priced:"any"},
+    then:"The new price is live. You can put it back here. After service, check whether anyone walked away over price." },
+  { id:"team", part:"The shift", title:"Who’s on the floor?",
+    where:"team", point:"[data-card=who-works-here]",
+    body:"Cooks prepare the orders. Servers look after the tables. You have {cooks} on the cooking staff and {servers} on the serving staff.",
+    ask:"Open Staff to see the team.", done:{on:"team"},
+    then:"Your servers can look after {servable} seats. Compare that with the {seats} in the room before adding tables." },
+  { id:"applicants", part:"The shift", title:"What would another pair of hands cost?",
+    when:{sandbox:true}, where:"team", point:"[data-card=who-s-applied]",
+    body:"Applicants list their wages here. An extra cook helps when orders pile up. On a quiet night you still owe the wages. You can wait." },
+  { id:"hours", part:"The shift", title:"When is the street busy?",
+    where:"team", point:"[data-card=opening-hours]",
+    body:"Compare your opening hours with the busiest stretch of the day. A full lunch shift might earn more than a long, empty evening." },
+  { id:"kitchen", part:"The shift", title:"Where might orders pile up?",
+    when:{sandbox:true}, where:"build", point:"[data-card=equipment]",
+    body:"Even a fast cook has to wait for a full oven. Check which dishes share equipment before spending money on another cook.",
+    ask:"Open Properties to inspect the kitchen.", done:{on:"build"},
+    then:"If several popular dishes need the same machine, try a special that uses a different station before buying equipment." },
+  { id:"forecast", part:"Service", title:"Make a prediction",
+    where:"service", body:"The forecast for {restaurant} is about {expected} guests. The likely limit is the {held}. Remember that estimate and compare it with the closing count.",
+    ask:"Open Service for the forecast.", done:{on:"service"},
+    then:"Expect about {expected} guests. The {held} may be the limit. What would you change if the count comes in lower?" },
+  { id:"watch", part:"Service", title:"Follow a table to the bill",
+    when:{sandbox:true}, point:"#start",
+    body:"Open the doors and watch a table order, eat and leave. If you skip ahead, you’ll still get the results.",
+    during:"Pause to look around. Click a guest to see how their meal is going, and pick a speed when you are ready.",
+    ask:"Run one service through closing.", done:{nightOver:true},
+    then:"You served {served} guests. How close was that to your estimate? The closing report shows where you lost business." },
+  { id:"results", part:"Closing", title:"Where did the money go?",
+    when:{nights:1}, where:"books", point:"[data-card=the-books]",
+    body:"Last service brought in {taken} from {served} guests. Food cost {food} and labor cost {wages}. What still needs paying?",
+    ask:"Open Finances to check the books.", done:{on:"books"},
+    then:"Sales were {taken}. Food and labor are only part of the cost. Check rent and the other bills before you spend the cash." },
+  { id:"quiet", when:{advised:false}, part:"Tomorrow", title:"Pick one thing to try",
+    body:"The Advisor has nothing to raise tonight. Pick one change you can afford, then compare two nights of service. Try one change at a time so you can tell what worked." },
+  { id:"next", when:{advised:true}, part:"Tomorrow", title:"Pick one thing to try",
+    body:"The Advisor’s first note is “{advice}”. Pick one change you can afford, then compare two nights of service.",
+    ask:"Look at the Advisor, or finish with Next.", done:{noticed:"advisor"},
+    then:"The call is yours. Try one change at a time so you can tell what worked." }
 );
 
 /* THINGS WORTH TRYING -- aims every background shares. Words: ChatGPT's. Keep the ids. Plain data, no functions.
@@ -18927,7 +19270,7 @@ function starterFloorPlan(){
 
 /* Opens the doors on the active restaurant. Returns the night, or null if it cannot open. */
 function openNight(options){
-  if(LIVE || isClosed()) return null;
+  if(LIVE || isClosed() || notOpenYet(G.sites[G.active])) return null;
   const span = openHoursRange();
   if(!span) return null;
 
@@ -18936,7 +19279,7 @@ function openNight(options){
   S.nightId = G.day + "/" + G.sites[S.site].id;
   if(!options || options.record !== false) S.events = [];
   S.m = span.from;
-  S.watched = true;
+  S.watched = S.present = true;
   LIVE = { S, before, startM:span.from, endM:span.to, feed:[],
            seen:{ covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 } };
   return LIVE;
@@ -19067,14 +19410,11 @@ function saveState(){
     sites: G.sites.map(serialiseSite),
     log: G.log, decisions: G.decisions, history: G.history,
     goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd, comps: G.comps,
-    // Undefined on a save made before this existed, and stays undefined on load -- an old save
-    // must NOT pop a "first steps" banner on a restaurant that is years old. Only tutorialStart()
-    // ever switches it on, so there is nothing here to default.
-    tutorial: G.tutorial,
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
     stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null, tour: G.tour || null,
+    memories: G.memories || [], askedOn: G.askedOn || [], storyAsked: G.storyAsked == null ? null : G.storyAsked, keys: G.keys || null, keysNews: G.keysNews || null,
     lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
     // What has just been said and not yet read, when it is only words.
     ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
@@ -19170,7 +19510,6 @@ function restoreState(save){
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
   G.goals = save.goals || G.goals;
   G.comps = save.comps || G.comps;
-  G.tutorial = save.tutorial || G.tutorial;
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
@@ -19202,6 +19541,7 @@ function restoreState(save){
     if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
   bindActiveSite(G);                           // rebind, or every site field reads undefined
+  G.memories = save.memories || []; G.askedOn = save.askedOn || []; G.storyAsked = save.storyAsked == null ? null : save.storyAsked; G.keys = save.keys || null; G.keysNews = save.keysNews || null;
   G.unitSeq = save.unitSeq || 0; G.ambition = save.ambition || null; G.interrupt = save.news || null;
 }
 
@@ -19270,7 +19610,7 @@ function restaurantNow(i){
       seats:G.seats, servable:servableSeats(), floorArea:G.floorArea, freeArea:Math.round(freeArea()), comfort:+comfortOf().toFixed(2), fittings:G.fittings,
       machines, cooks:G.cooks.map(person), servers:G.servers.map(person), staff:staffBook(),
       menu:RECIPES.filter(r => G.onMenu.has(r.id)).map(r => ({ id:r.id, name:r.name, course:r.cat, station:r.station, price:G.prices[r.id], tags:r.tags, featured:G.featured === r.id, inStock:canCook(r) })),
-      hours:G.windows, supplier:G.supplier, standing:Math.round(G.rep.standing * 100), known:+awareness().toFixed(2), regulars:guestBook().filter(g => g.regular).length,
+      hours:G.windows, lead:leadView(), opensIn:Math.max(0, (G.sites[i].opensOn || 0) - G.day), supplier:G.supplier, standing:Math.round(G.rep.standing * 100), known:+awareness().toFixed(2), regulars:guestBook().filter(g => g.regular).length,
       small:touchBook(), floorPlan:G.floor, floorProblems:G.floor ? floorProblems(G.floor) : [], forecast:forecastDay(true) };
   });
 }
@@ -19308,6 +19648,7 @@ const SIM_ACTIONS = {
   setDifficulty: a => { if(!setDifficulty(a.id)) return "You are playing on that already, or there is no such setting."; },
   ...STORY_ACTIONS,
   ...TUTORIAL_ACTIONS,
+  ...LEAD_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
@@ -19320,7 +19661,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -19356,6 +19697,10 @@ const SIM = Object.freeze({
 
   /* what the story has to say now; null in a sandbox game. See story.js */
   story:() => justData(storyBook()),
+  /* everything that has been said so far, oldest first; empty in a sandbox game */
+  storyHistory:() => justData(storyHistory()),
+  /* the scrapbook: see memories.js */
+  memories:() => justData(memoryBook()),
   /* the tutorial step to show; null when none is running. See tutorial.js */
   tutorial:() => justData(tutorialBook()),
   tutorialSteps:TUTORIAL,                                   // the steps themselves, so that one can be tried from the console before it is in the file
@@ -19686,46 +20031,6 @@ function renderSiteStrip(){
     if(openSite(site, OPEN_AS)){ OPEN_AS = null; render(); }
   });
 }
-function tutorialStart(){
-  G.tutorial = { active: true, step: 0, snap: tutorialSnapshot() };
-  TAB = TUTORIAL_STEPS[0].tab;
-}
-/* Checked every render. Advances at most one step per call -- a player cannot do two things in
-   the time it takes to click a button, so there is nothing to skip past in a single pass. */
-function tutorialAdvanceIfDone(){
-  const t = G.tutorial;
-  if(!t || !t.active) return;
-  const step = TUTORIAL_STEPS[t.step];
-  if(!step){ t.active = false; return; }
-  if(step.done(t.snap)){
-    t.step++;
-    if(t.step >= TUTORIAL_STEPS.length){ t.active = false; return; }
-    t.snap = tutorialSnapshot();
-    TAB = TUTORIAL_STEPS[t.step].tab;
-  }
-}
-function renderTutorial(){
-  const slot = $("#tutorialSlot");
-  slot.innerHTML = "";
-  tutorialAdvanceIfDone();
-  const t = G.tutorial;
-  if(!t || !t.active) return;
-  const step = TUTORIAL_STEPS[t.step];
-  if(!step) return;
-  const el = document.createElement("div");
-  el.className = "interrupt";
-  el.innerHTML = `<span class="eyebrow">First steps — ${t.step+1} of ${TUTORIAL_STEPS.length}</span>
-    <h3>${step.title}</h3><p>${typeof step.body === "function" ? step.body() : step.body}</p>
-    <div class="acts"></div>`;
-  const acts = el.querySelector(".acts");
-  const skip = document.createElement("button");
-  skip.className = "btn";
-  skip.textContent = "Skip the tutorial";
-  skip.onclick = ()=>{ tutorialSkip(); render(); };
-  acts.appendChild(skip);
-  slot.appendChild(el);
-}
-
 function render(){
   if(!G) return;
   document.querySelectorAll("[data-gloss]").forEach(el=>{
@@ -19789,7 +20094,6 @@ function render(){
   renderAdvisor();
   renderForecast();
 
-  renderTutorial();   // may move TAB on to the next step before the panel below is chosen
 
   // interrupt
   const slot = $("#interruptSlot");
@@ -20310,27 +20614,27 @@ function licenceCard(){
   // Assuming otherwise threw a ReferenceError right after the dish list and silently killed
   // the rest of the Menu tab, which is why the licence could not be found for two sessions.
   const lc = card("The bar",
-    "Nobody orders sea bass at one in the morning — they order a drink. A licence is what makes a late service worth opening, and drinks carry a better margin than the kitchen, which is how an expensive restaurant survives.");
+    "Nobody orders sea bass at one in the morning — they order a drink. A license is what makes a late service worth opening, and drinks carry a better margin than the kitchen, which is how an expensive restaurant survives.");
   const lrow = document.createElement("div");
   lrow.className = "priceline";
   lrow.style.gridTemplateColumns = "1fr auto";
   lrow.innerHTML = `<span style="font-size:13px;line-height:1.5">${
     G.licence
       ? `<b>Licensed.</b> <span style="color:var(--muted)">$${LICENCE_RENEWAL} a month whether you sell a drop${bartenderWage() ? `, and a bartender at $${bartenderWage().toFixed(2)} an hour` : ""}.</span>`
-      : `<b>No licence — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month. Pouring also takes a bartender, paid every open hour.</span>`
+      : `<b>No license — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month. Pouring also takes a bartender, paid every open hour.</span>`
   }</span>`;
 
   if(!G.licence){
     const buy = document.createElement("button");
     buy.className = "btn";
     const canAfford = G.cash >= LICENCE_FEE;
-    buy.textContent = canAfford ? "Apply for a licence — $" + LICENCE_FEE.toLocaleString() : "can't afford yet";
+    buy.textContent = canAfford ? "Apply for a license — $" + LICENCE_FEE.toLocaleString() : "can't afford yet";
     buy.disabled = !canAfford;
     buy.onclick = ()=>{
       if(G.cash < LICENCE_FEE) return;
       bankIt("license_fee", -LICENCE_FEE);
       G.licence = true;
-      didThat(`Liquor licence granted — $${LICENCE_FEE.toLocaleString()} out, $${LICENCE_RENEWAL} a month from here. You can sell alcohol now.`);
+      didThat(`Liquor license granted — $${LICENCE_FEE.toLocaleString()} out, $${LICENCE_RENEWAL} a month from here. You can sell alcohol now.`);
       render();
     };
     lrow.appendChild(buy);
@@ -20680,8 +20984,8 @@ function panelMenu(){
       const warn = document.createElement("div");
       warn.className = "needslicence";
       warn.textContent = on
-        ? "On the menu, but it cannot be sold — you have no liquor licence."
-        : "Needs a liquor licence before it can be sold.";
+        ? "On the menu, but it cannot be sold — you have no liquor license."
+        : "Needs a liquor license before it can be sold.";
       d.appendChild(warn);
     }
 
@@ -21297,7 +21601,7 @@ function panelRota(){
 function aboutStaff(p){
   const s = staffBook().find(x => x.id === p.id);
   if(!s || s.you) return "";
-  const bits = [s.manager ? "manager" : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
+  const bits = [s.manager ? "manager" : null, s.lead ? `has the keys${s.led ? `, ${s.led} night${s.led === 1 ? "" : "s"} in charge` : ""}` : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
                 ...s.bonds.map(b => b.kind === "feud" ? `not speaking to ${b.name}` : `close to ${b.name}`), s.restless ? "looking around" : null];
   return `<br><span class="muted" style="font-size:11px" title="${[s.says, ...s.story.map(x => `Day ${x.day + 1}: ${x.what}.`)].filter(Boolean).join(" ").replace(/"/g, "&quot;")}">${bits.filter(Boolean).join(" · ")}</span>`;
 }
@@ -21359,6 +21663,17 @@ function panelTeam(){
     });
   }
   c.appendChild(seg);
+
+  // Somebody else can lock up. One set of keys at each restaurant, and it can change hands.
+  const ready = hired().filter(p => workedDays(p) >= LEAD.worked && p.id !== G.leadId);
+  if(ready.length){
+    const about = document.createElement("p"), keys = document.createElement("div");
+    about.className = "hint"; about.style.marginTop = "12px";
+    about.textContent = `Somebody with the keys can run a night without you, for ${Math.round((LEAD.raise - 1) * 100)}% more an hour.`;
+    keys.className = "seg";
+    for(const p of ready){ const b = document.createElement("button"); b.className = "btn"; b.textContent = `Give ${p.name} the keys`; b.onclick = () => { LEAD_ACTIONS.setLead({ id:p.id }); render(); }; keys.appendChild(b); }
+    c.append(about, keys);
+  }
 
   panelStyle();
 
@@ -21719,7 +22034,6 @@ function start(site, conceptId){
   if(chosenHouse) G.sites[G.active].name = chosenHouse;
   say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${formatMoney(G.cash)} and ${G.seats} covers` +
           `${chosenName ? ", " + chosenName + " cooking" : ""}.`);
-  tutorialStart();
 
   $("#setup").hidden = true;
   $("#game").hidden = false;
@@ -21888,8 +22202,6 @@ buildSetup();
     show('Open a restaurant');
    },
    wanted(){const t=wanted;wanted=null;return t},
-   lesson(){tutorialAdvanceIfDone();const t=G.tutorial,s=t&&t.active&&TUTORIAL_STEPS[t.step];return s?{at:t.step+1,of:TUTORIAL_STEPS.length,tab:s.tab,id:s.id,title:s.title,body:typeof s.body==='function'?s.body():s.body}:null},
-   skipLesson:()=>tutorialSkip(),
    saved:()=>hasSave(),
    slot,
    entered:()=>entered,
@@ -22229,7 +22541,8 @@ function sceneFrame(now,dt){
 }
 /* In-room dialogue. The engine owns the script, decisions, and saved position. */
 const STORY=(()=>{
- let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null;
+ let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null,aside=null;
+ const heard=new Set();
  const now=()=>engine.story()?.now||null,talking=()=>!!(beat||after);
  const send=(name,args)=>engine.do(name,args||{});
  function make(){if(box)return;box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-live','polite');box.setAttribute('aria-label','Conversation');box.tabIndex=-1;canvas.parentElement.append(box)}
@@ -22278,6 +22591,16 @@ const STORY=(()=>{
   if(b.dataset.go==='skip'&&beat.choices.length){line=beat.lines.length-1;send('storyRead',{line});return paintBox()}
   send('storyNext');finish();
  }
+ /* Something overheard: one line over the room, no button, and gone by itself. The whole of it is in the scrapbook. */
+ function passing(t){
+  if(aside){if(t<aside.until&&!titleUp&&!talking())return;aside.box.remove();aside=null}
+  if(talking()||titleUp||engine.back.shown())return;
+  const s=engine.story(),next=s?.overheard.find(o=>!heard.has(engine.back.slot+s.chapter+o.id));if(!next)return;
+  heard.add(engine.back.slot+s.chapter+next.id);
+  const p=document.createElement('div');p.id='overheard';p.setAttribute('role','status');
+  p.innerHTML=(next.who?'<b>'+esc(next.who.name)+'</b> ':'')+esc(next.say);canvas.parentElement.append(p);
+  aside={box:p,until:t+4000+next.say.length*55};
+ }
  function finish(){
   beat=null;after=null;CAMERA.stop();
   if(now()){look();return}
@@ -22290,7 +22613,7 @@ const STORY=(()=>{
   /* who wants a word, and the one thing worth trying */
   card(){
    const s=engine.story();if(!s)return '';
-   const a=s.aim,department=a&&ROOMS.find(r=>r[0]===a.where);
+   const a=GUIDE.running()?null:s.aim,department=a&&ROOMS.find(r=>r[0]===a.where);
    const next=a?'<section class="lesson walk"><small>Worth trying'+(s.done.length?' · '+s.done.length+' complete':'')+'</small><h3>'+esc(a.title)+'</h3><p>'+esc(a.body)+'</p>'+
     '<div class="walkActs">'+(department?'<button class="route" onclick="STORY.route()">Open '+esc(department[1])+' →</button>':'')+
     '<button onclick="STORY.pass(&quot;'+esc(a.id)+'&quot;)">Skip tip</button></div></section>':'';
@@ -22299,7 +22622,7 @@ const STORY=(()=>{
   },
   options(){
    const s=engine.story();if(!s)return '';
-   return '<details><summary>Walkthrough <span>'+(s.guided?'On':'Off')+'</span></summary><p>Get a short tip when you first visit each department. Story conversations continue either way.</p><button onclick="STORY.guide('+!s.guided+')">'+(s.guided?'Turn off tips':'Resume walkthrough')+'</button></details>';
+   return '<details><summary>Things worth trying <span>'+(s.guided?'On':'Off')+'</span></summary><p>One suggestion at a time, here at your desk. Story conversations continue either way.</p><button onclick="STORY.guide('+!s.guided+')">'+(s.guided?'Turn off suggestions':'Turn on suggestions')+'</button></details>';
   },
   route(){const a=engine.story()?.aim;if(a?.where)toOffice(a.where,a)},
   pass(id){send('aimSkip',{id});keepLinked();showDesk(report,closing)},
@@ -22307,11 +22630,11 @@ const STORY=(()=>{
   quiet(){STORY.guide(false)},
   keepReport(html,after){report=html;closing=after},
   /* A game that was left or swapped while somebody was talking. */
-  reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
+  reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;if(aside){aside.box.remove();aside=null}heard.clear();CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
   frame(){
    const t=Date.now();if(t-looked<400)return;looked=t;
    if(staged&&!stand&&!titleUp){standIns(0);sceneAlive=true;if(beat?.shots.length)CAMERA.play(beat.shots.slice(-1),{stay:true})}          // a menu has been up in between
-   look();
+   look();passing(t);
    // Something worth noticing during dinner: a line over the room, to be looked at or not.
    const w=!talking()&&sim&&!sim.done&&engine.story()?.waiting.find(w=>w.at==='service');
    if(!w){if(note){note.remove();note=null}}
@@ -22359,11 +22682,84 @@ const NOTICE=(()=>{
  function show(){
   const s=engine.tutorial();if(!s)return;
   if(s.where&&engine.back.tab()!==s.where)toOffice(s.where);
-  if(typeof s.point==='string'&&/^[#.[]/.test(s.point))(engine.back.shown()?engine.back.find(s.point):document.querySelector(s.point))?.scrollIntoView?.({block:'center'});
+  const at=typeof s.point==='string'&&/^[#.[]/.test(s.point)&&(engine.back.shown()?engine.back.find(s.point):document.querySelector(s.point));
+  if(at&&at.scrollIntoView){const tall=at.getBoundingClientRect().height>innerHeight*.5;at.style.scrollMarginTop='84px';at.scrollIntoView({block:tall?'start':'center'})}
   look();
  }
  if(typeof setInterval==='function')setInterval(look,300)?.unref?.();
  return Object.freeze({look,saved,spot,show,what:w=>tell({what:w})});
+})();
+/* THE TOUR ON THE SCREEN -- one card and one ring. Which step, its words and whether it has been done come from the rules
+   (core/tutorial.js); where the thing is comes from noticing.js. Nothing is locked: the card never covers what it points at,
+   and it steps aside while somebody is talking, while a question is waiting and on the title screen. */
+const GUIDE=(()=>{
+ let card=null,ring=null,drawn='',step=null,looked=0,brought='';
+ const real=typeof document.createElement==='function'&&typeof document.body?.append==='function';
+ const dining=()=>!!(sim&&!sim.done);
+ const act=name=>{SOUND.play('pickup');const r=engine.do(name);keepNow();drawn='';looked=0;frame();return r};
+ function make(){
+  card=document.createElement('div');card.id='guide';card.setAttribute('role','region');card.setAttribute('aria-label','Tour');
+  ring=document.createElement('div');ring.id='guideRing';ring.setAttribute('aria-hidden','true');
+  card.onclick=e=>{
+   const b=e.target.closest?.('button');if(!b)return;
+   if(b.dataset.go==='show')return show();
+   if(b.dataset.go==='leave'){act('tutorialLeave');if(!engine.back.shown()&&!dining()&&!building)showDesk();return}
+   act(b.dataset.go==='back'?'tutorialBack':'tutorialNext');
+   if(!engine.tutorial()&&!engine.back.shown()&&!dining()&&!building)showDesk();
+   else card.querySelector('.main')?.focus({preventScroll:true});
+  };
+  document.body.append(ring,card);
+ }
+ /* A step without a page of its own is about the room. */
+ const elsewhere=s=>s.where?engine.back.tab()!==s.where:engine.back.shown();
+ function show(){
+  const s=engine.tutorial();if(!s)return;
+  if(!s.where&&engine.back.shown())engine.back.find('.deskbar button')?.click();
+  NOTICE.show();drawn='';looked=0;frame();
+ }
+ function paint(s){
+  const away=elsewhere(s)&&!dining();
+  const key=[s.id,s.did,s.body,away,dining()].join('|');if(key===drawn)return;drawn=key;
+  card.className=dining()?'small':'';
+  card.innerHTML='<div class="top"><small>'+esc(s.part||'Tour')+' · '+s.at+' of '+s.of+'</small><button data-go="leave" aria-label="Leave the tour" title="Leave. You can pick it up again at your desk.">×</button></div>'+
+   '<h3>'+esc(s.title)+'</h3><div aria-live="polite"><p>'+(s.did?'<span class="tick" aria-label="Done">✓</span> ':'')+esc(dining()&&s.during||s.body)+'</p>'+(s.ask?'<p class="ask">'+esc(s.ask)+'</p>':'')+'</div>'+
+   '<div class="acts">'+(s.first?'':'<button data-go="back">Back</button>')+(away?'<button data-go="show">Show me</button>':'')+'<button class="main" data-go="next">'+(s.last?'Finish':'Next')+'</button></div>';
+ }
+ const meets=(a,b)=>b&&a.x<b.x+b.width+10&&a.x+a.width+10>b.x&&a.y<b.y+b.height+10&&a.y+a.height+10>b.y;
+ /* The first corner that leaves the ring, the room's own panel and the office's tabs alone. */
+ function place(at){
+  const w=card.offsetWidth,h=card.offsetHeight,W=innerWidth,H=innerHeight,m=14,office=engine.back.shown();
+  const r=office?{left:0,right:W,top:120,bottom:H}:canvas.getBoundingClientRect();
+  const right=Math.min(W,r.right)-w-m,left=Math.max(0,r.left)+m,top=Math.max(r.top,office?120:70)+m,low=Math.min(H,r.bottom)-h-m;
+  const spots=(office?[[right,low],[left,low],[right,top],[left,top]]:[[left,low],[left,top],[right,low],[right,top]]).map(([x,y])=>({x:Math.max(m,x),y:Math.max(m,y),width:w,height:h}));
+  const p=spots.find(p=>!meets(p,at))||spots[0];
+  card.style.left=p.x+'px';card.style.top=p.y+'px';
+ }
+ function frame(){
+  if(!real)return;
+  const t=Date.now();if(t-looked>250){looked=t;step=engine.back.entered()?engine.tutorial():null}
+  const s=step,hide=!s||s.left||titleUp||STORY.talking()||!!pending||document.querySelector('dialog[open]');
+  if(hide){if(card)card.hidden=ring.hidden=true;return}
+  if(!card)make();
+  card.hidden=false;paint(s);
+  // A step about the page that is open already: bring its subject into view, once.
+  if(brought!==s.id&&!dining()&&!elsewhere(s)){brought=s.id;if(s.where)NOTICE.show()}
+  const at=dining()||elsewhere(s)?null:NOTICE.spot(s.point);
+  ring.hidden=!at||at.y+at.height<0||at.y>innerHeight;
+  if(!ring.hidden)Object.assign(ring.style,{left:at.x-6+'px',top:at.y-6+'px',width:at.width+12+'px',height:at.height+12+'px'});
+  place(ring.hidden?null:at);
+ }
+ return Object.freeze({
+  frame,show,
+  running:()=>{const s=engine.tutorial();return !!s&&!s.left},
+  /* A game that has just begun. In a career it is the player's choice on the way in. */
+  begin(){const s=engine.story();if(!s||s.guided)engine.do('tutorialStart')},
+  start(){act('tutorialStart');showDesk()},
+  resume(){act('tutorialResume');showDesk()},
+  /* for the desk: the way back in */
+  desk(){const s=engine.tutorial();return s?.left?'<div class="lesson"><small>Tour · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><button onclick="GUIDE.resume()">Pick up the tour →</button></div>':''},
+  again(){return engine.tutorial()?'':'<button class="link" onclick="GUIDE.start()">Take the tour</button>'}
+ });
 })();
 /* THE DOOR -- everything a menu may ask of the game. A menu needs nothing but GAME. Agreed in docs/menu-handoff.md:
    adding is free; changing or removing anything here has to be agreed there first.
@@ -22560,7 +22956,7 @@ const TITLE=(()=>{
   levels.append(choices,meaning);
   guided.type='checkbox';guided.checked=draft.guided;guided.onchange=()=>draft.guided=guided.checked;
   guide.append(guided,' Walk me through my first shifts');
-  guide.append(el('span','Tips appear as you play. You can turn them off at your desk.','detail'));
+  guide.append(el('span','A short tour with your own numbers. Leave it whenever you like.','detail'));
   const submit=el('button','Start career','lead');submit.type='submit';
   f.onsubmit=e=>{
    e.preventDefault();
@@ -22929,7 +23325,7 @@ function linkedOpen(){
  if(engine.company().live)return;
  layoutFromRestaurant();
  openingCash=engineCash();night=engine.open();
- if(!night){$('hint').textContent='The restaurant has no opening hours. Set some under Service.';return}
+ if(!night){$('hint').textContent=restaurant.opensIn?'The team is still training. It opens in '+restaurant.opensIn+(restaurant.opensIn===1?' day.':' days.'):'The restaurant has no opening hours. Set some under Service.';return}
  beginLinked(night);SOUND.play('opening');
  keepLinked();
 }
@@ -22945,7 +23341,7 @@ function beginLinked(room){
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
  $('phase').textContent='Day '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
  $('panel').scrollTop=0;
- $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+');NOTICE.what(&quot;speed&quot;)">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div>'+(newTip('speed')?'<div class="shiftTip"><button onclick="this.parentElement.remove()">Got it</button><b>Your first shift</b><p>Pause to look around. Click a guest to see how their meal is going. Choose 1× to resume at normal speed.</p></div>':'')+'<div id="checks"></div>';
+ $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+');NOTICE.what(&quot;speed&quot;)">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
  $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setRoomSpeed(3);lastPanel='';
 }
 function restoreLinked(room){
@@ -23139,7 +23535,6 @@ function showSituations(room){
   $('story').innerHTML=html;lastPanel=html;
   if(pending&&html){
    $('panel').scrollTop=0;
-   if(newTip('decision'))$('story').insertAdjacentHTML('afterbegin','<p class="shiftTip"><b>Service is waiting for you.</b> Read the text below each choice, then pick one to continue. Dimmed choices cost more than you have.</p>');
   }
  }
 }
@@ -23156,7 +23551,7 @@ function finishLinked(){
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Service report';
  const change=engineCash()-openingCash;
- showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
+ showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+troubleLine(end.report)+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;
@@ -23194,7 +23589,7 @@ function listen(now){
   speed:room?speed:0,paused:!room||!speed||!!pending,inside,style:restaurant?.concept});
 }
 function linkedFrame(now){
- listen(now);STORY.frame();
+ listen(now);STORY.frame();GUIDE.frame();
  if(sim&&!sim.done&&!pending&&speed&&!titleUp&&!STORY.talking()){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
@@ -23222,6 +23617,28 @@ function buyLinked(id){
  }
  else showDesk('<p class="quote">'+esc(result.why)+'</p>');
 }
+/* What held the night back, and anything that cost money without anybody being asked. */
+function troubleLine(r){return [r?.why,r?.cost].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}
+/* A night somebody else runs: it is not watched, and the results are waiting in the morning. */
+function nightOff(){
+ const r=engine.do('nightOff');
+ if(!r.ok)return showDesk('<p class="quote">'+esc(r.why)+'</p>');
+ const had=engineCash(),here=engine.company().active;
+ engine.skip(1);engine.visit(here);layoutFromRestaurant();keepLinked();
+ const report=engine.report(),led=report?.led,change=engineCash()-had;
+ $('title').textContent='The morning after';$('phase').textContent='Day '+engineDay();
+ showDesk(led?'<p class="note">'+esc(led.line)+'</p><div class="receipt">'+row('Guests served',led.covers)+row('You expected','~'+led.expected)+row('Sales',cash(led.takings))+row('Gave up waiting',led.walkouts)+row('Cash change',(change>0?'+':'')+cash(change))+'</div>'+
+  troubleLine(report)+(report.decisions||[]).map(d=>'<p>'+esc(d)+'</p>').join('')+(report.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join(''):'',true);
+}
+/* The company's scrapbook, and what has been said. Plain on purpose: how it looks is still to be drawn. */
+function showScrapbook(){
+ $('panel').scrollTop=0;
+ const book=engine.memories(),said=engine.storyHistory();
+ $('title').textContent='Scrapbook';
+ $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+(book.pages.length?'':'<p class="note">'+esc(book.empty)+'</p>')+
+  book.pages.map(p=>'<div class="quote"><small>'+esc(p.restaurant)+'</small><h3>'+esc(p.title)+'</h3>'+p.lines.map(l=>'<p><small>Day '+(l.day+1)+'</small><br>'+esc(l.say)+'</p>').join('')+'</div>').join('')+
+  (said.length?'<details><summary>Conversations <span>'+said.length+'</span></summary>'+said.map(b=>'<p><small>Day '+(b.day+1)+(b.title?' · '+esc(b.title):'')+'</small><br>'+b.lines.map(l=>(l.who?'<b>'+esc(l.who.name)+'</b> ':'')+esc(l.say)).join('<br>')+(b.answer?'<br><em>'+esc(b.answer.label)+'</em>':'')+'</p>').join('')+'</details>':'');
+}
 /* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
 const ROOMS=[
  ['menu','Menu & prices','Dishes, marketing','M5 3h14v18H5z M9 3v18 M12 8h4 M12 12h4'],
@@ -23244,31 +23661,12 @@ function prepareRoomControls(){
  $('lost').previousElementSibling.textContent='Lost guests';
  $('hint').setAttribute('role','status');
 }
-// Local presentation history only. A manual walkthrough request always wins.
-const firstVisit=new Set();
-function newTip(id){
- const s=engine.story();if(!s?.guided)return false;
- const key='pass-tour-v1:'+engine.back.slot+':'+s.chapter+':'+id;
- if(firstVisit.has(key))return false;
- firstVisit.add(key);
- try{if(localStorage.getItem(key))return false;localStorage.setItem(key,'1')}catch{}
- return true;
-}
-const officeTips={
- menu:['prices','How much do you keep per plate?','Subtract the ingredient cost from the price. What’s left pays for labor and rent. Drag the slider to change the price, or leave it alone.'],
- team:['crew','Meet the team','Check each person’s pay and energy. A tired cook may need a lighter shift, even if the kitchen has enough people.'],
- pantry:['larder','What arrives in the kitchen','Compare price and freshness. A supplier change affects every dish, so check what’s going to waste before you switch.'],
- books:['takings','Read the bottom line','Revenue is what guests paid. Net is what’s left after expenses. Equipment purchases are listed separately below it.'],
- build:['oven','Repair or replace?','Look at the condition of your machines. Compare repairs here with the price of new equipment before you spend.'],
- service:['service','Decide when to step in','Choose which situations should stop service. For everything else, your team can handle it if you’re busy.']
-};
 function officeGuide(root,tab,aim){
- const intro=officeTips[tab];
- if(!root||!intro)return;
+ if(!root)return;
  root.querySelector('.fieldTip')?.remove();
  root.querySelector('.guideTarget')?.classList.remove('guideTarget');
- if(!newTip(tab)&&!aim)return;
- const [id,title,body]=aim?[aim.id,aim.title,aim.body]:intro;
+ if(!aim)return;
+ const {id,title,body}=aim;
  const dish=root.querySelector('#panel .dish .priceline input[type=range]')?.closest('.dish');
  const site=root.querySelector('#sitestrip [data-open]')?.parentElement;
  const target=(id==='prices'||id==='card'?dish:id==='second'?site:root.querySelector('[data-guide="'+id+'"]'))||root.querySelector('#panel .card');
@@ -23306,7 +23704,7 @@ function backToRoom(){
 }
 function enterRoom(){
  STORY.reset();
- people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();
+ people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();GUIDE.begin();
  layoutFromRestaurant();resumeEvening(engine.room());
 }
 function resumeEvening(room){
@@ -23331,10 +23729,6 @@ function skipLinkedDays(n){
  showDesk('<p class="note">'+r.days+(r.days===1?' day':' days')+' went by. '+(change<0?'You are '+cash(-change)+' down.':'You are '+cash(change)+' up.')+(r.days<n?' Something needs you, so it stopped there.':'')+'</p>');
 }
 function visitSite(i){engine.visit(i);layoutFromRestaurant();keepLinked();showDesk()}
-function lessonCard(){
- const s=engine.back.lesson();if(!s)return '';
- return '<div class="lesson"><small>First steps · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><p>'+s.body+'</p>'+(s.id==='open'?'':'<button onclick="toOffice(&quot;'+s.tab+'&quot;)">Show me</button> ')+'<button onclick="engine.back.skipLesson();showDesk()">Skip tutorial</button></div>';
-}
 function newsCard(news){
  return news?'<div class="quote"><small>Needs you</small><h3>'+esc(news.title)+'</h3><p>'+esc(news.body)+'</p><button onclick="toOffice()">Review now</button></div>':'';
 }
@@ -23343,7 +23737,7 @@ function showDesk(summary='',report=false){
  building=false;grid.visible=false;$('viewMode').disabled=false;
  $('houseName').textContent=restaurant.name;$('streetName').textContent=restaurant.streetName;stats();
  $('panel').scrollTop=0;
- if(!report){$('title').textContent='Before service';$('phase').textContent=['Spring','Summer','Autumn','Winter'].includes(c.season)?c.season+' · day '+engineDay():'Day '+engineDay()}
+ if(!report){$('title').textContent='Before service';$('phase').textContent=(c.season?c.season[0].toUpperCase()+c.season.slice(1)+' · day ':'Day ')+engineDay()}
  if(c.closed){
   $('title').textContent='It is over';$('phase').textContent='Closed on day '+c.closed.day;
   $('start').hidden=true;$('hint').textContent='The restaurant has closed.';
@@ -23354,14 +23748,15 @@ function showDesk(summary='',report=false){
  $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
  STORY.keepReport(summary,report);
  const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
- $('panel').innerHTML=summary+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
+ $('panel').innerHTML=summary+GUIDE.desk()+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+
  (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+
  '<div class="outlook">'+(f?row('Expected guests','~'+Math.round(f.covers)):'')+row('Reputation',restaurant.standing+' / 100')+'</div>'+
+ (restaurant.opensIn?'<p class="note">The team is training. The doors open in '+restaurant.opensIn+(restaurant.opensIn===1?' day':' days')+'.</p>':'')+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
  '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
- '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
+ '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showScrapbook()">Scrapbook</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
  (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
- '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options();
+ '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options()+GUIDE.again();
  $('hint').textContent='';lastPanel='';showSituations(null);STORY.look();
 }
 let adviceView=[];

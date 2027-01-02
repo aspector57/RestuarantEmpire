@@ -669,7 +669,6 @@ body::before{
   </aside>
 
   <div class="main">
-    <div id="tutorialSlot"></div>
     <div id="interruptSlot"></div>
     <div id="situationSlot" aria-live="polite"></div>
 
@@ -716,11 +715,13 @@ body::before{
 <script src="core/books.js"></script>
 <script src="core/rival.js"></script>
 <script src="core/guests.js"></script>
+<script src="core/memories.js"></script>
 <script src="core/shifts.js"></script>
 <script src="core/events.js"></script>
 <script src="core/scenes.js"></script>
 <script src="core/openings.js"></script>
 <script src="core/people.js"></script>
+<script src="core/lead.js"></script>
 <script src="core/career.js"></script>
 <script src="core/franchise.js"></script>
 <script src="core/projects.js"></script>
@@ -1013,46 +1014,6 @@ function renderSiteStrip(){
     if(openSite(site, OPEN_AS)){ OPEN_AS = null; render(); }
   });
 }
-function tutorialStart(){
-  G.tutorial = { active: true, step: 0, snap: tutorialSnapshot() };
-  TAB = TUTORIAL_STEPS[0].tab;
-}
-/* Checked every render. Advances at most one step per call -- a player cannot do two things in
-   the time it takes to click a button, so there is nothing to skip past in a single pass. */
-function tutorialAdvanceIfDone(){
-  const t = G.tutorial;
-  if(!t || !t.active) return;
-  const step = TUTORIAL_STEPS[t.step];
-  if(!step){ t.active = false; return; }
-  if(step.done(t.snap)){
-    t.step++;
-    if(t.step >= TUTORIAL_STEPS.length){ t.active = false; return; }
-    t.snap = tutorialSnapshot();
-    TAB = TUTORIAL_STEPS[t.step].tab;
-  }
-}
-function renderTutorial(){
-  const slot = $("#tutorialSlot");
-  slot.innerHTML = "";
-  tutorialAdvanceIfDone();
-  const t = G.tutorial;
-  if(!t || !t.active) return;
-  const step = TUTORIAL_STEPS[t.step];
-  if(!step) return;
-  const el = document.createElement("div");
-  el.className = "interrupt";
-  el.innerHTML = `<span class="eyebrow">First steps — ${t.step+1} of ${TUTORIAL_STEPS.length}</span>
-    <h3>${step.title}</h3><p>${typeof step.body === "function" ? step.body() : step.body}</p>
-    <div class="acts"></div>`;
-  const acts = el.querySelector(".acts");
-  const skip = document.createElement("button");
-  skip.className = "btn";
-  skip.textContent = "Skip the tutorial";
-  skip.onclick = ()=>{ tutorialSkip(); render(); };
-  acts.appendChild(skip);
-  slot.appendChild(el);
-}
-
 function render(){
   if(!G) return;
   document.querySelectorAll("[data-gloss]").forEach(el=>{
@@ -1116,7 +1077,6 @@ function render(){
   renderAdvisor();
   renderForecast();
 
-  renderTutorial();   // may move TAB on to the next step before the panel below is chosen
 
   // interrupt
   const slot = $("#interruptSlot");
@@ -1637,27 +1597,27 @@ function licenceCard(){
   // Assuming otherwise threw a ReferenceError right after the dish list and silently killed
   // the rest of the Menu tab, which is why the licence could not be found for two sessions.
   const lc = card("The bar",
-    "Nobody orders sea bass at one in the morning — they order a drink. A licence is what makes a late service worth opening, and drinks carry a better margin than the kitchen, which is how an expensive restaurant survives.");
+    "Nobody orders sea bass at one in the morning — they order a drink. A license is what makes a late service worth opening, and drinks carry a better margin than the kitchen, which is how an expensive restaurant survives.");
   const lrow = document.createElement("div");
   lrow.className = "priceline";
   lrow.style.gridTemplateColumns = "1fr auto";
   lrow.innerHTML = `<span style="font-size:13px;line-height:1.5">${
     G.licence
       ? `<b>Licensed.</b> <span style="color:var(--muted)">$${LICENCE_RENEWAL} a month whether you sell a drop${bartenderWage() ? `, and a bartender at $${bartenderWage().toFixed(2)} an hour` : ""}.</span>`
-      : `<b>No licence — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month. Pouring also takes a bartender, paid every open hour.</span>`
+      : `<b>No license — nothing alcoholic can be sold.</b> <span style="color:var(--muted)">$${LICENCE_FEE.toLocaleString()} to apply, then $${LICENCE_RENEWAL} a month. Pouring also takes a bartender, paid every open hour.</span>`
   }</span>`;
 
   if(!G.licence){
     const buy = document.createElement("button");
     buy.className = "btn";
     const canAfford = G.cash >= LICENCE_FEE;
-    buy.textContent = canAfford ? "Apply for a licence — $" + LICENCE_FEE.toLocaleString() : "can't afford yet";
+    buy.textContent = canAfford ? "Apply for a license — $" + LICENCE_FEE.toLocaleString() : "can't afford yet";
     buy.disabled = !canAfford;
     buy.onclick = ()=>{
       if(G.cash < LICENCE_FEE) return;
       bankIt("license_fee", -LICENCE_FEE);
       G.licence = true;
-      didThat(`Liquor licence granted — $${LICENCE_FEE.toLocaleString()} out, $${LICENCE_RENEWAL} a month from here. You can sell alcohol now.`);
+      didThat(`Liquor license granted — $${LICENCE_FEE.toLocaleString()} out, $${LICENCE_RENEWAL} a month from here. You can sell alcohol now.`);
       render();
     };
     lrow.appendChild(buy);
@@ -2007,8 +1967,8 @@ function panelMenu(){
       const warn = document.createElement("div");
       warn.className = "needslicence";
       warn.textContent = on
-        ? "On the menu, but it cannot be sold — you have no liquor licence."
-        : "Needs a liquor licence before it can be sold.";
+        ? "On the menu, but it cannot be sold — you have no liquor license."
+        : "Needs a liquor license before it can be sold.";
       d.appendChild(warn);
     }
 
@@ -2624,7 +2584,7 @@ function panelRota(){
 function aboutStaff(p){
   const s = staffBook().find(x => x.id === p.id);
   if(!s || s.you) return "";
-  const bits = [s.manager ? "manager" : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
+  const bits = [s.manager ? "manager" : null, s.lead ? `has the keys${s.led ? `, ${s.led} night${s.led === 1 ? "" : "s"} in charge` : ""}` : null, s.character || "still getting to know them", s.ownDish ? `their dish: ${s.ownDish}` : null,
                 ...s.bonds.map(b => b.kind === "feud" ? `not speaking to ${b.name}` : `close to ${b.name}`), s.restless ? "looking around" : null];
   return `<br><span class="muted" style="font-size:11px" title="${[s.says, ...s.story.map(x => `Day ${x.day + 1}: ${x.what}.`)].filter(Boolean).join(" ").replace(/"/g, "&quot;")}">${bits.filter(Boolean).join(" · ")}</span>`;
 }
@@ -2686,6 +2646,17 @@ function panelTeam(){
     });
   }
   c.appendChild(seg);
+
+  // Somebody else can lock up. One set of keys at each restaurant, and it can change hands.
+  const ready = hired().filter(p => workedDays(p) >= LEAD.worked && p.id !== G.leadId);
+  if(ready.length){
+    const about = document.createElement("p"), keys = document.createElement("div");
+    about.className = "hint"; about.style.marginTop = "12px";
+    about.textContent = `Somebody with the keys can run a night without you, for ${Math.round((LEAD.raise - 1) * 100)}% more an hour.`;
+    keys.className = "seg";
+    for(const p of ready){ const b = document.createElement("button"); b.className = "btn"; b.textContent = `Give ${p.name} the keys`; b.onclick = () => { LEAD_ACTIONS.setLead({ id:p.id }); render(); }; keys.appendChild(b); }
+    c.append(about, keys);
+  }
 
   panelStyle();
 
@@ -3046,7 +3017,6 @@ function start(site, conceptId){
   if(chosenHouse) G.sites[G.active].name = chosenHouse;
   say("", `${chosenHouse ? "\u201c" + chosenHouse + "\u201d opened" : "Opened"}${concept ? " as " + concept.name : ""} on the ${site.name} with ${formatMoney(G.cash)} and ${G.seats} covers` +
           `${chosenName ? ", " + chosenName + " cooking" : ""}.`);
-  tutorialStart();
 
   $("#setup").hidden = true;
   $("#game").hidden = false;

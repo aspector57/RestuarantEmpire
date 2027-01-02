@@ -1,6 +1,7 @@
 /* In-room dialogue. The engine owns the script, decisions, and saved position. */
 const STORY=(()=>{
- let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null;
+ let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null,aside=null;
+ const heard=new Set();
  const now=()=>engine.story()?.now||null,talking=()=>!!(beat||after);
  const send=(name,args)=>engine.do(name,args||{});
  function make(){if(box)return;box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-live','polite');box.setAttribute('aria-label','Conversation');box.tabIndex=-1;canvas.parentElement.append(box)}
@@ -49,6 +50,16 @@ const STORY=(()=>{
   if(b.dataset.go==='skip'&&beat.choices.length){line=beat.lines.length-1;send('storyRead',{line});return paintBox()}
   send('storyNext');finish();
  }
+ /* Something overheard: one line over the room, no button, and gone by itself. The whole of it is in the scrapbook. */
+ function passing(t){
+  if(aside){if(t<aside.until&&!titleUp&&!talking())return;aside.box.remove();aside=null}
+  if(talking()||titleUp||engine.back.shown())return;
+  const s=engine.story(),next=s?.overheard.find(o=>!heard.has(engine.back.slot+s.chapter+o.id));if(!next)return;
+  heard.add(engine.back.slot+s.chapter+next.id);
+  const p=document.createElement('div');p.id='overheard';p.setAttribute('role','status');
+  p.innerHTML=(next.who?'<b>'+esc(next.who.name)+'</b> ':'')+esc(next.say);canvas.parentElement.append(p);
+  aside={box:p,until:t+4000+next.say.length*55};
+ }
  function finish(){
   beat=null;after=null;CAMERA.stop();
   if(now()){look();return}
@@ -61,7 +72,7 @@ const STORY=(()=>{
   /* who wants a word, and the one thing worth trying */
   card(){
    const s=engine.story();if(!s)return '';
-   const a=s.aim,department=a&&ROOMS.find(r=>r[0]===a.where);
+   const a=GUIDE.running()?null:s.aim,department=a&&ROOMS.find(r=>r[0]===a.where);
    const next=a?'<section class="lesson walk"><small>Worth trying'+(s.done.length?' · '+s.done.length+' complete':'')+'</small><h3>'+esc(a.title)+'</h3><p>'+esc(a.body)+'</p>'+
     '<div class="walkActs">'+(department?'<button class="route" onclick="STORY.route()">Open '+esc(department[1])+' →</button>':'')+
     '<button onclick="STORY.pass(&quot;'+esc(a.id)+'&quot;)">Skip tip</button></div></section>':'';
@@ -70,7 +81,7 @@ const STORY=(()=>{
   },
   options(){
    const s=engine.story();if(!s)return '';
-   return '<details><summary>Walkthrough <span>'+(s.guided?'On':'Off')+'</span></summary><p>Get a short tip when you first visit each department. Story conversations continue either way.</p><button onclick="STORY.guide('+!s.guided+')">'+(s.guided?'Turn off tips':'Resume walkthrough')+'</button></details>';
+   return '<details><summary>Things worth trying <span>'+(s.guided?'On':'Off')+'</span></summary><p>One suggestion at a time, here at your desk. Story conversations continue either way.</p><button onclick="STORY.guide('+!s.guided+')">'+(s.guided?'Turn off suggestions':'Turn on suggestions')+'</button></details>';
   },
   route(){const a=engine.story()?.aim;if(a?.where)toOffice(a.where,a)},
   pass(id){send('aimSkip',{id});keepLinked();showDesk(report,closing)},
@@ -78,11 +89,11 @@ const STORY=(()=>{
   quiet(){STORY.guide(false)},
   keepReport(html,after){report=html;closing=after},
   /* A game that was left or swapped while somebody was talking. */
-  reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
+  reset(){beat=null;after=null;report='';closing=false;if(box)box.hidden=true;if(aside){aside.box.remove();aside=null}heard.clear();CAMERA.stop();if(staged){clearStandIns();sceneAlive=false;staged=false}},
   frame(){
    const t=Date.now();if(t-looked<400)return;looked=t;
    if(staged&&!stand&&!titleUp){standIns(0);sceneAlive=true;if(beat?.shots.length)CAMERA.play(beat.shots.slice(-1),{stay:true})}          // a menu has been up in between
-   look();
+   look();passing(t);
    // Something worth noticing during dinner: a line over the room, to be looked at or not.
    const w=!talking()&&sim&&!sim.done&&engine.story()?.waiting.find(w=>w.at==='service');
    if(!w){if(note){note.remove();note=null}}

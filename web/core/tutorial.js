@@ -42,6 +42,8 @@ const LEARNED = Object.assign({}, FACTS, {
 });
 for(const k of STORY_ONLY) delete LEARNED[k];
 const tonightHeldBy = () => { const f = withSite(0, () => forecastDay()); return f ? f.constraint : null; };
+const namesDish = s => /\{(dish|price|plate|kept)\}/.test([s.title, s.body, s.ask, s.then].join(" "));
+const suits = s => learned(s.when) && !(namesDish(s) && !dishOf(tourDish()));
 const learned = when => Object.keys(when || {}).every(k => [].concat(PAIRS.has(k) ? [when[k]] : when[k]).every(v => LEARNED[k](v)));
 
 /* Words that are filled in with the numbers on the screen at that moment. */
@@ -51,14 +53,22 @@ const LIVE_WORDS = {
   seats: () => home().seats, tables: () => tablesFrom(home().seats), servable: () => withSite(0, servableSeats),
   cooks: () => home().cooks.length, servers: () => home().servers.length, dishes: () => home().onMenu.size,
   standing: () => Math.round(home().rep.standing * 100), known: () => Math.round(withSite(0, awareness) * 100) + "%",
-  expected: () => { const f = withSite(0, () => forecastDay()); return f ? Math.round(f.covers) : 0; },
-  held: () => ({ seats:"seats", kitchen:"kitchen", demand:"street" })[tonightHeldBy()] || "hours",
-  dish: () => dishOf(tourDish()).name, price: () => dollars(home().prices[tourDish()]), plate: () => dollars(plateOf(tourDish())), kept: () => dollars(home().prices[tourDish()] - plateOf(tourDish())),
+  expected: () => guessFor().covers, held: () => guessFor().held,
+  dish: () => dishOf(tourDish()).name, price: () => dollars(home().prices[tourDish()]), plate: () => dollars(plateOf(tourDish())), kept: () => dollars(home().prices[tourDish()] - plateOf(tourDish())),      // a step that names a dish is passed over while the menu is empty
   served: () => lastNight() ? lastNight().covers : 0, taken: () => formatMoney(lastNight() ? lastNight().revenue : 0),
   food: () => formatMoney(lastNight() ? lastNight().food : 0), wages: () => formatMoney(lastNight() ? lastNight().labor : 0),
   lost: () => { const m = lastNight(); return m ? m.noTable + m.balkWait + m.balkPrice + m.lostMenu + m.walkouts : 0; },
   advice: () => (counsel()[0] || { head:"nothing needs you right now" }).head
 };
+/* The estimate the player was shown, kept until the next step that asks for one: after a service a new one would be about tomorrow. */
+function guessFor(){
+  const t = G.tour, f = withSite(0, () => forecastDay());
+  const now = { site:home().id, day:G.day, covers:f ? Math.round(f.covers) : 0, held:!f || f.constraint === "closed" ? "hours" : f.demand - f.covers < f.demand * 0.1 ? "street" : ({ seats:"seats", kitchen:"kitchen" })[f.constraint] || "street" };      // one odd party turned away is not a limit
+  if(!t) return now;
+  // Kept while nothing has been served; from then on, the last thing it said before the doors opened.
+  if(!LIVE && (!t.guess || home().metrics.length === t.guess.nights)) t.guess = Object.assign(now, { nights:home().metrics.length });
+  return t.guess || now;
+}
 const dollars = n => "$" + n.toFixed(2);
 const plateOf = id => withSite(0, () => plateCost(dishOf(id)));
 const tourDish = () => [...home().onMenu].find(id => dishOf(id) && dishOf(id).cat !== "drink") || [...home().onMenu][0];
@@ -68,7 +78,7 @@ const stepNow = () => (G && G.tour && G.tour.finished == null && TUTORIAL.find(s
 function stepTo(i, by){
   const t = G.tour;
   t.since = asItIs(); t.did = false;
-  for(; i >= 0 && i < TUTORIAL.length; i += by) if(learned(TUTORIAL[i].when)){ t.step = TUTORIAL[i].id; lookAround(); return true; }
+  for(; i >= 0 && i < TUTORIAL.length; i += by) if(suits(TUTORIAL[i])){ t.step = TUTORIAL[i].id; lookAround(); return true; }
   return false;
 }
 /* Has it been done? Once it has, it stays done, even if it is undone again. */
@@ -82,6 +92,7 @@ function forward(){ const was = Object.assign({}, G.tour); if(!stepTo(TUTORIAL.i
 
 /* Where to point: a mark on the page as it was written, or a real person, table or machine. */
 function pointAt(p){
+  if(p === "dish") return `[data-dish="${tourDish()}"]`;                          // the one {dish} is about
   if(!p || typeof p !== "object" || Array.isArray(p)) return p || null;
   if(p.person){ const who = p.person === "cook" ? home().cooks[0] : p.person === "server" ? home().servers[0] : castMember(p.person); return who ? { person:who.id } : null; }
   if(p.station){ const u = (home().stations[p.station] || [])[0]; return u ? { machine:u.uid } : null; }
@@ -91,10 +102,12 @@ function tutorialBook(){
   const s = stepNow(), t = G && G.tour;
   if(!s) return null;
   nameTheMachines();
-  const i = TUTORIAL.indexOf(s);
-  return { id:s.id, at:i + 1, of:TUTORIAL.length, part:s.part || null, title:inWords(s.title), body:inWords(t.did && s.then ? s.then : s.body), ask:t.did ? null : inWords(s.ask), did:t.did, left:!!t.left,
-    where:s.where || null, point:pointAt(s.point), first:!TUTORIAL.slice(0, i).some(x => learned(x.when)), last:!TUTORIAL.slice(i + 1).some(x => learned(x.when)) };
+  const i = TUTORIAL.indexOf(s), mine = TUTORIAL.filter(x => x === s || suits(x) || comesLater(x));      // only the steps this restaurant will see are counted
+  return { id:s.id, at:mine.indexOf(s) + 1, of:mine.length, part:s.part || null, title:inWords(s.title), body:inWords(t.did && s.then ? s.then : s.body), ask:t.did ? null : inWords(s.ask), did:t.did, left:!!t.left,
+    where:s.where || null, during:inWords(s.during) || null, point:pointAt(s.point), first:!TUTORIAL.slice(0, i).some(suits), last:!TUTORIAL.slice(i + 1).some(suits) };
 }
+/* Not true yet, and only because too few nights have passed: it will be by the time they get there. */
+const comesLater = s => !!(s.when && s.when.nights) && (({ nights, ...rest }) => learned(rest))(s.when) && !(namesDish(s) && !dishOf(tourDish()));
 const noTour = "There is no tutorial running.";
 const TUTORIAL_ACTIONS = {
   tutorialStart: a => {

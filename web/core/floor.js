@@ -256,7 +256,7 @@ function starterFloorPlan(){
 
 /* Opens the doors on the active restaurant. Returns the night, or null if it cannot open. */
 function openNight(options){
-  if(LIVE || isClosed()) return null;
+  if(LIVE || isClosed() || notOpenYet(G.sites[G.active])) return null;
   const span = openHoursRange();
   if(!span) return null;
 
@@ -265,7 +265,7 @@ function openNight(options){
   S.nightId = G.day + "/" + G.sites[S.site].id;
   if(!options || options.record !== false) S.events = [];
   S.m = span.from;
-  S.watched = true;
+  S.watched = S.present = true;
   LIVE = { S, before, startM:span.from, endM:span.to, feed:[],
            seen:{ covers:0, walkouts:0, noTable:0, remakes:0, balkedWait:0, balkedPrice:0 } };
   return LIVE;
@@ -396,14 +396,11 @@ function saveState(){
     sites: G.sites.map(serialiseSite),
     log: G.log, decisions: G.decisions, history: G.history,
     goals: G.goals, loan: G.loan, closed: G.closed, rnd: G.rnd, comps: G.comps,
-    // Undefined on a save made before this existed, and stays undefined on load -- an old save
-    // must NOT pop a "first steps" banner on a restaurant that is years old. Only tutorialStart()
-    // ever switches it on, so there is nothing here to default.
-    tutorial: G.tutorial,
     // The setup choices, because the archetype still decides who is cooking and the opening
     // buzz was computed from it.
     chef: chosenChef, chefName: chosenName, house: chosenHouse,
     stoppedFor: G.stoppedFor || null, stoppedOnDay: G.stoppedOnDay == null ? null : G.stoppedOnDay, toldOf: G.toldOf || {}, streets: G.streets || null, story: G.story || null, chapter: G.chapter || null, tour: G.tour || null,
+    memories: G.memories || [], askedOn: G.askedOn || [], storyAsked: G.storyAsked == null ? null : G.storyAsked, keys: G.keys || null, keysNews: G.keysNews || null,
     lastAdvice: G.lastAdvice, unitSeq: G.unitSeq || 0,
     // What has just been said and not yet read, when it is only words.
     ambition: G.ambition || null, firsts: G.firsts || {}, difficulty: G.difficulty || "standard",
@@ -499,7 +496,6 @@ function restoreState(save){
   G.log = save.log || []; G.decisions = save.decisions || []; G.history = save.history || [];
   G.goals = save.goals || G.goals;
   G.comps = save.comps || G.comps;
-  G.tutorial = save.tutorial || G.tutorial;
   G.loan = save.loan || null; G.closed = save.closed || null;
   G.rnd = save.rnd || G.rnd;
   G.stoppedFor = save.stoppedFor || null; G.stoppedOnDay = save.stoppedOnDay; G.toldOf = save.toldOf || {};
@@ -531,5 +527,6 @@ function restoreState(save){
     if(!p.id) p.id = nextStaffId();
   G.active = Math.min(save.active || 0, G.sites.length - 1);
   bindActiveSite(G);                           // rebind, or every site field reads undefined
+  G.memories = save.memories || []; G.askedOn = save.askedOn || []; G.storyAsked = save.storyAsked == null ? null : save.storyAsked; G.keys = save.keys || null; G.keysNews = save.keysNews || null;
   G.unitSeq = save.unitSeq || 0; G.ambition = save.ambition || null; G.interrupt = save.news || null;
 }

@@ -46,8 +46,6 @@ const engine=((outer,store)=>{
     show('Open a restaurant');
    },
    wanted(){const t=wanted;wanted=null;return t},
-   lesson(){tutorialAdvanceIfDone();const t=G.tutorial,s=t&&t.active&&TUTORIAL_STEPS[t.step];return s?{at:t.step+1,of:TUTORIAL_STEPS.length,tab:s.tab,id:s.id,title:s.title,body:typeof s.body==='function'?s.body():s.body}:null},
-   skipLesson:()=>tutorialSkip(),
    saved:()=>hasSave(),
    slot,
    entered:()=>entered,

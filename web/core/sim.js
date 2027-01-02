@@ -63,7 +63,7 @@ function restaurantNow(i){
       seats:G.seats, servable:servableSeats(), floorArea:G.floorArea, freeArea:Math.round(freeArea()), comfort:+comfortOf().toFixed(2), fittings:G.fittings,
       machines, cooks:G.cooks.map(person), servers:G.servers.map(person), staff:staffBook(),
       menu:RECIPES.filter(r => G.onMenu.has(r.id)).map(r => ({ id:r.id, name:r.name, course:r.cat, station:r.station, price:G.prices[r.id], tags:r.tags, featured:G.featured === r.id, inStock:canCook(r) })),
-      hours:G.windows, supplier:G.supplier, standing:Math.round(G.rep.standing * 100), known:+awareness().toFixed(2), regulars:guestBook().filter(g => g.regular).length,
+      hours:G.windows, lead:leadView(), opensIn:Math.max(0, (G.sites[i].opensOn || 0) - G.day), supplier:G.supplier, standing:Math.round(G.rep.standing * 100), known:+awareness().toFixed(2), regulars:guestBook().filter(g => g.regular).length,
       small:touchBook(), floorPlan:G.floor, floorProblems:G.floor ? floorProblems(G.floor) : [], forecast:forecastDay(true) };
   });
 }
@@ -101,6 +101,7 @@ const SIM_ACTIONS = {
   setDifficulty: a => { if(!setDifficulty(a.id)) return "You are playing on that already, or there is no such setting."; },
   ...STORY_ACTIONS,
   ...TUTORIAL_ACTIONS,
+  ...LEAD_ACTIONS,
   setPrefs: a => { setPrefs(justData(a)); },
   openRestaurant: a => { const site = SITES.find(s => s.id === a.street), c = a.concept ? CONCEPTS.find(c => c.id === a.concept) : null; if(!site) return "There is no such street."; if(!siteUnlocked(site)) return "Nobody leases there to a name they do not know. Earn some standing first."; if(!canOpenSite(site, c)) return `It takes ${formatMoney(siteKey(site) + fitOutCost(c))} to open there and there is ${formatMoney(G.cash)}.`; openSite(site, c); },
   sellRestaurant: a => { const i = G.sites.findIndex(s => s.id === a.id); if(i < 0) return "It is not yours."; if(!canSellSite(i)) return "You cannot sell your only restaurant."; sellSite(i); }
@@ -113,7 +114,7 @@ let SIM_PART = 0;                 // the part of a minute left over from the las
 
 const SIM = Object.freeze({
   version:SIM_VERSION,
-  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "shifts", "events", "scenes", "openings", "people", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
+  files:Object.freeze(["rules", "difficulty", "backgrounds", "books", "rival", "guests", "memories", "shifts", "events", "scenes", "openings", "people", "lead", "career", "franchise", "projects", "firsts", "streets", "years", "story", "tutorial", "tutorial_steps", "chapter_lessons", "chapter_heir", "chapter_heir_work", "chapter_chef", "chapter_entrepreneur", "inherited", "advisor", "floor", "sim"]),
   actions:Object.freeze(Object.keys(SIM_ACTIONS)),
 
   start(o = {}){
@@ -149,6 +150,10 @@ const SIM = Object.freeze({
 
   /* what the story has to say now; null in a sandbox game. See story.js */
   story:() => justData(storyBook()),
+  /* everything that has been said so far, oldest first; empty in a sandbox game */
+  storyHistory:() => justData(storyHistory()),
+  /* the scrapbook: see memories.js */
+  memories:() => justData(memoryBook()),
   /* the tutorial step to show; null when none is running. See tutorial.js */
   tutorial:() => justData(tutorialBook()),
   tutorialSteps:TUTORIAL,                                   // the steps themselves, so that one can be tried from the console before it is in the file

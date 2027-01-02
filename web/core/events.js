@@ -21,7 +21,10 @@ const EVENTS_PACE = {
   stays: 25,                                 // how long a question stays open
   most: 2,                                   // open at once
   asks: 3,                                   // in one night, promises aside
-  desk: 7                                    // days a question can wait between nights
+  desk: 7,                                   // days a question can wait between nights
+  rest: 0.1,                                 // the day after a question, chance ones come up this often
+  fresh: 0.75,                               // and after a day without one
+  calm: 2                                    // trouble in the room waits this many times longer before it repeats
 };
 
 /* ---------- what a choice can do ---------- */
@@ -122,6 +125,17 @@ function seatExtra(S, size, share, more){
   return { bill, paid: bill * (1 - (share || 0)), seated: S.d.covers - covers, party };
 }
 
+/* A BREATHER. Most days ask nothing: the evening after a question is nearly always quiet, unless something was promised.
+   A question counts whether or not anybody was watching, and only yesterday's count, so a watched night, a skipped one
+   and the order the restaurants play in cannot change what comes up. Something the story asks today counts too. */
+function asked(story){
+  const list = G.askedOn || (G.askedOn = []);
+  if(list[list.length - 1] !== G.day) list.push(G.day);
+  if(list.length > 7) list.shift();
+  if(story) G.storyAsked = G.day;
+}
+const resting = () => (G.askedOn || []).includes(G.day - 1) || G.storyAsked === G.day;
+
 /* ---------- the diary ---------- */
 function eventId(){ return "e" + (G.eventSeq = (G.eventSeq || 0) + 1); }
 /* Something that will happen. `must` things (a contract, a booking, a promise) wait as long as it takes;
@@ -174,7 +188,7 @@ function seasonOf(day){ return ["spring", "summer", "fall", "winter"][Math.floor
 const peopleIn = d => [d && d.pid, d && d.id].filter(Boolean);
 const metLately = e => {
   const seen = G.eventsSeen || {}, wait = e.aim && G.ambition === e.aim ? 0.5 : 1;      // what you say you are after finds you sooner
-  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0) * wait) return true;
+  if(seen[e.id] != null && G.day - seen[e.id] < (e.cooldown || 0) * wait * (e.trouble ? EVENTS_PACE.calm : 1)) return true;
   return !!e.rare && G.sites.some(s => (s.eventsSeen || {})[e.id] != null && G.day - s.eventsSeen[e.id] < e.rare * wait);
 };
 
@@ -208,6 +222,7 @@ function planTonight(S){
            : G.day <= EVENTS_PACE.settleDays ? 1 + (luck() < EVENTS_PACE.second.opening ? 1 : 0)
            : G.day <= EVENTS_PACE.earlyDays ? 1 + (luck() < EVENTS_PACE.second.early ? 1 : 0)
            : luck() < EVENTS_PACE.later * 2 / (1 + G.sites.length) ? 1 : 0;
+  if(G.day > 1 && luck() >= (resting() ? EVENTS_PACE.rest : EVENTS_PACE.fresh)) want = 0;
   want = Math.max(0, want - asks);
   if(opening && want){ const first = planOpening(S); if(first){ out.push(first); want--; } }
   for(let i = 0; i < want; i++){
@@ -318,11 +333,12 @@ function raise(S, e, f, t){
   if(!e.quiet) S.asked = (S.asked || 0) + 1;
   S.quietUntil = S.m + EVENTS_PACE.gap;
 
-  const order = standingAnswer(e.id), boss = managerOf();
+  const order = standingAnswer(e.id), boss = S.led ? leadOf() : managerOf();
   const handled = e.quiet || ask.acts.length < 2 ? "nobody" : order != null ? "order"
-                : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
+                : S.led && boss ? (e.waits ? "nobody" : "lead") : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
+  if(!handled || handled === "nobody" && e.waits && ask.acts.length > 1) asked();
   if(!e.quiet) emit(S, S.m, "house_event", Object.assign(situationView(ask), { asked:!!S.watched && !handled }));
-  if(handled){ decide(S, ask, handled === "order" ? order : handled === "manager" ? managersChoice(S, e, ask, boss) : null, handled); return false; }
+  if(handled){ decide(S, ask, handled === "order" ? order : ["manager", "lead"].includes(handled) ? managersChoice(S, e, ask, boss) : null, handled); return false; }
   if(e.critical && !S.watched){ decide(S, ask, null, "nobody"); return false; }
   if(!e.critical) (S.open || (S.open = [])).push(ask);
   const pause = prefs().pause;
@@ -334,10 +350,10 @@ function raise(S, e, f, t){
 /* Good managers see what the moment needs. Weaker ones do the cautious thing. */
 function managersChoice(S, e, ask, boss){
   const best = typeof e.best === "function" ? e.best(S, ask.data) : e.best;
-  return best != null && ask.acts[best] && G.cash > ask.acts[best].cost * 10 && S.eventLuck() < 0.3 + boss.skill * 0.6 ? best : ask.safe;
+  return best != null && ask.acts[best] && G.cash > ask.acts[best].cost * 10 && S.eventLuck() < judgment(boss) ? best : ask.safe;
 }
 
-/* by: you | order | manager | nobody */
+/* by: you | order | manager | lead | nobody */
 function decide(S, ask, index, by){
   if(ask.state !== "open") return null;
   const e = eventById(ask.kind), nobody = by === "nobody";
@@ -352,7 +368,7 @@ function decide(S, ask, index, by){
                    seated:(S.parties || []).slice(here).map(p => p.party) };      // anybody it brought to a table
   S.happened.push({ uid:ask.uid, id:ask.kind, title:ask.title, choice:choice.label, said, auto:by !== "you", by });
   endSituation(S, ask, "resolved", result);
-  const boss = by === "manager" && managerOf();
+  const boss = by === "lead" ? leadOf() : by === "manager" && managerOf();
   if(said) say(by === "you" ? "you" : "", siteLabel() + (by !== "you" && ask.title ? `${ask.title} ${boss ? boss.name + " dealt with it: " : ""}${said}` : said));
   return said;
 }
@@ -452,8 +468,10 @@ function dayReport(){
   const last = G.lastNight;
   if(!last) return null;
   const lost = Object.entries(last.lost).sort((a, b) => b[1] - a[1])[0];
-  const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [];
-  if(G.firstNews && G.firstNews.day === last.day) moments.unshift(G.firstNews.line);
+  const moments = G.career.news && G.career.news.day === G.day ? G.career.news.lines.slice() : [], page = memoryOf(last.day);
+  // One highlight: a page in the scrapbook is the same news as somebody's first return or the first regular.
+  if(G.firstNews && G.firstNews.day === last.day && !(page && ["again", "regular"].includes(G.firstNews.id))) moments.unshift(G.firstNews.line);
+  if(page) moments.unshift(page);
   for(const v of last.guests){
     const p = v.id && G.guests.find(x => x.id === v.id);
     if(v.critic) moments.push("A food critic may have been in.");
@@ -478,6 +496,7 @@ function dayReport(){
   return {
     day:last.day, covers:last.covers, takings:last.takings,
     why: lost && lost[1] >= 4 ? LOST_BECAUSE[lost[0]](lost[1]) : null,
+    cost: last.cost || null, led: last.led || null,
     decisions: last.events.filter(e => e.said).map(e => e.said),
     project: G.projectNews ? G.projectNews.line : null,
     moments: moments.slice(0, 3), tomorrow: tomorrow.slice(0, 3)

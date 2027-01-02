@@ -67,6 +67,7 @@ header b,.row b{white-space:nowrap}.check[disabled]{cursor:default}
 .titled header,.titled aside,.titled footer,.titled #hint{display:none}.titled main{display:block;height:100dvh}.titled section{height:100%}
 .check b,.check span:last-child{white-space:nowrap}
 #unsaved{position:fixed;left:max(8px,min(36vw,calc(100vw - 460px)));top:94px;z-index:45;max-width:min(440px,92vw);padding:12px 16px;background:#7c2316;color:#fff9ec;border-radius:8px;font-size:14px;line-height:1.4}#unsaved[hidden]{display:none}#unsaved button{margin-left:8px;background:none;border:1px solid #fff9ec;color:inherit;border-radius:5px;padding:3px 9px}
+#overheard{position:absolute;left:50%;top:68px;transform:translateX(-50%);z-index:6;max-width:min(480px,90%);padding:10px 16px;border-radius:10px;background:#102823d9;color:#fff6e4;font:16px/1.4 Georgia,serif;pointer-events:none}.titled #overheard{display:none}
 header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;display:block}
 ''' + title_css + '</style>')
 swap('<div><small>Dinner</small><b id="clock">', '<div><small>Bank</small><b id="bank">—</b></div><div><small>Time</small><b id="clock">')
@@ -75,7 +76,7 @@ swap('<button id="nextCam" onclick="turn(1)">Rotate ↷</button>', '<button id="
 # The credits as the title screen shows them: the same file, without its marks.
 plain = re.sub(r'\*\*|`|^#+ ', '', (web / 'room/CREDITS.md').read_text(), flags=re.M)
 boot = 'edit();requestAnimationFrame(frame);'
-linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'story', 'noticing', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
+linked = (web / 'room/sound.js').read_text() + '\n' + ''.join((web / f'room/{f}.js').read_text() for f in ('art', 'real', 'people')) + room + '\n' + (web / 'room/walls.js').read_text() + ''.join((web / f'room/{f}.js').read_text() for f in ('camera', 'story', 'noticing', 'guide', 'door')) + 'const MENU_ART=' + json.dumps(menu_art) + ';\n' + (web / 'room/title.js').read_text().replace("/* CREDITS */''", json.dumps(plain)) + (web / 'room/linked.js').read_text()
 swap(boot, linked.replace('</script', '<\\/script'))
 swap('Open Dinner3D.html in a browser', 'Open this file in a browser')
 # The studio's card comes first in the page, so it is on screen while everything after it is still being read.

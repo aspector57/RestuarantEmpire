@@ -246,7 +246,7 @@ function linkedOpen(){
  if(engine.company().live)return;
  layoutFromRestaurant();
  openingCash=engineCash();night=engine.open();
- if(!night){$('hint').textContent='The restaurant has no opening hours. Set some under Service.';return}
+ if(!night){$('hint').textContent=restaurant.opensIn?'The team is still training. It opens in '+restaurant.opensIn+(restaurant.opensIn===1?' day.':' days.'):'The restaurant has no opening hours. Set some under Service.';return}
  beginLinked(night);SOUND.play('opening');
  keepLinked();
 }
@@ -262,7 +262,7 @@ function beginLinked(room){
   parties:[],groups:new Map(),lost:0,served:0,sales:0,log:'Doors open · Select a table to see its order'};
  $('phase').textContent='Day '+engineDay()+' · '+restaurant.seats+' seats';$('title').textContent='On the floor';
  $('panel').scrollTop=0;
- $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+');NOTICE.what(&quot;speed&quot;)">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div>'+(newTip('speed')?'<div class="shiftTip"><button onclick="this.parentElement.remove()">Got it</button><b>Your first shift</b><p>Pause to look around. Click a guest to see how their meal is going. Choose 1× to resume at normal speed.</p></div>':'')+'<div id="checks"></div>';
+ $('panel').innerHTML='<div id="tools" role="group" aria-label="Service speed">'+[0,1,3,6,12].map(n=>'<button aria-label="'+(n?n+' times speed':'Pause service')+'" value="'+n+'" onclick="setRoomSpeed('+n+');NOTICE.what(&quot;speed&quot;)">'+(n?n+'×':'Pause')+'</button>').join('')+'</div><div id="story"></div><div id="checks"></div>';
  $('start').hidden=false;$('start').textContent='Skip to close';$('start').onclick=skipLinked;setRoomSpeed(3);lastPanel='';
 }
 function restoreLinked(room){
@@ -456,7 +456,6 @@ function showSituations(room){
   $('story').innerHTML=html;lastPanel=html;
   if(pending&&html){
    $('panel').scrollTop=0;
-   if(newTip('decision'))$('story').insertAdjacentHTML('afterbegin','<p class="shiftTip"><b>Service is waiting for you.</b> Read the text below each choice, then pick one to continue. Dimmed choices cost more than you have.</p>');
   }
  }
 }
@@ -473,7 +472,7 @@ function finishLinked(){
  sim.sales=day.revenue;sim.served=day.covers;      // the totals include whoever was still eating
  $('phase').textContent='After hours';$('title').textContent='Service report';
  const change=engineCash()-openingCash;
- showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
+ showDesk('<div class="receipt">'+row('Sales',cash(day.revenue))+row('Guests served',day.covers)+(end.bills||[]).map(b=>row(esc(b.name),(b.amount>0?'+':'')+cash(b.amount))).join('')+row('Cash change',(change>0?'+':'')+cash(change))+row('Closing balance',cash(engineCash()))+'</div>'+troubleLine(end.report)+(end.report?.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join('')+(end.report?.project?'<p>'+esc(end.report.project)+'</p>':''),true);
 }
 function advanceLinked(ms,rate){
  if(!sim||sim.done||pending)return;
@@ -511,7 +510,7 @@ function listen(now){
   speed:room?speed:0,paused:!room||!speed||!!pending,inside,style:restaurant?.concept});
 }
 function linkedFrame(now){
- listen(now);STORY.frame();
+ listen(now);STORY.frame();GUIDE.frame();
  if(sim&&!sim.done&&!pending&&speed&&!titleUp&&!STORY.talking()){
   const dt=Math.min(100,Math.max(0,now-(last||now)));
   elapsed+=dt*speed;lifeClock+=dt/1000*Math.min(2,speed);
@@ -539,6 +538,28 @@ function buyLinked(id){
  }
  else showDesk('<p class="quote">'+esc(result.why)+'</p>');
 }
+/* What held the night back, and anything that cost money without anybody being asked. */
+function troubleLine(r){return [r?.why,r?.cost].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}
+/* A night somebody else runs: it is not watched, and the results are waiting in the morning. */
+function nightOff(){
+ const r=engine.do('nightOff');
+ if(!r.ok)return showDesk('<p class="quote">'+esc(r.why)+'</p>');
+ const had=engineCash(),here=engine.company().active;
+ engine.skip(1);engine.visit(here);layoutFromRestaurant();keepLinked();
+ const report=engine.report(),led=report?.led,change=engineCash()-had;
+ $('title').textContent='The morning after';$('phase').textContent='Day '+engineDay();
+ showDesk(led?'<p class="note">'+esc(led.line)+'</p><div class="receipt">'+row('Guests served',led.covers)+row('You expected','~'+led.expected)+row('Sales',cash(led.takings))+row('Gave up waiting',led.walkouts)+row('Cash change',(change>0?'+':'')+cash(change))+'</div>'+
+  troubleLine(report)+(report.decisions||[]).map(d=>'<p>'+esc(d)+'</p>').join('')+(report.moments||[]).map(m=>'<p class="note">'+esc(m)+'</p>').join(''):'',true);
+}
+/* The company's scrapbook, and what has been said. Plain on purpose: how it looks is still to be drawn. */
+function showScrapbook(){
+ $('panel').scrollTop=0;
+ const book=engine.memories(),said=engine.storyHistory();
+ $('title').textContent='Scrapbook';
+ $('panel').innerHTML='<button onclick="showDesk()">← Back</button>'+(book.pages.length?'':'<p class="note">'+esc(book.empty)+'</p>')+
+  book.pages.map(p=>'<div class="quote"><small>'+esc(p.restaurant)+'</small><h3>'+esc(p.title)+'</h3>'+p.lines.map(l=>'<p><small>Day '+(l.day+1)+'</small><br>'+esc(l.say)+'</p>').join('')+'</div>').join('')+
+  (said.length?'<details><summary>Conversations <span>'+said.length+'</span></summary>'+said.map(b=>'<p><small>Day '+(b.day+1)+(b.title?' · '+esc(b.title):'')+'</small><br>'+b.lines.map(l=>(l.who?'<b>'+esc(l.who.name)+'</b> ':'')+esc(l.say)).join('<br>')+(b.answer?'<br><em>'+esc(b.answer.label)+'</em>':'')+'</p>').join('')+'</details>':'');
+}
 /* Before and after service. The room shows tonight; everything longer than tonight is in the office. */
 const ROOMS=[
  ['menu','Menu & prices','Dishes, marketing','M5 3h14v18H5z M9 3v18 M12 8h4 M12 12h4'],
@@ -561,31 +582,12 @@ function prepareRoomControls(){
  $('lost').previousElementSibling.textContent='Lost guests';
  $('hint').setAttribute('role','status');
 }
-// Local presentation history only. A manual walkthrough request always wins.
-const firstVisit=new Set();
-function newTip(id){
- const s=engine.story();if(!s?.guided)return false;
- const key='pass-tour-v1:'+engine.back.slot+':'+s.chapter+':'+id;
- if(firstVisit.has(key))return false;
- firstVisit.add(key);
- try{if(localStorage.getItem(key))return false;localStorage.setItem(key,'1')}catch{}
- return true;
-}
-const officeTips={
- menu:['prices','How much do you keep per plate?','Subtract the ingredient cost from the price. What’s left pays for labor and rent. Drag the slider to change the price, or leave it alone.'],
- team:['crew','Meet the team','Check each person’s pay and energy. A tired cook may need a lighter shift, even if the kitchen has enough people.'],
- pantry:['larder','What arrives in the kitchen','Compare price and freshness. A supplier change affects every dish, so check what’s going to waste before you switch.'],
- books:['takings','Read the bottom line','Revenue is what guests paid. Net is what’s left after expenses. Equipment purchases are listed separately below it.'],
- build:['oven','Repair or replace?','Look at the condition of your machines. Compare repairs here with the price of new equipment before you spend.'],
- service:['service','Decide when to step in','Choose which situations should stop service. For everything else, your team can handle it if you’re busy.']
-};
 function officeGuide(root,tab,aim){
- const intro=officeTips[tab];
- if(!root||!intro)return;
+ if(!root)return;
  root.querySelector('.fieldTip')?.remove();
  root.querySelector('.guideTarget')?.classList.remove('guideTarget');
- if(!newTip(tab)&&!aim)return;
- const [id,title,body]=aim?[aim.id,aim.title,aim.body]:intro;
+ if(!aim)return;
+ const {id,title,body}=aim;
  const dish=root.querySelector('#panel .dish .priceline input[type=range]')?.closest('.dish');
  const site=root.querySelector('#sitestrip [data-open]')?.parentElement;
  const target=(id==='prices'||id==='card'?dish:id==='second'?site:root.querySelector('[data-guide="'+id+'"]'))||root.querySelector('#panel .card');
@@ -623,7 +625,7 @@ function backToRoom(){
 }
 function enterRoom(){
  STORY.reset();
- people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();
+ people.clear();sim=null;pending=null;stageSituations([]);openingCash=engineCash();GUIDE.begin();
  layoutFromRestaurant();resumeEvening(engine.room());
 }
 function resumeEvening(room){
@@ -648,10 +650,6 @@ function skipLinkedDays(n){
  showDesk('<p class="note">'+r.days+(r.days===1?' day':' days')+' went by. '+(change<0?'You are '+cash(-change)+' down.':'You are '+cash(change)+' up.')+(r.days<n?' Something needs you, so it stopped there.':'')+'</p>');
 }
 function visitSite(i){engine.visit(i);layoutFromRestaurant();keepLinked();showDesk()}
-function lessonCard(){
- const s=engine.back.lesson();if(!s)return '';
- return '<div class="lesson"><small>First steps · '+s.at+' of '+s.of+'</small><h3>'+esc(s.title)+'</h3><p>'+s.body+'</p>'+(s.id==='open'?'':'<button onclick="toOffice(&quot;'+s.tab+'&quot;)">Show me</button> ')+'<button onclick="engine.back.skipLesson();showDesk()">Skip tutorial</button></div>';
-}
 function newsCard(news){
  return news?'<div class="quote"><small>Needs you</small><h3>'+esc(news.title)+'</h3><p>'+esc(news.body)+'</p><button onclick="toOffice()">Review now</button></div>':'';
 }
@@ -660,7 +658,7 @@ function showDesk(summary='',report=false){
  building=false;grid.visible=false;$('viewMode').disabled=false;
  $('houseName').textContent=restaurant.name;$('streetName').textContent=restaurant.streetName;stats();
  $('panel').scrollTop=0;
- if(!report){$('title').textContent='Before service';$('phase').textContent=['Spring','Summer','Autumn','Winter'].includes(c.season)?c.season+' · day '+engineDay():'Day '+engineDay()}
+ if(!report){$('title').textContent='Before service';$('phase').textContent=(c.season?c.season[0].toUpperCase()+c.season.slice(1)+' · day ':'Day ')+engineDay()}
  if(c.closed){
   $('title').textContent='It is over';$('phase').textContent='Closed on day '+c.closed.day;
   $('start').hidden=true;$('hint').textContent='The restaurant has closed.';
@@ -671,14 +669,15 @@ function showDesk(summary='',report=false){
  $('start').hidden=false;$('start').textContent='Open for service →';$('start').onclick=linkedOpen;
  STORY.keepReport(summary,report);
  const f=restaurant.forecast,small=restaurant.small.filter(t=>!t.have);
- $('panel').innerHTML=summary+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+lessonCard()+
+ $('panel').innerHTML=summary+GUIDE.desk()+STORY.card()+newsCard(c.news)+'<div id="story"></div>'+
  (c.restaurants.length>1?'<small>Your restaurants</small><div class="plain">'+c.restaurants.map(s=>'<button class="'+(s.index===c.active?'on':'')+'" onclick="visitSite('+s.index+')">'+esc(s.name)+'</button>').join('')+'</div>':'')+
  '<div class="outlook">'+(f?row('Expected guests','~'+Math.round(f.covers)):'')+row('Reputation',restaurant.standing+' / 100')+'</div>'+
+ (restaurant.opensIn?'<p class="note">The team is training. The doors open in '+restaurant.opensIn+(restaurant.opensIn===1?' day':' days')+'.</p>':'')+
  (stored.length?'<p class="quote">There is no kitchen tile free for: '+esc(stored.join(', '))+'. It still works, but move things around to give it a place.</p>':'')+
  '<div class="desk">'+ROOMS.map(deskButton).join('')+'</div>'+
- '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button></div>'+
+ '<div class="plain shortcuts"><button onclick="showBuild()">Arrange room</button><button onclick="showLinkedAdvice()">Ask the Advisor</button><button onclick="showScrapbook()">Scrapbook</button>'+(restaurant.lead&&!restaurant.lead.why&&!restaurant.opensIn?'<button onclick="nightOff()">Leave '+esc(restaurant.lead.name.split(' ')[0])+' in charge tonight</button>':'')+'</div>'+
  (small.length?'<details><summary>Small improvements <span>From '+cash(Math.min(...small.map(t=>t.cost)))+'</span></summary>'+small.map(t=>'<button class="check" '+(!t.can?'disabled ':'')+'onclick="buyLinked(&quot;'+t.id+'&quot;)"><span>'+esc(t.name)+'<em>'+esc(t.does)+'</em></span><b>'+cash(t.cost)+'</b></button>').join('')+'</details>':'')+
- '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options();
+ '<details><summary>Skip ahead</summary><p>Run service automatically until a decision needs you.</p><div class="plain"><button onclick="skipLinkedDays(1)">1 day</button><button onclick="skipLinkedDays(7)">1 week</button><button onclick="skipLinkedDays(30)">30 days</button></div></details>'+STORY.options()+GUIDE.again();
  $('hint').textContent='';lastPanel='';showSituations(null);STORY.look();
 }
 let adviceView=[];

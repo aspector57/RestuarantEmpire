@@ -38,7 +38,8 @@ const NOTICE=(()=>{
  function show(){
   const s=engine.tutorial();if(!s)return;
   if(s.where&&engine.back.tab()!==s.where)toOffice(s.where);
-  if(typeof s.point==='string'&&/^[#.[]/.test(s.point))(engine.back.shown()?engine.back.find(s.point):document.querySelector(s.point))?.scrollIntoView?.({block:'center'});
+  const at=typeof s.point==='string'&&/^[#.[]/.test(s.point)&&(engine.back.shown()?engine.back.find(s.point):document.querySelector(s.point));
+  if(at&&at.scrollIntoView){const tall=at.getBoundingClientRect().height>innerHeight*.5;at.style.scrollMarginTop='84px';at.scrollIntoView({block:tall?'start':'center'})}
   look();
  }
  if(typeof setInterval==='function')setInterval(look,300)?.unref?.();

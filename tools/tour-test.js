@@ -1,0 +1,43 @@
+// The tour on the screen, in a real browser: node tools/tour-test.js
+const { chromium } = require('playwright'), path = require('path');
+const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what); };
+(async () => {
+  const browser = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage({ viewport:{ width:700, height:460 } }), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/WebGL|GPU|GL Driver/.test(m.text())) errors.push(m.text()); });
+  const ask = (f, a) => page.evaluate(f, a), up = () => page.waitForFunction(() => typeof GAME !== 'undefined' && titleUp && !document.getElementById('studio'), null, { timeout:90000 });
+  const press = go => ask(go => { const b = document.querySelector('#guide:not([hidden]) [data-go=' + go + ']'); b?.click(); return !!b; }, go);
+  const now = () => ask(() => { const s = GAME.tutorial.now(); return s && s.id; }), seen = () => ask(() => { GUIDE.frame(); const g = document.getElementById('guide'); return !!g && !g.hidden && g.getBoundingClientRect().width > 0; });
+  await page.goto('file://' + path.resolve(__dirname, '../web/Restaurant3D.html')); await up();
+  step(!await seen(), 'no card over the title');
+  await ask(() => { GAME.startSandbox(); [...document.getElementById('backroom').shadowRoot.querySelectorAll('#sites button')].find(b => /Suburban/.test(b.textContent)).click(); });
+  await page.waitForTimeout(300);
+  step(await seen() && await now() === 'welcome', 'a new restaurant starts with the tour');
+  await press('next'); await page.waitForTimeout(300); step(await now() === 'room' && await ask(() => !document.getElementById('guideRing').hidden), 'Next, and a ring round the room\'s seats');
+  await press('back'); step(await now() === 'welcome', 'Back'); await press('next'); await press('next'); await press('next');
+  await press('show'); await page.waitForTimeout(400); step(await ask(() => engine.back.tab()) === 'menu' && await now() === 'price', 'Show opens the menu, and the tour goes on by itself');
+  const clear = await ask(() => { GUIDE.frame(); const a = document.getElementById('guide').getBoundingClientRect(), b = document.getElementById('guideRing').getBoundingClientRect(), p = engine.back.find('.dish input[type=range]').getBoundingClientRect(); return { ring:b.width > 0, price:p.bottom < a.top || p.right < a.left || p.left > a.right || p.top > a.bottom }; });
+  step(clear.ring && clear.price, 'the price can be reached beside the card');
+  await press('next'); step(await now() === 'team', 'changing a price is optional');
+  await press('leave'); step(!await seen() && await ask(() => GAME.tutorial.now().left), 'Leave');
+  await page.reload(); await up(); await ask(() => GAME.continueLatest()); await page.waitForTimeout(400);
+  step(!await seen() && await ask(() => /Pick up the tour/.test(document.getElementById('panel').textContent)), 'left means left, after closing the game too');
+  await ask(() => GUIDE.resume()); step(await seen() && await now() === 'team', 'Resume, at the same step');
+  for (let i = 0; i < 9 && await now() !== 'watch'; i++) await press('next');
+  const guess = await ask(() => Math.round(engine.forecast?.()?.covers ?? -1)); await ask(() => { engine.back.shown() && engine.back.find('.deskbar button').click(); skipLinkedDays(1); }); await page.waitForTimeout(400);
+  step(await now() !== 'watch' || await ask(() => GAME.tutorial.now().did), 'a night skipped is a night seen' + (guess >= 0 ? ', forecast ' + guess : ''));
+  for (let i = 0; i < 9 && await now(); i++) await press('next');
+  step(!await now() && !await seen() && await ask(() => /Take the tour/.test(document.getElementById('panel').textContent)), 'Finish, and it can be taken again');
+  await ask(() => GUIDE.start()); step(await now() === 'welcome' && await seen(), 'again, from the start');
+
+  await ask(() => { TITLE.show(); GAME.startCareer({ background:'heir', player:'Sam Reed', difficulty:'standard' }); });
+  await page.waitForTimeout(500); await page.waitForFunction(() => typeof GAME !== 'undefined' && typeof engine !== 'undefined' && engine.story()?.chapter === 'heir' && STORY.talking(), null, { timeout:90000 });
+  step(!await seen() && await ask(() => GUIDE.running()), 'in a career it waits while somebody is talking');
+  await ask(() => { for (let i = 0; i < 12; i++) document.querySelector('#talk:not([hidden]) [data-go=next]')?.click(); document.querySelector('#talk [data-pick="0"]').click(); document.querySelector('#talk [data-go=done]').click(); });
+  await page.waitForTimeout(400); step(await seen() && await ask(() => !/Worth trying/.test(document.getElementById('panel').textContent)), 'then it begins, and nothing else is giving lessons');
+  await ask(() => { TITLE.show(); GAME.startCareer({ background:'chef', player:'Sam Reed', guided:false }); });
+  await page.waitForTimeout(500); await page.waitForFunction(() => typeof GAME !== 'undefined' && typeof engine !== 'undefined' && engine.story()?.chapter === 'chef' && STORY.talking(), null, { timeout:90000 });
+  step(!await now(), 'somebody who said no gets none');
+  step(!errors.length, 'no errors ' + errors.join('; '));
+  await browser.close(); console.log('TOUR TEST PASS');
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });

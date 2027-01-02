@@ -158,12 +158,37 @@ function dueNow(at){
     if(b.at !== at || s.told[b.id] != null || s.now === b.id || s.queue.includes(b.id) || s.waiting.includes(b.id)) continue;
     if(b.until && G.day > b.until || !isTrue(b.when) || !canPlay(b)) continue;
     if(at === "service" && (s.now || s.queue.length)) return false;          // one thing at a time while people are eating
+    if(isOverheard(b)){ overhear(b, at); if(at === "service") break; continue; }
     if(b.start) carryOut(b.start);
     (b.plays === "now" ? s.queue : s.waiting).push(b.id);
+    if((b.choices || []).length) asked(true);                               // the evening keeps quiet for it
     if(at === "service") break;
   }
   nextBeat(); tickAims();
   return !!s.now;
+}
+/* SOMETHING OVERHEARD asks nothing: one line in passing, no card and no button. It counts as told at once, so it can never be
+   left behind, and the whole of it is kept in storyHistory(). One that asks or does something is never overheard, whatever it
+   says it is: nobody's answer is given for them. */
+const isOverheard = b => b.plays === "overheard" && !(b.choices || []).length && !b.start;
+function overhear(b, at){
+  const s = G.chapter;
+  s.told[b.id] = G.day;
+  s.passing = (s.passing || []).filter(x => x.day === G.day).concat({ id:b.id, day:G.day, at });
+}
+/* The line that is heard: `heard` if the beat has one, otherwise the first thing anybody says. */
+function heardLine(b){
+  const first = b.lines.find(l => l.who) || b.lines[0], said = b.heard || first;
+  return { who:speaker(said.who), say:fillIn(said.say) };
+}
+/* Everything said so far, oldest first, with what the player answered. */
+function storyHistory(){
+  const c = chapterNow(), s = G && G.chapter;
+  if(!c) return [];
+  return c.beats.filter(b => s.told[b.id] != null).map((b, i) => ({ id:b.id, day:s.told[b.id], at:b.at, order:i, title:b.title ? fillIn(b.title) : null, overheard:isOverheard(b),
+    lines:(b.lines || []).map(l => ({ who:speaker(l.who), say:fillIn(l.say) })),
+    answer:s.chose[b.id] == null ? null : { label:fillIn(b.choices[s.chose[b.id]].label), then:b.choices[s.chose[b.id]].then ? fillIn(b.choices[s.chose[b.id]].then) : null } }))
+    .sort((a, b) => a.day - b.day || (a.at === "closed") - (b.at === "closed") || a.order - b.order).map(({ order, ...x }) => x);
 }
 function nextBeat(){ const s = G.chapter; if(!s.now && s.queue.length){ s.now = s.queue.shift(); s.line = 0; } }
 function endBeat(){ const s = G.chapter; s.told[s.now] = G.day; s.now = null; s.line = 0; nextBeat(); tickAims(); }
@@ -209,6 +234,7 @@ function storyBook(){
       shots:(b.shots || []).map(x => ({ ...x, from:realPlace(x.from), to:realPlace(x.to), look:realPlace(x.look), lookTo:realPlace(x.lookTo) })),
       choices:(b.choices || []).map((ch, index) => { const cost = costOf(ch); return { index, label:fillIn(ch.label), hint:fillIn(ch.hint || ""), cost, can:G.cash >= cost }; }) },
     said:s.says || null,                       // what came of the last answer, to show once
+    overheard:(s.passing || []).filter(x => x.day === G.day).map(x => { const b = c.beats.find(b => b.id === x.id); return b && { id:x.id, at:x.at, title:b.title ? fillIn(b.title) : null, ...heardLine(b) }; }).filter(Boolean),
     // Whoever will not wait comes first: the screen has room for three.
     waiting:s.waiting.map(id => c.beats.find(b => b.id === id)).sort((a, b) => (b.at === "service") - (a.at === "service") || (a.until == null ? 1e9 : a.until) - (b.until == null ? 1e9 : b.until)).map(({ id }) => { const w = c.beats.find(b => b.id === id), l = w.lines.find(l => l.who && l.who !== "you"); return { id, who:speaker(l && l.who), title:fillIn(w.title || (w.lines[0].say.match(/^.*?[.?!]/) || [w.lines[0].say])[0]), at:w.at, lastDay:w.until != null && w.until <= G.day }; }),
     aim:aimView(aims.find(a => { const x = s.aims[a.id]; return x && x.done == null && x.skipped == null; })) || null,

@@ -9,7 +9,7 @@ function onDuty(list, service = DUTY){
   const on = list.filter(p => !(p.off && p.off.includes(service)));
   return on.length ? on : list;            // if everyone who was rostered has gone, the rest cover
 }
-function cooksOn(){ return onDuty(G.cooks); }
+function cooksOn(){ return onDuty(ownerOut() ? G.cooks.slice(1) : G.cooks); }      // you are not there on a night somebody else runs
 function serversOn(){ return onDuty(G.servers); }
 
 function withDuty(service, fn){

@@ -486,7 +486,7 @@ function newSite(site, id, name){
     supplierOut: 0,          // days your supplier cannot deliver
     leaseSetOn: 0,           // when the rent was last agreed
     taxedTo: 0,              // the profit already counted for tax
-    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits:{}, touches:{},
+    concept: null, spoiltBy: {}, shortOfRoom: {}, triedStocking: {}, pulledTonight: [], featured: null, upkeepTier: "standard", lookedFull: null, chefIsYou: true, guests: [], critic: null, treats: false, threads: [], diary: [], past: [], earned:[], warned: null, eventsSeen: {}, deal: null, lastNight: null, style: "even", managerId: null, leadId: null, actingId: null, ledOn: null, leadAsked: null, opensOn: 0, bonds: [], tweakUntil: 0, project: null, projectsTried: {}, projectNews: null, habits:{}, touches:{},
     // `floor` is HOW KNOWN THIS RESTAURANT WAS ON ITS FIRST NIGHT, and it has to be per-site
     // rather than a global constant. See openingBuzz(): your third restaurant opens on the back of
     // the two that came before it, and your first opens on nothing at all.
@@ -525,7 +525,7 @@ const SITE_FIELDS = [
   // averaging two of them together would hide exactly the differences worth seeing. Left off
   // this list it simply did not exist at runtime, because the company object only proxies what
   // is named here: a field declared in `newGame` and absent from SITE_FIELDS is silently gone.
-  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","bonds","tweakUntil","project","projectsTried","projectNews","habits","touches","campaign",
+  "floor","metrics","rivals","supplierOut","leaseSetOn","extras","concept","spoiltBy","shortOfRoom","triedStocking","pulledTonight","featured","upkeepTier","lookedFull","chefIsYou","guests","critic","treats","threads","diary","past","warned","earned","eventsSeen","deal","lastNight","style","managerId","leadId","actingId","ledOn","leadAsked","opensOn","bonds","tweakUntil","project","projectsTried","projectNews","habits","touches","campaign",
   "pulls","owned","fixedShare","shareAdd","named","grower",        // streets.js, years.js
   "declined","tried"        // advisor.js
 ];
@@ -1904,7 +1904,7 @@ const DOOR_FEEL = { doorFloor:0.85, doorCeiling:1.05 };
  *   card fees      2.6% of takings. Every card payment costs the merchant.
  *   utilities      gas, power, water. Scales with the KITCHEN -- more stations, more burn.
  *   supplies       cleaning, laundry, paper, breakage. Scales with covers served.
- *   admin          insurance, accountancy, licences, waste collection. Broadly fixed.
+ *   admin          insurance, accountancy, licenses, waste collection. Broadly fixed.
  *   payroll tax    on top of every wage, which is why a big brigade costs more than it looks.
  *   upkeep         equipment does not maintain itself. Scales with what you own.
  *
@@ -1915,7 +1915,7 @@ const RUNNING = {
   cardFeeShare:   0.026,
   utilityPerUnit: 46,      // per kitchen unit, per month
   suppliesPerCover: 0.55,
-  adminBase:      420,     // insurance, accountancy, licences, waste
+  adminBase:      420,     // insurance, accountancy, licenses, waste
   adminPerHead:   38,
   payrollTaxShare: 0.11,
   upkeepShare:    0.008,   // of what the kitchen cost, per month
@@ -2321,7 +2321,7 @@ function deadOnTheCard(dp){
    rather than a fault, and has to read differently or the advice cries wolf on a genuine Dog. */
 function whyDead(r){
   if(r.cat === "drink" && r.licence && !G.licence)
-    return { kind:"licence", say:`you have no liquor licence, and it cannot be served without one` };
+    return { kind:"licence", say:`you have no liquor license, and it cannot be served without one` };
 
   if(stationUnits(r.station) === 0)
     return { kind:"station", say:`there is no ${r.station} in this kitchen to cook it on`, station:r.station };
@@ -2469,7 +2469,7 @@ let chosenChef = "cook";
 let LAUNCH_SPEND = 0;
 const LAUNCHES = [
   { spend:0,     label:"Open quietly",            note:"Nobody knows yet. Word of mouth is all you get." },
-  { spend:3000,  label:"Local press and leaflets", note:"The neighbourhood will have heard of you." },
+  { spend:3000,  label:"Local press and leaflets", note:"The neighborhood will have heard of you." },
   { spend:9000,  label:"A proper launch",          note:"A full street, a guest list and some noise." }
 ];
 let chosenName = "";
@@ -2966,6 +2966,7 @@ function beginService(){
   night.expected = guestsExpected(night);
   night.eventLuck = rng(nightSeed(G.seed ^ 0x51ed270b, G.active, G.day));
   Object.assign(night, { ask:null, watched:false, boost:1, happened:[], parties:[], open:[], holds:[], strain:[], away:[], coming:[] });
+  leadOpens(night);
   night.agenda = planTonight(night);
   return night;
 }
@@ -3409,6 +3410,14 @@ function playMinutes(S, from, to){
 }
 
 /* Cash up, bill the day, write the metrics row. Everything that used to follow the loop. */
+/* Something that cost money tonight and that nobody was asked about: the biggest one, or nothing. */
+function unaskedCost(d){
+  const down = downUnits()[0], found = [];
+  if(down) found.push([Infinity, `The ${EQUIPMENT.find(e => e.id === down.u.id).name} is broken. It works at half speed until it is repaired.`]);
+  if((d.spoiled || 0) >= 40) found.push([d.spoiled, `${formatMoney(d.spoiled)} of food went off and was thrown out.`]);
+  if((d.wasted || 0) >= 40) found.push([d.wasted, `${d.remakes} plates had to be cooked again: ${formatMoney(d.wasted)} of food.`]);
+  return found.length ? found.sort((a, b) => b[0] - a[0])[0][1] : null;
+}
 function finishService(S){
   onNight(S, () => settleTheNight(S));
   const d = S.d, seatsBusy = S.seatsBusy, openMinutes = S.openMinutes, peakOccupancy = S.peakOccupancy;
@@ -3454,7 +3463,8 @@ function finishService(S){
 
   guestsAfterService(S);
   peopleAfterService(S);
-  G.lastNight = { day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
+  const led = leadCloses(S);
+  G.lastNight = { led, cost:unaskedCost(d), day:G.day, events:S.happened || [], guests:S.visits || [], covers:d.covers,
                   lost:{ walked:d.walkouts, wait:d.balkedWait, price:d.balkedPrice, full:d.noTable },
                   takings:Math.round(d.revenue) };
 
@@ -4455,7 +4465,7 @@ const OBJECTIVES = {
                    note:"Not revenue — money you still have after everyone else has been paid.",
                    done: () => G.cash >= 50000,
                    at: () => formatMoney(Math.round(G.cash)) + "/$50,000" },
-  "licence":     { label:"Hold a liquor licence",
+  "licence":     { label:"Hold a liquor license",
                    note:"The highest-margin thing a restaurant sells, and it needs permission.",
                    done: () => G.sites.some(s => s.licence) },
 
@@ -4960,7 +4970,7 @@ function advise(){
             : why.kind === "stock"
               ? `Check the supplier carries it, and that the standing order has not been left at nothing.`
               : why.kind === "licence"
-                ? `Apply for the licence or take it off the card.`
+                ? `Apply for the license or take it off the card.`
                 : `Either reprice it, change what it is, or drop it and shorten the kitchen's work.`) +
         (others.length ? ` The same is true of ${others.map(x=>x.name).join(", ")}.` : ``),
       buy: kit || fridge || null,
@@ -5472,7 +5482,7 @@ function advise(){
 
   // Hoisted, because rule 3c below compares the same two numbers. They were scoped inside
   // the `if(lim)` and reading them from outside threw a ReferenceError that rendered the
-  // whole Advisor blank — the same shape as the `wrap` bug that hid the liquor licence for
+  // whole Advisor blank — the same shape as the `wrap` bug that hid the liquor license for
   // two sessions. A brace-balanced file is not a file that runs.
   const perHour     = lim ? lim.allows : 0;
   const roomPerHour = servableSeats() * (60/dwellNow());
@@ -6010,7 +6020,7 @@ function advise(){
   const lateHours = G.windows.some(w => daypartAt(w.from) === "latenight" || w.to < w.from || w.to === 0);
   if(!G.licence && lateHours && G.cash > LICENCE_FEE * 1.8)
     out.push({ rank:7, id:"licence", head:"We are open late with nothing late people actually want.",
-      body:`Nobody orders a main at one in the morning — they order a drink. A licence is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, plus somebody behind the bar for every open hour. Drinks carry a better margin than the kitchen, if enough people are in to buy them.` });
+      body:`Nobody orders a main at one in the morning — they order a drink. A license is $${LICENCE_FEE.toLocaleString()} and $${LICENCE_RENEWAL} a month, plus somebody behind the bar for every open hour. Drinks carry a better margin than the kitchen, if enough people are in to buy them.` });
 
   // THE RUNWAY BRAKE, and it distinguishes ONGOING cost from CAPITAL. A restaurant with three
   // weeks of money should not be told to buy an oven. But suppressing ALL spending is a death
@@ -6643,7 +6653,7 @@ function billTheMonth(){
   // stops it being a cost you take once and forget.
   if(G.licence){
     bankIt("licence", -LICENCE_RENEWAL);
-    say("money", `${siteLabel()}Liquor licence renewed — $${LICENCE_RENEWAL} out.`);
+    say("money", `${siteLabel()}Liquor license renewed — $${LICENCE_RENEWAL} out.`);
   }
 
   if(campaign()){
@@ -6686,6 +6696,7 @@ function advance(days, stopOnInterrupt){
     let interrupted = null;
 
     for(let siteIndex = 0; siteIndex < G.sites.length; siteIndex++){
+      if(notOpenYet(G.sites[siteIndex])){ withSite(siteIndex, () => trainingDay(G.sites[siteIndex])); continue; }
       withSite(siteIndex, () => {
         // Taken before the night, from the state the player last saw — committing to a
         // belief is the whole mechanic, and a forecast computed afterwards would just be a
@@ -6804,6 +6815,7 @@ function advance(days, stopOnInterrupt){
     trackGoals();
     careerDay();
     yearsDay();
+    leadDay();
 
     // Same reason, and in this order: a pending ask is JUDGED on the night just traded before a new
     // one can be offered, so the two can never land on the same day and read as one event.
@@ -6820,7 +6832,7 @@ function advance(days, stopOnInterrupt){
       interrupted = { at:desk.site, kind:G.interrupt };
     }
     // What came of something you decided long ago, or a street that has changed.
-    const came = stopOnInterrupt !== false && !interrupted ? storyNews() : null;
+    const came = stopOnInterrupt !== false && !interrupted ? keysNews() || storyNews() : null;
     if(came){ G.interrupt = came; interrupted = { at:G.active, kind:came }; }
     // THE EVE OF JUDGING: the basket is revealed as a fact of the calendar (so a fast-forwarded
     // game still gets one), and the clock stops for the choice when somebody is watching.
@@ -6986,6 +6998,7 @@ function sellSite(i){
   if(!canSellSite(i)) return false;
 
   const s = G.sites[i];
+  keysBeforeSale(s);
   const v = restaurantValue(i);
   countForTax(s);
 
@@ -7081,6 +7094,7 @@ function openSite(site, concept){
   didThat(`Opened on ${site.name} — $${key.toLocaleString()} in key money and a starting ` +
           `fit-out, ${s.seats} covers, ${formatMoney(G.cash)} left. At that size it will not cover its wages: ` +
           `add seats, a cook and a server.`);
+  offerKeys(from, s);
   return s;
 }
 
@@ -7127,60 +7141,6 @@ function ratingFor(r){
   return { food, speed, service, value, room, stars:overall*5, weakest, verdict };
 }
 
-/* ==========================================================================================
- * THE FIRST FOUR THINGS. Before anything star-gated, before the ladder exists for the player,
- * before anything -- a brand-new kitchen walks a beginner through the moves they will make
- * every day of the game: put a dish on the card, price it, hire somebody, open up.
- *
- * Aaron's ask was literal: "teaches you how to make a dish and add something to the menu and
- * adjust prices... how to hire your first staff." Four moves, one each.
- *
- * EACH STEP IS DETECTED FROM REAL STATE, NEVER FROM A SCRIPTED CLICK. A tutorial that advances
- * because the player clicked the exact pixel it expected breaks the moment that button moves;
- * one that reads G.onMenu, G.prices and the headcount keeps working no matter how the panel
- * gets redrawn, and it cannot be faked by clicking blind -- the player has to have actually
- * done the thing.
- *
- * COMPANY-LEVEL, NOT A SITE FIELD -- see the save/load note below. And it is NEVER created for
- * a save that did not come through start() just now: a lazy default here (the goalsOf()
- * pattern) would pop a "first steps" banner on a years-old save the moment it loaded, because
- * nothing would distinguish "never offered" from "just began". tutorialStart() is the only
- * place G.tutorial is ever switched on.
- * ========================================================================================== */
-const TUTORIAL_STEPS = [
-  { id:"menu", tab:"menu",
-    title:"Put something else on the card",
-    body:"Three dishes are on the menu to start. Open a dish that isn't showing yet and click " +
-         "“Put on the menu” — any one you like.",
-    done: (snap) => G.onMenu.size > snap.menuSize },
-  { id:"price", tab:"menu",
-    title:"Set a price",
-    body:"Every dish prices on its own. Drag the slider under any dish, or use the suggested-" +
-         "price button where one shows up — it only appears when the price is well off the mark.",
-    done: (snap) => Object.keys(G.prices).some(id => Math.abs(G.prices[id] - (snap.prices[id]||0)) > 0.005) },
-  { id:"open", tab:"service",
-    title:"Open the doors",
-    body:"That's the card and the prices. Open up and watch a night happen, or jump ahead a day, " +
-         "before you spend anything on more staff.",
-    done: (snap) => G.day > snap.day },
-  { id:"staff", tab:"team",
-    title:"Do you need another pair of hands?",
-    body:() => {
-      const d = G.today || { covers:0, balkedWait:0, walkouts:0, noTable:0 };
-      return `Last night: ${d.covers} served, ${d.walkouts} walked out waiting, ${d.balkedWait} ` +
-             `parties left when they heard the wait, ${d.noTable} found no table. A wage is paid every ` +
-             `day, so hire only if people are waiting on your staff. Hire somebody, or open again ` +
-             `without hiring.`;
-    },
-    done: (snap) => (G.cooks.length + G.servers.length) > snap.staffCount || G.day > snap.day }
-];
-function tutorialSnapshot(){
-  return { menuSize: G.onMenu.size, prices: Object.assign({}, G.prices),
-           staffCount: G.cooks.length + G.servers.length, day: G.day };
-}
-function tutorialSkip(){
-  if(G.tutorial) G.tutorial.active = false;
-}
 
 // Which slice of the log is showing. Kept outside the render so it survives a redraw.
 let RAIL_FILTER = "all";

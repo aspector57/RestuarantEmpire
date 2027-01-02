@@ -10,7 +10,7 @@ const PEOPLE = {
   bond: 0.012,               // nightly chance two people become close, or fall out
   fades: 0.03,               // nightly chance a feud blows over by itself
   feud: 0.12, grief: 0.25,   // morale: a feud while it lasts, a friend leaving
-  managerRise: 1.15, managerDays: 150,
+  managerRise: 1.15, managerDays: 150, leadDays: 50,
   tweakDays: 60, tweak: 0.85
 };
 /* learn: how fast they improve · leaves: how takeable they are · plus what they bring up (HOUSE_EVENTS) */
@@ -57,7 +57,7 @@ function leaveFactor(p){
   const t = TRAITS[traitOf(p)];
   return (t ? t.leaves : 1) * styleOf().leaves * hard("leaves") * habitLeaves() * (p.restless ? 3 : 1) * (crewShare() ? 0.5 : 1) * (p.settled > G.day ? 0.35 : 1) * (p.ownDish ? 0.5 : 1) * comesWith("leaves") * (p.id === G.managerId ? 0.3 : 1);
 }
-function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1); }
+function mistakeFactor(){ return styleOf().mistakes * habitMistakes() * (G.tweakUntil > G.day ? PEOPLE.tweak : 1) * ledMistakes(); }
 
 /* Close of business: people learn from the night they worked, and from each other. */
 const workTogether = (a, b) => (G.windows || []).some(w => ![a, b].some(p => p.off && p.off.includes(w.name)));
@@ -83,9 +83,10 @@ function peopleAfterService(S){
     if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);
   }
+  besideTheLead();
   const team = hired(), luck = S.eventLuck;
-  G.bonds = (G.bonds || []).filter(b => [b.a, b.b].every(id => everyone().some(p => p.id === id)));
-  const old = G.bonds.find(b => b.kind === "feud");
+  G.bonds = (G.bonds || []).filter(b => [b.a, b.b].every(id => everyone().some(p => p.id === id) || onLoan(id)));
+  const old = G.bonds.find(b => b.kind === "feud" && ![b.a, b.b].some(onLoan));
   if(old && luck() < PEOPLE.fades){
     G.bonds = G.bonds.filter(b => b !== old);
     say("", `${siteLabel()}${everyone().find(p => p.id === old.a).name} and ${everyone().find(p => p.id === old.b).name} are speaking again.`);
@@ -112,6 +113,7 @@ function personLeft(person){
   }
   G.bonds = (G.bonds || []).filter(b => b.a !== person.id && b.b !== person.id);
   if(G.managerId === person.id) G.managerId = null;
+  if(G.leadId === person.id) G.leadId = null;
   // A good cook with nowhere to grow opens their own place, and becomes the rival you made.
   if(!G.rival && person.role === "cook" && person.skill >= 0.55 && workedDays(person) >= 60){
     const t = traitOf(person);
@@ -147,7 +149,7 @@ function staffBook(){
     const t = traitOf(p), known = t && traitKnown(p);
     return { id:p.id, name:p.name, role:p.role, you:!t, skill:p.skill, wage:p.wage, morale:p.morale == null ? null : p.morale,
              trait:known ? t : null, character:known ? TRAITS[t].label : null, says:known ? TRAITS[t].says : null,
-             days:workedDays(p), manager:p.id === G.managerId, restless:!!p.restless,
+             days:workedDays(p), manager:p.id === G.managerId, lead:p.id === G.leadId, led:p.led || 0, restless:!!p.restless,
              story:p.story || [], ownDish:p.ownDish ? (dishOf(p.ownDish) || {}).name : null,
              bonds:bondsOf(p).map(b => ({ kind:b.kind, id:(otherIn(b, p) || {}).id, name:(otherIn(b, p) || {}).name })).filter(b => b.name) };
   });
@@ -222,11 +224,11 @@ HOUSE_EVENTS.push(
     ]
   },
   {
-    id:"manager", minDay:PEOPLE.managerDays, cooldown:90, safe:2, waits:true, area:"staff", place:"pass",
+    id:"manager", minDay:PEOPLE.leadDays, cooldown:90, safe:2, waits:true, area:"staff", place:"pass",
     when(S, d){
       if(managerOf()) return d && d.id ? { over:true } : null;
       if(d && d.id) return personIn(d) ? d : { over:`${d.who} left before you made them manager.` };
-      const p = pickFrom(S, withTrait("loyal", PEOPLE.managerDays).concat(withTrait("steady", PEOPLE.managerDays), withTrait("mentor", PEOPLE.managerDays)));
+      const p = pickFrom(S, withTrait("loyal", PEOPLE.managerDays).concat(withTrait("steady", PEOPLE.managerDays), withTrait("mentor", PEOPLE.managerDays), hired().filter(p => (p.led || 0) >= LEAD.nights)));      // or has already shown it
       return p ? { id:p.id, who:p.name, to:+(p.wage * PEOPLE.managerRise).toFixed(2) } : null;
     },
     tell: f => ({ title:`${f.who} could be running this place day to day.`,
