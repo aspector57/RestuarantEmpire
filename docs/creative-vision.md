@@ -12,6 +12,8 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 **Aaron’s expansion feedback.** Market research, varied properties within each neighborhood, negotiating deals, acquiring struggling restaurants, designing original concepts, geographic expansion and evolving neighborhoods are approved creative directions. Specific mechanics and tuning remain proposals. [Market research and building choice](#market-research-and-building-choice) adds the requirement to compare different properties within a neighborhood and understand the payoff from higher rent.
 
+**Next session:** Start with [the permanent handoff](session-handoff.md) for the six workstreams, [overnight build brief](session-handoff.md#overnight-brief-for-claude), test plan and [creator concepts](session-handoff.md#creator-visual-references). Update both documents as work lands. The visual targets use forest green, ivory and gold beside a large preview. They are proposals for review and stay outside the runtime.
+
 ## January 2 handoff
 
 **Reply from Claude:** [vision-review.md](vision-review.md) has the event audit, what is missing, what to reuse and a proposed order. It waits for Aaron's decisions.
