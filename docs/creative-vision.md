@@ -10,6 +10,8 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 **Expansion update.** [Business expansion](#business-expansion--from-a-vacant-storefront-to-opening-night) covers scouting, concept design, negotiation, takeovers, opening night and geographic growth. Prototype one decision from shortlist to the first weekly report. This expands the design without changing the game rules.
 
+**Aaron’s expansion feedback.** Negotiating deals, acquiring struggling restaurants, designing original concepts and geographic expansion are approved creative directions. Specific mechanics and tuning remain proposals. [Market research and building choice](#market-research-and-building-choice) adds the requirement to compare different properties within a neighborhood and understand the payoff from higher rent.
+
 ## Start here, Claude
 
 1. Confirm the current integration branch and reconcile this brief with the latest pacing audit, tutorial handoff and work in progress. Flag conflicts and existing features we can reuse.
@@ -142,7 +144,7 @@ A listing is a particular address with an identity and history. The district sup
 
 ### Scouting the first city
 
-The following are baseline district values from [rules.js](../web/core/rules.js) at the reviewed snapshot. Use the live quote for every actual offer, including rival effects, rent rules and changes in local demand. Key money is the upfront cost of securing a lease. It buys no ownership of the building.
+These are reference values for the current game. In the proposed market, each address can have different rent, key money and usable space. The following are baseline district values from [rules.js](../web/core/rules.js) at the reviewed snapshot. Use the live quote for every actual offer, including rival effects, rent rules and changes in local demand. Key money is the upfront cost of securing a lease. It buys no ownership of the building.
 
 | District | Base key money | Base monthly rent | Maximum area | What to investigate |
 | --- | ---: | ---: | ---: | --- |
@@ -152,6 +154,44 @@ The following are baseline district values from [rules.js](../web/core/rules.js)
 | City Center | $12,000 | $7,800 | 1,400 sq ft | Heavy traffic, expensive space. Can the kitchen and seating earn enough per square foot? |
 
 **A visit should teach something the numbers alone miss.** Scrub through a typical day. At noon the counter next door has a line. At seven the block is quiet. Show whether this is measured trade, a forecast or a future development. A busy sidewalk is potential demand. Apply menu appeal, price, competition and service capacity before predicting seated guests. Let the player see *why* a plan misses the rush.
+
+### Market research and building choice
+
+**Aaron’s direction.** Give the player several properties at different rents and sizes in each neighborhood, plus a way to research how a particular concept might be received before signing. A coffee shop can succeed anywhere if the offer, audience and economics line up. Paying more should buy a specific advantage the operator can use. A bigger room alone creates no customers.
+
+**Three separate questions for every address**
+
+1. **Who would buy here?** The district supplies the mix of residents, commuters, families, visitors and night crowds by hour. Compare the proposed menu, check size, speed and opening hours with those customers and the existing alternatives. “Strong demand for a quick $8 breakfast, little evidence for a $24 brunch” is more useful than “Coffee 87%.”
+2. **Who will actually find this door?** Frontage, walking routes, transit exits, access, parking, neighboring businesses and direct competitors change exposure. A side street may work beautifully for a destination dinner with reservations. A commuter kiosk may depend on being on the right side of the station. Distinguish passing traffic from people making a special trip.
+3. **How much of that trade can we serve profitably?** Each property has its own lease, usable floor plan, equipment, utilities, seats, queue space and expansion potential. Estimate orders by hour after staffing, throughput, wait tolerance and seating limits. A second espresso machine may beat another 40 chairs. Charge for unused space through rent, upkeep and fit-out. Add labor only where the operating plan needs it.
+
+**Research is optional and player-initiated.** Give every listing a free baseline so a cash-poor owner can make an informed choice. Offer deeper research where it might change the decision.
+
+| Action | What the player learns | What remains uncertain |
+| --- | --- | --- |
+| Read the free neighborhood profile | Typical traffic by hour, likely customer groups, nearby offerings, asking terms and known street changes | Exact conversion and willingness to switch |
+| Visit during a chosen shift | Count passersby, queues, prices and empty seats at comparable businesses. Inspect visibility and the kitchen. | One busy morning may be atypical |
+| Commission a local study | Estimate spending ranges, unmet demand and alternatives by time of day. Show cost, scope and delivery date before purchase. | An underserved category may have little demand |
+| Run a pop-up or test menu | Observe real purchases, average check, abandoned orders and the effect of changing price or service speed | Opening buzz may fade and a different address changes exposure |
+| Use your own trading history | Compare similar branches and estimate how many existing guests might switch | A familiar brand may travel poorly |
+
+Research narrows the range of plausible outcomes. It does not increase demand or guarantee success. Date each finding, show the sample or evidence behind it and let major street changes make older evidence less reliable. Reuse findings across shortlisted addresses where appropriate. No repeated research prompts. A building inspection and a study of customer demand answer different questions.
+
+**Example · Same beans, same neighborhood, three leases**
+
+Illustrative 30-day month with an $8 average check and $3 in variable costs per order. Each order contributes $5 toward rent and other monthly costs. Assume rent is the greater of the listed minimum or 13% of sales, matching the form of the existing [rent calculation](../web/core/years.js). The minimum applies in all three rows. Costs below exclude initial fit-out, financing and income tax.
+
+| Business District property | Size | Monthly rent | Other monthly costs | Orders served per day | Monthly operating result |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Side-street kiosk | 400 sq ft | $2,000 | $6,000 | 60 | +$1,000 |
+| Corner by the station | 850 sq ft | $4,000 | $9,500 | 120 | +$4,500 |
+| Former banquet hall | 3,500 sq ft | $9,000 | $11,500 | 130 | −$1,000 |
+
+The station corner gets more morning traffic and has space for a second barista. Its extra $5,500 in monthly costs require about **37 additional orders per day** to beat the kiosk. Research suggests 60 more. If the station entrance moves and the corner falls to 90 daily orders, it breaks even and the kiosk wins. The banquet hall can seat far more people, but the same coffee operation sells only ten extra orders a day. Test a high-volume brunch concept, catering kitchen or private events before taking that lease. The oversized hall is an example of the proposed listing model beyond the current district cap.
+
+**Put the tradeoff on the comparison screen.** Let players select any two addresses, hold the concept constant and see how many extra orders must be served to cover the difference. Then hold the address constant and compare concepts. Show low, likely and high outcomes, the busiest hour, the limiting factor, the cash needed to open and what evidence could change the recommendation. Recalculate when rent terms change. Use the full rent and staffing rules when a sales threshold or extra shift changes costs.
+
+**First build and checks.** Extend the two-district prototype with three distinct spaces in one district. Reuse existing traffic, crowd, menu appeal, opening hours, capacity and rent logic. Separate address terms from district defaults and preserve current leases in existing saves. At opening, compare forecasts to actual guest counts, average checks and wait losses after seven days and a full month. Test that the kiosk can win with weak demand, the corner can win with commuter volume, and the hall can win with a genuinely different business model. Changing only the rent should never raise a property's popularity.
 
 ### Four ways to invest
 
