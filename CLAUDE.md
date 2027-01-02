@@ -3584,6 +3584,12 @@ A ticket does not know whether it came from a dine-in table or a delivery order.
   aside instead, and can be brought back. A new saved field needs a default in `newSite` or `newGame`
   and nothing else. When a change alters what is saved, add a save from the build before it to
   `tools/saves/` and run `tools/probe-oldsaves.js`.
+- **The guided start lives in `web/pass.html` (`TOUR_STEPS`).** It points at real parts of the page by
+  id (`#teamcard`, `#hirecard`, `#hourscard`, `#buildingcard`, `#fcafter`, `#advisorCard`,
+  `#ladderbox`), so renaming one breaks a step. Its words are built from the live game, and it must
+  never say something the Advisor or the forecast contradicts. Progress is kept apart from the save.
+  After changing it or any panel it lights up, run `node tools/tour-edges.cjs` and
+  `node tools/tour-walk.cjs d 1280 860`, and again at `390 844`.
 - **PUSH AFTER EVERY COMMIT. Aaron asked for this explicitly:** *"I want it to be able to
   update all the time when we make updates."* That is standing authorisation for `git push` —
   it does not need asking each time. The remote is `github.com/aspector57/RestuarantEmpire`

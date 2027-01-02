@@ -65,6 +65,9 @@ button{font:inherit; color:inherit; cursor:pointer}
 .masthead .spacer{flex:1}
 
 /* ---------- setup ---------- */
+/* `hidden` has to win: .grid and .who set their own display, so the speed buttons were on screen
+   before there was a service to speed up. */
+[hidden]{display:none !important}
 .setup{max-width:760px; margin:0 auto}
 .setup .lede{color:var(--muted); margin:14px 0 22px; font-size:15.5px}
 .sites{display:grid; gap:12px}
@@ -88,6 +91,10 @@ button{font:inherit; color:inherit; cursor:pointer}
   background:var(--surface); border:1px solid var(--line); border-radius:3px;
   padding:16px; position:sticky; top:16px; display:grid; gap:14px;
 }
+/* The sidebar is taller than most screens, and a sticky box taller than the screen hides its own
+   foot: "Open the doors" could only be reached by scrolling to the end of whatever tab was open.
+   It scrolls inside itself instead. */
+@media (min-width:881px){ .pass{max-height:calc(100vh - 32px); overflow-y:auto; scrollbar-width:thin} }
 @media (max-width:880px){ .pass{position:static} }
 
 .clock{display:grid; gap:2px}
@@ -194,6 +201,11 @@ button{font:inherit; color:inherit; cursor:pointer}
 .tab:hover{color:var(--ink)}
 .tab[aria-selected="true"]{color:var(--heat); border-bottom-color:var(--heat)}
 
+@media (max-width:560px){
+  .tab{padding:8px 6px; letter-spacing:.03em}
+  .site{grid-template-columns:1fr} .site .fig{text-align:left}
+}
+
 .panel{display:grid; gap:12px; min-width:0}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:3px; padding:15px 16px}
 .card h3{font-family:var(--serif); font-size:17px; margin-bottom:3px}
@@ -233,7 +245,7 @@ button{font:inherit; color:inherit; cursor:pointer}
 .dish .verdict{font-size:13px; color:var(--muted)}
 .stars{font-family:var(--mono); letter-spacing:.16em; color:var(--heat); font-size:14px; white-space:nowrap}
 .stars .off{color:var(--faint)}
-.bars{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
+.bars{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px}
 .bar{display:grid; gap:3px}
 .bar .lab{font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}
 .bar .track{height:4px; background:var(--line); border-radius:2px; overflow:hidden}
@@ -276,7 +288,7 @@ button{font:inherit; color:inherit; cursor:pointer}
 #ladder .stars i{color:color-mix(in oklab, var(--line) 85%, transparent); font-style:normal}
 #ladder .tier{font-size:12.5px; font-weight:600}
 #ladder .blurb{font-size:11px; color:var(--faint); line-height:1.45}
-#ladder ul{list-style:none; display:flex; flex-direction:column; gap:5px; margin-top:2px}
+#ladder ul{list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:5px; margin-top:2px}
 #ladder li{display:grid; grid-template-columns:14px 1fr; gap:6px; font-size:11.5px; line-height:1.4;
   color:var(--muted)}
 #ladder li .tick{color:var(--faint)}
@@ -314,6 +326,8 @@ button{font:inherit; color:inherit; cursor:pointer}
   #liveface .feed div{animation:none}
   #liveface .gauge .track i{transition:none}
 }
+#livespeeds{grid-template-columns:repeat(5,1fr)}
+#livespeeds .btn{padding-inline:2px; font-size:11px; letter-spacing:0}
 #livespeeds .btn[aria-pressed="true"]{border-color:var(--heat); color:var(--heat)}
 /* A dish the kitchen has no station for. Louder than Dog: a Dog sells badly, this never sells
    at all, and the old card gave it the same quiet grey tag as a dish that was working. */
@@ -328,6 +342,30 @@ button{font:inherit; color:inherit; cursor:pointer}
 .item .meta{font-family:var(--mono); font-size:11.5px; color:var(--muted)}
 .item .nm{font-size:14px}
 @media (max-width:560px){ .item{grid-template-columns:1fr auto} .item .meta{grid-column:1/-1} }
+
+.compare{display:grid}
+.cmp{display:grid; grid-template-columns:minmax(150px,1.3fr) minmax(120px,1fr) minmax(120px,1fr) 84px 112px;
+  gap:14px; align-items:center; padding:9px 2px; border-bottom:1px solid var(--line); font-size:14px}
+.cmp:last-child{border-bottom:0}
+.cmp.yours{background:color-mix(in oklab, var(--cool) 6%, transparent)}
+.cmp .meta,.cmp .does{font-size:12px; color:var(--muted); line-height:1.4}
+.cmp .does b{color:var(--ink); font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums}
+.cmp .skill{display:grid; gap:4px}
+.cmp .skill .n{font-family:var(--mono); font-size:11.5px; color:var(--muted)}
+.cmp .trk{position:relative; display:block; height:8px; border-radius:4px; overflow:hidden;
+  background:color-mix(in oklab, var(--line) 70%, transparent)}
+.cmp .trk i{position:absolute; top:0; bottom:0; display:block}
+.cmp .trk .known{left:0; background:var(--cool); border-radius:4px}
+.cmp .trk .maybe{background:repeating-linear-gradient(115deg, var(--heat-dim) 0 2px, transparent 2px 5px);
+  opacity:.85}
+.cmp .trk .mark{width:2px; margin-left:-1px; background:var(--heat)}
+.cmp .wage{text-align:right; font-size:12.5px}
+.cmp .end{text-align:right}
+.cmp .end .btn{white-space:nowrap}
+@media (max-width:760px){
+  .cmp{grid-template-columns:1fr auto; gap:6px 12px}
+  .cmp .skill{grid-column:1/-1} .cmp .does{grid-column:1} .cmp .wage{grid-column:2; grid-row:1}
+}
 
 table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}
 th,td{text-align:right; padding:6px 8px; border-bottom:1px solid var(--line)}
@@ -490,6 +528,134 @@ body::before{
 @media (prefers-color-scheme: light){ .btn.primary{ color:#fffcf4; } }
 :root[data-theme="light"] .btn.primary{ color:#fffcf4; }
 :root[data-theme="dark"]  .btn.primary{ color:#14120f; }
+
+/* =========================================================================
+   THE TOUR. The page goes quiet, one thing stays lit, and a docket beside it
+   says what it is for. Same paper, type and two hues as the rest of the game:
+   amber is "your turn", verdigris is "this is information".
+   ========================================================================= */
+#tour{position:fixed; inset:0; z-index:60; pointer-events:none}
+#tour .veil{position:absolute; background:transparent; pointer-events:auto}
+#tour .lamp{position:absolute; border-radius:6px; pointer-events:none;
+  box-shadow:0 0 0 2px var(--heat), 0 0 34px 6px color-mix(in oklab, var(--heat) 45%, transparent),
+             0 0 0 200vmax rgba(18,13,8,.64)}
+#tour .lamp.look{box-shadow:0 0 0 1.5px color-mix(in oklab, var(--cool) 85%, white),
+             0 0 30px 4px color-mix(in oklab, var(--cool) 32%, transparent), 0 0 0 200vmax rgba(18,13,8,.64)}
+#tour .lamp.dark{box-shadow:0 0 0 200vmax rgba(18,13,8,.74)}
+#tour.gliding .lamp{transition:left .42s cubic-bezier(.3,.9,.3,1), top .42s cubic-bezier(.3,.9,.3,1),
+  width .42s cubic-bezier(.3,.9,.3,1), height .42s cubic-bezier(.3,.9,.3,1)}
+#tour .docket{
+  position:absolute; width:384px; max-width:calc(100vw - 24px); max-height:calc(100vh - 24px);
+  overflow-y:auto; pointer-events:auto; color:var(--ink); background:var(--paper);
+  border-radius:4px; padding:20px 22px 16px; outline:none;
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset, 0 24px 60px -18px rgba(0,0,0,.65), 0 4px 14px rgba(0,0,0,.25)}
+#tour .docket.in{animation:docket .34s cubic-bezier(.2,.9,.3,1) both}
+@keyframes docket{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+#tour .course{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; color:var(--cool)}
+#tour .pips{display:flex; gap:0}
+#tour .pips button{background:none; border:0; padding:7px 2.5px; display:block}
+#tour .pips i{display:block; width:9px; height:3px; border-radius:2px; background:var(--line)}
+#tour .pips .past i{background:var(--cool-dim)}
+#tour .pips .now i{background:var(--cool); width:18px}
+#tour .pips button:hover i{background:var(--heat)}
+#tour h2{font-family:var(--serif); font-size:24px; font-weight:500; line-height:1.18; letter-spacing:-.01em; margin:0 0 9px}
+#tour p{margin:0 0 10px; font-size:14.5px; line-height:1.55}
+#tour p.soft{color:var(--muted); font-size:13.5px}
+#tour b{font-weight:650}
+#tour .turn{display:flex; gap:11px; align-items:flex-start; margin:14px 0 4px; padding:11px 13px;
+  border-radius:3px; background:color-mix(in oklab, var(--heat) 11%, var(--paper)); font-size:14px; line-height:1.45}
+#tour .turn .dot{flex:0 0 9px; width:9px; height:9px; margin-top:6px; border-radius:50%; background:var(--heat);
+  animation:beckon 1.6s ease-out infinite}
+@keyframes beckon{0%{box-shadow:0 0 0 0 color-mix(in oklab, var(--heat) 60%, transparent)}
+  80%,100%{box-shadow:0 0 0 10px transparent}}
+#tour .turn.done{background:color-mix(in oklab, var(--good) 13%, var(--paper))}
+#tour .turn.done .dot{background:none; animation:none; color:var(--good); width:auto; height:auto; margin:0; flex:none; font-weight:700}
+#tour .foot{display:flex; align-items:center; gap:8px; margin-top:15px}
+#tour .foot .gap{flex:1}
+#tour .foot .btn{padding:9px 14px; border-radius:3px}
+#tour .plain{background:none; border:0; padding:8px 2px; font-size:13px; color:var(--muted);
+  text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:3px}
+#tour .plain:hover{color:var(--ink)}
+
+/* the little figures inside a docket */
+#tour .fig{margin:13px 0 12px}
+#tour .split{display:flex; height:34px; border-radius:3px; overflow:hidden; font-family:var(--mono); font-size:12px}
+#tour .split span{display:flex; align-items:center; padding:0 9px; white-space:nowrap; overflow:hidden; transition:flex-basis .5s}
+#tour .split .cost{background:var(--cool); color:var(--paper)}
+#tour .split .keep{background:color-mix(in oklab, var(--heat) 24%, var(--paper)); flex:1}
+#tour .split + .split{margin-top:5px}
+#tour .splitkey{display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:5px}
+#tour .lims{display:grid; gap:8px}
+#tour .lim{display:grid; grid-template-columns:78px 1fr 34px; gap:10px; align-items:center; font-size:13px}
+#tour .lim .t{height:9px; border-radius:5px; background:color-mix(in oklab, var(--line) 65%, transparent); overflow:hidden}
+#tour .lim .t i{display:block; height:100%; border-radius:5px; background:var(--cool)}
+#tour .lim .n{text-align:right; font-family:var(--mono); font-size:12.5px}
+#tour .lim.short{font-weight:650} #tour .lim.short .t i{background:var(--heat)}
+#tour .hours{display:flex; align-items:flex-end; gap:2px; height:76px; border-bottom:1px solid var(--line)}
+#tour .hours i{flex:1; min-height:2px; border-radius:1.5px 1.5px 0 0; background:color-mix(in oklab, var(--faint) 42%, transparent); transition:background .3s}
+#tour .hours i.open{background:var(--heat)}
+#tour .hourkey{display:flex; justify-content:space-between; font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:4px}
+#tour dl{display:grid; grid-template-columns:70px 1fr; gap:7px 10px; margin:12px 0; font-size:13.5px; line-height:1.4}
+#tour dt{font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--cool); padding-top:2px}
+#tour dd{margin:0; color:var(--ink)}
+
+/* the printed card that opens and closes it */
+#tour .docket.menu{width:540px; padding:34px 44px 26px; text-align:center;
+  background:linear-gradient(var(--paper), var(--paper)) padding-box;
+  outline:1px solid color-mix(in oklab, var(--heat-dim) 55%, transparent); outline-offset:-11px}
+#tour .menu h2{font-size:38px; font-weight:400; margin:6px 0 6px}
+#tour .menu .lead{color:var(--muted); max-width:38ch; margin:0 auto 20px}
+#tour .cloche{width:84px; height:66px; display:block; margin:0 auto 4px; color:var(--heat); overflow:visible}
+#tour .cloche .lid{animation:lift 1.1s .35s cubic-bezier(.3,1.3,.5,1) both; transform-origin:82px 50px}
+#tour .cloche .steam{animation:steam 1.4s .9s ease-out both; color:var(--cool)}
+@keyframes lift{from{transform:none} to{transform:translateY(-11px) rotate(7deg)}}
+@keyframes steam{from{opacity:0; transform:translateY(5px)} to{opacity:1; transform:none}}
+#tour .courses{list-style:none; margin:0 0 22px; padding:0; text-align:left}
+#tour .courses button{display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:0;
+  padding:6.5px 4px; text-align:left; border-radius:2px}
+#tour .courses .t{font-family:var(--serif); font-size:17.5px}
+#tour .courses .lead2{flex:1; border-bottom:1.5px dotted color-mix(in oklab, var(--faint) 60%, transparent); transform:translateY(-4px)}
+#tour .courses .w{font-size:13px; color:var(--muted)}
+#tour .courses button:hover .t{color:var(--heat)}
+#tour .menu .foot{justify-content:center; flex-wrap:wrap; gap:8px 18px; margin-top:0}
+#tour .menu .foot .btn.primary{padding:12px 24px; font-size:13.5px}
+
+/* the first night, as a till receipt */
+#tour .docket.receipt{width:392px; padding:28px 28px 30px; border-radius:3px 3px 0 0;
+  -webkit-mask:conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50%/14px 100%;
+  mask:conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50%/14px 100%}
+#tour .receipt h2{text-align:center; margin-bottom:2px}
+#tour .receipt .when{text-align:center; font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-bottom:14px}
+#tour .till{font-family:var(--mono); font-size:13.5px; border-block:1px dashed var(--faint); padding:10px 0; margin-bottom:13px}
+#tour .till div{display:flex; justify-content:space-between; gap:12px; padding:3px 0}
+#tour .till .sum{border-top:1px dashed var(--faint); margin-top:7px; padding-top:9px; font-size:16px; font-weight:700}
+#tour .todo{list-style:none; text-align:left; margin:0 0 20px; padding:0; display:grid; gap:13px}
+#tour .todo li{display:grid; grid-template-columns:30px 1fr; gap:10px; font-size:14.5px; line-height:1.5}
+#tour .todo .no{font-family:var(--serif); font-size:26px; line-height:1; color:var(--heat)}
+
+#tourbtn{background:none; border:1px solid var(--line); border-radius:999px; padding:5px 14px; font-size:13px; color:var(--muted)}
+#tourbtn:hover{border-color:var(--heat); color:var(--heat)}
+.firsttime{display:grid; grid-template-columns:1fr auto; gap:6px 24px; align-items:center; margin:22px 0 4px; padding:20px 22px;
+  background:var(--raised); border:1px solid var(--heat-dim); border-radius:4px; box-shadow:0 14px 34px -26px var(--heat)}
+.firsttime h2{font-family:var(--serif); font-size:22px; font-weight:500}
+.firsttime p{margin:3px 0 0; color:var(--muted); font-size:14px; max-width:52ch}
+.firsttime .btn{padding:12px 18px}
+@media (max-width:640px){
+  .firsttime{grid-template-columns:1fr}
+  #tour .docket{padding:16px 17px 12px}
+  #tour .docket:not(.menu):not(.receipt){width:calc(100vw - 16px); max-width:none; max-height:65vh}
+  #tour h2{font-size:21px} #tour p{font-size:14px}
+  #tour .docket:not(.menu):not(.receipt) .foot{position:sticky; bottom:-12px; background:var(--paper); padding-bottom:12px; margin-bottom:-12px}
+  /* Room to scroll the last card on the page clear of the docket. */
+  body:has(#tour){padding-bottom:60vh}
+  #tour .docket.menu{padding:26px 26px 20px} #tour .menu h2{font-size:30px}
+  #tour .courses .t{font-size:16px} #tour .courses .w{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  #tour.gliding .lamp, #tour .split span{transition:none}
+  #tour .turn .dot{box-shadow:0 0 0 4px color-mix(in oklab, var(--heat) 30%, transparent)}
+}
 </style>
 
 <div class="wrap">
@@ -499,6 +665,7 @@ body::before{
   <span class="sub" id="brandsub">a restaurant, from the kitchen side</span>
   <span class="spacer"></span>
   <span class="eyebrow" id="seedline"></span>
+  <button id="tourbtn" type="button" hidden>Show me around</button>
 </div>
 
 <div id="setup" class="setup">
@@ -558,6 +725,37 @@ body::before{
       <div id="sitestrip"></div>
     </div>
 
+    <!-- PLAYING COMES FIRST. These sat at the foot of a sidebar taller than the screen, so the one
+         button that runs the restaurant was the one thing you had to go looking for. -->
+    <!-- SERVICE. The night as it happens, rather than the night as a summary. Paced like The Sims:
+         a game minute a second at 1x, so a five-hour dinner is about five minutes of watching.
+         The closed hours are skipped outright -- nobody wants to sit through nineteen hours of a
+         locked door to see the five that matter. -->
+    <div class="controls" id="servicebox">
+      <span class="eyebrow">Service</span>
+      <div id="liveface"></div>
+      <button class="btn wide primary" id="doorsBtn">Open the doors</button>
+      <div class="grid" id="livespeeds" hidden>
+        <button class="btn" data-speed="0">Pause</button>
+        <button class="btn" data-speed="1">1&times;</button>
+        <button class="btn" data-speed="3">3&times;</button>
+        <button class="btn" data-speed="6">6&times;</button>
+        <button class="btn" data-speed="12">12&times;</button>
+      </div>
+      <button class="btn wide" id="closeBtn" hidden>Skip to close</button>
+    </div>
+
+    <div class="controls" id="advancebox">
+      <span class="eyebrow">Advance</span>
+      <div class="grid">
+        <button class="btn" data-adv="1">1d</button>
+        <button class="btn" data-adv="7">1w</button>
+        <button class="btn" data-adv="30">1m</button>
+        <button class="btn" data-adv="90">3m</button>
+      </div>
+      <button class="btn wide" id="untilBtn">Run until something happens</button>
+    </div>
+
     <div class="readout">
       <div class="row"><span class="k" title="Money in the bank. Ingredients leave it on delivery, wages and rent as they fall due.">Cash</span><span class="v" id="cash">—</span></div>
       <div class="row"><span class="k" data-gloss="covers">Covers today</span><span class="v" id="covers">—</span></div>
@@ -583,35 +781,6 @@ body::before{
     <div class="controls" id="ladderbox">
       <span class="eyebrow">The climb</span>
       <div id="ladder"></div>
-    </div>
-
-    <div class="controls">
-      <span class="eyebrow">Advance</span>
-      <div class="grid">
-        <button class="btn" data-adv="1">1d</button>
-        <button class="btn" data-adv="7">1w</button>
-        <button class="btn" data-adv="30">1m</button>
-        <button class="btn" data-adv="90">3m</button>
-      </div>
-      <button class="btn wide" id="untilBtn">Run until something happens</button>
-    </div>
-
-    <!-- SERVICE. The night as it happens, rather than the night as a summary. Paced like The Sims:
-         a game minute a second at 1x, so a five-hour dinner is about five minutes of watching.
-         The closed hours are skipped outright -- nobody wants to sit through nineteen hours of a
-         locked door to see the five that matter. -->
-    <div class="controls" id="servicebox">
-      <span class="eyebrow">Service</span>
-      <div id="liveface"></div>
-      <button class="btn wide" id="doorsBtn">Open the doors</button>
-      <div class="grid" id="livespeeds" hidden>
-        <button class="btn" data-speed="0">Pause</button>
-        <button class="btn" data-speed="1">1&times;</button>
-        <button class="btn" data-speed="3">3&times;</button>
-        <button class="btn" data-speed="6">6&times;</button>
-        <button class="btn" data-speed="12">12&times;</button>
-      </div>
-      <button class="btn wide" id="closeBtn" hidden>Skip to close</button>
     </div>
   </aside>
 
@@ -725,23 +894,35 @@ function trafficIn(windows){
    wages whether anybody comes in or not. An hour below what it costs to staff is a loss you
    chose. Scored against a floor set by the street's own peak, so a dead hour contributes
    nothing and is charged for. */
-function hoursAreWorth(windows){
+/* `serves` is optional: given a test for "could the kitchen feed somebody at this hour", an hour it
+   cannot feed counts as empty, because a crowd that finds nothing to eat pays nothing. Without it
+   the advice sent a pizza-and-sea-bass restaurant to open for breakfast, and then told it off for
+   having nothing on the card that suits breakfast. */
+function hoursAreWorth(windows, serves){
   const peak = Math.max.apply(null, G.site.traffic);
   const floor = peak * 0.30;          // below this an open hour cannot pay for itself
   let worth = 0;
   for(const w of windows){
     const span = w.to > w.from ? w.to - w.from : (24 - w.from) + w.to;
     for(let i = 0; i < span; i++){
-      const at = G.site.traffic[(w.from + i) % 24];
+      const h = (w.from + i) % 24;
+      const at = !serves || serves(h) ? G.site.traffic[h] : 0;
       worth += at - floor;            // good hours earn, dead ones cost
     }
   }
   return worth;
 }
 
-function bestHoursForThisStreet(){
-  return HOUR_PRESETS.map(p => ({ preset:p, worth: hoursAreWorth(p.w) }))
+function bestHoursForThisStreet(serves){
+  return HOUR_PRESETS.map(p => ({ preset:p, worth: hoursAreWorth(p.w, serves) }))
                      .sort((a,b) => b.worth - a.worth)[0];
+}
+
+/* Could this card feed (or pour for) anybody at this hour, whatever is in the walk-in today? */
+function cardServesAt(h){
+  const dp = daypartAt(h);
+  return cardFor(dp).length > 0 || RECIPES.some(r => G.onMenu.has(r.id) && r.cat === "drink" &&
+    (!r.licence || G.licence) && (!r.dayparts.length || r.dayparts.includes(dp)) && stationUnits(r.station) > 0);
 }
 
 /* How long the same problem stays old news before it is worth stopping a jump for again.
@@ -2970,8 +3151,9 @@ function passLimit(dp){
   // readers can disagree by forgetting a multiplier, the multiplier belongs behind the door.
   return byBrigade < tightest
     ? { kind:"brigade", allows: byBrigade * PRACTICAL_CAPACITY, raw: byBrigade,
-        cooks: G.cooks.length, skill: avgSkill(G.cooks) }
-    : { kind:"station", allows: tightest * PRACTICAL_CAPACITY, raw: tightest,
+        cooks: G.cooks.length, skill: avgSkill(G.cooks),
+        byHands: byBrigade * PRACTICAL_CAPACITY, byKit: tightest * PRACTICAL_CAPACITY }
+    : { byHands: byBrigade * PRACTICAL_CAPACITY, byKit: tightest * PRACTICAL_CAPACITY, kind:"station", allows: tightest * PRACTICAL_CAPACITY, raw: tightest,
         station: worstStation, units: worstUnits, dishes: worstDishes };
 }
 
@@ -3079,7 +3261,7 @@ function forecastDay(){
   return {
     covers, revenue, food, labor, gross, constraint, demand,
     seatCeil: Math.floor(seatCeil), kitchenCeil: Math.floor(kitchenCeil),
-    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${money(Math.abs(gross))}. ${because}.`
+    reads: `About ${Math.round(covers)} covers, ${gross>=0?"clearing":"losing"} ${money(Math.abs(gross))}. ${because[0].toUpperCase() + because.slice(1)}.`
   };
 }
 
@@ -5217,7 +5399,9 @@ function advise(){
     const room = card.axes.filter(a => a.key === "room")[0];
     return room && room.stars < 3.6 ? room : null;
   })();
-  if(vibes && G.fittings.length){
+  // A week first. On the morning after the first night this was the Advisor's top line, with a button
+  // that spent a third of a new player's money on the lightest thing guests weigh.
+  if(vibes && G.fittings.length && G.recent.length >= 7){
     const years = roomAgeYears();
     const best = FURNITURE.slice().sort((a,b) => b.comfort - a.comfort)[0];
     const now = comfortOf();
@@ -5602,7 +5786,9 @@ function advise(){
           needsWage: true, role: "server" });
       } else if(floorIsTheCap){
         const pay = anotherServerPays();
-        out.push(pay.pays
+        // AND NOT IN THE FIRST WEEK. "Another server would not pay" was the first sentence the
+        // Advisor ever said to a new player: a hire nobody had suggested, ruled out, with nothing to do.
+        if(pay.pays || G.recent.length >= 7) out.push(pay.pays
           ? { rank:3, id:"floorstaff",
               head:"More chairs would not help — there is nobody to wait on them.",
               body:`${G.servers.length} server${G.servers.length===1?"":"s"} can hold about ${heldByFloor} covers, ` +
@@ -5905,8 +6091,11 @@ function advise(){
   }
 
   // --- 3d. OPEN WHEN THE STREET IS EMPTY. ---
-  const best = bestHoursForThisStreet();
-  const nowWorth = hoursAreWorth(G.windows);
+  // Two questions, and only the first is a button. The hours worth switching to are the best ones
+  // THIS CARD can serve. If the street's best hours are ones it cannot, that is a menu problem.
+  const best = bestHoursForThisStreet(cardServesAt);
+  const nowWorth = hoursAreWorth(G.windows, cardServesAt);
+  const street = bestHoursForThisStreet();
   if(best && best.worth > 0 && best.worth > Math.max(nowWorth, 1) * 1.6){
     out.push({ rank:1, id:"hours",
       head:"You are open when this street is empty.",
@@ -5915,6 +6104,16 @@ function advise(){
            `It is not the food, the prices or the kitchen — there is simply nobody outside at the ` +
            `times you have chosen to open, and you are paying wages through all of it.`,
       hours: best.preset });
+  }
+  else if(street.worth > 0 && street.worth > Math.max(nowWorth, 1) * 1.6){
+    const gaps = [...new Set(street.preset.w.flatMap(w =>
+      Array.from({length:(w.to > w.from ? w.to : w.to + 24) - w.from}, (_, i) => (w.from + i) % 24)))]
+      .filter(h => !cardServesAt(h)).map(daypartAt).filter((d, i, a) => a.indexOf(d) === i)
+      .map(d => d === "latenight" ? "late night" : d);
+    if(gaps.length) out.push({ rank:1, id:"hours", needsCard:gaps,
+      head:"This street is busiest when your menu has nothing to offer.",
+      body:`The crowd here would rather have you open for **${street.preset.name.toLowerCase()}**, and nothing on the card suits ` +
+           `${gaps.join(" or ")}. Put something on for it first, from the Menu tab, and then change the hours.` });
   }
 
   // --- 4. Priced away from the money. ---
@@ -7045,7 +7244,9 @@ function renderAdvisor(){
 
   // ALLOWED TO SAY NOTHING. A healthy restaurant gets silence, not manufactured advice.
   if(!list.length){
-    box.innerHTML = `<div class="advquiet">Nothing needs you right now. Trade on.</div>`;
+    box.innerHTML = `<div class="advquiet">${G.recent.length || G.day > 0
+      ? "Nothing needs you right now. Trade on."
+      : "Nothing needs you before the first night. Open the doors, and there will be something to go on."}</div>`;
     return;
   }
 
@@ -7053,7 +7254,7 @@ function renderAdvisor(){
   for(const a of list){
     const row = document.createElement("div");
     row.className = "advitem";
-    row.innerHTML = `<div class="advhead">${a.head}</div><div class="advbody">${a.body}</div>`;
+    row.innerHTML = `<div class="advhead">${a.head}</div><div class="advbody">${a.body.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</div>`;
 
     // Where there is one obvious purchase, offer it here rather than making the player go
     // and find it. The decision stays theirs; only the walking is removed.
@@ -8097,7 +8298,7 @@ function panelMenu(){
   for(const r of courseItems){
     const on = G.onMenu.has(r.id);
     const d = document.createElement("div");
-    d.className = "dish";
+    d.className = "dish"; d.dataset.dish = r.id;
     const rt = ratingFor(r);
     const sold = (G.sold[r.id]||0) > 0;
     const cost = plateCost(r);
@@ -8393,6 +8594,11 @@ function balanceNote(){
       ? `the brigade is the bottleneck — ${lim.cooks} cook${lim.cooks===1?"":"s"} at ${(lim.skill*5).toFixed(1)}/5 can move about ${allows} covers an hour, against ${room} the room could turn. Equipment will not help; this is hands.`
       : `the ${STATION_NAMES[lim.station] || lim.station} is the bottleneck — ${lim.units} unit${lim.units>1?"s":""} cooking ${lim.dishes} of the card allows about ${allows} covers an hour, against ${room} the room could turn.`;
   }
+  // THE STREET CAN BE THE SHORT HALF, and then neither side is worth money. On day one this said
+  // "buy tables before anything else" to a room expecting eleven people, one card below a forecast
+  // that said there was room to spare.
+  if(room < allows * 0.8 && forecastDay().constraint === "demand")
+    return `${room} covers an hour of room against ${allows} of kitchen — and the street is not filling either yet. Nothing to buy here until it does.`;
   if(room < allows * 0.8)
     return `the room is the bottleneck — ${room} covers an hour against a kitchen that could send ${allows}. Buy tables before anything else.`;
   return `${room} covers an hour of room against ${allows} of kitchen — about right.`;
@@ -8699,12 +8905,13 @@ function panelBuild(){
     c.appendChild(p);
   }
 
+  c.id = "buildingcard";
   const k = card("Equipment", "Premium models are faster AND smaller per unit — which is what makes upgrading a real alternative to expanding once the building is full.");
   const shop = document.createElement("div");
   shop.className = "shop";
   for(const e of EQUIPMENT.filter(x=>!x.capacity)){
     const row = document.createElement("div");
-    row.className = "item";
+    row.className = "item"; row.dataset.kit = e.id;
     row.innerHTML = `<span class="nm">${e.name}<br><span class="meta">${e.station} · ${e.speed}× speed · ${e.foot} sq ft · you own ${modelUnits(e.id)} (${stationUnits(e.station)} on this station)</span></span>
       <span class="num">$${e.cost.toLocaleString()}</span>`;
     const b = document.createElement("button");
@@ -8818,9 +9025,28 @@ function complaintsCard(){
   }
 }
 
+/* What one person adds, asked of the same functions the service runs on, by putting them on the
+   payroll and taking them straight off again. An applicant is counted at what the CV claims. */
+function hireEffect(p, yours){
+  const list = p.role === "cook" ? G.cooks : G.servers;
+  const measure = () => p.role === "cook" ? plateCapacity()
+    : Math.floor(G.servers.length * SEATS_PER_SERVER * (0.7 + avgSkill(G.servers)*0.6));
+  const held = list.slice(), now = measure();
+  let other;
+  try {
+    if(yours) list.splice(list.indexOf(p), 1);
+    else list.push(Object.assign({}, p, { skill:p.claim }));
+    other = measure();
+  } finally { list.length = 0; held.forEach(x => list.push(x)); }
+  const from = yours ? other : now, to = yours ? now : other;
+  const what = p.role === "cook" ? (yours && list.length === 1 && now === 1 ? "plate at once" : "plates at once") : "seats looked after";
+  return yours && list.length === 1 ? `<b>${to}</b> ${what}` : `${what} <b>${from} → ${to}</b>`;
+}
+
 function panelTeam(){
   const c = card("Who works here",
     `A cook works a line, not a pan — each one keeps ${PLATES_PER_COOK} plates moving. A server covers about ${SEATS_PER_SERVER} seats. Staff you cannot fill are the fastest way to go broke.`);
+  c.id = "teamcard";
   const t = document.createElement("div");
   t.className = "scroll";
   t.innerHTML = `<table>
@@ -8865,31 +9091,69 @@ function panelTeam(){
   c.appendChild(seg);
 
   const hiring = card("Who's applied",
-    "You are shown what a CV claims and charged for it. What somebody turns out to be comes out on the pass — a dear hire can disappoint and a cheap one can be a find.");
+    "Everyone who wants a job, next to the people you already have. A solid bar is what somebody has shown you; a shaded one is how far a CV could be out. You pay for what the CV claims, and find out the rest once they are working.");
+  hiring.id = "hirecard";
+  // YOUR PEOPLE AND THE APPLICANTS IN ONE LIST. They used to be two: a table of scores for the staff
+  // and a list of phrases for the applicants, which cannot be read against each other. Same scale,
+  // same column, best first -- and a CV is drawn as the RANGE it is, because that is all it tells you.
   const list = document.createElement("div");
-  list.className = "shop";
-  for(const cand of G.applicants){
-    const row = document.createElement("div");
-    row.className = "item";
-    row.innerHTML = `<span class="nm">${cand.name}<br><span class="meta">${cand.role} · ${reads(cand.claim)}</span></span>
-      <span class="num">$${cand.wage.toFixed(2)}/hr</span>`;
-    const b = document.createElement("button");
-    b.className = "btn";
-    b.textContent = "Take them on";
-    b.onclick = ()=>{
-      (cand.role==="cook" ? G.cooks : G.servers).push(cand);
-      G.applicants = G.applicants.filter(x=>x!==cand);
-      didThat(`Hired ${cand.name} — ${cand.role}, $${cand.wage}/hr, CV reads "${reads(cand.claim)}". ` +
-              `${G.cooks.length} cook(s) and ${G.servers.length} server(s) now.`);
-      render();
-    };
-    row.appendChild(b);
-    list.appendChild(row);
+  list.className = "compare";
+  for(const role of ["cook", "server"]){
+    const mine = role === "cook" ? G.cooks : G.servers;
+    const rows = [...mine.map(p => ({ p, yours:true, at:p.skill })),
+                  ...G.applicants.filter(x => x.role === role).map(p => ({ p, yours:false, at:p.claim }))]
+                 .sort((x, y) => y.at - x.at);
+    const head = document.createElement("div");
+    head.className = "coursehead";
+    head.textContent = role === "cook" ? "Cooks" : "Servers";
+    list.appendChild(head);
+
+    for(const { p, yours } of rows){
+      const row = document.createElement("div");
+      row.className = "cmp" + (yours ? " yours" : "");
+      const lo = clamp01(p.claim - HIRE.scoutingError), hi = clamp01(p.claim + HIRE.scoutingError);
+      const you = G.chefIsYou && p === G.cooks[0];
+      row.innerHTML = `<span class="nm">${p.name}<br><span class="meta">${yours
+          ? (you ? "you, in the kitchen" : "works for you") : reads(p.claim)}</span></span>
+        <span class="skill" title="${yours ? "What they have shown you they can do."
+            : "What the CV claims, and how far out it could be. You find out which once they are working."}">
+          <span class="trk">${yours
+            ? `<i class="known" style="width:${p.skill*100}%"></i>`
+            : `<i class="maybe" style="left:${lo*100}%;width:${(hi-lo)*100}%"></i><i class="mark" style="left:${p.claim*100}%"></i>`}</span>
+          <span class="n">${yours ? (p.skill*5).toFixed(1) + "/5"
+                                  : (lo*5).toFixed(1) + "–" + (hi*5).toFixed(1)}</span></span>
+        <span class="does">${hireEffect(p, yours)}</span>
+        <span class="num wage">${you ? "no wage" : "$" + p.wage.toFixed(2) + "/hr"}</span>`;
+      const end = document.createElement("span");
+      end.className = "end";
+      if(yours) end.innerHTML = `<span class="tag">on your team</span>`;
+      else {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = "Take them on";
+        b.onclick = ()=>{
+          (role === "cook" ? G.cooks : G.servers).push(p);
+          G.applicants = G.applicants.filter(x => x !== p);
+          didThat(`Hired ${p.name} — ${role}, $${p.wage}/hr, CV reads "${reads(p.claim)}". ` +
+                  `${G.cooks.length} cook(s) and ${G.servers.length} server(s) now.`);
+          render();
+        };
+        end.appendChild(b);
+      }
+      row.appendChild(end);
+      list.appendChild(row);
+    }
   }
-  if(!G.applicants.length) list.innerHTML = `<p class="hint">Nobody new today. More apply as time passes.</p>`;
+  if(!G.applicants.length){
+    const none = document.createElement("p");
+    none.className = "hint";
+    none.textContent = "Nobody new today. More apply as time passes.";
+    list.appendChild(none);
+  }
   hiring.appendChild(list);
 
   const w = card("Opening hours", "The clock runs whatever you choose. The street decides whether anyone is out there — and every open hour is paid for whether or not anyone walks in.");
+  w.id = "hourscard";
   const seg2 = document.createElement("div");
   seg2.className = "seg";
 
@@ -9038,6 +9302,7 @@ function buildChefPicker(){
   // Aaron met the result: "there was no choice in the beginning." Anything the locked build still
   // needs has to hang off this function.
   buildLaunchPicker(box);
+  buildFirstTime(box);
   buildContinue(box);
 }
 
@@ -9092,6 +9357,7 @@ function buildContinue(near){
         $("#brandsub").textContent = G.site.name + (G.concept ? " · " + G.concept : " · dinner service");
         $("#seedline").textContent = "seed " + (G.seed>>>0).toString(16);
         render();
+        tourButton();
       });
       const fresh = button(ended ? "Start a new restaurant" : "Start again instead", !!ended, ()=>{
         if(setSaveAside()) buildContinue(near);
@@ -9491,6 +9757,8 @@ function start(site, conceptId){
   $("#brandsub").textContent = site.name + (concept ? " · " + concept.name : " · dinner service");
   $("#seedline").textContent = "seed " + seed.toString(16);
   render();
+  tourButton();
+  tourOffer();
 }
 function buyEquipSilent(id){
   const e = EQUIPMENT.find(x=>x.id===id);
@@ -10083,6 +10351,548 @@ $("#untilBtn").addEventListener("click", ()=>{
   if(LIVE){ skipToClose(); return; }      // same reason as the day buttons above
   G.interrupt = null; advance(120, true);
 });
+
+/* ==========================================================================================
+ * THE TOUR — the first ten minutes, walked through with the player's own restaurant.
+ *
+ * Aaron: "I think we need a rich tutorial when the game begins to orient someone so they can start
+ * playing." And, playing somebody else's game: highlight the spot, say what it is for, say who you
+ * need and why, say what each button does.
+ *
+ * THREE RULES, and they are what keep this from going stale:
+ *
+ *   EVERY NUMBER IS READ LIVE, from the same functions the screens use. A tutorial with its own
+ *   figures is another component answering a question somebody else already answers.
+ *   YOUR TURN MEANS YOUR TURN. An action step watches the restaurant, not the button, so doing the
+ *   thing any way at all counts -- and "Skip this" is always there, because a tutorial that can trap
+ *   somebody is worse than none.
+ *   THE TARGET IS LOOKED UP EVERY FRAME. render() rebuilds most of the page, so an element held on
+ *   to from a moment ago is usually not on the screen any more.
+ *
+ * Nothing here is part of the saved game. Progress has its own key, so it can never cost a save.
+ * ========================================================================================== */
+const TOUR_KEY = "thepass.tour.v1";
+let TOUR = null;                 // the running tour, or null
+let TOUR_MEMORY = {};            // stands in when the page is not allowed to keep anything
+
+function tourMemory(change){
+  try {
+    const kept = JSON.parse(localStorage.getItem(TOUR_KEY) || "{}") || {};
+    if(!change) return kept;
+    localStorage.setItem(TOUR_KEY, JSON.stringify(Object.assign(kept, change)));
+    return kept;
+  } catch(e){ return change ? Object.assign(TOUR_MEMORY, change) : TOUR_MEMORY; }
+}
+
+const TOUR_COURSES = [
+  { id:"numbers", name:"Your numbers",          what:"money, seats, reputation" },
+  { id:"menu",    name:"Your menu",             what:"what a dish earns" },
+  { id:"team",    name:"Your team and hours",   what:"who you need, and when" },
+  { id:"kitchen", name:"Your kitchen and room", what:"what holds you back" },
+  { id:"tonight", name:"Tonight",               what:"what to expect" },
+  { id:"doors",   name:"Open the doors",        what:"play a night" },
+  { id:"next",    name:"What to do next",       what:"help, and your first star" }
+];
+
+// ---- small figures and phrases -----------------------------------------------------------------
+const tourPrice = n => "$" + n.toFixed(2);
+const tourS = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+function tourCookable(){ return RECIPES.filter(r => G.onMenu.has(r.id) && stationUnits(r.station) > 0 && (!r.licence || G.licence)); }
+function tourUncookable(){ return RECIPES.filter(r => G.onMenu.has(r.id) && stationUnits(r.station) === 0)[0] || null; }
+/* The dish to learn on: a main if there is one, and food rather than a drink. */
+function tourDish(){
+  const on = tourCookable();
+  return on.filter(r => (r.cat || "main") === "main")[0] || on.filter(r => r.cat !== "drink")[0] || on[0] || null;
+}
+function tourSplit(r, price){
+  const cost = plateCost(r), share = Math.max(18, Math.min(75, cost/price*100));
+  return `<div class="split"><span class="cost" style="flex-basis:${share}%">${tourPrice(cost)}</span>` +
+         `<span class="keep">${tourPrice(price - cost)}</span></div>`;
+}
+function tourLimits(rows){
+  const top = Math.max(1, ...rows.map(r => r[1])), low = Math.min(...rows.map(r => r[1]));
+  return `<div class="fig lims">` + rows.map(([name, n]) =>
+    `<div class="lim${n === low ? " short" : ""}"><span>${name}</span>` +
+    `<span class="t"><i style="width:${Math.max(3, n/top*100)}%"></i></span><span class="n">${Math.round(n)}</span></div>`
+  ).join("") + `</div>`;
+}
+function tourHours(){
+  const t = G.site.traffic, top = Math.max(...t), from = 5;      // the day starts at five, not midnight
+  const bars = t.map((_, i) => { const h = (i + from) % 24;
+    return `<i class="${isOpenAt(h) ? "open" : ""}" style="height:${Math.round(t[h]/top*100)}%"></i>`; }).join("");
+  return `<div class="fig" role="img" aria-label="How busy the street is through the day. The hours you are open are marked.">` +
+    `<div class="hours">${bars}</div><div class="hourkey"><span>5am</span><span>11am</span><span>5pm</span><span>11pm</span><span>4am</span></div></div>`;
+}
+/* The hours this street would rather you kept, straight from the Advisor so the two cannot differ. */
+function tourBetterHours(){ const a = advise().filter(x => x.hours)[0]; return a ? a.hours : null; }
+function tourNight(){ return G.metrics.length ? G.metrics[G.metrics.length-1] : null; }
+function tourRow(sel){ return [...document.querySelectorAll(".pass .row")].filter(r => r.querySelector(sel))[0] || null; }
+const tourQ = sel => () => document.querySelector(sel);
+
+/* WHO YOU NEED, in one honest sentence. Reads the forecast, like everything else with an opinion. */
+function tourWhoToHire(){
+  const f = forecastDay(), cooks = G.cooks.length, servers = G.servers.length;
+  if(!cooks)   return `You have <b>nobody to cook</b>. Hire a cook before you open.`;
+  if(!servers) return `You have <b>nobody to serve</b>. Hire a server before you open.`;
+  const weakChef = G.chefIsYou && cooks === 1 && G.cooks[0].skill < 0.4;
+  if(weakChef) return `<b>You need a cook.</b> You cook at ${(G.cooks[0].skill*5).toFixed(1)} out of 5, and that is what goes out on every plate. ` +
+                      `Look for somebody well above you; you have the money for it.`;
+  if(f.constraint === "kitchen" && passLimit(daypartAt(G.windows[0].from)).kind === "brigade")
+    return `<b>A second cook would help.</b> More people want to eat than the kitchen can cook for. Compare what each one adds against what they cost.`;
+  if(f.constraint === "demand")
+    return `<b>You don't need anybody yet.</b> About ${tourS(Math.round(f.covers), "person", "people")} will come tonight, and the two sides of the house can handle that. ` +
+           `Come back here when people start leaving because of the wait.`;
+  return `<b>No need to hire tonight.</b> See how the first night goes, then come back.`;
+}
+
+// ---- the steps -----------------------------------------------------------------------------------
+/* course   which of the seven it belongs to       tab     the tab to open first
+ * at       finds what to light up                 body    the words, built fresh from the game
+ * turn     what we are asking the player to do    done    whether they have done it
+ * after    what to say once they have             when    leave the step out unless this is true    */
+const TOUR_STEPS = [
+  // ------------------------------------------------------------------ 1. numbers
+  { id:"cash", course:"numbers", at:()=>tourRow("#cash"), title:"This is the money you have left",
+    body:()=>`<p>You have <b>${money(G.cash)}</b>. The lease, the kitchen, the tables and the first food order are already paid for.</p>
+      <p>Food is paid for when it's delivered. Wages go out every night. Rent is <b>${money(G.site.rent)}</b>, once a month.</p>
+      <p class="soft">If you run out, the bank will lend to you once. The second time, the restaurant closes.</p>` },
+  { id:"seats", course:"numbers", at:()=>tourRow("#seatstat"), title:"A seat is one person",
+    body:()=>`<p>You have <b>${tourS(G.seats, "seat")}</b>. That's about ${tourS(tablesFrom(G.seats), "table")}, because a family of four fills four of them.</p>
+      <p>You'll see the word <b>cover</b> a lot. A cover is one person fed. When a table leaves, somebody else can sit down, so you can serve more people in a night than you have seats.</p>` },
+  { id:"name", course:"numbers", at:()=>[tourRow("#standing"), $("#repnote"), tourRow("#known")], title:"Your name in the neighborhood",
+    body:()=>`<p><b>Standing</b> is how much people like you, out of 100. Good meals raise it and bad ones lower it, over weeks.</p>
+      <p><b>Heard of you</b> is how many people know you exist. You're at <b>${Math.round(awareness()*100)}%</b>${awareness() < 0.3 ? ", so the first nights will be quiet. That isn't a sign of anything wrong" : ""}.</p>
+      ${matchMedia("(hover:hover)").matches ? `<p class="soft">Most labels in the game explain themselves if you rest the mouse on them.</p>` : ""}` },
+
+  // ------------------------------------------------------------------ 2. menu
+  { id:"tabs", course:"menu", open:true, at:tourQ(".tabs"), title:"Everything you can change is behind these tabs",
+    body:()=>`<dl><dt>Service</dt><dd>What happened, night by night</dd><dt>Menu</dt><dd>Dishes, prices and your supplier</dd>
+      <dt>Pantry</dt><dd>Food in stock. It reorders itself</dd><dt>Build</dt><dd>Tables, ovens and floor space</dd>
+      <dt>Team</dt><dd>Staff, hiring and opening hours</dd><dt>Books</dt><dd>Where the money went</dd></dl>`,
+    turn:"Open the <b>Menu</b> tab.", done:()=>TAB === "menu", go:true },
+  { id:"dish", course:"menu", tab:"menu", when:()=>tourDish(), at:()=>document.querySelector(`[data-dish="${tourDish().id}"]`),
+    title:()=>`What the ${tourDish().name} earns you`,
+    body:()=>{ const r = tourDish(), p = G.prices[r.id];
+      return `<p>You sell it for <b>${tourPrice(p)}</b>. Here's where that goes:</p>
+        <div class="fig">${tourSplit(r, p)}<div class="splitkey"><span>ingredients</span><span>left for wages, rent and you</span></div></div>
+        <p>The stars are what a guest would give it. The short bar underneath is what's holding it back.</p>`; } },
+  { id:"price", course:"menu", tab:"menu", open:true, when:()=>tourDish(),
+    at:()=>document.querySelector(`[data-dish="${tourDish().id}"] .priceline`), title:"Set a price",
+    enter:t=>{ t.dish = tourDish().id; t.was = G.prices[t.dish]; },
+    body:()=>`<p>Charge more and you keep more from each plate, but fewer people come. Charge less and the room fills for less money.</p>`,
+    turn:t=>`Drag the slider to change the price of the <b>${RECIPES.find(r => r.id === t.dish).name}</b>. You can change it back any time.`,
+    done:t=>G.prices[t.dish] !== t.was && !t.held, track:()=>[...G.onMenu].map(id => G.prices[id]).join(),
+    after:t=>{ const r = RECIPES.find(x => x.id === t.dish), p = G.prices[t.dish], x = p/r.base;
+      return `<div class="fig">${tourSplit(r, t.was)}${tourSplit(r, p)}<div class="splitkey"><span>before, then now</span><span>${tourPrice(Math.abs(p - t.was))} ${p > t.was ? "more" : "less"} a plate</span></div></div>
+        <p>${x > 1.5 ? "That's steep. A lot of people will look at this and go somewhere else."
+            : x > 1.25 ? "That's on the high side. Good food and a good name can carry it; a new place may lose some people."
+            : x < 0.85 ? "That's cheap. Easy to fill a room with, harder to pay the rent with."
+            : "That's a price this kind of dish can carry."}</p>`; } },
+
+  // ------------------------------------------------------------------ 3. team
+  { id:"teamtab", course:"team", open:true, at:tourQ('.tab[data-tab="team"]'), title:"Now, the people",
+    body:()=>`<p>A restaurant needs two kinds of staff. <b>Cooks</b> make the food and <b>servers</b> look after the room. Run short of either and people wait, then leave.</p>`,
+    turn:"Open the <b>Team</b> tab.", done:()=>TAB === "team", go:true },
+  { id:"staff", course:"team", tab:"team", at:tourQ("#teamcard"), title:"Who works here now",
+    body:()=>`<p>${G.chefIsYou && G.cooks.length ? `<b>You</b> are the cook, and you don't take a wage.` : tourS(G.cooks.length, "cook") + "."}
+      The kitchen can work on <b>${tourS(plateCapacity(), "plate")}</b> at once.</p>
+      <p>${G.servers.length ? `<b>${G.servers.length === 1 ? G.servers[0].name : tourS(G.servers.length, "server")}</b> can look after <b>${servableSeats()}</b> of your ${G.seats} seats.` : "You have no servers."}</p>
+      <p><b>Skill</b> is out of 5. Better cooks work faster and make fewer mistakes. Better servers handle more seats.</p>` },
+  { id:"hire", course:"team", tab:"team", open:true, at:tourQ("#hirecard"), title:"Who you could hire", track:()=>G.cooks.length + "," + G.servers.length,
+    body:()=>`<p>Your people and the applicants are in one list, best first. The arrow shows what each person would add.</p>
+      <p>A solid bar is somebody you know. A <b>shaded</b> bar is a guess from a CV: they could turn out anywhere along it.</p>
+      <p>${tourWhoToHire()}</p>` },
+  { id:"hours", course:"team", tab:"team", open:true, at:()=>$("#hourscard") && (innerWidth <= 640 ? $("#hourscard").querySelector(".seg") : $("#hourscard")), title:"When people are out", track:()=>JSON.stringify(G.windows),
+    enter:t=>{ t.better = tourBetterHours(); t.gaps = (advise().filter(a => a.needsCard)[0] || {}).needsCard; },
+    body:t=>`<p>This is how busy your street is through the day. <b>Orange</b> is when you're open.</p>${tourHours()}
+      <p>${t.better ? `The busy part is at a different time. Every hour you're open costs wages, even if nobody comes.`
+        : t.gaps ? `The busiest hours here are ones your menu can't serve: nothing on it suits ${t.gaps.join(" or ")}. Keep these hours for now. When you want the bigger crowd, add a dish for them on the Menu tab first.`
+                    : `You're open at a sensible time for this street. Every hour costs wages, so longer isn't always better.`}</p>`,
+    turn:t=>t.better ? `Try <b>${t.better.name}</b>. It suits this street better.` : null,
+    done:()=>!tourBetterHours(),
+    after:()=>`${tourHours()}<p>Now you're open when people are walking past, and your menu has something for them.</p>` },
+
+  // ------------------------------------------------------------------ 4. kitchen
+  { id:"buildtab", course:"kitchen", open:true, at:tourQ('.tab[data-tab="build"]'), title:"Then, the building",
+    body:()=>`<p>Tables, ovens and fridges are all bought in one place, and they all share the same floor.</p>`,
+    turn:"Open the <b>Build</b> tab.", done:()=>TAB === "build", go:true },
+  { id:"limits", course:"kitchen", tab:"build", at:tourQ("#buildingcard"), title:"The shortest bar wins",
+    body:()=>{ const b = bindingConstraint(daypartAt(G.windows[0].from));
+      if(!b.lim && b.byHands === undefined) return `<p>There's nothing here that can cook what's on your menu at the hours you open.</p>`;
+      const hands = b.lim ? b.lim.byHands : b.byHands, kit = b.lim ? b.lim.byKit : b.byKit;
+      const rows = [["Cooks", hands], ["Equipment", kit], ["Seats", b.room]];
+      const low = rows.slice().sort((x, y) => x[1] - y[1])[0][0];
+      return `<p>Three things decide how many people you can serve in an hour:</p>${tourLimits(rows)}
+        <p>Only the shortest one matters. Right now that's your <b>${low.toLowerCase()}</b>, so more of the other two would change nothing.${low === "Seats" && b.cappedByStaff ? " A seat only counts if a server can look after it." : ""}</p>
+        ${forecastDay().constraint === "demand" ? `<p class="soft">And tonight the street won't fill even that. Keep your money for now.</p>` : ""}`; } },
+  { id:"floor", course:"kitchen", tab:"build", at:()=>document.querySelector("#buildingcard table"), title:"Where things go doesn't matter",
+    body:()=>`<p>There's no floor plan to arrange and nothing can block anything else. Only the <b>total floor space</b> counts.</p>
+      <p>You're using <b>${Math.round(usedArea())}</b> of ${Math.round(G.floorArea)} sq ft. An oven takes space from tables, and tables take it from ovens. Better equipment is smaller as well as faster.</p>` },
+  { id:"nogear", course:"kitchen", tab:"build", when:()=>tourUncookable(),
+    at:()=>{ const r = tourUncookable(); return r && document.querySelector(`[data-kit="${tourGear(r.station).id}"]`); },
+    title:()=>{ const r = tourUncookable(); return r ? `You can't cook the ${r.name} yet` : "Your kitchen covers the whole menu"; },
+    body:()=>{ const r = tourUncookable(); if(!r) return `<p>Everything on the menu can be cooked.</p>`;
+      const e = tourGear(r.station), on = tourCookable().length;
+      return `<p>It's on your menu, but it needs a ${STATION_NAMES[r.station] || r.station} and you don't own one. Nobody will be offered it.</p>
+        <p>The cheapest is <b>${money(e.cost)}</b>. ${on >= 3 ? `There's no rush: your other ${on} items are enough to open with.`
+          : `You only have ${tourS(on, "other item")} to sell, so this is worth doing early.`}</p>`; } },
+
+  // ------------------------------------------------------------------ 5. tonight
+  { id:"forecast", course:"tonight", at:tourQ("#forecastCard"), title:"A guess at tonight",
+    body:()=>{ const f = forecastDay();
+      return `<p>Before every night, the game works out what should happen. Tonight: <b>about ${tourS(Math.round(f.covers), "person", "people")}</b>, and ${f.gross >= 0 ? "a gain" : "a loss"} of about <b>${money(Math.abs(f.gross))}</b> after food and wages.</p>
+        <p><b>Street</b> is who would come. <b>Seats</b> is who you could sit. <b>Pass</b> is who you could cook for.</p>
+        <p>${f.constraint === "demand" ? `The street is the shortest, so you have room to spare. That's normal when only ${Math.round(awareness()*100)}% of people have heard of you.`
+            : f.constraint === "kitchen" ? "The kitchen is your limit tonight. Some people will see the wait and leave."
+            : f.constraint === "seats" ? "The dining room is your limit tonight. Some people won't get a table."
+            : "You're closed tonight."}</p>`; } },
+
+  // ------------------------------------------------------------------ 6. the doors
+  { id:"doors", course:"doors", open:true, at:tourQ("#doorsBtn"), title:"You're ready",
+    enter:t=>{ t.day = G.day; t.expected = Math.round(forecastDay().covers); },
+    body:()=>`<p>This plays one night while you watch. You can speed it up, pause it, or skip to the end.</p>`,
+    turn:"Press <b>Open the doors</b>.", done:t=>!!LIVE || G.day > t.day, go:true },
+  { id:"watch", course:"doors", open:true, at:tourQ("#servicebox"), title:"The night is running",
+    need:()=>!!LIVE || (TOUR.night.day !== undefined && G.day > TOUR.night.day), back:"doors",
+    body:()=>`<p><b>Room</b> shows how full the tables are. <b>Pass</b> shows how busy the kitchen is; the pass is the counter where food leaves it.</p>
+      <p>Lines in red are people you lost.</p>`,
+    turn:"Press <b>6×</b> and watch, or <b>Skip to close</b>.", done:t=>!LIVE && G.day > t.day, go:true },
+  { id:"receipt", course:"doors", kind:"receipt", when:()=>tourNight(),
+    title:()=>G.day > 1 ? "Last night" : "Your first night",
+    body:t=>{ const d = tourNight(), asked = t.expected, kept = d.revenue - d.food - d.labor;
+      const lost = [[d.noTable, "wanted a table and there wasn't one"], [d.balkWait, "saw the wait and left"],
+                    [d.walkouts, "sat down and gave up waiting"], [d.balkPrice, "thought it cost too much"],
+                    [d.lostMenu, "found nothing they wanted"]].filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+      return `<div class="when">${G.sites[G.active].name}</div>
+        <div class="till"><div><span>People served</span><span>${d.covers}</span></div>
+        <div><span>Taken</span><span>${money(d.revenue)}</span></div><div><span>Food used</span><span>-${money(d.food)}</span></div>
+        <div><span>Wages</span><span>-${money(d.labor)}</span></div><div class="sum"><span>${kept >= 0 ? "Left over" : "Short by"}</span><span>${money(Math.abs(kept))}</span></div></div>
+        <p>${asked === undefined ? "" : Math.abs(d.covers - asked) <= Math.max(2, asked*0.15) ? `The forecast said about ${asked}, so it went to plan. `
+            : `The forecast said about ${asked}. ${d.covers > asked ? "You beat it. " : "It was quieter than that. "}`}${lost.length
+            ? `The most common reason people didn't eat: <b>${lost[0][0]} ${lost[0][0] === 1 ? "group" : "groups"} ${lost[0][1]}</b>.` : "Nobody who wanted to eat went without."}</p>
+        <p class="soft">Rent isn't on here. It works out at about ${money(G.site.rent/30)} a night, so that's the amount to beat.</p>`; } },
+  { id:"after", course:"doors", tab:"service", when:()=>G.lastAutopsy, at:tourQ("#fcafter"), title:"Look here each morning",
+    body:()=>`<p>The game compares last night with what it expected, and says what made the difference.</p>
+      <p>The <b>Service</b> tab, just below, has what guests said and a record of every night.</p>` },
+
+  // ------------------------------------------------------------------ 7. next
+  { id:"advisor", course:"next", at:tourQ("#advisorCard"), title:"Not sure what to do? Read this",
+    body:()=>{ const a = advise();
+      return `<p>This is your Advisor. The most important thing is always at the top, often with a button to do it.</p>
+        <p>${a.length ? `Right now it says: <b>${a[0].head}</b>` : `Right now it's quiet, which means nothing is wrong.`}</p>
+        <p class="soft">It suggests and you decide. You can ignore it.</p>`; } },
+  { id:"skipdays", course:"next", at:tourQ("#advancebox"), title:"Skip ahead when it's quiet",
+    body:()=>`<p>You don't have to watch every night. These play a day, a week, a month or three months at once.</p>
+      <p>If something needs you, the game <b>stops</b> and shows you.</p>` },
+  { id:"climb", course:"next", at:tourQ("#ladderbox"), title:()=>`What you're aiming for`,
+    body:()=>{ const n = starsEarned(), tier = STARS[n];
+      if(!tier) return `<p>You've earned all five stars. Keep going as long as you like.</p>`;
+      return `<p>There are five stars to earn. ${n ? "The next" : "The first"} is called <b>${tier.name}</b>, and these are the ${tier.needs.length} things it takes.</p>
+        ${n ? "" : `<p>Start with <b>${objectiveState(tier.needs[0]).label.toLowerCase()}</b>. You'll get there by becoming better known, then making room for the crowd.</p>`}`; } }
+];
+function tourGear(station){ return EQUIPMENT.filter(e => e.station === station).sort((a, b) => a.cost - b.cost)[0]; }
+function tourAsk(step, t){ const turn = typeof step.turn === "function" ? step.turn(t) : step.turn; return turn || null; }
+
+// ---- running it ----------------------------------------------------------------------------------
+const TOUR_CLOCHE = `<svg class="cloche" viewBox="0 0 84 66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <g class="steam"><path d="M32 46c-3-4 3-6 0-10M42 46c-3-5 3-7 0-12M52 46c-3-4 3-6 0-10"/></g>
+  <g class="lid"><path d="M12 50a30 30 0 0 1 60 0z" fill="var(--paper)"/><circle cx="42" cy="16" r="3.4" fill="var(--paper)"/><path d="M21 43a22 22 0 0 1 11-14"/></g>
+  <path d="M4 56h76M14 61h56"/></svg>`;
+
+/* Only ever started from a real page: the probes run this file against a stand-in with no layout. */
+function tourCanRun(){
+  try { return document.documentElement.getBoundingClientRect().width > 0; } catch(e){ return false; }
+}
+/* A new restaurant. Offered once; after that it is the button in the header. */
+function tourOffer(){
+  const m = tourMemory();
+  if(tourCanRun() && !m.done && !m.declined) tourOpen();
+}
+function tourOpen(){
+  if(TOUR || !tourCanRun() || !G) return;
+  const box = document.createElement("div");
+  box.id = "tour";
+  box.innerHTML = `<div class="veil"></div><div class="veil"></div><div class="veil"></div><div class="veil"></div><div class="veil"></div>` +
+    `<div class="lamp dark"></div><section class="docket" role="dialog" aria-live="polite" tabindex="-1"></section>`;
+  document.body.appendChild(box);
+  TOUR = { box, lamp:box.querySelector(".lamp"), docket:box.querySelector(".docket"), veils:[...box.querySelectorAll(".veil")],
+           step:null, t:{}, night:{}, last:"", back:document.activeElement };
+  tourButton();
+  tourCard();
+  requestAnimationFrame(tourFrame);
+}
+function tourClose(change){
+  if(!TOUR) return;
+  const back = TOUR.back;
+  TOUR.box.remove(); TOUR = null;
+  tourMemory(change || {});
+  tourButton();
+  const b = $("#tourbtn");
+  if(b) b.focus({ preventScroll:true }); else if(back && back.focus) back.focus();
+}
+function tourButton(){
+  const b = $("#tourbtn");
+  if(!b) return;
+  const m = tourMemory();
+  b.hidden = !G || !!TOUR;
+  b.textContent = m.at && !m.done ? "Carry on with the tour" : "Show me around";
+}
+function tourIndex(id){ return TOUR_STEPS.findIndex(s => s.id === id); }
+function tourWanted(s){ return !s.when || !!s.when(); }
+
+/* Forward or back to the next step that applies to this restaurant. */
+function tourMove(from, by){
+  for(let i = from + by; i >= 0 && i < TOUR_STEPS.length; i += by){
+    const s = TOUR_STEPS[i];
+    // Going back never lands on "the night is running" once it has run.
+    if(by < 0 && s.need) continue;
+    if(tourWanted(s)){ tourGo(s); return; }
+  }
+  if(by > 0) tourFinish(); else tourCard();
+}
+function tourGo(s){
+  // Coming back to a night that finished while the tour was away: show how it went, not the doors again.
+  if(s.need && !s.need()){ tourGo(TOUR_STEPS[tourIndex(tourNight() ? "receipt" : s.back)]); return; }
+  if(s.tab && TAB !== s.tab){ TAB = s.tab; render(); }
+  // The doors, the service and the receipt are one night, so they share what was known at the start.
+  const t = s.course === "doors" ? TOUR.night : {};
+  TOUR.step = s; TOUR.t = t; TOUR.was = null;
+  if(s.enter) s.enter(t);
+  t.asked = tourAsk(s, t);
+  tourMemory({ at:s.id, done:false });
+  tourPaint(true);
+  tourBring();
+}
+function tourBring(){
+  const r = tourTarget(); if(!r) return;
+  const side = document.querySelector(".pass"), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const how = still ? "auto" : "smooth", vh = innerHeight;
+  const narrow = innerWidth <= 880, docket = TOUR.docket.offsetHeight;
+  if(!narrow && side.contains(r.el)){
+    const s = side.getBoundingClientRect();
+    scrollBy({ top:s.top - 16, behavior:how });
+    side.scrollBy({ top:r.top + r.height/2 - (s.top + side.clientHeight/2), behavior:how });
+    return;
+  }
+  // On a phone the docket takes the foot of the screen, so the thing it is about goes above it.
+  const room = narrow ? vh - docket - 24 : vh;
+  const want = r.height < room - 40 ? (room - r.height)/2 : 20;
+  scrollBy({ top:r.top - want, behavior:how });
+}
+function tourTarget(){
+  const s = TOUR.step;
+  const found = G.interrupt ? $("#interruptSlot").firstElementChild : s && s.at ? s.at() : null;
+  const els = (Array.isArray(found) ? found : [found]).filter(Boolean);
+  if(!els.length) return null;
+  const rs = els.map(e => e.getBoundingClientRect());
+  const left = Math.min(...rs.map(r => r.left)), top = Math.min(...rs.map(r => r.top));
+  const width = Math.max(...rs.map(r => r.right)) - left, height = Math.max(...rs.map(r => r.bottom)) - top;
+  return width > 0 && height > 0 ? { left, top, width, height, el:els[0] } : null;
+}
+
+/* ONE LOOP does three jobs: keeps the light on the target, notices when the player has done what was
+   asked, and notices when the game has interrupted. */
+function tourFrame(){
+  if(!TOUR) return;
+  const s = TOUR.step;
+  if(s){
+    const stopped = !!G.interrupt, done = !!(TOUR.t.asked && s.done(TOUR.t));
+    // `track` is for steps where the player can keep changing their mind: the words follow along.
+    const now = stopped + "|" + done + "|" + (s.track && !TOUR.t.held ? s.track() : "");
+    if(TOUR.was !== now){
+      const first = TOUR.was === null, was = TOUR.was;
+      TOUR.was = now;
+      if(done && !stopped && s.go && !first){ tourMove(tourIndex(s.id), 1); requestAnimationFrame(tourFrame); return; }
+      if(!first || stopped || done){ tourPaint(false); if(stopped || (was && was[0] === "t")) tourBring(); }
+    }
+  }
+  tourPlace();
+  requestAnimationFrame(tourFrame);
+}
+function tourPlace(){
+  const vw = innerWidth, vh = innerHeight, d = TOUR.docket;
+  const s = TOUR.step, r = s && !s.kind || (s && G.interrupt) ? tourTarget() : null;
+  const pad = 8;
+  let box = null;
+  if(r){
+    const l = Math.max(4, r.left - pad), t = Math.max(4, r.top - pad);
+    box = { l, t, r:Math.min(vw - 4, r.left + r.width + pad), b:Math.min(vh - 4, r.top + r.height + pad) };
+    if(box.b - box.t < 12 || box.r - box.l < 12) box = null;      // scrolled out of sight for the moment
+  }
+  // A wide target leaves only the sidebar to stand in, so the docket slims down to fit it rather
+  // than covering the names it is talking about.
+  const wide = 384 + 30, slim = box && vw > 640 && vw - box.r < wide && box.l < wide && box.l >= 290 &&
+    Math.max(box.t, vh - box.b) < d.scrollHeight + 30;
+  d.style.width = slim ? (box.l - 20) + "px" : "";
+  const dw = d.offsetWidth, dh = d.offsetHeight;
+  let x, y;
+  if(!box){ x = (vw - dw)/2; y = Math.max(12, (vh - dh)/2); }
+  else if(vw <= 640){ x = (vw - dw)/2; y = box.t > vh - box.b && box.t > dh + 12 ? 8 : vh - dh - 8; }
+  else {
+    const gap = 18, mid = Math.max(12, Math.min(vh - dh - 12, (box.t + box.b)/2 - dh/2));
+    const across = Math.max(12, Math.min(vw - dw - 12, (box.l + box.r)/2 - dw/2));
+    if(slim){ x = 8; y = mid; }
+    else if(vw - box.r >= dw + gap + 12){ x = box.r + gap; y = mid; }
+    else if(box.l >= dw + gap + 12){ x = box.l - gap - dw; y = mid; }
+    else if(vh - box.b >= dh + gap + 12){ x = across; y = box.b + gap; }
+    else if(box.t >= dh + gap + 12){ x = across; y = box.t - gap - dh; }
+    // Nowhere beside it: cover the sidebar rather than the thing being talked about.
+    else { x = box.l > 200 ? 12 : vw - dw - 12; y = vh - dh - 12; }
+  }
+  const key = [box && [box.l, box.t, box.r, box.b].map(Math.round), Math.round(x), Math.round(y), vw, vh].join();
+  if(key === TOUR.last) return;
+  TOUR.last = key;
+  d.style.left = Math.round(x) + "px"; d.style.top = Math.round(y) + "px";
+  const put = (e, l, t, w, h) => { e.style.left = l+"px"; e.style.top = t+"px"; e.style.width = Math.max(0,w)+"px"; e.style.height = Math.max(0,h)+"px"; };
+  const lit = box || { l:vw/2, t:vh/2, r:vw/2, b:vh/2 };
+  put(TOUR.lamp, lit.l, lit.t, lit.r - lit.l, lit.b - lit.t);
+  const [a, b, c, e, hole] = TOUR.veils;
+  put(a, 0, 0, vw, lit.t); put(b, 0, lit.b, vw, vh - lit.b);
+  put(c, 0, lit.t, lit.l, lit.b - lit.t); put(e, lit.r, lit.t, vw - lit.r, lit.b - lit.t);
+  put(hole, lit.l, lit.t, lit.r - lit.l, lit.b - lit.t);
+}
+
+function tourPaint(fresh){
+  const s = TOUR.step, t = TOUR.t, stopped = !!G.interrupt;
+  const say_ = v => typeof v === "function" ? v(t) : (v || "");
+  const course = TOUR_COURSES.findIndex(c => c.id === s.course);
+  const done = !!(t.asked && s.done(t)), open = stopped || !!s.open;
+  const waiting = t.asked && !done;
+  const d = TOUR.docket, next = tourIndex(s.id) === TOUR_STEPS.length - 1 ? "Finish" : "Next";
+
+  const head = `<div class="course"><span>${course + 1}. ${TOUR_COURSES[course].name}</span><span class="pips">` +
+    TOUR_COURSES.map((c, i) => `<button class="${i < course ? "past" : i === course ? "now" : ""}" data-course="${c.id}" ` +
+      `title="${c.name}" aria-label="Go to part ${i+1}, ${c.name}"><i></i></button>`).join("") + `</span></div>`;
+  d.innerHTML = stopped
+    ? `${head}<h2>Something needs you</h2><p>The game stops when there's a decision to make. Read it, then pick one. ` +
+      `Each choice costs you something different, and it's fine to leave it.</p>` +
+      `<div class="foot"><button class="plain" data-do="leave">Leave the tour</button></div>`
+    : `${s.kind === "receipt" ? "" : head}<h2>${say_(s.title)}</h2>${done && s.after ? say_(s.after) : say_(s.body)}` +
+      (waiting ? `<div class="turn"><span class="dot"></span><span>${t.asked}</span></div>`
+        : t.asked && s.after ? `<div class="turn done"><span class="dot">✓</span><span>Done.</span></div>` : "") +
+      `<div class="foot"><button class="plain" data-do="leave">Leave the tour</button><span class="gap"></span>` +
+      `<button class="btn" data-do="back">Back</button>` +
+      (waiting ? `<button class="btn" data-do="skip">Skip this</button>` : `<button class="btn primary" data-do="next">${next}</button>`) + `</div>`;
+  // No going back while a night is half played.
+  if(LIVE) d.querySelectorAll('[data-do="back"], .pips button').forEach(b => { b.disabled = true; });
+  d.className = "docket" + (s.kind === "receipt" && !stopped ? " receipt" : "");
+  d.setAttribute("aria-label", stopped ? "Something needs you" : say_(s.title));
+  TOUR.lamp.className = "lamp" + (s.kind && !stopped ? " dark" : open ? "" : " look");
+  TOUR.veils[4].style.display = open ? "none" : "";
+  if(fresh) tourArrive();
+  TOUR.last = "";
+}
+/* The glide is only for moving BETWEEN things. Left on, the light would trail behind every scroll. */
+function tourArrive(){
+  const d = TOUR.docket, box = TOUR.box;
+  void d.offsetWidth; d.classList.add("in");
+  box.classList.add("gliding");
+  clearTimeout(TOUR.glide);
+  TOUR.glide = setTimeout(() => box.classList.remove("gliding"), 460);
+  d.scrollTop = 0;
+  d.focus({ preventScroll:true });
+}
+
+/* The printed card: the seven parts, each one a way in. */
+function tourCard(){
+  TOUR.step = null; TOUR.last = "";
+  const m = tourMemory(), first = G.day === 0 && !m.done, half = m.at && !m.done && tourIndex(m.at) > 0;
+  const d = TOUR.docket;
+  d.className = "docket menu";
+  d.setAttribute("aria-label", "The tour");
+  d.innerHTML = `${TOUR_CLOCHE}<h2>${first ? "Before you open" : "Show me around"}</h2>
+    <p class="lead">${first ? `${chosenName ? chosenName + ", y" : "Y"}ou've got the keys. Let's walk through your restaurant and play the first night together. It takes about five minutes.`
+                            : "Start from the beginning, or pick the part you want."}</p>
+    <ol class="courses">${TOUR_COURSES.map(c => `<li><button data-course="${c.id}"><span class="t">${c.name}</span><span class="lead2"></span><span class="w">${c.what}</span></button></li>`).join("")}</ol>
+    <div class="foot"><button class="btn primary" data-do="${half ? "resume" : "begin"}">${half ? "Carry on where I left off" : "Show me around"}</button>
+    <button class="plain" data-do="decline">${first ? "I'll work it out myself" : "Close"}</button></div>`;
+  TOUR.lamp.className = "lamp dark";
+  TOUR.veils[4].style.display = "";
+  tourArrive();
+}
+function tourFinish(){
+  TOUR.step = null; TOUR.last = "";
+  tourMemory({ done:true, at:null });
+  const a = advise()[0], low = tourUncookable(), known = Math.round(awareness()*100);
+  const todo = [
+    `<b>Play three or four more nights.</b> Watch <b>Heard of you</b>, now at ${known}%. As it climbs, the room fills.`,
+    a ? `<b>Check the Advisor.</b> It's saying: “${a.head}”`
+      : low ? `<b>Decide about the ${low.name}.</b> Buy a ${STATION_NAMES[low.station] || low.station}, or take it off the menu.`
+      : `<b>Try one price.</b> Change it, play a week, and see what the line on the Menu tab does.`,
+    `<b>Spend when something is full.</b> When people leave over the wait, look at cooks. When they can't get a table, look at seats.`
+  ];
+  const d = TOUR.docket;
+  d.className = "docket menu";
+  d.setAttribute("aria-label", "The end of the tour");
+  d.innerHTML = `${TOUR_CLOCHE}<h2>It's all yours</h2><p class="lead">A good first week looks like this:</p>
+    <ol class="todo">${todo.map((x, i) => `<li><span class="no">${i+1}</span><span>${x}</span></li>`).join("")}</ol>
+    <div class="foot"><button class="btn primary" data-do="end">Run my restaurant</button></div>
+    <p class="soft" style="margin:14px 0 0">You can see any of this again with <b>Show me around</b>, at the top of the page.</p>`;
+  TOUR.lamp.className = "lamp dark";
+  TOUR.veils[4].style.display = "";
+  tourArrive();
+}
+
+document.addEventListener("click", ev => {
+  if(ev.target.closest("#tourbtn")){
+    const m = tourMemory();
+    tourOpen();
+    // "Carry on" means carry on: one press, straight back to the step they left.
+    if(TOUR && m.at && !m.done && tourIndex(m.at) > 0) tourMove(tourIndex(m.at) - 1, 1);
+    return;
+  }
+  if(!TOUR || !TOUR.docket.contains(ev.target)) return;
+  const jump = ev.target.closest("[data-course]"), b = ev.target.closest("[data-do]");
+  const at = TOUR.step ? tourIndex(TOUR.step.id) : -1;
+  if(jump && !LIVE){ tourMove(TOUR_STEPS.findIndex(s => s.course === jump.dataset.course) - 1, 1); return; }
+  if(!b) return;
+  const act_ = b.dataset.do;
+  if(act_ === "begin") tourMove(-1, 1);
+  else if(act_ === "resume") tourMove(tourIndex(tourMemory().at) - 1, 1);
+  else if(act_ === "next") tourMove(at, 1);
+  else if(act_ === "back") tourMove(at, -1);
+  else if(act_ === "skip") tourSkip(at);
+  else if(act_ === "decline") tourClose({ declined:true });
+  else if(act_ === "leave") tourClose({ declined:true });
+  else if(act_ === "end"){ TAB = "service"; render(); tourClose({}); scrollTo({ top:0 }); document.querySelector(".pass").scrollTop = 0; }
+});
+/* Skipping the night means skipping the whole night: finish it if it is running, and do not go on to
+   talk about a service nobody played. */
+function tourSkip(at){
+  const s = TOUR.step;
+  if(s.id === "watch" && LIVE){ skipToClose(); return; }
+  if(s.id === "doors") tourMove(TOUR_STEPS.findIndex(x => x.course === "next") - 1, 1);
+  else tourMove(at, 1);
+}
+document.addEventListener("keydown", ev => {
+  if(!TOUR || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if(ev.key === "Escape"){ tourClose({ declined:true }); return; }
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName || "")) return;
+  const press = w => { const b = TOUR.docket.querySelector(`[data-do="${w}"]`); if(b && !b.disabled){ b.click(); ev.preventDefault(); } };
+  if(ev.key === "ArrowRight") press("next");
+  if(ev.key === "ArrowLeft") press("back");
+});
+// The price is only "set" once the slider is let go, or the docket would jump about under the drag.
+document.addEventListener("pointerdown", ev => { if(TOUR && ev.target.matches && ev.target.matches('input[type="range"]')) TOUR.t.held = true; });
+for(const up of ["pointerup", "pointercancel"])
+  document.addEventListener(up, () => { if(TOUR) TOUR.t.held = false; });
+
+/* NOT SURE WHAT TO PICK? Four choices before the first screen is a lot to ask of somebody who has
+   never played, so there is one sensible opening with a single button on it. */
+function buildFirstTime(near){
+  if(!near || !near.parentNode || !$("#concepts") || $("#firsttime")) return;
+  const m = tourMemory();
+  if(m.done || m.declined || hasSave()) return;
+  const concept = conceptById("neighborhood-standard"), site = SITES.find(s => s.id === "suburban-high-street");
+  const box = document.createElement("div");
+  box.id = "firsttime"; box.className = "firsttime";
+  box.innerHTML = `<div><h2>Playing for the first time?</h2><p>We'll set you up with a small neighborhood restaurant on a quiet, cheap street, ` +
+    `then show you how everything works.</p></div><button class="btn primary">Start here</button>`;
+  box.querySelector("button").onclick = () => { chosenChef = "cook"; LAUNCH_SPEND = 0; start(site, concept.id); };
+  const top = near.parentNode.querySelector(".lede");
+  near.parentNode.insertBefore(box, top ? top.nextSibling : near.parentNode.firstChild);
+}
+
 
 buildSetup();
 </script>
