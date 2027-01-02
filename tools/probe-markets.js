@@ -65,7 +65,9 @@
    view.onclick({target:{closest:()=>({dataset:{market:val}})}});
  };
  try{
-   again();for(const v of ["city-2","pin-2-2-0","pin-2-2-1","compare","jump-1","terms","offer-defer","review","sign"])click(v);
+   again();click("next");click("prev");click("focus-3");
+   if(!view.innerHTML.includes("Scout Miami"))throw Error("city preview");
+   click("focus-2");for(const v of ["city-2","pin-2-2-0","pin-2-2-1","compare","jump-1","terms","offer-defer","review","sign"])click(v);
    if(G.sites.length!==2)throw Error("lease signing");
    for(const v of ["open-3","inspect","terms","offer-credit","review","sign"])click(v);
    if(G.sites.length!==3||!G.sites[2].takenOver)throw Error("purchase");

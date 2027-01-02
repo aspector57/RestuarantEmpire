@@ -571,33 +571,75 @@ body::before{
 @media(max-width:520px){.wrap .fieldTip{display:block}.wrap .fieldTip button{margin-top:8px}}
 @media(prefers-reduced-motion:no-preference){.fieldTip{animation:fieldEnter .2s ease-out}@keyframes fieldEnter{from{opacity:.4;transform:translateY(-5px)}}}
 
-/* Properties: market desk */
-.mk{--pine:#153e34;--fog:#f5f2e8;--gold:#f7cf72;display:grid;gap:13px;min-width:0;line-height:1.45}
-.mk *{box-sizing:border-box}
-.mk .mk-head{background:var(--pine);color:var(--fog);padding:18px;border-radius:12px}
-.mk .mk-head strong{display:block;font:normal clamp(24px,3vw,34px) Georgia,serif;letter-spacing:-.03em;color:#fff8e9}
-.mk .mk-head small{color:var(--gold);letter-spacing:.13em;font-weight:700;font-size:10px;text-transform:uppercase}
-.mk .mk-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px;justify-content:space-between}
-.mk .mk-row>*{min-width:0}
-.mk .mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:10px}
-.mk .mk-box{display:grid;align-content:start;gap:7px;border:1px solid var(--line);padding:13px;border-radius:9px;min-width:0}
-.mk .mk-box strong{font:normal 20px Georgia,serif;color:inherit}
-.mk button,.mk select{border:1px solid var(--line);color:inherit;background:var(--surface);font:inherit;font-weight:600;min-height:39px;padding:8px 11px;border-radius:7px;line-height:1.25;cursor:pointer;max-width:100%;white-space:normal}
-.mk button:hover,.mk button:focus-visible,.mk select:focus-visible{outline:2px solid #bd8f39;outline-offset:1px}
-.mk button[aria-pressed=true],.mk button.mk-main{background:var(--pine);border-color:var(--pine);color:#fff8e9}
-.mk button.mk-gold{background:var(--gold);color:#17372d;border-color:var(--gold)}
-.mk button:disabled{opacity:.55;cursor:default}
-.mk .mk-note{font-size:13px;border-left:3px solid #b39459;padding:5px 10px}
-.mk .mk-chip{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
-.mk .mk-bar{display:flex;gap:3px;height:36px;align-items:end}
-.mk .mk-bar i{flex:1;background:#98a99b;border-radius:3px 3px 0 0}
-.mk .mk-bar i.hot{background:#ce922e}
-.mk .mk-rules{border-top:1px solid var(--line);padding-top:9px}
-.mk .mk-mid{color:var(--muted);font-size:12px}
-.mk .mk-price{font-variant-numeric:tabular-nums;font-weight:bold}
-.mk .mk-flex{flex:1 1 105px}
-.mk .mk-box[data-choice=true]{border-color:#ca9638;box-shadow:inset 0 0 0 1px #ca9638}
+/* Properties: market desk. One offline atlas, four city bands. */
+.card[data-card=expansion]>h3{display:none}
+.mk{container-type:inline-size;--pine:#103b32;--gold:#f8cf74;--rule:#d7d6c8;--quiet:#566961;--paper:#fffcf4;--soft:#f1f1e6;--art:url("market-cities.jpg");display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:#18352d;background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:14px;line-height:1.45;font:14px/1.45 system-ui,sans-serif;min-width:0;font-variant-numeric:tabular-nums}
+.mk *{box-sizing:border-box;min-width:0}
+.mk button,.mk select{appearance:auto;font:600 13px/1.28 system-ui,sans-serif;color:var(--pine);cursor:pointer;background:var(--paper);border:1px solid #c7cdbf;box-shadow:none;min-height:40px;padding:9px 12px;border-radius:8px;white-space:normal;max-width:100%;text-align:center;letter-spacing:0;text-transform:none}
+.mk button:hover:not(:disabled){border-color:#ad7322;box-shadow:0 0 0 1px #ad7322}
+.mk :is(button,select):focus-visible{outline:3px solid #cc8724;outline-offset:2px}
+.mk button:disabled{opacity:.56;cursor:default}
+.mk button[aria-pressed=true],.mk button.mk-main{background:var(--pine);color:white;border-color:var(--pine)}
+.mk button.mk-gold{background:var(--gold);border-color:var(--gold);color:#152f26}
+.mk .mk-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.mk .mk-price{font-weight:650;overflow-wrap:anywhere}
+.mk .mk-row>b{margin-left:auto}
+.mk .mk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mk .mk-grid label,.mk .mk-mid{color:var(--quiet);font-size:12px}
+.mk select{width:100%;margin-top:4px;text-align:left;font-size:14px}
+.mk .mk-chip,.mk .mk-head small{font:750 10.5px/1.35 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.mk .mk-chip{color:var(--quiet)}
+.mk .mk-head{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;position:relative;isolation:isolate;overflow:hidden;padding:clamp(16px,3.5cqi,32px);min-height:clamp(196px,29cqi,280px);border-radius:11px;background:var(--pine);color:#fffaf0}
+.mk .mk-crop:before,.mk .mk-scene{background-color:var(--pine);background-image:var(--art);background-position:var(--x,68%) var(--y);background-repeat:no-repeat}
+.mk .mk-crop{position:absolute;inset:0;z-index:-2;container-type:size}
+.mk .mk-crop:before{content:"";position:absolute;inset:0;background-size:auto 410%;background-size:max(101%,410cqh) auto}
+.mk .mk-head:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071e1cf5,#071e1cc9 32%,#071e1c25 79%),linear-gradient(0deg,#071e1c88,transparent 70%)}
+.mk .mk-head small{color:#ffde97}
+.mk .mk-head strong{font:normal clamp(32px,6.6cqi,62px)/1.08 Georgia,serif;color:ivory;letter-spacing:-.035em;margin:8px 0}
+.mk .mk-head .mk-pitch{max-width:330px;font-size:14px;color:ivory}
+.mk .mk-head .mk-row{margin-top:16px}
+.mk .mk-head button:not(.mk-gold){font-size:20px;line-height:1;color:white;background:#0b211dcc;border-color:#ffffff85}
+.mk .mk-head.mk-short{min-height:112px;padding:17px 20px}
+.mk .mk-head.mk-short strong{font-size:30px}
 
+.mk .mk-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mk .mk-tabs button{padding:4px 4px 8px;display:grid;gap:7px;overflow:hidden}
+.mk .mk-tabs button[aria-pressed=true]{background:#12392e;box-shadow:inset 0 0 0 2px #f5bf60}
+.mk .mk-scene{height:clamp(42px,7cqi,78px);background-size:max(101%,calc(4.15 * clamp(42px,7cqi,78px))) auto;border-radius:5px}
+.mk .mk-toolbar{border-bottom:1px solid var(--rule);padding-bottom:10px}
+.mk .mk-toolbar button{border:0;min-height:35px;padding:8px 11px}
+.mk .mk-box{display:grid;align-content:start;gap:9px;border:1px solid var(--rule);padding:15px;border-radius:10px;background:#fffef9;overflow-wrap:anywhere}
+.mk .mk-box strong,.mk .mk-heading{font:normal 22px/1.14 Georgia,serif;letter-spacing:-.015em;color:var(--pine)}
+.mk .mk-box .mk-scene{margin:-15px -15px 2px;height:78px;background-size:max(101%,325px) auto;border-radius:9px 9px 0 0}
+.mk .mk-note{font-size:13px;border-left:3px solid #c79038;background:var(--soft);padding:11px 14px;border-radius:0 7px 7px 0}
+.mk .mk-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--soft);border-radius:10px}
+.mk .mk-metrics>div{padding:13px;display:grid;gap:3px}
+.mk .mk-metrics b{font:normal clamp(19px,3.25cqi,28px)/1.2 Georgia,serif;letter-spacing:-.02em}
+.mk .mk-good{color:#146646}
+.mk .mk-bad{color:#aa3e2b}
+.mk .mk-bar{display:flex;align-items:end;height:79px;gap:3px;border-bottom:1px solid var(--rule);background:linear-gradient(0deg,transparent 49%,#e8e8de 49%,#e8e8de 51%,transparent 51%)}
+.mk .mk-bar i{display:block;flex:1;background:#397969;border-radius:4px 4px 0 0}
+.mk .mk-bar i.hot{background:#d18c2e}
+.mk .mk-flex{flex:1 1 105px}
+.mk .mk-scroll{overflow:auto}
+.mk .mk-table{width:100%;min-width:465px;border-collapse:collapse;font:13px/1.35 system-ui,sans-serif}
+.mk .mk-table :is(td,th){padding:10px 6px;border-bottom:1px solid var(--rule);text-align:right;background:transparent;color:inherit;font-size:13px;white-space:normal}
+.mk .mk-table :is(th,td):first-child{text-align:left}
+.mk .mk-table th{font-weight:600;color:var(--quiet)}
+.mk .mk-table tr[data-choice=true]{background:#e8efdf}
+.mk .mk-table button{padding:7px;min-height:32px;font-size:12px}
+.mk .mk-contract{padding:18px;border:1px solid var(--rule);border-top:4px solid var(--pine);border-radius:5px;background:#fffef9;display:grid;gap:12px}
+.mk .mk-total{padding-top:12px;border-top:1px dashed #a5ad9e;font-size:17px}
+.mk .mk-contract .mk-chip{color:#866125}
+@container (max-width:550px){
+ .mk .mk-grid{grid-template-columns:minmax(0,1fr)}
+ .mk .mk-metrics,.mk .mk-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+ .mk .mk-head:after{background:linear-gradient(90deg,#061f1dea,#061f1d54),linear-gradient(0deg,#061f1dae,transparent)}
+ .mk .mk-toolbar button{padding:7px}
+ .mk .mk-toolbar>b{margin-left:0}
+}
+@media(prefers-reduced-motion:no-preference){.mk .mk-head{animation:mkShow .2s ease-out}@keyframes mkShow{from{opacity:.78}to{opacity:1}}}
 </style>
 
 <div class="wrap">
@@ -2305,12 +2347,28 @@ function expansionPanel(){
     const e=q.estimate;
     return small(conceptById(q.concept).name+" · "+e.seats+" seats · "+q.property.maxArea+" sq ft")+
       line("Rent minimum",money(q.property.rent)+"/mo")+line(q.buy?"Asking price":"To open",money(e.cost))+
-      line("Guests / day","≈ "+e.covers)+line("30-day result",money(e.gross));
+      line("Guests / day","≈ "+e.covers)+line("30-day result",result(e.gross));
   };
+  const state=["NJ","NY","IL","FL"];
+  const band=i=>'style="--y:'+(.45+i*33.03)+'%"';
+  const scene=i=>'<span class="mk-scene" aria-hidden="true" '+band(i)+'></span>';
+  const result=n=>'<span class="'+(n<0?"mk-bad":"mk-good")+'">'+money(n)+'</span>';
+  const time=h=>((h%12)||12)+(h<12?" am":" pm");
+  const metric=(label,val)=>'<div><span class="mk-mid">'+label+'</span><b>'+val+'</b></div>';
+  const metrics=q=>'<div class="mk-metrics">'+metric("Guests / day",q.estimate.covers)+metric("Minimum rent",money(q.property.rent))+metric("Opening cash needed",money(q.estimate.cost))+metric("30-day result",result(q.estimate.gross))+'</div>';
   function draw(){
     const city=MARKETS[d.city],district=SITES[d.district];
-    let html='<div class="mk-head"><small>Expansion &nbsp; / &nbsp; '+(d.step==="cities"?"Find a market":district.name)+'</small><strong>'+city.name+'</strong>'+city.pitch+'</div>';
-    html+='<div class="mk-row">'+btn("cities","Cities","",false,d.step==="cities")+btn("list","Properties","",false,d.step==="list")+btn("compare","Compare ("+d.pins.length+")","",!d.pins.length,d.step==="compare")+'<b>'+money(G.cash)+' cash</b></div>';
+    const browsing=d.step==="cities",comparing=d.step==="compare";
+    const title={list:"Available properties",research:"Site report",terms:"Negotiation",review:"Final review",compare:"Your shortlist"};
+    let html='<div class="mk-row mk-toolbar">'+btn("cities","Cities","",false,browsing)+btn("list","Properties","",false,d.step==="list")+btn("compare","Compare ("+d.pins.length+")","",!d.pins.length,comparing)+'<b>'+money(G.cash)+' cash</b></div>';
+    if(!comparing){
+      html+='<div class="mk-head '+(browsing?"":"mk-short")+'" '+band(d.city)+'><span class="mk-crop" aria-hidden="true"></span><small>'+
+        (browsing?'Expansion &nbsp; / &nbsp; 0'+(d.city+1)+' of 04 &nbsp; · &nbsp; '+city.tag:title[d.step])+
+        '</small><strong>'+(browsing?city.name:city.name+' · '+district.name)+'</strong>';
+      if(browsing)html+='<div class="mk-pitch">'+city.pitch+'</div><div class="mk-row">'+btn("prev",'<span aria-label="Previous city">‹</span>')+btn("list","Scout "+city.name+" →","mk-gold")+btn("next",'<span aria-label="Next city">›</span>')+'</div>';
+      html+='</div>';
+    }
+    if(browsing) html+='<div class="mk-tabs">'+MARKETS.map((m,i)=>btn("focus-"+i,scene(i)+m.name,"",false,i===d.city)).join("")+'</div>';
     if(d.notice)html+='<div role="status">'+note(d.notice)+'</div>';
     const signed=G.sites[G.active].contract;
     if(signed && d.step==="cities")html+=note("Current location · "+G.site.name+" · signed day "+signed.day+" for "+money(signed.cost)+". Current minimum "+money(G.site.rent)+"/mo.");
@@ -2319,12 +2377,15 @@ function expansionPanel(){
       html+='<div class="mk-grid"><label>Opening concept<br><select data-mk-select="concept">'+CONCEPTS.map(c=>'<option value="'+c.id+'" '+(d.concept===c.id?"selected":"")+'>'+c.name+'</option>').join("")+'</select></label><label>District<br><select data-mk-select="district">'+SITES.map((s,j)=>'<option value="'+j+'" '+(d.district===j?"selected":"")+'>'+s.name+'</option>').join("")+'</select></label></div>';
     }
     if(d.step==="cities"){
-      html+='<div class="mk-row">'+btn("prev","‹ Previous city")+btn("list","Scout "+city.name,"mk-main")+btn("next","Next city ›")+'</div>';
-      html+=chip("Compare the same transit corner in four cities")+small("Game estimates for your menu and hours. City profiles are fictional. Select a district or change your concept to test the fit.");
-      html+='<div class="mk-grid">'+MARKETS.map((m,i)=>{
-        const q=quote(1,"ask",i),e=q.estimate;
-        return '<div class="mk-box" data-choice="'+(i===d.city)+'">'+chip(m.tag)+'<strong>'+m.name+'</strong>'+line("Interested / day",e.demand)+line("Can serve",e.covers)+line("Minimum rent",money(q.property.rent))+line("30-day result",money(e.gross))+small("Peak "+e.peak+":00 · "+e.constraint+" limit"+(q.sold?" · Reference only":""))+btn("city-"+i,"Scout "+m.name,"mk-main")+'</div>';
-      }).join("")+'</div>';
+      const plans=MARKETS.map((m,i)=>quote(1,"ask",i)),q=plans[d.city],e=q.estimate;
+      html+=chip("Transit corner · "+district.name)+metrics(q);
+      const shortage=Math.max(0,e.demand-e.covers);
+      html+=note((q.sold?"Reference only. This corner is taken. ":"")+(shortage>2?
+        "About "+shortage+" potential guests a day exceed your capacity. "+(e.constraint==="seats"?"Look for room to seat more people.":"Check the kitchen before paying for more foot traffic."):
+        "Your busiest hour starts at "+time(e.peak)+". Compare smaller spaces before committing to a large room."));
+      html+='<div class="mk-heading">Compare markets</div>'+small("Same concept and corner in each city. Fictional market estimates. Scroll across for details.")+
+        '<div class="mk-scroll" tabindex="0" role="region" aria-label="Market estimates"><table class="mk-table"><thead><tr><th>City</th><th>Demand / day</th><th>Served</th><th>Peak</th><th>30 days</th><th>Sites</th></tr></thead><tbody>'+
+        plans.map((plan,i)=>'<tr data-choice="'+(i===d.city)+'"><td>'+MARKETS[i].name+', '+state[i]+'</td><td>'+plan.estimate.demand+'</td><td>'+plan.estimate.covers+'</td><td>'+time(plan.estimate.peak)+'</td><td>'+result(plan.estimate.gross)+'</td><td>'+btn("city-"+i,"Scout")+'</td></tr>').join("")+'</tbody></table></div>';
     }else if(d.step==="list"){
       html+=note(district.blurb+" The trading business keeps its existing menu. Other plans use your selected concept.");
       html+='<div class="mk-grid">'+PROPERTIES.map((p,i)=>{
@@ -2333,11 +2394,12 @@ function expansionPanel(){
       }).join("")+'</div>';
     }else if(d.step==="compare"){
       const qs=d.pins.map(p=>marketQuote(p));
-      html+=chip("Pinned plans · current asking terms")+'<div class="mk-grid">'+qs.map((q,i)=>'<div class="mk-box"><strong>'+q.property.name+'</strong>'+summary(q)+small(q.sold?"Off the market":q.why||"Available")+'<div class="mk-row">'+btn("jump-"+i,"Review","mk-main",q.sold)+btn("remove-"+i,"Remove")+'</div></div>').join("")+'</div>';
+      html+='<div class="mk-heading">Your shortlist</div>'+small("Current asking terms · choose a property to research its costs and capacity.")+'<div class="mk-grid">'+qs.map((q,i)=>'<div class="mk-box">'+scene(Number(q.code.split("-")[0]))+'<strong>'+q.property.name+'</strong>'+summary(q)+small(q.sold?"Off the market":q.why||"Available")+'<div class="mk-row">'+btn("jump-"+i,"Review","mk-main",q.sold)+btn("remove-"+i,"Remove")+'</div></div>').join("")+'</div>';
       if(qs.length>1){
         const base=qs[0];html+=qs.slice(1).map(q=>{
           const x=q.estimate,y=base.estimate;
-          return note(q.property.address+" vs "+base.property.address+" · "+money(x.sales-y.sales)+" sales difference less "+money((x.sales-x.gross)-(y.sales-y.gross))+" cost difference = "+money(x.gross-y.gross)+" over 30 days.");
+          const delta=x.gross-y.gross;
+          return '<div class="mk-contract">'+chip(q.property.address+" vs "+base.property.address)+line("Change in sales",money(x.sales-y.sales))+line("Change in costs",money((x.sales-x.gross)-(y.sales-y.gross)))+line("Difference over 30 days",result(delta))+'</div>';
         }).join("");
       }
     }else{
@@ -2348,19 +2410,19 @@ function expansionPanel(){
         html+='<div class="mk-box"><strong>'+q.name+'</strong>'+summary(q)+line("Service hours",hours(q))+line("Demand / day",e.demand)+line("Likely limit",e.constraint)+
         '<div class="mk-bar" aria-hidden="true">'+p.traffic.map((v,h)=>'<i title="'+h+':00" class="'+(h===e.peak?"hot":"")+'" style="height:'+Math.round(100*v/max)+'%"></i>').join("")+'</div>'+small("Street traffic · midnight to midnight. Open-hours peak in gold at "+e.peak+":00.")+'</div>';
         html+=note(e.demand>e.covers+2?"Around "+(e.demand-e.covers)+" potential guests a day exceed this setup’s capacity. Check "+(e.constraint==="seats"?"seating and table service":"the kitchen")+" before paying for more traffic.":"The street sets the pace here. Try different hours or a different menu before paying for more space.");
-        html+=chip("Research · 30 similar days")+line("Sales",money(e.sales))+line("Food + labor",money(e.food+e.payroll))+line("Running costs",money(e.running))+line("Projected rent",money(e.rent))+line("Operating result",money(e.gross));
+        html+='<div class="mk-contract">'+chip("30-day operating forecast")+line("Sales",money(e.sales))+line("Food + labor",money(e.food+e.payroll))+line("Running costs",money(e.running))+line("Projected rent",money(e.rent))+'<div class="mk-total">'+line("Operating result",result(e.gross))+'</div></div>';
         html+=line("If volume changes ±20%",money(e.low)+" to "+money(e.high))+small("Illustrative range with the same staff, limited by seats and kitchen. You can compare up to three plans.");
         if(q.buy)html+=note((q.inspected?"Inspection · ":"What you notice · ")+q.condition)+(q.repair?note(q.repair):"")+(q.inspected?"":btn("inspect","Buy an inspection · $300","",G.cash<300||q.sold));
         html+='<div class="mk-row">'+pin(q)+btn("terms","Negotiate terms","mk-main",q.sold)+'</div>';
       }else{
-        html+=note("“"+l.space.landlord+"”")+line(q.buy?"Seller’s ask":"Listed key money",money(q.asking));
+        html+='<div class="mk-contract">'+chip(d.step==="terms"?"Proposed terms":"Before you sign")+'<div class="mk-heading">'+q.name+'</div>'+note("“"+l.space.landlord+"”")+line(q.buy?"Seller’s ask":"Listed key money",money(q.asking));
         if(d.step==="terms"){
           const opts=q.buy?[["ask","Asking price"],["low","Offer 15% less"],["credit","Request inspection credit"]]:[["ask","Listed terms"],["defer","Lower upfront"],["advance","Lower rent"],["low","Cut both by 15%"]];
           html+='<div class="mk-row">'+opts.map(([id,label])=>btn("offer-"+id,label,"mk-flex",false,d.offer===id)).join("")+'</div>'+note(q.reply);
         }else html+=chip("Final review · "+conceptById(q.concept).name);
         html+=line(q.buy?"Purchase price":"Key money",money(q.price))+(q.buy?small("Includes trading name, fitted room, equipment, opening stock and team. Building remains leased.")+note(q.inspected?q.condition:"Uninspected. You inherit any existing problem.") :line("Fit-out and stock",exact(e.cost-q.price)))+
           line("Minimum rent",money(p.rent)+"/mo")+small("Monthly rent is the higher of this minimum or "+(100*e.rate).toFixed(1)+"% of sales under current terms.")+
-          line("30-day result",money(e.gross))+line("Due at signing",exact(e.cost))+line("Cash remaining",q.gap<0?money(q.gap):exact(q.gap));
+          line("30-day result",result(e.gross))+'<div class="mk-total">'+line("Due at signing",exact(e.cost))+line("Cash remaining",q.gap<0?money(q.gap):exact(q.gap))+'</div></div>';
         if(!q.buy && d.offer!=="ask" && d.offer!=="low"){
           const ask=quote(d.index);html+=note("Versus asking terms · "+money(q.price-q.asking)+" upfront, "+money(p.rent-ask.property.rent)+" monthly minimum. Over 24 months at the minimum, the difference is "+money(q.price-q.asking+24*(p.rent-ask.property.rent))+".");
         }
@@ -2372,12 +2434,14 @@ function expansionPanel(){
     root.onchange=ev=>{
       const which=ev.target.dataset.mkSelect;if(!which)return;
       d[which]=which==="district"?+ev.target.value:ev.target.value;d.notice="";draw();
+      root.querySelector?.('[data-mk-select="'+which+'"]')?.focus?.({preventScroll:true});
     };
     root.onclick=ev=>{
       const b=ev.target.closest("[data-market]");if(!b||b.disabled)return;
       const [act,...rest]=b.dataset.market.split("-"),value=rest.join("-");
       d.notice="";
-      if(act==="prev"||act==="next")d.city=(d.city+(act==="next"?1:-1)+MARKETS.length)%MARKETS.length;
+      if(act==="focus")d.city=+value;
+      else if(act==="prev"||act==="next")d.city=(d.city+(act==="next"?1:-1)+MARKETS.length)%MARKETS.length;
       else if(act==="city"){d.city=+value;d.step="list";}
       else if(act==="open"){d.index=+value;d.step="research";d.offer="ask";}
       else if(act==="offer")d.offer=value;
@@ -2399,6 +2463,9 @@ function expansionPanel(){
         }
       }else d.step=act;
       draw();
+      const same=root.querySelector?.('[data-market="'+b.dataset.market+'"]');
+      if(["offer","focus","prev","next","pin"].includes(act))same?.focus?.({preventScroll:true});
+      else root.scrollIntoView?.({block:"start"});
     };
   }
   draw();
