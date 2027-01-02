@@ -263,7 +263,9 @@ Before any binding action, show a single review with the address, counterparty, 
 
 ### Choose a city · Franchise-style market selection
 
-**Aaron’s direction, January 2, 2027.** Give entering a new market the sense of occasion of choosing an expansion city in a sports franchise mode. Use Madden’s quick city comparison and NBA 2K’s market economics as references. Keep the presentation original to Restaurant Empire. The player is growing a group and keeps the restaurants already open.
+**Approved by Aaron, January 2, 2027.** Give entering a new market the sense of occasion of choosing an expansion city in a sports franchise mode. Use Madden’s quick city comparison and NBA 2K’s market economics as references. Keep the presentation original to Restaurant Empire. The player is growing a group and keeps the restaurants already open.
+
+**City identity and reputation.** Give each city its own skyline, weather, dining culture, seasonal events and competitive landscape. Let national competition wins and TV appearances build recognition in distant markets. Show why diners have heard of the brand while keeping local demand for the proposed menu a separate question. The launch cities, example ratings and numerical effects remain open for playtesting.
 
 **Proposed screen · Where should we open next?** Choose an existing concept or browse with no concept selected. Move left and right through real cities. The selected city fills the screen with a skyline, its name, one memorable sentence about the dining scene and a consistent set of market indicators. A small locator map can show existing locations and the selected city. Browsing works entirely through the city cards. Skip straight to available properties when opening another location in a familiar market.
 
