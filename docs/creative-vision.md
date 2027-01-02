@@ -10,7 +10,7 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 **Expansion update.** [Business expansion](#business-expansion--from-a-vacant-storefront-to-opening-night) covers scouting, concept design, negotiation, takeovers, opening night and geographic growth. Prototype one decision from shortlist to the first weekly report. This expands the design without changing the game rules.
 
-**Aaron’s expansion feedback.** Negotiating deals, acquiring struggling restaurants, designing original concepts and geographic expansion are approved creative directions. Specific mechanics and tuning remain proposals. [Market research and building choice](#market-research-and-building-choice) adds the requirement to compare different properties within a neighborhood and understand the payoff from higher rent.
+**Aaron’s expansion feedback.** Market research, varied properties within each neighborhood, negotiating deals, acquiring struggling restaurants, designing original concepts, geographic expansion and evolving neighborhoods are approved creative directions. Specific mechanics and tuning remain proposals. [Market research and building choice](#market-research-and-building-choice) adds the requirement to compare different properties within a neighborhood and understand the payoff from higher rent.
 
 ## Start here, Claude
 
@@ -192,6 +192,12 @@ The station corner gets more morning traffic and has space for a second barista.
 **Put the tradeoff on the comparison screen.** Let players select any two addresses, hold the concept constant and see how many extra orders must be served to cover the difference. Then hold the address constant and compare concepts. Show low, likely and high outcomes, the busiest hour, the limiting factor, the cash needed to open and what evidence could change the recommendation. Recalculate when rent terms change. Use the full rent and staffing rules when a sales threshold or extra shift changes costs.
 
 **First build and checks.** Extend the two-district prototype with three distinct spaces in one district. Reuse existing traffic, crowd, menu appeal, opening hours, capacity and rent logic. Separate address terms from district defaults and preserve current leases in existing saves. At opening, compare forecasts to actual guest counts, average checks and wait losses after seven days and a full month. Test that the kiosk can win with weak demand, the corner can win with commuter volume, and the hall can win with a genuinely different business model. Changing only the rent should never raise a property's popularity.
+
+**Approved direction · A restaurant can change its market.** Early on, a café may depend on the commuters passing its door. Over time, a quiet side-street restaurant can earn a following that draws diners from across town. Show how many guests came specifically for the restaurant alongside walk-ins. Let exceptional food, loyal guests and a strong brand overcome a weak initial market fit. Keep the research report clear about what could change that outlook.
+
+A transit opening, a departing employer, new apartments, a growing university or a competitor closing can change who comes to a street. Sustained success by the player or a rival can also attract complementary businesses and turn a quiet block into a dining destination. Give visible warning before higher demand affects a future lease renewal. Honor signed terms. This gives owners a reason to consider buying the building while the neighborhood is still inexpensive.
+
+**Playtest proposal.** Follow one quiet street over several years with and without a destination restaurant. Compare visiting diners, surrounding trade and renewal offers. Check that a player can explain what changed, that passing traffic and destination visits are counted once, and that a successful tenant can still benefit from staying.
 
 ### Four ways to invest
 
