@@ -57,10 +57,10 @@ const TITLE=(()=>{
   box.append(button('Career',()=>go('career'),'choice','Take over a struggling restaurant and give it a future.'),
    button('Sandbox',()=>launch(false),'choice','Choose your location, menu, and opening budget.'));
   /* Optional, and kept for next time. */
-  const d=CREATOR.kept(),mine=el('div',null,'mine'),face=d.owner&&portrait({owner:d.owner});
+  const d=CREATOR.kept(),mine=el('div',null,'mine');
   const you=button(d.owner?d.player||'Your owner':'Create your owner',()=>CREATOR.open('owner',{draft:d,back:()=>{},done(x){CREATOR.keep({...CREATOR.kept(),owner:x.owner,player:x.player});go('new')}}),'',d.owner?'Change your owner':'Optional');
   const place=button(d.brand?d.name||'Your restaurant':'Create your restaurant',()=>CREATOR.open('restaurant',{draft:d,name:'',back:()=>{},done(x){CREATOR.keep({...CREATOR.kept(),brand:x.brand,name:x.name,logo:x.logo||null,look:x.look});go('new')}}),'',d.brand?'For a Sandbox game':'Optional, for Sandbox');
-  if(face){const i=el('img');i.alt='';i.src=face;you.prepend(i)}
+  if(d.owner)you.prepend(faceOf(d.owner))
   if(d.brand){const i=el('img');i.alt='';i.src=SIGN.picture(d.brand,d.name||'P',108);i.style.background=d.brand.colors[0];place.prepend(i)}
   mine.append(you,place);box.append(mine);
  }
@@ -139,7 +139,7 @@ const TITLE=(()=>{
    const row=el('div',null,'save');
    row.append(el('div','Slot '+s.n+(s.saved?'  ·  '+line(s):''),'overline'),
     el('div',s.saved?s.name:s.broken?'Unreadable save':'Empty','saveName'));
-   const face=s.owner&&portrait({owner:s.owner});if(face){const i=el('img',null,'saveFace');i.alt='';i.src=face;row.prepend(i)}
+   if(s.owner)row.prepend(faceOf(s.owner,'saveFace'))
    if(s.saved)row.append(button('Play',()=>result(GAME.load(s.n))),button('Save a copy',()=>copy(s)));
    if(s.saved||s.broken)row.append(button('Delete',()=>{removing=s;go('confirm')},'danger'));
    else row.append(button('New game',()=>{draft.slot=s.n;go('new')}));
@@ -198,11 +198,16 @@ const TITLE=(()=>{
   const a=[3.35,1.32,z],b=[2.3,1.22,z-.35];
   GAME.scene.play([{from:a,to:b,look:'room',seconds:28,fov:48},{from:b,to:a,look:'room',seconds:28,fov:48}],{loop:true});
  }
+ /* A face, as soon as its picture has been unpacked and taken. */
+ function faceOf(owner,cls){
+  const i=el('img',null,cls);i.alt='';let tries=0;
+  const take=()=>{const src=portrait({owner});if(src)i.src=src;else if(titleUp&&++tries<100)setTimeout(take,250)};setTimeout(take,0);return i;
+ }
  function hide(started=false){
   if(!titleUp)return;
   if(!started&&!GAME.playing())return launch(false);
   titleUp=false;GAME.scene.stop();GAME.scene.alive(false);
-  document.body.classList.remove('titled');root.remove();root=null;
+  document.body.classList.remove('titled');root.remove();root=null;CREATOR.redress();
  }
  function start(){show();draft.slot=undefined;go('new')}
  function wanted(){

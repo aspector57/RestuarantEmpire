@@ -20,20 +20,25 @@ Build a restaurant empire. The first room is personal. The second asks who you t
 - New games begin with a customizable owner. Give players complete presets and independent edits. Restaurant brands support a custom logo, uniforms, signage, menus and local variations. Preserve inherited identities and offer anniversary throwbacks. Keep appearance independent of ability.
 - Keep travel and seasons in active design. Delegate before leaving town. Retain the five-tier cooking circuit, a rare introductory cook-off, special nights, legacy and meaningful quiet moments. Details and open questions live in the creative brief.
 
-## Six workstreams at the verified snapshot
+## Six workstreams after the overnight build of January 2
 
-| Workstream | Already present | Remaining work and first acceptance check |
+Everything below is on `claude/kind-wright-cjpcqc`, in the built `web/Restaurant3D.html`, and **has not been played by a person yet**. What was run, and the numbers, are under *Morning report*.
+
+| Workstream | Working now | Remaining |
 | --- | --- | --- |
-| 1 · Memories | Existing firsts and guest history. First return note, IDs and regular follow-up drafted in first-month.md. | Build company storage, scrapbook UI and room placement. Same guest gets line two exactly once. Reload, rename and sell without losing it. |
-| 2 · Competition and pacing | Existing five tiers, theme, basket, judging, rivals and results. Audit and calmer simulation trial documented. | Live calmer rules and quieter career presentation pending. Later stage the podium and introductory cook-off. Judge and contestant writing remains. |
-| 3 · Seasons and calendar | Existing season clock and dated events. Four lighting and window treatments drafted. | Render seasonal changes and expose upcoming dates. Resolve 360/365 drift with migration tests. Verify four views without changing the camera. |
-| 4 · Traveling chef | Bologna host, three days, two choices, recipe wording and return in first-month.md. | Acting lead, absence, payment, workshop UI, results and reward persistence. Compare away-night service and reload before the return. |
-| 5 · After hours | Direction, relationship systems and a starter scene below. Eight passive service moments are separate from after-hours conversations. | Build voluntary stay/leave, eligibility, more scenes and callbacks. No prompt on every close. Never summon departed staff. |
-| 6 · Tutorial | Action detection on Claude’s branch. Fourteen conditional step definitions in dccde1d. Headless tutorial probe passed 44 checks and the steps were traversed in sandbox and all three careers. | Add visible guide, highlights and controls. Retire duplicate guides once verified. Test in a browser, including a skipped night, replay and save/resume during a story. |
+| 1 · Memories | `memories.js`: one page per guest and restaurant, two lines, names frozen on the day. Scrapbook at the desk, an open book by the window to click | More kinds of memory |
+| 2 · Pacing | `schedule.js`: 38 to 40 percent of the first 14 days ask nothing, was 1 to 3. `quiet.js`: small things to see | Days 15 to 30 reach about 7 quiet days of 16; the aim was 8. Cook-off after the playtest |
+| 3 · Seasons and calendar | `seasons.js`, `calendar.js` | Staff wiping the sill and refilling water. The 360 and 365 day years are left alone: changing them moves dates in old saves |
+| 4 · Traveling chef | A second-in-command (`lead.js`) who can run a night | Bologna itself, after the playtest |
+| 5 · After hours | Nothing new | All of it |
+| 6 · Tutorial | On screen (`guide.js`), fourteen steps | Whether it helps a new player |
+| 7 · Creators | `brand.js`, `front.js`, `looks.js`, `creators.js` and `.css` | Separate faces, hair and outfits; cropping a logo; throwbacks |
 
-The branch contains planning and tutorial data. The two screens below are art direction. No nightly build or browser pass is implied by this document.
+**Files of ChatGPT’s that Claude changed or made overnight:** `schedule.js` and `quiet.js` (the passing lines), `creators.js`, `creators.css`, `guide.js`, the tour, scrapbook and calendar parts of `story.css` and `linked.js`, and the creator cards in `title.js`. They are ChatGPT’s to restyle and reword.
 
-## Overnight brief for Claude
+**Next task:** Aaron’s playtest, with the saves in [docs/playtest](playtest/README.md). Then the introductory cook-off or Bologna, whichever he wants first.
+
+## Overnight brief for Claude (done, kept for the record)
 
 Work from the latest integration branch. Check for concurrent work and create one integration point for this run. Keep main unchanged unless Aaron separately requests it. Push small tested commits and leave the most complete playable build available. If one task is blocked, record why and move to the next independent task.
 

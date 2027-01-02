@@ -143,7 +143,7 @@ if(cast){
  const pictures3=new Map();
  portrait=({guest,owner,size=168})=>{
   const key=JSON.stringify([guest,owner,size]);if(pictures3.has(key))return pictures3.get(key);
-  if(sim&&!sim.done&&speed)return null;                       // never in the middle of dinner: it takes a moment
+  if(sim&&!sim.done&&speed&&!titleUp)return null;                       // never in the middle of dinner: it takes a moment
   const g=owner?ownerPerson(owner):guestPerson(guest);if(!g)return null;
   people.remove(g);const was=[inside,motionBlend,lifeClock];
   g.offset=3.1;g.mood='content';

@@ -29,12 +29,12 @@ function runItWell(i){
   if(i > 3) SIM.do("repairAll");
 }
 const putUp = x => { for(const d of SIM.restaurant().menu) SIM.do("setPrice", { dish:d.id, price:Math.round(d.price * x * 2) / 2 }); };
-const SEEDS = [11, 23, 37, 58], MARKS = [7, 30, 90, 180], results = {};
+const SEEDS = [11, 23, 37, 58], CHECKPOINTS = [7, 30, 90, 180], results = {};
 for(const id of ready()) if(typeof ONLY === "undefined" || ONLY === id) for(const name of Object.keys(PLAYS)){
   if(typeof PART !== "undefined" && Object.keys(PLAYS).indexOf(name) !== PART) continue;
-  const rows = SEEDS.map(seed => { begin(id, seed); const at = {}; for(let d = 0; d < 180 && !G.closed; d++){ talkThrough(last); PLAYS[name](d, id); SIM.skip(1); if(MARKS.includes(G.day)) at[G.day] = { cash:Math.round(G.cash), loan:!!G.loan, standing:Math.round(G.rep.standing * 100) }; } at.end = G.closed ? G.closed.day : null; return at; });
+  const rows = SEEDS.map(seed => { begin(id, seed); const at = {}; for(let d = 0; d < 180 && !G.closed; d++){ talkThrough(last); PLAYS[name](d, id); SIM.skip(1); if(CHECKPOINTS.includes(G.day)) at[G.day] = { cash:Math.round(G.cash), loan:!!G.loan, standing:Math.round(G.rep.standing * 100) }; } at.end = G.closed ? G.closed.day : null; return at; });
   results[id + "/" + name] = rows;
-  print(`  ${id}, ${name}`); for(const m of MARKS) print(`    day ${m}: ` + rows.map(r => r[m] ? `$${r[m].cash}${r[m].loan ? "*" : ""} (${r[m].standing})` : "closed").join("  "));
+  print(`  ${id}, ${name}`); for(const m of CHECKPOINTS) print(`    day ${m}: ` + rows.map(r => r[m] ? `$${r[m].cash}${r[m].loan ? "*" : ""} (${r[m].standing})` : "closed").join("  "));
 }
 print("  * owes the bank");
 for(const id of ready()) if(typeof ONLY === "undefined" || ONLY === id){

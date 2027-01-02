@@ -17,7 +17,7 @@ const SEASONS=(()=>{
  function sheet(kind){
   if(sheets[kind])return sheets[kind];
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');roll=visualSeed(kind);
-  if(kind==='trails'){for(let i=0;i<46;i++){const a=chance()*256,b=chance()*256,l=14+chance()*90,g=x.createLinearGradient(0,b,0,b+l);g.addColorStop(0,'rgba(205,225,240,0)');g.addColorStop(1,'rgba(215,232,245,.5)');x.fillStyle=g;x.fillRect(a,b,1.1+chance(),l);x.fillStyle='rgba(225,240,250,.75)';x.beginPath();x.ellipse(a+.8,b+l,1.6+chance(),2.6,0,0,7);x.fill()}}
+  if(kind==='trails'){for(let i=0;i<46;i++){const a=chance()*256,b=chance()*256,l=14+chance()*90,g=x.createLinearGradient(0,b,0,b+l);g.addColorStop(0,'rgba(205,225,240,0)');g.addColorStop(1,'rgba(215,232,245,.5)');x.fillStyle=g;x.fillRect(a,b,.6+chance()*.5,l);x.fillStyle='rgba(225,240,250,.5)';x.beginPath();x.ellipse(a+.5,b+l,.8+chance()*.5,1.5,0,0,7);x.fill()}}
   else if(kind==='flakes'){for(let i=0;i<70;i++){x.fillStyle='rgba(255,255,255,'+(.35+chance()*.6)+')';x.beginPath();x.arc(6+chance()*244,6+chance()*244,.9+chance()*2.3,0,7);x.fill()}}
   else if(kind==='frost'){for(const [a,b,r] of [[0,256,120],[256,256,130],[128,270,96],[256,0,54]]){const g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,'rgba(232,242,250,.42)');g.addColorStop(1,'rgba(232,242,250,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}}
   else if(kind==='drift'){for(let i=0;i<74;i++){const a=chance()*256,b=56+chance()*chance()*150,r=9+chance()*26,g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,'rgba(226,236,246,.42)');g.addColorStop(1,'rgba(240,246,252,0)');for(const s of [-256,0,256]){x.setTransform(1,0,0,1,s,0);x.fillStyle=g;x.fillRect(a-r,b-r,r*2,r*2)}x.setTransform(1,0,0,1,0,0)}}
@@ -58,7 +58,7 @@ const SEASONS=(()=>{
   }
   /* on the glass, and in the air */
   panes=null;
-  if(falling==='rain')panes={m:onGlass('trails',.85,1.6),fall:.05};
+  if(falling==='rain')panes={m:onGlass('trails',.6,1.6),fall:.05};
   else if(name==='winter'){onGlass('frost',.8,1);if(falling==='snow')panes={m:onGlass('flakes',.8,1.3),fall:.16}}
   if(falling){
    const n=(falling==='rain'?420:falling==='snow'?520:46)>>(quality.level?0:1),p=new Float32Array(n*3);roll=7;

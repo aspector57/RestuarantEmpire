@@ -512,7 +512,7 @@ function listen(now){
 /* Outside the windows: what day it is, and whatever is falling. */
 let seasonNext=0,seasonAt=0;
 function seasonFrame(now){
- if(now>seasonNext){seasonNext=now+1000;const c=engine.company();if(c)SEASONS.set(c.season,c.day);drawKeepsake()}
+ if(now>seasonNext){seasonNext=now+1000;const c=engine.company();if(c)SEASONS.set(c.season,c.day);drawKeepsake();CREATOR.redress()}
  SEASONS.frame(Math.min(100,Math.max(0,now-(seasonAt||now))));seasonAt=now;
 }
 function linkedFrame(now){

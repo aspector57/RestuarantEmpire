@@ -260,6 +260,15 @@ Start with a plain-language promise, such as *Fresh pasta for office workers wit
 
 A player can copy a successful dinner restaurant in a few clicks. A second player can turn its best dish into a lunch counter. A third can retain a beloved neighborhood name after a purchase. Preview the resulting hours, menu and costs before commitment. Surface any automatic substitutions. A saved concept is reusable and editable without silently changing restaurants already open.
 
+### Built · the owner and restaurant creators (Claude, January 2, 2027, not yet played by Aaron)
+
+Both are optional cards on **New game** and can be reopened at the desk (**You**, **Sign & uniforms**). Skipping them gives exactly the old quick start.
+
+- **Owner:** name, sixteen ready-made people, eight skin tones, five hair colors, three builds, shirt color, apron, **Surprise me**. The owner works the kitchen looking like this and appears beside the save.
+- **Restaurant:** three starting identities (Sunday’s, Corner Slice, Midnight Pie), six logos or an uploaded PNG or JPEG, three colors, kitchen and dining room aprons, menu cover, and the room’s real finishes. It shows on the awning, name board, doormat, menus and aprons. Another branch starts with the first one’s design and can have its own.
+- **Kept honest:** nothing here changes a sale, a skill or the weather. A career takes the owner’s look only; the inherited restaurant keeps its name and room until the player changes them.
+- **Left out instead of faked:** choosing a face, hairstyle, beard or outfit separately (our people are whole bodies), locking favorites while cycling others, cropping a logo, building a badge from shapes, lettering styles, receipts, the trade paper, and anniversary throwbacks. Separate faces and hair need new character models.
+
 ### Restaurant creator · Pick a look or make it your own
 
 **Approved direction from Aaron, January 2, 2027.** Give players the freedom of a sports franchise creator. Offer a few complete restaurant identities, a choice of options for every part, a custom logo upload and the ability to customize the whole thing. Players can mix approaches at any time. Someone who wants to upload a logo and accept every other default should be able to do just that.
@@ -495,6 +504,18 @@ Keep three questions separate in design. Where did I start? What am I trying to 
 - **Alternative, Hometown Hero.** Keep a citywide ambition. Illustrative goals include five local institutions, 100 local jobs, neighborhood revitalization, mentoring future owners and city recognition. Test whether those decisions differ from ordinary expansion.
 
 The rules already allow independent ambition selection through `setAmbition`. Show that choice clearly. An Heir could pursue franchising, earn local landmark status and still win culinary awards. Other cross-career recognition could include World Champion, Celebrity Chef, Millionaire, Employer of the Year, International Restaurateur and Industry Icon. Avoid duplicate awards for the same accomplishment.
+
+## Built on January 2, 2027, waiting for Aaron’s playtest
+
+| Feature | What the player sees | Not done |
+| --- | --- | --- |
+| Calmer month | Scenes with nothing to decide are one line over the room; decisions moved to quieter days | Second half of the month is a little busier than the target |
+| Memories | The same guest’s first return and becoming a regular share one page; an open book by the window; a scrapbook | More kinds of memory |
+| Second-in-command | After about two months a trusted cook or server can run a night; opening a second restaurant asks where they should be | |
+| Quiet moments | Seven small true things, such as a candle carried to a birthday table, at most one a day | More kinds |
+| Seasons and calendar | Blossom, sun, leaves or snow outside; a page of every date already known | Staff wiping the sill or refilling water |
+| First-night tour | ChatGPT’s fourteen steps, one card and one ring, never while somebody is talking | |
+| Creators | See *Built · the owner and restaurant creators* | Listed there |
 
 ## Working agreement and sequence
 

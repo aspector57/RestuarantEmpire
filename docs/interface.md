@@ -34,6 +34,9 @@ They need no page and no renderer. Two of your top-level names may not match our
 | `SIM.situations()` · `SIM.answer(uid, index)` | What is waiting for an answer, and answering it |
 | `SIM.advice()` | What the Advisor would mention here, at most five: `{id, when:"now" or "later", head, body, teach, leave, options[{id, label, effect, but, cost, sure}]}`. Take one with `do("takeAdvice", {id, option})`, or say no with `do("declineAdvice", {id})` |
 | `SIM.do(action, args, key)` | Everything else the player can do. `SIM.actions` lists them |
+| `SIM.memories()` · `SIM.quiet()` | The scrapbook, `{empty, pages[{title, restaurant, day, guest, lines[]}]}` · the last small thing seen in the room tonight that asks for nothing: `{say, table}` or `null` |
+| `SIM.calendar()` | Read only. `{day, year, season, seasonDay, next, dates[{day, days, kind, title, say, site}]}`: every date the rules already know |
+| `SIM.logo()` | The picture the player brought for their sign, or `null` |
 | `SIM.save()` · `SIM.load(save)` | Any time, also in the middle of a night |
 
 What each really returns: [`interface-examples.json`](interface-examples.json).
@@ -178,6 +181,12 @@ Ignore event types, moods and actions you do not know.
 `server` and `cook` are staff ids; `machine` is the machine's id and `unit` its place among that station's machines, from 0.
 They say who to animate and do not affect results. A table stays taken until `table_free`,
 even if its party left early.
+
+## The owner and the sign
+
+`SIM.company().owner` is `null` or `{person, skin, hair, shirt, apron, build}`; `SIM.restaurant(i).brand` is `null` or `{mark, colors:[main, paper, accent], cook:{cut, color}, server:{cut, color}, menu}`.
+`do("setOwner", {look, name})`, `do("setBrand", {brand, name})`, `do("setLogo", {picture})`, never during a service. Ids and colors only; the one picture is a logo of at most 60,000 letters, kept once however many
+restaurants use it. A restaurant without a design wears the first one's. No rule reads any of it. Rules: `web/core/brand.js`, `tools/probe-brand.js`.
 
 ## Saving
 

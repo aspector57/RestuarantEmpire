@@ -28,6 +28,7 @@ function setUp(id, seed, concept){
     G.franchise = newFranchise(); newApplicants(G.franchise, franchiseLuck(seed), 1); const p = G.franchise.people[0]; p.capital = 200000; p.asks = null; signFranchise(p.id, false); franchiseMonth();
     return { unitId:G.franchise.units[0].id, trouble:["broke", "standard", "renewal", "dispute"][seed % 4], town:"", who:"" };
   }
+  if(id === "keys"){ const home = G.sites[0].id; openSite(SITES[0], CONCEPTS[1]); G.active = 0; return { id:crew[0].id, who:crew[0].name, home, site:G.sites[1].id }; }
   const e = eventById(id);
   if(!e.follow) return undefined;
   return { pid, from:45, fee:500, warmth:2, reach:2, score:0.7, stall:seed % 2 === 0, dish:RECIPES[3].id, name:RECIPES[3].name, id:crew[0].id, seats:4, deposit:0, comes:true,

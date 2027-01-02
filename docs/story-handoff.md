@@ -59,6 +59,13 @@ Check your writing with `node tools/menu-test.js` and `node tools/career-test.js
 `nico` (cooks) `dolores` `pete` (servers) · `okafor` `brennans` `ruth` `lindqvist` `desmond` `amara` (regulars) · `bea` (phone).
 A new member of staff or regular needs a line in `inherited.js`: ask.
 
+### Said in passing, and moved days (2027-01-02)
+
+`web/core/schedule.js` lays the calmer month over the chapters without changing them. For each career: `days:{ beat:[day, until] }` moves a decision, `heard:{ beat:[who, line] }` turns
+a scene without choices into one line over the room (`who` is a cast key, or `null` for something you see). The whole scene stays in the scrapbook. **The lines there are yours to rewrite.**
+`setSchedule(false)` puts the original month back; `tools/attention.py` compares the two. A scene that asks something can never be a passing line.
+Small moments outside the careers are in `web/core/quiet.js` (`QUIET_WORDS`, also yours): one a day, and only after the thing has really happened.
+
 ## `when`: everything that can be true
 
 Several conditions must all hold. A list (`told:['a','b']`) means all of them.

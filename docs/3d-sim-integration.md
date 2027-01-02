@@ -24,6 +24,10 @@ Machines with nowhere to go still work and are listed on the desk. The kitchen h
 
 **Tests:** `python3 -B tools/linked-contract-test.py` (node or macOS), also part of `tools/check-all.py`.
 
+**The owner and the sign (2027-01-02).** `looks.js`: a body, skin tone, hair, shirt and apron made from the ids in a save (`ownerPerson`, `portrait`, `dressStaff`); aprons are a sheet of cloth fitted to each body when it is first worn.
+`front.js`: logos, awning, menus, doormat and the street front, all drawn in code. `creators.js` and `creators.css`: the two screens (`CREATOR.open`, `CREATOR.edit`). What was made on the title waits in `localStorage["one-street-look"]`.
+`seasons.js`: weather and light through the windows. Test: `node tools/creators-test.js [folder]`.
+
 ## Known limits
 - Tables seat two. Against the same restaurant with no floor plan, City Center served about 8% fewer covers and Suburban High Street about 3% fewer (four seeds). An earlier note here said 20%; that was one seed.
   The balance numbers in `docs/audit.md` were measured without a plan, so the 3D game is somewhat harder.

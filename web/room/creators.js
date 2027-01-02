@@ -93,7 +93,7 @@ const CREATOR=(()=>{
   const w=canvas.clientWidth,h=Math.max(1,canvas.clientHeight),box=root.querySelector('.panel3').getBoundingClientRect(),tall=box.width>innerWidth*.8,c=canvas.getBoundingClientRect();
   const px=tall?0:Math.max(0,Math.min(w,box.right-c.left)),py=tall?Math.max(0,c.bottom-box.top):0;
   let from,look,fov;const [x,z]=spot(),narrow=Math.max(1,.95*(h-py)/Math.max(1,w-px));
-  if(kind==='owner'){from=[x+.1,1.1,z+1.62*Math.min(1.25,narrow)];look=[x,.92,z];fov=32}
+  if(kind==='owner'){from=[x+.1,1.12,z+1.76*Math.min(1.25,narrow)];look=[x,.95,z];fov=32}
   else if(tab==='brand'){const F=roomDepth-3.5;from=[.5,1.25,F+8.6*narrow];look=[.05,1.78,F];fov=34}
   else if(tab==='uniforms'){from=[x,1.06,z+2.1*narrow];look=[x,.72,z];fov=37}
   else{const d=roomDepth-4.2;from=[3.35,1.35,d];look=[-.6,.75,-.4];fov=56}

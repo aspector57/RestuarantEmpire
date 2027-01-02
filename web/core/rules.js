@@ -2652,7 +2652,12 @@ function forecastDay(tonight){
     // a seat ceiling of 80, while the autopsy underneath it said the pass could not keep up.
     // The trade you lose is wanted minus what you can actually do, and it belongs to the
     // tightest ceiling, not to the one that happened to be checked first.
-    const room = wanted * (plan ? plan.fitWith(wanted / AVG_PARTY * held / 60) : 1);     // a party no free table can take is gone at the door
+    // A party no free table can take is gone at the door, and holds no table afterwards: so how full the room is and how many
+    // of them fit decide each other. Counting everybody who asked as seated made a busy street forecast an empty room.
+    const offered = wanted / AVG_PARTY * held / 60;
+    let fit = 1;
+    if(plan){ let low = 0, high = offered; for(let i=0; i<20; i++){ const busy = (low + high) / 2; if(offered * plan.fitWith(busy) > busy) low = busy; else high = busy; } fit = offered > 0 ? Math.max(plan.fitWith(high), Math.min(1, high / offered)) : 1; }
+    const room = wanted * fit;
     unseatable += wanted - room;
     const wait = withDuty(serviceNameAt(h), () => quietWait(dp, plan, kitchenHere > 0 ? room / kitchenHere : 1));
     let stay = 0, all = 0;
