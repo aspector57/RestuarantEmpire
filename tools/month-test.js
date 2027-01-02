@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), path = require('path'), [, , id, fol
 const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what); };
 (async () => {
   const browser = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport:folder ? { width:1280, height:760 } : { width:720, height:440 } }), errors = [], wrong = [], seen = [];
+  const page = await browser.newPage({ viewport:folder ? { width:1280, height:760 } : { width:720, height:440 } }), errors = [], wrong = [], seen = [], heard = new Set();
   if (!folder) await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => setTimeout(() => raf(f), 500); });      // nobody is looking: draw less, run faster
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/WebGL|GPU|GL Driver/.test(m.text())) errors.push(m.text()); });
   const ask = (f, a) => page.evaluate(f, a);
@@ -32,17 +32,19 @@ const step = (ok, what) => { if (!ok) throw Error(what); console.log('ok', what)
       wrong.push(`day ${day}: it never stops talking`);
     };
     await talk();
+    const heard = engine.story().overheard.map(o => o.id);
+    if (heard.length) { for (let n = 0; n < 40 && !$$('#overheard'); n++) { STORY.frame(); await new Promise(r => setTimeout(r, 50)); } const o = $$('#overheard'), r = o?.getBoundingClientRect(); if (!o || !r.width || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) wrong.push(heard[0] + ' was not seen in the room'); }
     for (let n = 0, b; n < 6 && (b = $$('#panel .word')); n++) { b.click(); await talk(); }
     linkedOpen();
     for (let n = 0; n < 80 && engine.company().live; n++) { skipLinked(); if (pending) { engine.answer(pending.uid, pending.safe); pending = null; } const w = engine.story().waiting.find(w => w.at === 'service'); if (w) STORY.open(w.id); await talk(); }
     if (day === 29 && !/Rent.*Running costs.*Cash change/.test($$('.receipt').textContent)) wrong.push('the report does not say where the rent went');
     if (pictures && day === 29) await takePicture('30-report');
     if (engine.company().day !== day + 1) wrong.push(`day ${day + 1} did not end`);
-    await talk(); return { wrong, seen, closed:engine.company().closed };
+    await talk(); for (const o of engine.story().overheard) heard.push(o.id); return { wrong, seen, heard, closed:engine.company().closed };
   }, pictures);
-  for (let day = 0; day < 30; day++) { const r = await evening(!!folder); seen.push(...r.seen); wrong.push(...r.wrong); if (r.closed || wrong.length) { console.log('   stopped on day', day + 1); break; } }
-  const end = seen.filter(x => /^month-/.test(x)); console.log('   heard:', seen.join(' '));
-  step(new Set(seen).size === seen.length && seen.length > 20, `${seen.length} conversations, none of them twice`);
+  for (let day = 0; day < 30; day++) { const r = await evening(!!folder); seen.push(...r.seen); r.heard.forEach(x => heard.add(x)); wrong.push(...r.wrong); if (r.closed || wrong.length) { console.log('   stopped on day', day + 1); break; } }
+  const end = seen.filter(x => /^month-/.test(x)); console.log('   heard:', seen.join(' ')); console.log('   in passing:', [...heard].join(' '));
+  step(new Set(seen).size === seen.length && seen.length >= 14 && heard.size >= 7, `${seen.length} conversations, none of them twice, and ${heard.size} remarks in passing`);
   step(end.length === 1, 'the month ends once: ' + end); step(!wrong.length, 'every one fits and reads ' + wrong.slice(0, 6).join('; '));
   step(await ask(() => GAME.saves()[0].day === 30 && !document.getElementById('unsaved')), 'and day 30 is saved'); step(!errors.length, 'no errors ' + errors.slice(0, 4).join('; '));
   await browser.close(); console.log('MONTH TEST PASS');

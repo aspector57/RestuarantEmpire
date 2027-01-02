@@ -1,6 +1,6 @@
 // What the game asks of a player, and what it gives without asking. Run by attention.py; one line of JSON a game.
 // Every night is watched and every question answered. FROM, SEEDS, DAYS, SITES_WANTED and TRY come from outside.
-// TRY: { career:"heir" } plays a career, { manager:1 } has one from day 61, { pace:{...} } tries other values of EVENTS_PACE, { calm:n } rations trouble, { rest:x, fresh:y } the chance ones.
+// TRY: { career:"heir" } plays a career, { manager:1 } has one from day 61, { pace:{...} } tries other values of EVENTS_PACE, { before:1 } is the game before the calmer month, { calm:n } rations trouble, { rest:x, fresh:y } the chance ones.
 // KIND is what a moment feels like; whether it asks for an answer is measured, not assumed.
 const KIND = {}, kinds = {
   // Something has gone wrong in the running of the place.
@@ -16,6 +16,8 @@ const KIND = {}, kinds = {
 };
 for(const k in kinds) for(const id of kinds[k].split(" ")) KIND[id] = k;
 Object.assign(EVENTS_PACE, TRY.pace);
+if(TRY.schedule === 0) setSchedule(false);
+if(TRY.before){ Object.assign(EVENTS_PACE, { rest:1, fresh:1, calm:1 }); setSchedule(false); }      // the month as it was before 2027-01-02
 // A breather: after a night with a question, tonight's chance ones come up only this often. Promises always keep.
 let askedLast = false;
 if(TRY.rest != null){ const plans = planTonight; planTonight = S => { const out = plans(S), keep = G.day === 1 || S.eventLuck() < (askedLast ? TRY.rest : TRY.fresh == null ? 1 : TRY.fresh); return keep ? out : out.filter(x => !x.slot); }; }
@@ -73,5 +75,5 @@ for(let n = FROM; n < FROM + SEEDS; n++){
     rows.push({ d, stage:stageOf(d), sites:G.sites.length, met:today });
   }
   raise = wasRaised;
-  print(JSON.stringify({ n, shut:isClosed() ? G.day : 0, worth:Math.round(groupWorth()), standing:Math.round(G.rep.standing * 100), unsorted:[...unsorted], rows }));
+  print(JSON.stringify({ n, shut:isClosed() ? G.day : 0, worth:Math.round(groupWorth()), by:G.books.by, standing:Math.round(G.rep.standing * 100), unsorted:[...unsorted], rows }));
 }

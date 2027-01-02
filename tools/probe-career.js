@@ -22,7 +22,7 @@ for(const id of Object.keys(CHAPTERS)){
   for(const b of [...c.beats, ...allAims(c)]){ if(ids.has(b.id)) wrong.push("twice: " + b.id); ids.add(b.id); facts(b.when, b.id); facts(b.done, b.id); }
   for(const b of c.beats){
     if(!["morning", "service", "closed"].includes(b.at)) wrong.push(b.id + ": at " + b.at);
-    if(b.plays && !["now", "waits"].includes(b.plays)) wrong.push(b.id + ": plays " + b.plays);
+    if(b.plays && !["now", "waits", "overheard"].includes(b.plays)) wrong.push(b.id + ": plays " + b.plays);
     if(b.at === "service" && (b.choices || b.start)) wrong.push(b.id + ": nothing may be decided during dinner");
     if(b.at !== "service") for(const k of Object.keys(b.when)) if(TONIGHT.has(k)) wrong.push(`${b.id}: "${k}" is only known during dinner`);
     for(const l of b.lines){ if(l.who && !who.has(l.who)) wrong.push(b.id + ": nobody called " + l.who); for(const m of l.say.matchAll(/\{(\w+)\}/g)) if(!["player", "restaurant"].includes(m[1]) && !c.cast[m[1]]) wrong.push(b.id + ": {" + m[1] + "}"); }

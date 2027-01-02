@@ -27,7 +27,9 @@ for(const id of SIM.backgrounds().filter(b => b.ready).map(b => b.id)){
   for(const name of Object.keys(PLAYERS)) for(const seed of SEEDS){
     const P = PLAYERS[name], said = []; let days = new Set(), up = {};
     SIM.start({ background:id, seed, chefName:"Sam Reed" });
-    const hear = () => { for(let n = 0; n < 30; n++){ const s = SIM.story(), b = s.now; if(!b) return;
+    const passing = () => { for(const o of SIM.story().overheard){ if(said.includes(o.id)) continue; if(heard[o.id] == null) heard[o.id] = name; said.push(o.id); days.add(G.day);
+      if(/[{}]|undefined|NaN|\bnull\b/.test(o.say) || BRITISH.test(o.say) || o.say.length > 130) wrong.add(o.id + " in passing: " + o.say); if(o.who && !o.who.name) wrong.add(o.id + ": nobody is speaking"); } };
+    const hear = () => { passing(); for(let n = 0; n < 30; n++){ const s = SIM.story(), b = s.now; if(!b) return;
       if(heard[b.id] == null) heard[b.id] = name; said.push(b.id); days.add(G.day - (b.at === "closed" ? 1 : 0));
       const words = [b.title, ...b.lines.map(l => l.say), ...b.choices.flatMap(x => [x.label, x.hint])].filter(Boolean).join(" ");
       if(/[{}]|undefined|NaN|\bnull\b/.test(words)) wrong.add(b.id + ": " + words.match(/.{0,20}([{}]|undefined|NaN|null).{0,20}/)[0]);
@@ -40,7 +42,7 @@ for(const id of SIM.backgrounds().filter(b => b.ready).map(b => b.id)){
       for(let n = 0; n < P.talks && SIM.story().waiting.length; n++){ SIM.do("storyOpen", { id:SIM.story().waiting[0].id }); hear(); }
       const w = SIM.story().waiting; w.forEach((x, i) => { if(i < 3) up[x.id] = true; else if(x.lastDay && !up[x.id] && P.talks) hidden.add(`${x.id} (${name})`); });
       if(P.each) P.each(d, id);
-      if(P.watch && SIM.open()){ while(LIVE){ const r = SIM.step(LIVE.S.m + 20); if(r.stopped) SIM.answer(r.stopped.uid, r.stopped.safe); for(const x of SIM.story().waiting.filter(x => x.at === "service")) SIM.do("storyOpen", { id:x.id }); hear(); if(r.done) break; } SIM.close(); }
+      if(P.watch && SIM.open()){ while(LIVE){ const r = SIM.step(LIVE.S.m + 20); if(r.stopped) SIM.answer(r.stopped.uid, r.stopped.safe); for(const x of SIM.story().waiting.filter(x => x.at === "service")) SIM.do("storyOpen", { id:x.id }); hear(); if(r.done) break; } passing(); SIM.close(); }
       else SIM.skip(1);
     }
     const open = !G.closed; if(open) hear();

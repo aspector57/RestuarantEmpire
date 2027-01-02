@@ -158,6 +158,7 @@ function dueNow(at){
     if(b.at !== at || s.told[b.id] != null || s.now === b.id || s.queue.includes(b.id) || s.waiting.includes(b.id)) continue;
     if(b.until && G.day > b.until || !isTrue(b.when) || !canPlay(b)) continue;
     if(at === "service" && (s.now || s.queue.length)) return false;          // one thing at a time while people are eating
+    if(at !== "service" && STORY_CALM && canWait(b)) continue;
     if(isOverheard(b)){ overhear(b, at); if(at === "service") break; continue; }
     if(b.start) carryOut(b.start);
     (b.plays === "now" ? s.queue : s.waiting).push(b.id);
@@ -166,6 +167,16 @@ function dueNow(at){
   }
   nextBeat(); tickAims();
   return !!s.now;
+}
+/* One thing at a time. A second remark keeps for tomorrow; a question keeps while another is unanswered or yesterday had one,
+   for four days at the most and never past its last. The first week keeps its days: late help with the prices cost a tenth of the month's sales. */
+let STORY_CALM = false;
+function canWait(b){
+  const s = G.chapter, first = (b.when && b.when.day) || 0;
+  if(b.until == null || G.day >= b.until) return false;
+  if(isOverheard(b)) return (s.passing || []).some(x => x.day === G.day);
+  if(first < 6 || b.plays === "now" || b.start || !(b.choices || []).length || G.day >= first + 4) return false;
+  return resting() || s.queue.concat(s.now || [], s.waiting).some(id => { const o = chapterNow().beats.find(x => x.id === id); return !!o && (o.choices || []).length > 0; });
 }
 /* SOMETHING OVERHEARD asks nothing: one line in passing, no card and no button. It counts as told at once, so it can never be
    left behind, and the whole of it is kept in storyHistory(). One that asks or does something is never overheard, whatever it

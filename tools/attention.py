@@ -41,6 +41,10 @@ def main():
         runs = [r for part in pool.map(lambda n: play(n, days, sites, other), range(1, games + 1)) for r in part]
     print(f"{games} games, {days} days, {sites} restaurant(s). Closed for good: {sum(1 for r in runs if r['shut'])}. Unsorted: {sorted({u for r in runs for u in r['unsorted']}) or 'none'}")
     print(f"Worth at the end, median ${median(r['worth'] for r in runs):,.0f}; standing {median(r['standing'] for r in runs):.0f}")
+    if "--books" in sys.argv:
+        lines = sorted({k for r in runs for k in r["by"]})
+        print(f"Cash made, a game: {sum(sum(r['by'].values()) for r in runs) / games:,.0f}")
+        print("  ".join(f"{k} {sum(r['by'].get(k, 0) for r in runs) / games:,.0f}" for k in lines))
     for s, name in enumerate(STAGES):
         rows = [row for r in runs for row in r["rows"] if row["stage"] == s]
         if not rows:
