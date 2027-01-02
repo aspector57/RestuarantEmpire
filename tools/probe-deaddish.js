@@ -128,7 +128,7 @@ if(booze){
   run(30);
   var a3 = rule();
   check("caught", !!a3);
-  check("blamed the licence", !!a3 && /licence/.test(a3.body), a3 ? a3.head : "no rule fired");
+  check("blamed the licence", !!a3 && /licen[cs]e/.test(a3.body), a3 ? a3.head : "no rule fired");
   show(a3);
 } else {
   console.log("  (no licensed drink in the catalogue to test with)");

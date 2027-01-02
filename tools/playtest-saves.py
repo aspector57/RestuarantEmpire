@@ -15,4 +15,4 @@ if len(lines) != 4:
 for name, what, text in lines:
     (to / f'{name}.json').write_text('{"game":"The Pass","save":' + text + ',"evening":{}}')
     print(f'{name}.json  {len(text) / 1024:.0f} KB  {what}')
-(to / 'README.md').write_text('# Saves to play from\n\nIn the game: **Load game > Bring in a saved restaurant**, and choose one of these.\n\n' + ''.join(f'- `{n}.json`: {w}\n' for n, w, _ in lines) + '\nMade by `python3 tools/playtest-saves.py`; nobody has played these days by hand.\n')
+(to / 'README.md').write_text('# Saves to play from\n\nIn the game: **Load game > Bring in a saved restaurant**, and choose one of these. There are three save places, so bring in up to three at a time and delete one you have finished with.\n\n' + ''.join(f'- `{n}.json`: {w}\n' for n, w, _ in lines) + '\nMade by `python3 tools/playtest-saves.py`; nobody has played these days by hand.\n')

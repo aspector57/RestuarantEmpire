@@ -162,7 +162,7 @@ function dueNow(at){
     if(isOverheard(b)){ overhear(b, at); if(at === "service") break; continue; }
     if(b.start) carryOut(b.start);
     (b.plays === "now" ? s.queue : s.waiting).push(b.id);
-    if((b.choices || []).length) asked(true);                               // the evening keeps quiet for it
+    if((b.choices || []).length) storyAsked(true);                               // the evening keeps quiet for it
     if(at === "service") break;
   }
   nextBeat(); tickAims();

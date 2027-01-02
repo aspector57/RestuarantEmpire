@@ -17,7 +17,7 @@ const fresh = seed => { SIM.start({ seed }); G.cash += 60000; G.books.opened += 
 { fresh(7); for(let d = 0; d < 20; d++) advance(1, false);
   const at = SIM.save(); const play = watched => { SIM.load(copy(at)); for(let d = 0; d < 12; d++){ if(watched){ openNight(); while(LIVE && !stepNight(LIVE.S.m + 7).done); closeNight(); } else advance(1, true); G.interrupt = null; } return [G.cash, G.askedOn, G.sites[0].rep.standing]; };
   ok("watched and skipped ask on the same days", JSON.stringify(play(true)) === JSON.stringify(play(false))); }
-{ fresh(8); for(let d = 0; d < 5; d++) advance(1, false); later("thousandth", 0, {}); asked(); G.askedOn = [G.day - 1];
+{ fresh(8); for(let d = 0; d < 5; d++) advance(1, false); later("thousandth", 0, {}); storyAsked(); G.askedOn = [G.day - 1];
   let kept = 0; const e = eventById("thousandth"); for(let i = 0; i < 20; i++){ const S = office("x" + i); if(planTonight(S).some(a => a.thread)) kept++; }
   ok("a promise comes up however busy yesterday was", !!e && kept === 20, kept + " of 20"); }
 

@@ -128,7 +128,7 @@ function seatExtra(S, size, share, more){
 /* A BREATHER. Most days ask nothing: the evening after a question is nearly always quiet, unless something was promised.
    A question counts whether or not anybody was watching, and only yesterday's count, so a watched night, a skipped one
    and the order the restaurants play in cannot change what comes up. Something the story asks today counts too. */
-function asked(story){
+function storyAsked(story){
   const list = G.askedOn || (G.askedOn = []);
   if(list[list.length - 1] !== G.day) list.push(G.day);
   if(list.length > 7) list.shift();
@@ -336,7 +336,7 @@ function raise(S, e, f, t){
   const order = standingAnswer(e.id), boss = S.led ? leadOf() : managerOf();
   const handled = e.quiet || ask.acts.length < 2 ? "nobody" : order != null ? "order"
                 : S.led && boss ? (e.waits ? "nobody" : "lead") : boss && !e.critical && (e.routine || prefs().hand[ask.area]) ? "manager" : null;
-  if(!handled || handled === "nobody" && e.waits && ask.acts.length > 1) asked();
+  if(!handled || handled === "nobody" && e.waits && ask.acts.length > 1) storyAsked();
   if(!e.quiet) emit(S, S.m, "house_event", Object.assign(situationView(ask), { asked:!!S.watched && !handled }));
   if(handled){ decide(S, ask, handled === "order" ? order : ["manager", "lead"].includes(handled) ? managersChoice(S, e, ask, boss) : null, handled); return false; }
   if(e.critical && !S.watched){ decide(S, ask, null, "nobody"); return false; }

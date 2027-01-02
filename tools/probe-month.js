@@ -24,7 +24,7 @@ const BRITISH = /\b(colour|favour|flavour|neighbour|labour|centre|theatre|grey(?
 for(const id of SIM.backgrounds().filter(b => b.ready).map(b => b.id)){
   print(id.toUpperCase());
   const c = CHAPTERS[id], heard = {}, wrong = new Set(), hidden = new Set(), ends = [], quiet = [];
-  for(const name of Object.keys(PLAYERS)) for(const seed of SEEDS){
+  for(const name of Object.keys(PLAYERS)) for(const seed of name.startsWith("first answers, watching") ? [...SEEDS, 16, 19] : SEEDS){
     const P = PLAYERS[name], said = []; let days = new Set(), up = {};
     SIM.start({ background:id, seed, chefName:"Sam Reed" });
     const passing = () => { for(const o of SIM.story().overheard){ if(said.includes(o.id)) continue; if(heard[o.id] == null) heard[o.id] = name; said.push(o.id); days.add(G.day);

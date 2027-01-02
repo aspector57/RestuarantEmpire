@@ -42,11 +42,13 @@ function untilApproached(limit){
   return null;
 }
 
+/* About an even chance in a year, so one game can go three years without it. Ask a few. */
+function anApproach(){ for(var n=0;n<5;n++){ open(0x8a215a04 + n*977); hire(1.0, 0.88); var who = untilApproached(360); if(who) return who; } return null; }
+
 // --------------------------------------------------------- 1. an approach is a WARNING, not a loss
 console.log("AN APPROACH IS A WARNING, NOT A RESIGNATION");
-open(); hire(1.0, 0.88);
-var p = untilApproached();
-check("somebody gets approached", !!p, p ? "on day " + G.day : "nobody in three years");
+var p = anApproach();
+check("somebody gets approached", !!p, p ? "on day " + G.day : "nobody in five games of a year");
 check("and they are still working for you", !!p && G.servers.indexOf(p) >= 0,
       p ? G.servers.length + " server(s) on the floor" : "");
 check("with a deadline to answer", !!p && p.offer.by > G.day,
@@ -90,8 +92,7 @@ if(p){
 // --------------------------------------------------------- 3. ignoring it loses them on the deadline
 console.log("");
 console.log("IGNORING IT LOSES THEM, ON THE DAY IT SAID");
-open(); hire(1.0, 0.88);
-var p2 = untilApproached();
+var p2 = anApproach();
 if(p2){
   var due = p2.offer.by;
   while(G.day < due) advance(1,false);

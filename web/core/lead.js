@@ -76,7 +76,7 @@ function offerKeys(from, to){
     if(!p) return;
     const t = later("keys", 0, { id:p.id, who:p.name, home:from.id, site:to.id });
     t.state = "asking"; t.until = G.day + EVENTS_PACE.desk; t.fresh = true;
-    asked();
+    storyAsked();
   });
 }
 function outlookFor(homeAt, newAt, id, sent){

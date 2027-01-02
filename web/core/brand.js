@@ -11,7 +11,7 @@
 "use strict";
 
 const LOGO_MOST = 60000;                                     // letters of a data: address, about 45 KB
-const MARKS = ["tomato", "slice", "cloche", "wheat", "fish", "letter", "own"];
+const BRAND_MARKS = ["tomato", "slice", "cloche", "wheat", "fish", "letter", "own"];
 const CUTS = ["bib", "waist", "none"];
 const plainName = (s, n) => String(s == null ? "" : s).replace(/[<>&"\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -22,7 +22,7 @@ function cleanOwner(o){
   return { person:o.person, skin:pick(o.skin, 8), hair:pick(o.hair, 5), shirt:pick(o.shirt, 8), apron:pick(o.apron, 8), build:[-1, 0, 1].includes(o.build) ? o.build : 0 };
 }
 function cleanBrand(b){
-  if(!b || !MARKS.includes(b.mark) || !Array.isArray(b.colors) || b.colors.length !== 3 || !b.colors.every(c => /^#[0-9a-f]{6}$/i.test(c))) return null;
+  if(!b || !BRAND_MARKS.includes(b.mark) || !Array.isArray(b.colors) || b.colors.length !== 3 || !b.colors.every(c => /^#[0-9a-f]{6}$/i.test(c))) return null;
   const dress = d => ({ cut:d && CUTS.includes(d.cut) ? d.cut : "none", color:d && [0, 1, 2].includes(d.color) ? d.color : 0 });
   return { mark:b.mark, colors:b.colors.map(c => c.toLowerCase()), cook:dress(b.cook), server:dress(b.server), menu:[0, 1, 2].includes(b.menu) ? b.menu : 0 };
 }

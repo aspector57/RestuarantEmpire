@@ -23,7 +23,7 @@ for(let seed = 11, got = false; !got && seed < 30; seed++){
   SIM.load(then); out("2-the-usual", "Sunday's, day " + G.day + ". Play or skip the next day: the same guest becomes a regular, and their page is finished."); got = true;
 }
 begin(24, 1, 40000); for(let i = 0; i < 62; i++){ SIM.skip(1); crew(); quiet(); }
-if(!SIM.restaurant().lead) go("setLead", { id:hired().sort((a, b) => b.skill - a.skill)[0].id }); out("3-a-night-off", "Corner Slice, day " + G.day + ". " + SIM.restaurant().lead.name + " is your second. Under Team, take tonight off, and read the report in the morning.");
+if(!SIM.restaurant().lead) go("setLead", { id:hired().sort((a, b) => b.skill - a.skill)[0].id }); out("3-a-night-off", "Corner Slice, day " + G.day + ". " + SIM.restaurant().lead.name + " is your second. Choose Leave Nadia in charge tonight, and read the report in the morning.");
 begin(25, 1, 400000); for(let i = 0; i < 40; i++){ SIM.skip(1); crew(); quiet(); }
 if(!SIM.restaurant().lead) go("setLead", { id:hired()[0].id }); for(const s of G.sites) s.rep.word = 20000;
 for(const street of SITES.map(s => s.id).filter(s => s !== G.site.id).slice(0, 3)){ go("openRestaurant", { street }); for(const s of G.sites) s.rep.word = Math.max(s.rep.word, 20000); G.active = G.sites.length - 1; buySeats(FURNITURE[1]); if(G.seats < 22) buySeats(FURNITURE[1]); for(let i = 0; i < 12; i++){ quiet(); SIM.skip(1); crew(); } }
