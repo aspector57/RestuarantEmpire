@@ -300,6 +300,7 @@ function rememberVisit(seen, luck){
   const why = seen.why || null;
   let shift = GUESTS.shift[mood === "turned_away" ? "turned_away" : mood];
   if(seen.gripe) shift -= 0.08;
+  if(shift > 0) shift *= comesWith("warmth");
   if(CELEBRATIONS.has(seen.occasion)) shift *= 1.5;      // an evening that mattered counts for more
   // The server they ask for: missed when gone, and pleased to be remembered when they are not.
   const theirs = p.server && G.servers.find(x => x.id === p.server);
@@ -313,7 +314,7 @@ function rememberVisit(seen, luck){
   p.loyalty = +Math.max(isFamily(p) ? 0.5 : 0, clamp01(p.loyalty + shift)).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
-  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1)));
+  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1) * comesWith("back")));
 
   if(mood !== "turned_away"){
     p.visits++;

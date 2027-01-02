@@ -56,7 +56,7 @@ function restaurantNow(i){
   if(!G.sites[i]) return null;
   nameTheMachines();
   return withSite(i, () => {
-    const machines = [], person = p => ({ id:p.id, name:p.name, body:p.body || looksOf(p.name).body, you:!!(G.chefIsYou && p === G.cooks[0]) });
+    const machines = [], person = p => ({ id:p.id, name:p.name, you:!!(G.chefIsYou && p === G.cooks[0]), body:staffBody(p) });
     for(const st in G.stations) G.stations[st].forEach((u, index) => machines.push({ id:u.uid, station:st, index, model:u.id, name:(EQUIPMENT.find(e => e.id === u.id) || u).name || u.id,
       plates:u.holds || 1, condition:+unitCondition(u).toFixed(2), broken:!!u.down, size:u.foot }));
     return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
@@ -149,7 +149,8 @@ const SIM = Object.freeze({
   /* what the story has to say now; null in a sandbox game. See story.js */
   story:() => justData(storyBook()),
   /* who the player can have been, and how hard it can be. `ready` is false until the restaurant that goes with it exists. */
-  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, ready:readyBackground(b.id) }))),
+  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, edge:b.edge,
+    cash:readyBackground(b.id) ? INHERITED[b.id].cash : null, cooking:b.skill * 5, ready:readyBackground(b.id) }))),
   difficulties:() => justData(DIFFICULTIES.map(d => ({ id:d.id, name:d.name, line:d.says, means:d.means }))),
 
   /* time */

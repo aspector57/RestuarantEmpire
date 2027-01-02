@@ -60,7 +60,10 @@ function standIns(n){
  clearStandIns();
  if(sim&&!sim.done)return;                                // a real dinner is waiting: those are the people
  const cards=restaurant.menu.filter(d=>d.course!=='drink'),kinds=['RomanticCouple','Family','Local','BusinessLuncher'];
- stand={minute:95,log:'',staff:[...restaurant.cooks.map((p,i)=>({...actor(besides(machineTiles.get(restaurant.machines[i]?.id))),...p,role:'Chef',cooking:1,target:machineTiles.get(restaurant.machines[i]?.id)})),...restaurant.servers.map(p=>({...actor(serviceAisle),...p,role:'Server'}))],
+ // One cook to a spot: two machines side by side are often worked from the same tile.
+ const taken=new Set(),posts=restaurant.machines.map(m=>machineTiles.get(m.id)).filter(t=>{const spot=String(besides(t));return t!=null&&!taken.has(spot)&&taken.add(spot)});
+ if(!posts.length)posts.push(undefined);
+ stand={minute:95,log:'',staff:[...restaurant.cooks.map((p,i)=>({...actor(besides(posts[i%posts.length])),...p,role:'Chef',cooking:1,target:posts[i%posts.length]})),...restaurant.servers.map(p=>({...actor(serviceAisle),...p,role:'Server'}))],
   parties:linkedTiles.slice(0,Math.max(0,n)).map((table,i)=>{const d=cards[i%cards.length],e=cards[(i+1)%cards.length];return {...actor(table),table,count:2,row:i,lead:true,name:'Guest',kind:kinds[i%4],look:null,profile:null,avatarSeed:31+i*7,arrival:0,since:60,state:['eat','eat','read','eat','cook'][i%5],dish:d,dishes:[d,e],portions:[d,e]}})};
 }
 function clearStandIns(){if(stand){stand=null;people.clear()}}

@@ -1,12 +1,49 @@
-/* Conversations (web/room/story.js). Plain on purpose until ChatGPT draws them. */
-#talk{position:absolute;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;padding:0 16px 22px;pointer-events:none}#talk[hidden]{display:none}
-#talk .box{pointer-events:auto;width:min(760px,96vw);max-height:60vh;overflow:auto;background:#0c211ef5;color:#fff6e4;border:1px solid #ffffff2b;border-radius:12px;padding:16px 20px;box-shadow:0 12px 50px #0009}
-#talk small{color:#ebbe84;font-size:13px;letter-spacing:.5px}#talk p{font:400 19px/1.45 Georgia,serif;margin:6px 0 14px}#talk p.told{font-style:italic}
-#talk .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-#talk button{background:#fff6e412;color:#fff6e4;border:1px solid #ffffff2b;border-radius:8px;padding:10px 16px;font:600 15px system-ui;text-align:left}
-#talk button:hover:not(:disabled),#talk button:focus-visible{background:#fff6e42e;border-color:#ebbe84;outline:0}#talk button.main{background:#b84327}#talk button:disabled{opacity:.5}
-#talk .answers{display:grid;gap:8px}#talk .answers em{display:block;color:#f3dcb6;font:400 13px system-ui;margin-top:3px}
-body.titled #talk{display:none}
-#talknote{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6;max-width:min(520px,80%);background:#0c211ef0;color:#fff6e4;border:1px solid #ebbe84;border-radius:20px;padding:10px 18px;font:italic 15px/1.35 Georgia,serif}
-body.titled #talknote{display:none}
-#panel .check span{text-align:left}#panel .check em{margin-left:0;padding-left:0}
+/* A quiet lower third over the live room. Leave the speaker in view. */
+#talk{
+ --gold:#f2cb91;--ivory:#fff6e3;--line:#ecd3a23d;
+ position:absolute;inset:auto 0 0;z-index:25;display:flex;justify-content:center;
+ padding:12px clamp(10px,2vw,32px) 20px;pointer-events:none;outline:none;
+ background:linear-gradient(transparent,#100c0933 40%,#100c0999);
+}
+#talk[hidden],body.titled #talk,body.titled #talknote{display:none}
+#talk .box{
+ pointer-events:auto;width:min(690px,100%);min-width:0;max-height:min(66vh,470px);
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#947d5b #132723;
+ background:linear-gradient(118deg,#142e29fa,#0e201efc);color:var(--ivory);
+ border:1px solid var(--line);border-top:2px solid #ccab74;border-radius:15px;
+ padding:clamp(15px,1.7vw,24px);box-shadow:0 14px 38px #08090570;overflow-wrap:anywhere;
+}
+#talk .speaker{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--gold);font:600 16px system-ui}
+#talk .speaker span{font:500 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#d8ddce;border-left:1px solid var(--line);padding-left:12px}
+#talk p{margin:9px 0 18px;font:400 clamp(18px,1.65vw,23px)/1.42 Georgia,serif;text-wrap:pretty}
+#talk .told{font-style:italic;margin-top:0;color:#f3ead9}
+#talk .acts{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#talk button{color:inherit;font:600 15px/1.35 system-ui;border-radius:9px;background:#fff1;border:1px solid var(--line);padding:11px 16px;text-align:left;min-height:42px}
+#talk .main{margin-left:auto;background:var(--gold);border-color:transparent;color:#142823}
+#talk .main span{padding-left:14px}
+#talk .main:hover{background:#ffdfaa}
+#talk [data-go=skip]{padding-inline:0;font-size:13px;color:#d2d9cb;background:transparent;border-color:transparent;font-weight:450}
+#talk [data-go=skip]:hover{text-decoration:underline;color:var(--ivory)}
+#talk .answers{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+#talk .answers button{background:#ffffff0c;width:100%}
+#talk .answers button:enabled:hover{background:#f2cb9118;border-color:var(--gold)}
+#talk .answers em{display:block;margin-top:4px;color:#d4ded5;font:400 13px/1.45 system-ui}
+#talk .price{float:right;margin-left:12px;color:var(--gold);font-variant-numeric:tabular-nums}
+#talk .answers button:disabled{opacity:.76;cursor:not-allowed}
+#talk .answers strong{display:block;color:#ffc19d;font-size:13px;margin-top:4px}
+#talk button:focus-visible,#talknote:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#talknote{position:absolute;left:50%;top:68px;transform:translateX(-50%);z-index:6;max-width:min(480px,90%);background:#102823f5;color:#fff6e4;border:1px solid #edca90;border-radius:12px;padding:11px 18px;font:16px/1.35 Georgia,serif}
+#talknote:after{content:' →';color:#edca90}
+#panel .word{border-left:3px solid #a97639;padding:12px;text-align:left}
+#panel .word em{margin:4px 0 0;padding:0}
+#panel .word b{color:#85591f}
+@media(max-width:760px){
+ #talk{position:fixed;bottom:0;padding:8px}
+ #talk .box{max-height:70dvh}
+ #talk .answers button{padding:9px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #talk .box{animation:talkIn .16s ease-out}
+ #talk button{transition:background-color .16s,border-color .16s}
+ @keyframes talkIn{from{opacity:.7;transform:translateY(3px)}}
+}

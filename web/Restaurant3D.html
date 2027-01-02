@@ -70,6 +70,22 @@ header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-widt
 #title-screen .later{float:right;margin:7px 0 0 8px;letter-spacing:.1em}
 #title-screen .detail,#title-screen p{display:block;color:#e2d7c7;font:400 15px/1.5 system-ui;margin:6px 0 0;max-width:90%}
 #title-screen .lead .detail{font-size:13px}
+#title-screen .perk{display:block;color:var(--gold);font:500 13px/1.45 system-ui;margin-top:7px;max-width:88%}
+#title-screen .setup{padding:18px 0;width:min(480px,84vw)}
+#title-screen .setup h2{margin-bottom:10px}
+#title-screen .setup .trade{font-size:13px;margin-top:10px;max-width:none}
+#title-screen .setup form{margin-top:14px}
+#title-screen .setup #menu-player{padding:8px 11px;margin-bottom:12px}
+#title-screen .setup fieldset{margin-bottom:10px}
+#title-screen .setup form .lead{margin:12px 0 0;padding:11px 0}
+#title-screen .setup .back{margin-top:6px}
+#title-screen .starts{display:flex;gap:34px;margin:0}
+#title-screen .starts dt{font:500 12px/1.4 system-ui;color:#e2d7c7}
+#title-screen .starts dd{margin:2px 0 0;font:25px Georgia,serif;font-variant-numeric:tabular-nums}
+#title-screen .edge{margin:12px 0 0;padding:11px 0;border-block:1px solid var(--rule)}
+#title-screen .edge .overline{margin-bottom:4px}
+#title-screen .edge h3{font:400 23px/1.2 Georgia,serif;margin:0 0 6px;color:var(--gold)}
+#title-screen .edge ul{margin:0;padding-left:17px;font:400 14px/1.5 system-ui;color:var(--paper)}
 #title-screen .back{margin-top:24px;color:var(--gold);font-size:15px}
 #title-screen .save{padding:14px 0 8px;border-top:1px solid var(--rule)}
 #title-screen .saveName{font-size:25px;margin:0}
@@ -195,17 +211,54 @@ main footer button:enabled:hover{background:#ffffff20}
 }
 @media(prefers-reduced-motion:reduce){main button,main summary{transition:none;transform:none!important}}
 
-#talk{position:absolute;left:0;right:0;bottom:0;z-index:25;display:flex;justify-content:center;padding:0 16px 22px;pointer-events:none}#talk[hidden]{display:none}
-#talk .box{pointer-events:auto;width:min(760px,96vw);max-height:60vh;overflow:auto;background:#0c211ef5;color:#fff6e4;border:1px solid #ffffff2b;border-radius:12px;padding:16px 20px;box-shadow:0 12px 50px #0009}
-#talk small{color:#ebbe84;font-size:13px;letter-spacing:.5px}#talk p{font:400 19px/1.45 Georgia,serif;margin:6px 0 14px}#talk p.told{font-style:italic}
-#talk .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
-#talk button{background:#fff6e412;color:#fff6e4;border:1px solid #ffffff2b;border-radius:8px;padding:10px 16px;font:600 15px system-ui;text-align:left}
-#talk button:hover:not(:disabled),#talk button:focus-visible{background:#fff6e42e;border-color:#ebbe84;outline:0}#talk button.main{background:#b84327}#talk button:disabled{opacity:.5}
-#talk .answers{display:grid;gap:8px}#talk .answers em{display:block;color:#f3dcb6;font:400 13px system-ui;margin-top:3px}
-body.titled #talk{display:none}
-#talknote{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6;max-width:min(520px,80%);background:#0c211ef0;color:#fff6e4;border:1px solid #ebbe84;border-radius:20px;padding:10px 18px;font:italic 15px/1.35 Georgia,serif}
-body.titled #talknote{display:none}
-#panel .check span{text-align:left}#panel .check em{margin-left:0;padding-left:0}
+#talk{
+ --gold:#f2cb91;--ivory:#fff6e3;--line:#ecd3a23d;
+ position:absolute;inset:auto 0 0;z-index:25;display:flex;justify-content:center;
+ padding:12px clamp(10px,2vw,32px) 20px;pointer-events:none;outline:none;
+ background:linear-gradient(transparent,#100c0933 40%,#100c0999);
+}
+#talk[hidden],body.titled #talk,body.titled #talknote{display:none}
+#talk .box{
+ pointer-events:auto;width:min(690px,100%);min-width:0;max-height:min(66vh,470px);
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#947d5b #132723;
+ background:linear-gradient(118deg,#142e29fa,#0e201efc);color:var(--ivory);
+ border:1px solid var(--line);border-top:2px solid #ccab74;border-radius:15px;
+ padding:clamp(15px,1.7vw,24px);box-shadow:0 14px 38px #08090570;overflow-wrap:anywhere;
+}
+#talk .speaker{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--gold);font:600 16px system-ui}
+#talk .speaker span{font:500 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#d8ddce;border-left:1px solid var(--line);padding-left:12px}
+#talk p{margin:9px 0 18px;font:400 clamp(18px,1.65vw,23px)/1.42 Georgia,serif;text-wrap:pretty}
+#talk .told{font-style:italic;margin-top:0;color:#f3ead9}
+#talk .acts{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#talk button{color:inherit;font:600 15px/1.35 system-ui;border-radius:9px;background:#fff1;border:1px solid var(--line);padding:11px 16px;text-align:left;min-height:42px}
+#talk .main{margin-left:auto;background:var(--gold);border-color:transparent;color:#142823}
+#talk .main span{padding-left:14px}
+#talk .main:hover{background:#ffdfaa}
+#talk [data-go=skip]{padding-inline:0;font-size:13px;color:#d2d9cb;background:transparent;border-color:transparent;font-weight:450}
+#talk [data-go=skip]:hover{text-decoration:underline;color:var(--ivory)}
+#talk .answers{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+#talk .answers button{background:#ffffff0c;width:100%}
+#talk .answers button:enabled:hover{background:#f2cb9118;border-color:var(--gold)}
+#talk .answers em{display:block;margin-top:4px;color:#d4ded5;font:400 13px/1.45 system-ui}
+#talk .price{float:right;margin-left:12px;color:var(--gold);font-variant-numeric:tabular-nums}
+#talk .answers button:disabled{opacity:.76;cursor:not-allowed}
+#talk .answers strong{display:block;color:#ffc19d;font-size:13px;margin-top:4px}
+#talk button:focus-visible,#talknote:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#talknote{position:absolute;left:50%;top:68px;transform:translateX(-50%);z-index:6;max-width:min(480px,90%);background:#102823f5;color:#fff6e4;border:1px solid #edca90;border-radius:12px;padding:11px 18px;font:16px/1.35 Georgia,serif}
+#talknote:after{content:' →';color:#edca90}
+#panel .word{border-left:3px solid #a97639;padding:12px;text-align:left}
+#panel .word em{margin:4px 0 0;padding:0}
+#panel .word b{color:#85591f}
+@media(max-width:760px){
+ #talk{position:fixed;bottom:0;padding:8px}
+ #talk .box{max-height:70dvh}
+ #talk .answers button{padding:9px 12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #talk .box{animation:talkIn .16s ease-out}
+ #talk button{transition:background-color .16s,border-color .16s}
+ @keyframes talkIn{from{opacity:.7;transform:translateY(3px)}}
+}
 </style>
 <div id="studio" role="img" aria-label="Spector Brothers Studios"><i></i></div>
 <style>#studio{position:fixed;inset:0;z-index:60;background:#0d0b14;transition:opacity .7s;cursor:pointer}#studio.gone{opacity:0;pointer-events:none}
@@ -2927,7 +2980,7 @@ function pose(g,a,dx=0){
 function paint(motionOnly=false){
  const traffic=sim.parties.some(p=>p.state==='queue'||p.state==='exit'&&p.path.length<2);
  doorLeaf.rotation.y=traffic?-1.48:0;
- for(const [i,a] of [...sim.staff.entries()].sort((a,b)=>!a[1].body-!b[1].body)){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i,null,a.body);const same=sim.staff.filter(b=>b.pos===a.pos&&b.pos!=null);pose(a.avatar,a,a.avatar.real&&same.length>1?(same.indexOf(a)-(same.length-1)/2)*2.6:0)}
+ for(const [i,a] of sim.staff.entries()){a.avatar??=person(a.role==='Runner'?0xa74631:[0xffffff,green,0x91abc5,0x385f75,0x713b42][i%5],['Chef','Sous chef'].includes(a.role),0,a.id!=null?Array.from(String(a.id)).reduce((n,c)=>(n*31+c.charCodeAt(0))%24,0):i,null,a.body,sim.staff.filter(b=>b!==a&&!b.avatar&&b.role===a.role).map(b=>b.body));const same=sim.staff.filter(b=>b.pos===a.pos&&b.pos!=null);pose(a.avatar,a,a.avatar.real&&same.length>1?(same.indexOf(a)-(same.length-1)/2)*2.6:0)}
  for(const [i,p] of sim.parties.entries()){
  if(p.state==='left'||p.state==='gone'){
    if(p.guests)for(const g of p.guests)people.remove(g);
@@ -4300,11 +4353,18 @@ if(cast){
    here.add(name);return realPerson(name,'guest',mix(base+k*977)>>>4);
   });
  };
- person=(c,chef=false,id=0,staffIndex=0,look=null,body=null)=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
+ const sexOf=n=>n.includes('Female')?'woman':'man';
+ /* body: 'man' or 'woman' when it is known. others: those still to be drawn, so somebody nobody has described does not take the only one who fits. */
+ person=(c,chef=false,id=0,staffIndex=0,look=null,body=null,others=[])=>{if(look||office==='Street')return drawn(c,chef,id,staffIndex,look);
   if(id){return realPerson(free(guests,id-1),'guest')}
-  /* As the name says while there is such a body to spare; after that, anybody rather than twins. */
-  const list=chef?cooks:servers,taken=new Set(people.children.map(g=>g.body?.name)),fit=body?list.filter(n=>n.includes('Female')===(body==='woman')&&!taken.has(n)):[];
-  return realPerson(free(fit.length?fit:list,staffIndex),chef?'cook':'server')};
+  const job=chef?'cook':'server',list=chef?cooks:servers,seen=new Set(people.children.map(g=>g.body?.name));
+  const fits=list.filter(n=>body?sexOf(n)===body:!others.includes(sexOf(n))),spare=fits.filter(n=>!seen.has(n));
+  if(spare.length)return realPerson(spare[staffIndex%spare.length],job);
+  if(body){                                                // nobody in uniform is left: somebody else, in a pale shirt, and never a twin
+   const more=(body==='woman'?women:men).filter(n=>!n.startsWith('Business')&&!seen.has(n));
+   if(more.length)return realPerson(more[staffIndex%more.length],job,4);
+  }
+  return realPerson(free(list,staffIndex),job)};
 }
 // The rules and every management screen of the original game, private to this closure.
 // The screens are web/pass.html itself, drawn in a panel of its own, so there is only one copy of them.
@@ -4969,7 +5029,7 @@ function companyLedger(){
 function unitPrice(id){
   const p = supplierOf().prices[id] || 0;
   const deal = G.deal && G.deal.until >= G.day ? G.deal.factor : 1;
-  return deal * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
+  return deal * comesWith("food") * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
 }
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
@@ -5454,9 +5514,8 @@ function plateCost(r){
 }
 
 function plateCostBase(r){
-  const s = supplierOf();
   let c = 0;
-  for(const k in r.ing) c += r.ing[k] * s.prices[k];
+  for(const k in r.ing) c += r.ing[k] * unitPrice(k);      // what you are charged, not the list price: a deal shows in the margin
   return c;
 }
 function ingredientQuality(){ return supplierOf().tier / 5; }
@@ -12261,19 +12320,27 @@ const rentHoliday = () => G.sites.length === 1 && G.day < hard("rentFree");
    The restaurants themselves are in inherited.js; what people say is in chapter_*.js. No page code. */
 "use strict";
 
+/* edge: the advantage nobody else gets, for the whole career, in words for the menu. perks: the same thing in figures.
+   Each works from the first night without being bought or switched on. What each is worth: tools/probe-edges.js.
+     back    days between a guest's visits          warmth  how much a good evening wins somebody over
+     leaves  how easily staff are tempted away      learn   how fast everybody improves
+     develop what a dollar of work on a dish is worth     food  what suppliers charge     loan  what the bank charges */
 const BACKGROUNDS = [
   { id:"heir", name:"The Heir", line:"The family restaurant is yours now.",
     strengths:["Regulars who have eaten here for years","Staff who stayed","A name the neighborhood knows"],
     limits:["Everything in the kitchen is old","A menu and prices nobody has looked at in years"],
-    skill:0.50, fame:0.02, perks:{ leaves:0.75 } },
+    edge:{ name:"The family name", does:["Good evenings win guests over half again as fast, and they come back sooner","Your staff are half as likely to be tempted away"] },
+    skill:0.50, fame:0.02, perks:{ warmth:1.5, back:0.85, leaves:0.5 } },
   { id:"chef", name:"The Chef", line:"The person who taught you to cook is handing you the keys.",
-    strengths:["The best cook in the building is you","Dishes are perfected faster"],
+    strengths:["The best cook in the building is you","A cellar, and a kitchen that knows what good is"],
     limits:["Very little money","A dining room people have stopped coming to"],
-    skill:0.85, fame:0.10, perks:{ develop:1.4 } },
+    edge:{ name:"A born teacher", does:["Everybody in the building gets better twice as fast","Work on a dish goes half again as far"] },
+    skill:0.85, fame:0.10, perks:{ learn:2, develop:1.5 } },
   { id:"entrepreneur", name:"The Entrepreneur", line:"You left a good job and put your savings into a restaurant that is losing money.",
-    strengths:["The most money","You negotiate: another restaurant costs you 15% less","The bank charges you half"],
+    strengths:["The most money","Time to put things right before it runs out"],
     limits:["You can barely cook","Nobody in the building knows you"],
-    skill:0.25, fame:0.05, perks:{ loan:0.5, deals:0.85 } }
+    edge:{ name:"A head for business", does:["Every supplier charges you 8% less","Another restaurant costs you 15% less, and the bank charges half the interest"] },
+    skill:0.25, fame:0.05, perks:{ food:0.92, loan:0.5, deals:0.85 } }
 ];
 const backgroundById = id => BACKGROUNDS.find(b => b.id === id) || null;
 /* The background being played, or null in a sandbox game and in every save from before careers. */
@@ -13207,6 +13274,7 @@ function rememberVisit(seen, luck){
   const why = seen.why || null;
   let shift = GUESTS.shift[mood === "turned_away" ? "turned_away" : mood];
   if(seen.gripe) shift -= 0.08;
+  if(shift > 0) shift *= comesWith("warmth");
   if(CELEBRATIONS.has(seen.occasion)) shift *= 1.5;      // an evening that mattered counts for more
   // The server they ask for: missed when gone, and pleased to be remembered when they are not.
   const theirs = p.server && G.servers.find(x => x.id === p.server);
@@ -13220,7 +13288,7 @@ function rememberVisit(seen, luck){
   p.loyalty = +Math.max(isFamily(p) ? 0.5 : 0, clamp01(p.loyalty + shift)).toFixed(3);
   p.history.unshift({ day:G.day, mood, dish:seen.dish || null, why:seen.gripe || why, occasion:seen.occasion || null });
   if(p.history.length > 6) p.history.pop();
-  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1)));
+  p.next = G.day + Math.max(2, Math.round(p.every * (1.6 - p.loyalty) * (styleOf().back || 1) * comesWith("back")));
 
   if(mood !== "turned_away"){
     p.visits++;
@@ -14898,7 +14966,7 @@ function peopleAfterService(S){
       p.potential = +Math.min(1, p.skill + PEOPLE.headroom * (((p.name.length * 7 + String(p.id).length * 13 + p.name.charCodeAt(0)) % 10) / 10)).toFixed(3);
     if(p.potential <= p.skill) continue;
     const was = Math.floor(p.skill * 5);
-    p.skill += (p.potential - p.skill) * PEOPLE.learn * habitLearn() * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
+    p.skill += (p.potential - p.skill) * PEOPLE.learn * habitLearn() * comesWith("learn") * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
                (teacher && t !== "mentor" ? 1.4 : 1);
     if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);
@@ -17082,17 +17150,23 @@ CHAPTERS.heir = {
   beats: [
     {
       id:'keys', at:'morning', when:{day:0}, plays:'now',
-      shots:[{from:'door',look:'room',seconds:5},{from:'room',look:'pass',seconds:4}],
+      shots:[
+        {from:{person:'sal',off:[1.75,.25,-.1]},to:{person:'sal',off:[1.5,.2,-.2]},look:{person:'sal',off:[0,-.24,0]},fov:42,seconds:7}
+      ],
       lines:[
-        {who:null,say:'The lawyer handed you a brass key and a thick envelope. The key works. The envelope is still in the car.'},
-        {who:'sal',say:'You still have to lift the door a little. There you go.'},
-        {who:'you',say:'I thought my aunt got that fixed.'},
+        {who:null,say:'Aunt Rosalba left you the restaurant. Her lawyer handed you a brass key and a thick envelope. The envelope is still in the car.'},
+        {who:'sal',say:'Lift the door a little, {player}. There you go.'},
+        {who:'you',say:'Sal! I thought she got that fixed.'},
         {who:'sal',say:'She did. Twice.'},
-        {who:null,say:'A strip of masking tape on the counter reads “{player} — supper in the fridge.” The ink has faded to purple.'},
-        {who:'sal',say:'We’ve been losing money. I can get us through dinner, but I need to know who’s making the calls.'}
+        {who:'dolores',say:'Dolores. I run the floor. Last time I saw you, you were under table six with a box of crayons.'},
+        {who:'pete',say:'I’m Pete. I wait tables with Dolores. We still find the occasional crayon.'},
+        {who:'nico',say:'I’m Nico. I cook with Sal. He’s letting me do the bread today.'},
+        {who:'sal',say:'I said we’d see.'},
+        {who:null,say:'Sal hands you your aunt’s apron. There’s a pencil in the pocket, sharpened at both ends.'},
+        {who:'sal',say:'We’ve been losing money. I can get us through dinner. Where do you want to start?'}
       ],
       choices:[
-        {label:'Walk me through a night, Sal.',hint:'Sal gets a small morale boost. No cost.',does:{morale:{who:'sal',by:0.05}},then:'Sal unties an apron from the hook. “First thing you learn is which end of this goes up.”'},
+        {label:'Walk me through a night, Sal.',hint:'Sal gets a small morale boost. No cost.',does:{morale:{who:'sal',by:0.05}},then:'“Stand here by the pass. Every plate in the room comes by this spot.”'},
         {label:'I’ll take the floor. You run the kitchen.',hint:'Sal gets the same morale boost. No cost.',does:{morale:{who:'sal',by:0.05}},then:'“Good. If I ring twice, something’s getting cold.”'}
       ]
     },
@@ -17139,87 +17213,84 @@ CHAPTERS.heir = {
       id:'firstWeek',at:'closed',when:{day:6},
       shots:[{from:'pass',look:'door',seconds:5}],
       lines:[
-        {who:null,say:'You finally open the envelope. The deed to {restaurant}, a receipt for two door repairs, and a blank guest check.'},
+        {who:null,say:'You finally open the envelope. The lease for {restaurant}, a receipt for two door repairs, and a blank guest check.'},
         {who:null,say:'At the top, in purple ink, your aunt wrote “What would you change first?”'},
         {who:'you',say:'How much room do I get?'},
         {who:null,say:'You turn it over. She’s left you the whole back.'}
       ]
     }
   ],
-  // Leave objective completion to the career engine until its aim schema lands.
   aims:[]
 };
 
-/* THE HEIR, the working half -- the first week's business decisions, and the people who bring them. The story itself is
-   ChatGPT's, in chapter_heir.js; this is added to it. These words are Claude's placeholders, for ChatGPT to replace.
-   Keep the ids and the keys of the cast: the restaurant uses them. Format: docs/story-handoff.md. */
+/* Rosalba’s first week. Cast keys and choice order are shared with the simulation and saves. */
 "use strict";
 
 CHAPTERS.heir.restaurant = CHAPTERS.heir.restaurant || "Rosalba's";
 Object.assign(CHAPTERS.heir.cast, {
-    nico:     { as:"staff", name:"Nico Farrow",      about:"Cook. New, quick, and not very good yet." },
-    dolores:  { as:"staff", name:"Dolores Quinn", body:"woman", about:"Runs the floor. Knows everybody's birthday." },
-    pete:     { as:"staff", name:"Pete Lamb", body:"man", about:"Server. Four years, never late." },
+    nico:     { as:"staff", name:"Nico Farrow",      about:"Prep cook. Comes in early to practice." },
+    dolores:  { as:"staff", name:"Dolores Quinn",    about:"Runs the floor. Knows everybody's birthday." },
+    pete:     { as:"staff", name:"Pete Lamb",        about:"Server. Four years, never late." },
     okafor:   { as:"guest", name:"Grace Okafor",     job:"retired schoolteacher", about:"Has eaten here since it opened." },
     brennans: { as:"guest", name:"Joan Brennan",     job:"bus driver",            about:"Brings the whole family." },
-    ruth:     { as:"guest", name:"Ruth Abbott",      job:"pensioner",             about:"Focaccia, a glass of water, the window." },
+    ruth:     { as:"guest", name:"Ruth Abbott",      job:"retiree",             about:"Focaccia, a glass of water, the window." },
     lindqvist:{ as:"guest", name:"Edith Lindqvist",  job:"piano teacher",         about:"Comes for the sea bass with her husband." },
     desmond:  { as:"guest", name:"Desmond Hale",     job:"barber",                about:"The shop three doors down." },
     amara:    { as:"guest", name:"Amara Vance",      job:"librarian",             about:"Reads at the table." },
-    bea:      { as:"phone", name:"Bea Castillo",     about:"Did your aunt's books, and now does yours." }
+    bea:      { as:"phone", name:"Bea Castillo",     about:"Rosalba’s bookkeeper. Still calls before lunch." }
 });
 CHAPTERS.heir.beats.push(
     { id:"first-okafor", at:"service", when:{ seated:"okafor" }, plays:"now", until:3,
       shots:[ { from:"room", look:{ guest:"okafor" }, fov:32, seconds:6 } ],
       lines:[
-        { who:"dolores", say:"That is Mrs. Okafor. She taught half this street to read. She will have the risotto. She always has the risotto." },
-        { who:"okafor",  say:"You are the one who drew on the checks. Your aunt said you would come back. Sit up straight." }
+        { who:"dolores", say:"Mrs. Okafor taught half the neighborhood to read. Watch. She’s going to ask for a pencil." },
+        { who:"okafor",  say:"There you are! Do you still draw on the checks? I kept the one of me with the enormous hat." }
       ] },
     { id:"old-prices", at:"morning", when:{ day:1, same:"prices" }, plays:"waits", title:"The prices on the menu", until:12,
       lines:[
-        { who:"nico",    say:"Can I say something? The pizza place by the station charges nearly twice what we do for a margherita. And theirs is frozen." },
-        { who:"dolores", say:"Your aunt would not put the prices up on people she had known for thirty years." }
+        { who:"nico",    say:"I picked up a pizza by the station last night. For what they charged me, I could’ve had two here." },
+        { who:"dolores", say:"Ruth brings exact change for her focaccia. I’m the one who has to tell her if we raise prices. How much are we talking?" }
       ],
       choices:[
-        { label:"Put everything up a fifth", hint:"More from every plate. Regulars will notice; most will stay.", does:{ prices:1.2, word:-20 }, then:"Dolores prints the new menus herself. She keeps one of the old ones." },
-        { label:"Put it up by a third", hint:"Nearly what others charge. Some of the oldest regulars will say so.", does:{ prices:1.33, word:-60, loyalty:[{ who:"ruth", by:-0.1 }, { who:"desmond", by:-0.05 }] }, then:"Ruth reads the menu twice, and then puts on her glasses and reads it again." },
-        { label:"Leave them for now", hint:"Nothing changes. You can set each price yourself on the menu page.", does:{ loyalty:{ who:"ruth", by:0.05 } }, then:"The old menus stay. So does the old problem." }
+        { label:"Raise prices 20%", hint:"Charge more across the menu. Word of mouth takes a small hit.", does:{ prices:1.2, word:-20 }, then:"Dolores slips a new menu under the glass at the front door. “Let’s give them a chance to see it before they sit down.”" },
+        { label:"Raise prices 33%", hint:"Word of mouth takes a bigger hit. Ruth and Desmond lose some loyalty.", does:{ prices:1.33, word:-60, loyalty:[{ who:"ruth", by:-0.1 }, { who:"desmond", by:-0.05 }] }, then:"Dolores puts the price of the focaccia in big letters. “I’ll tell Ruth myself.”" },
+        { label:"Hold prices steady", hint:"Ruth gains a little loyalty. You can still adjust individual prices later.", does:{ loyalty:{ who:"ruth", by:0.05 } }, then:"Dolores taps the menu. “All right. Which of these can we actually afford to sell?”" }
       ] },
     { id:"the-books", at:"morning", when:{ day:2 }, plays:"now", title:"Bea calls about the books",
       lines:[
-        { who:"bea", say:"{player}? Bea. I did your aunt's books. I am sorry for your loss, and I am sorry about what I am going to say next." },
-        { who:"bea", say:"There is enough in the bank for a few bad months, not for a few bad years. Rent goes out every thirty days whether anybody eats or not." },
-        { who:"bea", say:"Lunch is the one I would look at. She kept it open for company." }
+        { who:"bea", say:"{player}? It’s Bea Castillo. I kept the books for Rosalba. I’ve been putting off this call." },
+        { who:"bea", say:"She paid me to tell her the truth, so here goes. Rent alone is $3,600 a month. We need to look at what’s left after each shift." },
+        { who:"bea", say:"Start with lunch. I once asked her why she kept it going. She said, “Bea, where else am I going to see everybody?”" }
       ] },
     { id:"cold-oven", at:"morning", when:{ day:3, worn:"oven", working:"oven" }, plays:"now", title:"The oven", until:9, start:{ breaks:"oven" },
       shots:[ { from:[0, 1.0, -.4], look:{ station:"oven" }, fov:38, seconds:7 } ],
       lines:[
-        { who:"sal",  say:"Oven will not light. It has been coming for a year." },
-        { who:"nico", say:"No oven is no pizza and no bread. That is most of what we sell." }
+        { who:"sal",  say:"I put my coffee on top of the oven to keep it warm. Half an hour later, it’s cold. So’s the oven." },
+        { who:"nico", say:"I’ve got dough ready. Do I call the repair shop or start crossing things off the menu?" }
       ],
       choices:[
-        { label:"Get the engineer out today", hint:"Everything working by tonight. It is still an old oven.", cost:"repair", does:{ repair:true }, then:"It lights on the fourth try. Sal pats it when nobody is looking." },
-        { label:"Open without it, and think about a new one", hint:"No pizza or focaccia until you repair it or buy another (Properties).", then:"Dolores turns the menu over and crosses out the front." }
+        { label:"Call for repairs", hint:"Repair all broken equipment today. The oven will still be old.", cost:"repair", does:{ repair:true }, then:"The oven catches. Sal takes a sip of cold coffee and puts the cup back on top." },
+        { label:"Wait on repairs", hint:"No charge today. Pizza and focaccia need a working oven.", then:"Nico covers the dough and writes tomorrow’s date on the lid." }
       ] },
     { id:"risotto", at:"morning", when:{ day:4, onMenu:"truffle-risotto", soldUnder:["truffle-risotto", 90], here:"okafor" }, plays:"waits", title:"The risotto", until:20,
       lines:[
-        { who:"sal",     say:"I make a pot of stock every morning for that risotto. Some nights I sell ten, some nights three, and every one of them is sixteen minutes of a pan. Your aunt would not hear of dropping it." },
-        { who:"dolores", say:"Mrs. Okafor has never ordered anything else." }
+        { who:"sal",     say:"That risotto takes sixteen minutes at the stove. I can sell three in a night and spend the whole rush making them." },
+        { who:"dolores", say:"Grace Okafor has a birthday dinner here every year. She orders the risotto, hands me the menu and says, “Maybe next year I’ll read it.”" }
       ],
       choices:[
-        { label:"Take it off", hint:"A shorter card is a faster kitchen. You lose what it earns, and Mrs. Okafor will notice.", does:{ takeOff:"truffle-risotto", loyalty:{ who:"okafor", by:-0.15 }, remember:{ who:"okafor", what:"her risotto came off the menu" } }, then:"Sal washes the pan, and hangs it up at the back." },
-        { label:"Make it the dish we push", hint:"Servers recommend it. It earns more a plate than the pizza does, and takes nearly twice as long to cook.", does:{ feature:"truffle-risotto", morale:{ who:"sal", by:0.08 } }, then:"Pete practices saying \"arborio\" in the mirror." },
-        { label:"Leave it alone", hint:"Nothing changes.", does:{ loyalty:{ who:"okafor", by:0.03 } }, then:"Some things are allowed to lose money." }
+        { label:"Take it off the menu", hint:"Free up the stove. Grace loses loyalty and will remember the change.", does:{ takeOff:"truffle-risotto", loyalty:{ who:"okafor", by:-0.15 }, remember:{ who:"okafor", what:"her risotto came off the menu" } }, then:"Sal hangs the risotto pan on the back hook. “I’ll tell Grace when I see her.”" },
+        { label:"Feature the risotto", hint:"Servers recommend it. Sal’s morale improves, but each order ties up the stove.", does:{ feature:"truffle-risotto", morale:{ who:"sal", by:0.08 } }, then:"Sal takes a spoon from the drawer. “All right. Taste the stock.”" },
+        { label:"Keep it on the menu", hint:"Keep the current featured dish. Grace gains a little loyalty.", does:{ loyalty:{ who:"okafor", by:0.03 } }, then:"Dolores smiles. “Maybe next year.”" }
       ] },
     { id:"nico-offer", at:"morning", when:{ day:5, here:"nico" }, plays:"waits", title:"Nico has been asked to go elsewhere", until:12,
       lines:[
-        { who:"nico", say:"The place by the station offered me a job. More money. I would be doing chips." },
-        { who:"sal",  say:"The kid burns things. The kid also comes in an hour early to practice. I was worse." }
+        { who:"nico", say:"The place by the station offered me ten percent more to work the fryer. I told them I’d call back today." },
+        { who:"sal",  say:"He came in early all week to work on his knife cuts. We’ve got enough diced onions to last until March." }
       ],
       choices:[
-        { label:"Match it", hint:"A tenth more every hour. Nico stops looking this year.", does:{ wage:{ who:"nico", by:1.1 }, settle:"nico", morale:{ who:"nico", by:0.15 }, remember:{ who:"nico", what:"was offered a job by the station, and you matched it" } }, then:"Nico asks whether that means coming in even earlier." },
-        { label:"\"Stay and Sal will teach you properly.\"", hint:"No more money, and Nico is pleased for now, but may still listen to the next offer.", does:{ morale:[{ who:"nico", by:0.10 }, { who:"sal", by:0.04 }] }, then:"Sal never agreed to any such thing. There is already room made at the stove." },
-        { label:"\"I cannot ask you to turn down more money.\"", hint:"Nico is free to go, and will be looking.", does:{ restless:"nico", morale:{ who:"nico", by:-0.10 } }, then:"Nico says it needs thinking about, and thinks about it very loudly." }
+        { label:"Match the offer", hint:"Nico earns 10% more per hour. His morale improves and he stops job hunting this year.", does:{ wage:{ who:"nico", by:1.1 }, settle:"nico", morale:{ who:"nico", by:0.15 }, remember:{ who:"nico", what:"was offered a job by the station, and you matched it" } }, then:"Nico steps outside to make the call. Through the window you see him reading the number off his palm." },
+        { label:"Offer time to learn from Sal", hint:"No raise. Both cooks get a morale boost. Nico may still consider other offers.", does:{ morale:[{ who:"nico", by:0.10 }, { who:"sal", by:0.04 }] }, then:"“Tomorrow, you do the stock,” Sal says. Nico’s already reaching for a pencil." },
+        { label:"Let Nico keep looking", hint:"No raise. Nico’s morale drops and he starts looking for another job.", does:{ restless:"nico", morale:{ who:"nico", by:-0.10 } }, then:"“Thanks for being straight with me.” Nico folds his apron carefully before he makes the call." }
       ] }
 );
 
@@ -17243,7 +17314,7 @@ CHAPTERS.chef = {
   },
   beats:[
     { id:"handover", at:"morning", when:{ day:0 }, plays:"now",
-      shots:[ { from:"door", look:"room", seconds:5 }, { from:{ person:"tomas", off:[1.5,.15,-.6] }, look:{ person:"tomas" }, seconds:6 } ],
+      shots:[ { from:"door", look:"room", seconds:5 }, { from:{ person:"tomas", off:[1.75, .25, -.1] }, to:{ person:"tomas", off:[1.5, .2, -.2] }, look:{ person:"tomas", off:[0, -.24, 0] }, fov:42, seconds:6 } ],
       lines:[
         { who:null,    say:"Ilse has left her knives on the pass, rolled in the same gray cloth. There is no note. There is a key." },
         { who:"tomas", say:"She said you would be early." },
@@ -17344,7 +17415,7 @@ CHAPTERS.entrepreneur = {
     kit:    { as:"staff", name:"Kit Navarro",     about:"Cook. Hired for a rush that never came." },
     lena:   { as:"staff", name:"Lena Fischer",    about:"Runs the floor. Kept the last owner's calendar too." },
     omar:   { as:"staff", name:"Omar Haddad",     about:"Server. Studying for the bar exam between tables." },
-    bridget:{ as:"staff", name:"Bridget Shaw", body:"woman", about:"Server. Knows what everybody in the building opposite earns." },
+    bridget:{ as:"staff", name:"Bridget Shaw", about:"Server. Knows what everybody in the building opposite earns." },
     walter: { as:"guest", name:"Walter Finch",    job:"attorney",        about:"Lunch at half past twelve. Out by one." },
     jo:     { as:"guest", name:"Jo Ramirez",      job:"architect",       about:"Draws on the napkins." },
     vince:  { as:"phone", name:"Vince Marlow",    about:"Sold you the restaurant. Very pleased to have done so." },
@@ -17457,7 +17528,8 @@ CHAPTERS.entrepreneur = {
    What doing nothing and doing it well come to: tools/probe-career.js. Load after the chapters. */
 "use strict";
 
-/* years: how old a machine is. Below half condition it can break; new is 0.  pay: of the going rate for their skill. */
+/* body: how the room draws them, when the story says he or she.
+   years: how old a machine is. Below half condition it can break; new is 0.  pay: of the going rate for their skill. */
 const INHERITED = {
   heir: {
     street:"suburban-high-street", concept:"neighborhood-standard", supplier:"valley-produce",
@@ -17468,10 +17540,10 @@ const INHERITED = {
     seats:32, comfort:0.55, yearsOfChairs:3,
     kitchen:[["oven-secondhand", 2.6], ["gm-basic", 1.2], ["grill-flat", 1.6], ["saute-basic", 1.9], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      sal:    { role:"cook",   skill:0.62, best:0.66, trait:"loyal",     pay:1.0,  years:19, morale:0.62 },
-      nico:   { role:"cook",   skill:0.34, best:0.86, trait:"ambitious", pay:0.94, years:1,  morale:0.58 },
-      dolores:{ role:"server", skill:0.66, best:0.74, trait:"mentor",    pay:1.0,  years:14, morale:0.66 },
-      pete:   { role:"server", skill:0.40, best:0.55, trait:"steady",    pay:1.0,  years:4,  morale:0.60 }
+      sal:    { role:"cook",   skill:0.62, best:0.66, trait:"loyal",     pay:1.0,  years:19, morale:0.62, body:"man" },
+      nico:   { role:"cook",   skill:0.34, best:0.86, trait:"ambitious", pay:0.94, years:1,  morale:0.58, body:"man" },
+      dolores:{ role:"server", skill:0.66, best:0.74, trait:"mentor",    pay:1.0,  years:14, morale:0.66, body:"woman" },
+      pete:   { role:"server", skill:0.40, best:0.55, trait:"steady",    pay:1.0,  years:4,  morale:0.60, body:"man" }
     },
     regulars:{
       okafor:  { kind:"Local",           persona:"neighbor",   size:1, favorite:"truffle-risotto", visits:210, loyalty:0.92, every:6,  next:0, taste:"rich",       server:"dolores", room:1.25 },
@@ -17493,10 +17565,10 @@ const INHERITED = {
     seats:28, comfort:0.85, yearsOfChairs:2,
     kitchen:[["saute-commercial", 0.9], ["grill-chargrill", 1.1], ["oven-secondhand", 1.5], ["gm-refrigerated", 1.0], ["bar-speedrail", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      tomas:  { role:"cook",   skill:0.66, best:0.78, trait:"ambitious", pay:1.0,  years:8,   morale:0.50 },
+      tomas:  { role:"cook",   skill:0.66, best:0.78, trait:"ambitious", pay:1.0,  years:8,   morale:0.50, body:"man" },
       wren:   { role:"cook",   skill:0.36, best:0.88, trait:"talented",  pay:1.0,  years:0.4, morale:0.66 },
-      celeste:{ role:"server", skill:0.70, best:0.80, trait:"steady",    pay:1.0,  years:11,  morale:0.62 },
-      hugo:   { role:"server", skill:0.48, best:0.62, trait:"loyal",     pay:1.0,  years:6,   morale:0.60 }
+      celeste:{ role:"server", skill:0.70, best:0.80, trait:"steady",    pay:1.0,  years:11,  morale:0.62, body:"woman" },
+      hugo:   { role:"server", skill:0.48, best:0.62, trait:"loyal",     pay:1.0,  years:6,   morale:0.60, body:"man" }
     },
     regulars:{
       ilse:   { kind:"Local",          persona:"enthusiast", size:1, favorite:"sea-bass",        visits:12, loyalty:0.90, every:7,  next:0, taste:"refined", server:"celeste", room:1.60 },
@@ -17517,12 +17589,12 @@ const INHERITED = {
     seats:36, comfort:0.55, yearsOfChairs:1,
     kitchen:[["oven-commercial", 0.8], ["grill-chargrill", 0.8], ["gm-basic", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      priya:  { role:"cook",   skill:0.72, best:0.84, trait:"steady",    pay:1.0,  years:5,   morale:0.50 },
-      sol:    { role:"cook",   skill:0.50, best:0.66, trait:"loyal",     pay:1.0,  years:3,   morale:0.56 },
+      priya:  { role:"cook",   body:"woman", skill:0.72, best:0.84, trait:"steady",    pay:1.0,  years:5,   morale:0.50 },
+      sol:    { role:"cook",   body:"man", skill:0.50, best:0.66, trait:"loyal",     pay:1.0,  years:3,   morale:0.56 },
       kit:    { role:"cook",   skill:0.38, best:0.70, trait:"ambitious", pay:1.05, years:0.5, morale:0.54 },
-      lena:   { role:"server", skill:0.68, best:0.80, trait:"mentor",    pay:1.0,  years:5,   morale:0.54 },
-      omar:   { role:"server", skill:0.52, best:0.72, trait:"talented",  pay:1.0,  years:1.5, morale:0.58 },
-      bridget:{ role:"server", skill:0.44, best:0.58, trait:"hothead",   pay:1.05, years:2,   morale:0.52 }
+      lena:   { role:"server", body:"woman", skill:0.68, best:0.80, trait:"mentor",    pay:1.0,  years:5,   morale:0.54 },
+      omar:   { role:"server", body:"man", skill:0.52, best:0.72, trait:"talented",  pay:1.0,  years:1.5, morale:0.58 },
+      bridget:{ role:"server", body:"woman", skill:0.44, best:0.58, trait:"hothead",   pay:1.05, years:2,   morale:0.52 }
     },
     regulars:{
       walter: { kind:"BusinessLuncher", persona:"executive", size:1, favorite:"house-focaccia", visits:70, loyalty:0.70, every:5, next:0, taste:"quick",   server:"omar", room:1.70 },
@@ -17531,6 +17603,9 @@ const INHERITED = {
   }
 };
 chefStart.push((id, b = backgroundById(id)) => b && INHERITED[id] ? { ...b, cash:INHERITED[id].cash } : null);
+
+/* A man, a woman, or nobody has said: the story's own people as they are written, everybody else by their name. */
+const staffBody = p => { const c = G.chapter && INHERITED[G.chapter.id], x = c && c.staff[p.id]; return x ? x.body || null : looksOf(p.name || "").body; };
 
 const readyBackground = id => !!INHERITED[id] && !!CHAPTERS[id];
 
@@ -17553,7 +17628,6 @@ function inherit(id, { seed, player, name, guided }){
   G.cooks.push(me);
   for(const key of Object.keys(h.staff)){
     const x = h.staff[key], p = makeStaff(x.role, x.skill);
-    if(c.cast[key].body) p.body = c.cast[key].body;
     Object.assign(p, { id:key, name:c.cast[key].name, potential:x.best, trait:x.trait, morale:x.morale, since:back(x.years), began:x.skill, story:[{ day:back(x.years), what:"first day" }] });
     p.wage = Math.round(marketWage(p) * x.pay * 100) / 100;
     (x.role === "cook" ? G.cooks : G.servers).push(p);
@@ -18402,7 +18476,7 @@ function restaurantNow(i){
   if(!G.sites[i]) return null;
   nameTheMachines();
   return withSite(i, () => {
-    const machines = [], person = p => ({ id:p.id, name:p.name, body:p.body || looksOf(p.name).body, you:!!(G.chefIsYou && p === G.cooks[0]) });
+    const machines = [], person = p => ({ id:p.id, name:p.name, you:!!(G.chefIsYou && p === G.cooks[0]), body:staffBody(p) });
     for(const st in G.stations) G.stations[st].forEach((u, index) => machines.push({ id:u.uid, station:st, index, model:u.id, name:(EQUIPMENT.find(e => e.id === u.id) || u).name || u.id,
       plates:u.holds || 1, condition:+unitCondition(u).toFixed(2), broken:!!u.down, size:u.foot }));
     return { index:i, id:G.sites[i].id, name:G.sites[i].name || G.site.name, street:G.site.id, streetName:G.site.name, concept:G.concept || null,
@@ -18495,7 +18569,8 @@ const SIM = Object.freeze({
   /* what the story has to say now; null in a sandbox game. See story.js */
   story:() => justData(storyBook()),
   /* who the player can have been, and how hard it can be. `ready` is false until the restaurant that goes with it exists. */
-  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, ready:readyBackground(b.id) }))),
+  backgrounds:() => justData(BACKGROUNDS.map(b => ({ id:b.id, name:b.name, line:b.line, strengths:b.strengths, limits:b.limits, edge:b.edge,
+    cash:readyBackground(b.id) ? INHERITED[b.id].cash : null, cooking:b.skill * 5, ready:readyBackground(b.id) }))),
   difficulties:() => justData(DIFFICULTIES.map(d => ({ id:d.id, name:d.name, line:d.says, means:d.means }))),
 
   /* time */
@@ -21327,7 +21402,10 @@ function standIns(n){
  clearStandIns();
  if(sim&&!sim.done)return;                                // a real dinner is waiting: those are the people
  const cards=restaurant.menu.filter(d=>d.course!=='drink'),kinds=['RomanticCouple','Family','Local','BusinessLuncher'];
- stand={minute:95,log:'',staff:[...restaurant.cooks.map((p,i)=>({...actor(besides(machineTiles.get(restaurant.machines[i]?.id))),...p,role:'Chef',cooking:1,target:machineTiles.get(restaurant.machines[i]?.id)})),...restaurant.servers.map(p=>({...actor(serviceAisle),...p,role:'Server'}))],
+ // One cook to a spot: two machines side by side are often worked from the same tile.
+ const taken=new Set(),posts=restaurant.machines.map(m=>machineTiles.get(m.id)).filter(t=>{const spot=String(besides(t));return t!=null&&!taken.has(spot)&&taken.add(spot)});
+ if(!posts.length)posts.push(undefined);
+ stand={minute:95,log:'',staff:[...restaurant.cooks.map((p,i)=>({...actor(besides(posts[i%posts.length])),...p,role:'Chef',cooking:1,target:posts[i%posts.length]})),...restaurant.servers.map(p=>({...actor(serviceAisle),...p,role:'Server'}))],
   parties:linkedTiles.slice(0,Math.max(0,n)).map((table,i)=>{const d=cards[i%cards.length],e=cards[(i+1)%cards.length];return {...actor(table),table,count:2,row:i,lead:true,name:'Guest',kind:kinds[i%4],look:null,profile:null,avatarSeed:31+i*7,arrival:0,since:60,state:['eat','eat','read','eat','cook'][i%5],dish:d,dishes:[d,e],portions:[d,e]}})};
 }
 function clearStandIns(){if(stand){stand=null;people.clear()}}
@@ -21339,15 +21417,12 @@ function sceneFrame(now,dt){
  lifeClock+=dt/1000;motionBlend=1-Math.exp(-dt/45);
  try{paint(true);renderWorld(now)}finally{sim=real}
 }
-/* HOW A CONVERSATION LOOKS -- a plain box for now; ChatGPT's to redraw. The rules decide what is said and when
-   (web/core/story.js); this only shows engine.story() and sends back the answer with engine.do(...).
-   The rest of the game uses five things: STORY.talking() is the clock to wait · .look() something may have changed ·
-   .card() for the desk · .open(id) hear somebody · .frame() every picture. */
+/* In-room dialogue. The engine owns the script, decisions, and saved position. */
 const STORY=(()=>{
  let box=null,beat=null,line=0,after=null,staged=false,report='',closing=false,looked=0,note=null;
  const now=()=>engine.story()?.now||null,talking=()=>!!(beat||after);
  const send=(name,args)=>engine.do(name,args||{});
- function make(){if(box)return;box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-live','polite');canvas.parentElement.append(box)}
+ function make(){if(box)return;box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-live','polite');box.setAttribute('aria-label','Conversation');box.tabIndex=-1;canvas.parentElement.append(box)}
  /* Before the doors open the room is empty: put the staff in it while they talk. During dinner they are there already. */
  function stage(on){
   if(on&&!staged&&!(sim&&!sim.done)){standIns(0);sceneAlive=true;staged=true}
@@ -21359,20 +21434,35 @@ const STORY=(()=>{
   beat=b;line=b.line;stage(true);paintBox();
   if(b.shots.length)CAMERA.play(b.shots,{stay:true});
  }
+ const jobs={sal:'Head cook',nico:'Cook',dolores:'Floor lead',pete:'Server',bea:'Bookkeeper',
+  ilse:'Your mentor',tomas:'Cook',wren:'Cook',celeste:'Floor and cellar',hugo:'Server',dana:'Bookkeeper',
+  priya:'Head cook',sol:'Cook',kit:'Cook',lena:'Runs the floor',omar:'Server',bridget:'Server',vince:'Sold you the restaurant',nadia:'Your friend at the bank',you:'Owner'};
+ function answer(c){
+  const price=c.cost?' <span class="price">'+esc(cash(c.cost))+'</span>':'';
+  return '<button data-pick="'+c.index+'"'+(c.can?'':' disabled')+'>'+price+
+   '<b>'+esc(c.label)+'</b><em>'+esc(c.hint)+'</em>'+(!c.can?'<strong>Not enough cash</strong>':'')+'</button>';
+ }
  function paintBox(){
   make();box.hidden=false;
-  if(after){box.innerHTML='<div class="box"><p class="told">'+esc(after)+'</p><div class="acts"><button class="main" data-go="done">Go on</button></div></div>';focus();return}
-  const l=beat.lines[line],last=line===beat.lines.length-1,asks=beat.choices.length>0;
-  box.innerHTML='<div class="box">'+(l.who?'<small>'+esc(l.who.name)+'</small>':'')+'<p'+(l.who?'':' class="told"')+'>'+esc(l.say)+'</p>'+
-   (last&&asks?'<div class="answers">'+beat.choices.map(c=>'<button data-pick="'+c.index+'"'+(c.can?'':' disabled')+'>'+esc(c.label)+(c.cost?' · '+cash(c.cost):'')+'<em>'+esc(c.hint)+'</em></button>').join('')+'</div>'
-   :'<div class="acts"><button data-go="skip">Skip</button><button class="main" data-go="next">'+(last?'Go on':'Next')+'</button></div>')+'</div>';
-  focus();
+  const l=beat.lines[line],who=after?null:l.who,last=line===beat.lines.length-1,asks=beat.choices.length>0;
+  const job=who&&(jobs[who.key]||(who.role==='guest'?'Regular':''));
+  const heading=who?'<div class="speaker">'+esc(who.name)+(job?'<span>'+esc(job)+'</span>':'')+'</div>':'';
+  const next=after?'done':'next',label=after||last?'Continue':'Next';
+  const skip=!after&&!last?'<button data-go="skip">'+(asks?'Skip to decision':'Skip conversation')+'</button>':'';
+  const actions=!after&&last&&asks?'<div class="answers">'+beat.choices.map(answer).join('')+'</div>':
+   '<div class="acts">'+skip+'<button class="main" data-go="'+next+'">'+label+' <span aria-hidden="true">→</span></button></div>';
+  box.innerHTML='<div class="box">'+heading+'<p class="'+(who?'spoken':'told')+'">'+esc(after||l.say)+'</p>'+actions+'</div>';
+  box.onclick=pressed;
+  // Let the player read the choices before pressing Enter can spend anything.
+  (box.querySelector('button.main')||box).focus({preventScroll:true});
  }
- function focus(){box.onclick=pressed;box.querySelector('button.main')?.focus({preventScroll:true})}
  function pressed(e){
   const b=e.target.closest?.('button');if(!b||b.disabled)return;
   SOUND.play('pickup');
-  if(b.dataset.pick!=null){const r=send('storyChoose',{index:+b.dataset.pick});if(!r.ok)return;const said=engine.story()?.said;after=said?.id===beat.id?said.text:null;return after?paintBox():finish()}
+  if(b.dataset.pick!=null){const r=send('storyChoose',{index:+b.dataset.pick});if(!r.ok){
+    beat=now();if(!beat)return finish();
+    paintBox();const error=document.createElement('p');error.textContent=r.why;box.querySelector('.box').prepend(error);return;
+   }const said=engine.story()?.said;after=said?.id===beat.id?said.text:null;return after?paintBox():finish()}
   if(b.dataset.go==='done'){after=null;return finish()}
   if(b.dataset.go==='next'&&line<beat.lines.length-1){line++;send('storyRead',{line});return paintBox()}
   if(b.dataset.go==='skip'&&beat.choices.length){line=beat.lines.length-1;send('storyRead',{line});return paintBox()}
@@ -21390,8 +21480,8 @@ const STORY=(()=>{
   /* who wants a word, and the one thing worth trying */
   card(){
    const s=engine.story();if(!s)return '';
-   return s.waiting.slice(0,3).map(w=>'<button class="check" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('')+
-    (s.aim?'<div class="lesson"><small>Worth trying</small><h3>'+esc(s.aim.title)+'</h3><p>'+esc(s.aim.body)+'</p>'+(s.aim.where?'<button onclick="toOffice(&quot;'+s.aim.where+'&quot;)">Show me</button> ':'')+'<button onclick="STORY.pass(&quot;'+esc(s.aim.id)+'&quot;)">Not this one</button> <button onclick="STORY.quiet()">No more of these</button></div>':'');
+   return s.waiting.slice(0,3).map(w=>'<button class="check word" onclick="STORY.open(&quot;'+esc(w.id)+'&quot;)"><span>'+(w.who?esc(w.who.name)+' wants a word<em>'+esc(w.title)+'</em>':esc(w.title))+'</span><b>→</b></button>').join('')+
+    (s.aim?'<div class="lesson"><small>Worth trying</small><h3>'+esc(s.aim.title)+'</h3><p>'+esc(s.aim.body)+'</p>'+(s.aim.where?'<button onclick="toOffice(&quot;'+s.aim.where+'&quot;)">Show me</button> ':'')+'<button onclick="STORY.pass(&quot;'+esc(s.aim.id)+'&quot;)">Skip tip</button> <button onclick="STORY.quiet()">Turn off tips</button></div>':'');
   },
   pass(id){send('aimSkip',{id});keepLinked();showDesk()},quiet(){send('storyGuided',{on:false});keepLinked();showDesk()},
   keepReport(html,after){report=html;closing=after},
@@ -21563,6 +21653,7 @@ const TITLE=(()=>{
   heading('Career','Your beginning');
   for(const b of GAME.backgrounds()){
    const pick=button(b.name,()=>{if(b.ready){draft.background=b.id;go('setup')}},'choice',b.line);
+   if(b.edge)pick.append(el('span',b.edge.name+': '+b.edge.does[0][0].toLowerCase()+b.edge.does[0].slice(1)+'.','perk'));
    if(!b.ready){pick.disabled=true;pick.prepend(el('span','Coming later','later'))}
    box.append(pick);
   }
@@ -21571,7 +21662,14 @@ const TITLE=(()=>{
   const b=GAME.backgrounds().find(x=>x.id===draft.background);
   if(!b?.ready)return go('career');
   heading('Career',b.name);
-  box.append(el('p',b.line),el('p',b.strengths[0]+'. '+b.limits[0]+'.','trade'));
+  const start=el('dl',null,'starts');
+  for(const [k,v] of [['In the bank','$'+b.cash.toLocaleString('en-US')],['Your cooking',b.cooking.toFixed(1)+' / 5']]){
+   const pair=el('div');pair.append(el('dt',k),el('dd',v));start.append(pair);
+  }
+  const edge=el('div',null,'edge'),gains=el('ul');
+  edge.append(el('div','Your advantage','overline'),el('h3',b.edge.name),gains);
+  for(const x of b.edge.does)gains.append(el('li',x));
+  box.append(start,edge,el('p','Against you: '+b.limits.map(x=>x[0].toLowerCase()+x.slice(1)).join('; ')+'.','trade'));
   const f=el('form'),name=el('input'),label=el('label','Your name'),levels=el('fieldset'),meaning=el('p'),guided=el('input'),guide=el('label');
   name.id='menu-player';name.maxLength=30;name.required=true;name.value=draft.player;name.autocomplete='off';
   name.oninput=()=>{draft.player=name.value;name.setCustomValidity('')};
@@ -21641,6 +21739,12 @@ const TITLE=(()=>{
     if(r.ok&&!r.reloading)go('saves','Restaurant deleted.');else result(r);
    },'danger link'));
  }
+ // Preserve keyboard navigation without moving focus to a new button after a pointer click.
+ let keyboard=false;
+ if(real){
+  window.addEventListener('pointerdown',()=>{keyboard=false},true);
+  window.addEventListener('keydown',()=>{keyboard=true},true);
+ }
  function draw(){
   box=el('div',null,'folio '+page);root.replaceChildren(box);
   if(notice){const n=el('p',notice,'message');n.role='status';box.append(n)}
@@ -21659,7 +21763,7 @@ const TITLE=(()=>{
   }
   if(page!=='home')box.append(button('← Back',back,'back'));
   root.scrollTop=0;
-  box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
+  if(keyboard)box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
  }
  function show(){
   if(!real||titleUp)return;
@@ -21696,7 +21800,9 @@ const TITLE=(()=>{
    if(page!=='home')back();else if(GAME.playing())hide(true);
   }else if(['ArrowUp','ArrowDown'].includes(e.key)&&e.target.tagName!=='INPUT'){
    const items=[...box.querySelectorAll('button:not(:disabled)')];
-   e.preventDefault();items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();
+   e.preventDefault();
+   const at=items.indexOf(document.activeElement),down=e.key==='ArrowDown';
+   items[at<0?(down?0:items.length-1):(at+(down?1:-1)+items.length)%items.length]?.focus();
   }
  });
  return Object.freeze({show,hide,wanted,start});

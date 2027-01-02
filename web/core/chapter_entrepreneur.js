@@ -11,7 +11,7 @@ CHAPTERS.entrepreneur = {
     kit:    { as:"staff", name:"Kit Navarro",     about:"Cook. Hired for a rush that never came." },
     lena:   { as:"staff", name:"Lena Fischer",    about:"Runs the floor. Kept the last owner's calendar too." },
     omar:   { as:"staff", name:"Omar Haddad",     about:"Server. Studying for the bar exam between tables." },
-    bridget:{ as:"staff", name:"Bridget Shaw", body:"woman", about:"Server. Knows what everybody in the building opposite earns." },
+    bridget:{ as:"staff", name:"Bridget Shaw", about:"Server. Knows what everybody in the building opposite earns." },
     walter: { as:"guest", name:"Walter Finch",    job:"attorney",        about:"Lunch at half past twelve. Out by one." },
     jo:     { as:"guest", name:"Jo Ramirez",      job:"architect",       about:"Draws on the napkins." },
     vince:  { as:"phone", name:"Vince Marlow",    about:"Sold you the restaurant. Very pleased to have done so." },

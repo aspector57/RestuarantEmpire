@@ -78,7 +78,7 @@ function peopleAfterService(S){
       p.potential = +Math.min(1, p.skill + PEOPLE.headroom * (((p.name.length * 7 + String(p.id).length * 13 + p.name.charCodeAt(0)) % 10) / 10)).toFixed(3);
     if(p.potential <= p.skill) continue;
     const was = Math.floor(p.skill * 5);
-    p.skill += (p.potential - p.skill) * PEOPLE.learn * habitLearn() * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
+    p.skill += (p.potential - p.skill) * PEOPLE.learn * habitLearn() * comesWith("learn") * busy * styleOf().learn * (t ? TRAITS[t].learn : 1) *
                (teacher && t !== "mentor" ? 1.4 : 1);
     if(t && Math.floor(p.skill * 5) > was) staffMoment(p, `reached ${Math.floor(p.skill * 5)} out of 5`);
     if(t && Math.floor(p.skill * 5) > was) say("good", `${siteLabel()}${p.name} is getting better: ${(p.skill * 5).toFixed(1)}/5 now.`);

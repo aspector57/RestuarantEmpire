@@ -18,7 +18,7 @@ CHAPTERS.chef = {
   },
   beats:[
     { id:"handover", at:"morning", when:{ day:0 }, plays:"now",
-      shots:[ { from:"door", look:"room", seconds:5 }, { from:{ person:"tomas", off:[1.5,.15,-.6] }, look:{ person:"tomas" }, seconds:6 } ],
+      shots:[ { from:"door", look:"room", seconds:5 }, { from:{ person:"tomas", off:[1.75, .25, -.1] }, to:{ person:"tomas", off:[1.5, .2, -.2] }, look:{ person:"tomas", off:[0, -.24, 0] }, fov:42, seconds:6 } ],
       lines:[
         { who:null,    say:"Ilse has left her knives on the pass, rolled in the same gray cloth. There is no note. There is a key." },
         { who:"tomas", say:"She said you would be early." },

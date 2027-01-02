@@ -638,7 +638,7 @@ function companyLedger(){
 function unitPrice(id){
   const p = supplierOf().prices[id] || 0;
   const deal = G.deal && G.deal.until >= G.day ? G.deal.factor : 1;
-  return deal * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
+  return deal * comesWith("food") * growerFactor() * (orderingTogether() && G.site.id === G.rival.site ? p * RIVAL.orderDiscount : p);
 }
 
 // Only what the card actually cooks. Stocking things you never serve is the purest form of
@@ -1123,9 +1123,8 @@ function plateCost(r){
 }
 
 function plateCostBase(r){
-  const s = supplierOf();
   let c = 0;
-  for(const k in r.ing) c += r.ing[k] * s.prices[k];
+  for(const k in r.ing) c += r.ing[k] * unitPrice(k);      // what you are charged, not the list price: a deal shows in the margin
   return c;
 }
 function ingredientQuality(){ return supplierOf().tier / 5; }

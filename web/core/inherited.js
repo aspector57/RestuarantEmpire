@@ -4,7 +4,8 @@
    What doing nothing and doing it well come to: tools/probe-career.js. Load after the chapters. */
 "use strict";
 
-/* years: how old a machine is. Below half condition it can break; new is 0.  pay: of the going rate for their skill. */
+/* body: how the room draws them, when the story says he or she.
+   years: how old a machine is. Below half condition it can break; new is 0.  pay: of the going rate for their skill. */
 const INHERITED = {
   heir: {
     street:"suburban-high-street", concept:"neighborhood-standard", supplier:"valley-produce",
@@ -15,10 +16,10 @@ const INHERITED = {
     seats:32, comfort:0.55, yearsOfChairs:3,
     kitchen:[["oven-secondhand", 2.6], ["gm-basic", 1.2], ["grill-flat", 1.6], ["saute-basic", 1.9], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      sal:    { role:"cook",   skill:0.62, best:0.66, trait:"loyal",     pay:1.0,  years:19, morale:0.62 },
-      nico:   { role:"cook",   skill:0.34, best:0.86, trait:"ambitious", pay:0.94, years:1,  morale:0.58 },
-      dolores:{ role:"server", skill:0.66, best:0.74, trait:"mentor",    pay:1.0,  years:14, morale:0.66 },
-      pete:   { role:"server", skill:0.40, best:0.55, trait:"steady",    pay:1.0,  years:4,  morale:0.60 }
+      sal:    { role:"cook",   skill:0.62, best:0.66, trait:"loyal",     pay:1.0,  years:19, morale:0.62, body:"man" },
+      nico:   { role:"cook",   skill:0.34, best:0.86, trait:"ambitious", pay:0.94, years:1,  morale:0.58, body:"man" },
+      dolores:{ role:"server", skill:0.66, best:0.74, trait:"mentor",    pay:1.0,  years:14, morale:0.66, body:"woman" },
+      pete:   { role:"server", skill:0.40, best:0.55, trait:"steady",    pay:1.0,  years:4,  morale:0.60, body:"man" }
     },
     regulars:{
       okafor:  { kind:"Local",           persona:"neighbor",   size:1, favorite:"truffle-risotto", visits:210, loyalty:0.92, every:6,  next:0, taste:"rich",       server:"dolores", room:1.25 },
@@ -40,10 +41,10 @@ const INHERITED = {
     seats:28, comfort:0.85, yearsOfChairs:2,
     kitchen:[["saute-commercial", 0.9], ["grill-chargrill", 1.1], ["oven-secondhand", 1.5], ["gm-refrigerated", 1.0], ["bar-speedrail", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      tomas:  { role:"cook",   skill:0.66, best:0.78, trait:"ambitious", pay:1.0,  years:8,   morale:0.50 },
+      tomas:  { role:"cook",   skill:0.66, best:0.78, trait:"ambitious", pay:1.0,  years:8,   morale:0.50, body:"man" },
       wren:   { role:"cook",   skill:0.36, best:0.88, trait:"talented",  pay:1.0,  years:0.4, morale:0.66 },
-      celeste:{ role:"server", skill:0.70, best:0.80, trait:"steady",    pay:1.0,  years:11,  morale:0.62 },
-      hugo:   { role:"server", skill:0.48, best:0.62, trait:"loyal",     pay:1.0,  years:6,   morale:0.60 }
+      celeste:{ role:"server", skill:0.70, best:0.80, trait:"steady",    pay:1.0,  years:11,  morale:0.62, body:"woman" },
+      hugo:   { role:"server", skill:0.48, best:0.62, trait:"loyal",     pay:1.0,  years:6,   morale:0.60, body:"man" }
     },
     regulars:{
       ilse:   { kind:"Local",          persona:"enthusiast", size:1, favorite:"sea-bass",        visits:12, loyalty:0.90, every:7,  next:0, taste:"refined", server:"celeste", room:1.60 },
@@ -64,12 +65,12 @@ const INHERITED = {
     seats:36, comfort:0.55, yearsOfChairs:1,
     kitchen:[["oven-commercial", 0.8], ["grill-chargrill", 0.8], ["gm-basic", 0.8], ["cold-underbar", 0], ["dry-shelving", 0]],
     staff:{
-      priya:  { role:"cook",   skill:0.72, best:0.84, trait:"steady",    pay:1.0,  years:5,   morale:0.50 },
-      sol:    { role:"cook",   skill:0.50, best:0.66, trait:"loyal",     pay:1.0,  years:3,   morale:0.56 },
+      priya:  { role:"cook",   body:"woman", skill:0.72, best:0.84, trait:"steady",    pay:1.0,  years:5,   morale:0.50 },
+      sol:    { role:"cook",   body:"man", skill:0.50, best:0.66, trait:"loyal",     pay:1.0,  years:3,   morale:0.56 },
       kit:    { role:"cook",   skill:0.38, best:0.70, trait:"ambitious", pay:1.05, years:0.5, morale:0.54 },
-      lena:   { role:"server", skill:0.68, best:0.80, trait:"mentor",    pay:1.0,  years:5,   morale:0.54 },
-      omar:   { role:"server", skill:0.52, best:0.72, trait:"talented",  pay:1.0,  years:1.5, morale:0.58 },
-      bridget:{ role:"server", skill:0.44, best:0.58, trait:"hothead",   pay:1.05, years:2,   morale:0.52 }
+      lena:   { role:"server", body:"woman", skill:0.68, best:0.80, trait:"mentor",    pay:1.0,  years:5,   morale:0.54 },
+      omar:   { role:"server", body:"man", skill:0.52, best:0.72, trait:"talented",  pay:1.0,  years:1.5, morale:0.58 },
+      bridget:{ role:"server", body:"woman", skill:0.44, best:0.58, trait:"hothead",   pay:1.05, years:2,   morale:0.52 }
     },
     regulars:{
       walter: { kind:"BusinessLuncher", persona:"executive", size:1, favorite:"house-focaccia", visits:70, loyalty:0.70, every:5, next:0, taste:"quick",   server:"omar", room:1.70 },
@@ -78,6 +79,9 @@ const INHERITED = {
   }
 };
 chefStart.push((id, b = backgroundById(id)) => b && INHERITED[id] ? { ...b, cash:INHERITED[id].cash } : null);
+
+/* A man, a woman, or nobody has said: the story's own people as they are written, everybody else by their name. */
+const staffBody = p => { const c = G.chapter && INHERITED[G.chapter.id], x = c && c.staff[p.id]; return x ? x.body || null : looksOf(p.name || "").body; };
 
 const readyBackground = id => !!INHERITED[id] && !!CHAPTERS[id];
 
@@ -100,7 +104,6 @@ function inherit(id, { seed, player, name, guided }){
   G.cooks.push(me);
   for(const key of Object.keys(h.staff)){
     const x = h.staff[key], p = makeStaff(x.role, x.skill);
-    if(c.cast[key].body) p.body = c.cast[key].body;
     Object.assign(p, { id:key, name:c.cast[key].name, potential:x.best, trait:x.trait, morale:x.morale, since:back(x.years), began:x.skill, story:[{ day:back(x.years), what:"first day" }] });
     p.wage = Math.round(marketWage(p) * x.pay * 100) / 100;
     (x.role === "cook" ? G.cooks : G.servers).push(p);

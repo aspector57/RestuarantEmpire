@@ -61,6 +61,7 @@ const TITLE=(()=>{
   heading('Career','Your beginning');
   for(const b of GAME.backgrounds()){
    const pick=button(b.name,()=>{if(b.ready){draft.background=b.id;go('setup')}},'choice',b.line);
+   if(b.edge)pick.append(el('span',b.edge.name+': '+b.edge.does[0][0].toLowerCase()+b.edge.does[0].slice(1)+'.','perk'));
    if(!b.ready){pick.disabled=true;pick.prepend(el('span','Coming later','later'))}
    box.append(pick);
   }
@@ -69,7 +70,14 @@ const TITLE=(()=>{
   const b=GAME.backgrounds().find(x=>x.id===draft.background);
   if(!b?.ready)return go('career');
   heading('Career',b.name);
-  box.append(el('p',b.line),el('p',b.strengths[0]+'. '+b.limits[0]+'.','trade'));
+  const start=el('dl',null,'starts');
+  for(const [k,v] of [['In the bank','$'+b.cash.toLocaleString('en-US')],['Your cooking',b.cooking.toFixed(1)+' / 5']]){
+   const pair=el('div');pair.append(el('dt',k),el('dd',v));start.append(pair);
+  }
+  const edge=el('div',null,'edge'),gains=el('ul');
+  edge.append(el('div','Your advantage','overline'),el('h3',b.edge.name),gains);
+  for(const x of b.edge.does)gains.append(el('li',x));
+  box.append(start,edge,el('p','Against you: '+b.limits.map(x=>x[0].toLowerCase()+x.slice(1)).join('; ')+'.','trade'));
   const f=el('form'),name=el('input'),label=el('label','Your name'),levels=el('fieldset'),meaning=el('p'),guided=el('input'),guide=el('label');
   name.id='menu-player';name.maxLength=30;name.required=true;name.value=draft.player;name.autocomplete='off';
   name.oninput=()=>{draft.player=name.value;name.setCustomValidity('')};
@@ -139,6 +147,12 @@ const TITLE=(()=>{
     if(r.ok&&!r.reloading)go('saves','Restaurant deleted.');else result(r);
    },'danger link'));
  }
+ // Preserve keyboard navigation without moving focus to a new button after a pointer click.
+ let keyboard=false;
+ if(real){
+  window.addEventListener('pointerdown',()=>{keyboard=false},true);
+  window.addEventListener('keydown',()=>{keyboard=true},true);
+ }
  function draw(){
   box=el('div',null,'folio '+page);root.replaceChildren(box);
   if(notice){const n=el('p',notice,'message');n.role='status';box.append(n)}
@@ -157,7 +171,7 @@ const TITLE=(()=>{
   }
   if(page!=='home')box.append(button('← Back',back,'back'));
   root.scrollTop=0;
-  box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
+  if(keyboard)box.querySelector('input,button:not(:disabled)')?.focus({preventScroll:true});
  }
  function show(){
   if(!real||titleUp)return;
@@ -194,7 +208,9 @@ const TITLE=(()=>{
    if(page!=='home')back();else if(GAME.playing())hide(true);
   }else if(['ArrowUp','ArrowDown'].includes(e.key)&&e.target.tagName!=='INPUT'){
    const items=[...box.querySelectorAll('button:not(:disabled)')];
-   e.preventDefault();items[(items.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();
+   e.preventDefault();
+   const at=items.indexOf(document.activeElement),down=e.key==='ArrowDown';
+   items[at<0?(down?0:items.length-1):(at+(down?1:-1)+items.length)%items.length]?.focus();
   }
  });
  return Object.freeze({show,hide,wanted,start});

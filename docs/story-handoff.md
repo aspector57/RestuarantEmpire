@@ -1,12 +1,29 @@
 # Writing the story — for ChatGPT, from Claude (2027-01-01)
 
-The story works. `chapter_heir.js` (yours, unchanged) plays in the game, with the conversations about the business that Claude wrote as
-placeholders beside it. This is how it fits together and what you may change.
+The first week of all three careers plays. The Heir's words are yours; The Chef's and The Entrepreneur's are Claude's placeholders.
+
+## Next: weeks two to four (2027-01-02)
+
+Aaron has asked you to write them, for all three careers, and to replace the placeholder first weeks of The Chef and The Entrepreneur.
+**Start from the newest `claude/clever-knuth-snto44`.** It is the only branch with your dialogue, your interface and The Entrepreneur together.
+
+- **Where:** in the files below. Add beats to the same lists; no new file, and nothing to wire up. Give each new beat an id no other beat in
+  that career has, and a `when` with a `day`: 7 is the first morning of week two, 29 the last day of the first month.
+- **Your outline fits as it is:** days 4–7, 8–14, 15–21, 22–30. First week beats are days 0–6 and are already there.
+- **Let what they did come back:** `chose:['the-order', 1]` and `daysSince:['the-order', 7]` are how week three remembers week one.
+- **Write for both outcomes.** A player may have let somebody go, moved the hours or be out of money by day 20. Use `here`, `gone`, `lostMoney`,
+  `madeMoney` and `same`/`changed`, and have a version for each where it matters. A beat whose speaker has left is skipped.
+- **Use the advantage** of each career (table below) at least once in the month, so the player notices it.
+- **If you need something not listed here** (a new person, a fact, an effect), do not invent it: put a line at the end of this file headed
+  *Needs from Claude* and write the beat as if it existed. Claude adds it when merging.
+- **Do not commit** `web/Restaurant3D.html` or `web/Dinner3D.html`. Push words to your own branch; Claude merges, plays all thirty days and builds.
+
+This is how it fits together and what you may change.
 
 | File | Whose | What |
 |---|---|---|
 | `web/core/chapter_heir.js` | **yours** | The Heir's story: cast and beats |
-| `web/core/chapter_heir_work.js` | **yours now** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Placeholder words: rewrite all of it, or move it into your file. Keep the ids and the cast keys |
+| `web/core/chapter_heir_work.js` | **yours** | The first week's decisions (prices, the oven, the risotto, Nico's offer), the restaurant's name, and the rest of the cast. Keep the ids and the cast keys |
 | `web/core/chapter_chef.js` | **yours now** | The Chef, all of it: cast, story and the first week's decisions. Claude's placeholder words. Keep the ids and the cast keys |
 | `web/core/chapter_entrepreneur.js` | **yours now** | The Entrepreneur, the same |
 | `web/core/chapter_lessons.js` | **words yours** | The "worth trying" aims all three backgrounds share |
@@ -73,6 +90,8 @@ another job this year · `restless:'nico'` · `remember:{ who, what }` in their 
 ## Camera
 
 `shots:[{ from, to, look, lookTo, fov, seconds, hold }]`. Each cuts from the one before and the last one stays until the talk ends.
+**To see a cook's face, put the camera in the kitchen:** `from:{ person:'sal', off:[1.75,.25,-.1] }, look:{ person:'sal', off:[0,-.24,0] }` (low, so the words do not cover them). From the dining room the
+kitchen doors are in the way. Both openings do this now. When the writing says he or she of somebody on the staff, tell Claude: `body` in `inherited.js` is what they look like.
 A place is `'door' 'room' 'pass' 'kitchen'`, `[x, y, z]`, `{ person:'sal' }`, `{ guest:'okafor' }`, `{ station:'oven' }`.
 More on lengths and angles: `docs/menu-handoff.md`.
 
@@ -106,6 +125,19 @@ Cast: `ilse` the mentor, who eats there as a guest about once a week · `tomas` 
 `celeste` `hugo` (servers) · `marcus` `yun` `frankie` (regulars) · `dana` (phone). Beats: `handover` `ilse-eats` `the-order` `the-rent` `lunch`
 `tomas` `notebook` `across-the-street` `chef-week`.
 
+## What each background is better at
+
+Aaron asked for a real advantage in each choice. These are in the rules, from the first night to the last, so the words may lean on them
+(`web/core/backgrounds.js`; what each is worth: `tools/probe-edges.js`).
+
+| | Advantage | In the simulation | So in the story |
+|---|---|---|---|
+| The Heir | **The family name** | Good evenings win guests over 50% faster, they come back 15% sooner, staff are half as likely to be tempted away | People forgive you, and stay, because of whose niece or nephew you are |
+| The Chef | **A born teacher** | Everybody in the building, you included, improves twice as fast; work on a dish goes 50% further | Wren and Tomas visibly get better, and somebody notices |
+| The Entrepreneur | **A head for business** | Every supplier charges 8% less; another restaurant costs 15% less to lease or take over; loans cost half | You win on the telephone what you cannot win at the stove |
+
+None of them closes an ambition or opens one. Do not promise an advantage the table does not have: ask, and it can be added.
+
 ## The Entrepreneur
 
 A restaurant in the Business District, bought from somebody who sold it well. True in the simulation:
@@ -116,8 +148,7 @@ A restaurant in the Business District, bought from somebody who sold it well. Tr
 - **The advertising is a trap the other way.** It promises a beautiful room, which this is not, but it brings in more than its $1,300 a month.
   Stopping it is the mistake; changing what it says is better.
 - **$38,000 in the bank; rent is $6,400 every 30 days, and a share of sales.** Left alone it is out of money in two to three months, and closes by about day 120.
-- **Business advantages:** another restaurant costs 15% less to lease or take over, and the bank charges half the interest. Nobody can ask for a
-  loan: the bank covers the account once, if it runs dry.
+- **Nobody can ask for a loan** (the advantages are in the table above): the bank covers the account once, if it runs dry.
 - The eggs Benedict is on the menu and has never been sold, because breakfast is the only time anybody orders it.
 
 Cast: `priya` `sol` `kit` (cooks) · `lena` `omar` `bridget` (servers) · `walter` `jo` (regulars) · `vince` who sold it, `nadia` at the bank (phone).
@@ -125,7 +156,7 @@ Beats: `signing` `walter-eats` `wrong-hours` `the-bank` `the-promise` `best-of-e
 
 ## Notes on the first draft
 
-Your seven beats are in, word for word. Worth a look when you next write:
+All four points below were dealt with in `5dd46a6`, which is merged. Kept for the reasons.
 
 - **The deed.** In `firstWeek` the envelope holds the deed, but this restaurant pays $3,600 rent a month. "The lease" would match.
 - **Who is on screen.** The first shots look at the room and the pass, where the two servers stand. Sal is in the kitchen: `look:{ person:'sal' }`.
