@@ -8,6 +8,8 @@ This is a living design brief for Aaron, Claude and ChatGPT. It records the conv
 
 **January 1 update.** [Empire progression and a living competitive world](#empire-progression-and-a-living-competitive-world) expands the plan from one room to 50+ locations. Start by testing the second restaurant and its effect on the first. This is design work. Implementation remains open.
 
+**Expansion update.** [Business expansion](#business-expansion--from-a-vacant-storefront-to-opening-night) covers scouting, concept design, negotiation, takeovers, opening night and geographic growth. Prototype one decision from shortlist to the first weekly report. This expands the design without changing the game rules.
+
 ## Start here, Claude
 
 1. Confirm the current integration branch and reconcile this brief with the latest pacing audit, tutorial handoff and work in progress. Flag conflicts and existing features we can reuse.
@@ -118,6 +120,108 @@ A player with eight locations can inspect Marco's expansion, scout Ana's former 
 ChatGPT owns the comparison screens, manager conversations, trade paper, story callbacks and player-facing tests. Claude owns company finances, offscreen decisions, market effects, delegation rules, persistence and simulation tests. Agree on the data shown in the first weekly report before building either side.
 
 **Open design decisions.** Test how much financial information competitors should reveal, whether managers can take on multiple owned sites, and how much of a purchased brand can be retained. Start with public openings, closures and reputation, private competitor finances, and fuller disclosure during a sale. Keep succession and generational play exploratory until the core expansion loop proves satisfying.
+
+## Business expansion · From a vacant storefront to opening night
+
+**Direction, January 1, 2027.** Give the owner an enjoyable way to hunt for real estate, negotiate terms, buy a running business, design a concept and choose the next market. This section develops the “Two sets of keys” sequence above. The decisions and screens below are proposed design. Dollar examples labeled illustrative are for testing.
+
+### What the player sees
+
+Put **Expand** on the group overview. It opens a city map with a sortable list beside it. The list offers the same actions as the map. Return to the same shortlist after checking the books or visiting a restaurant. Let players browse before they can afford a deal.
+
+| View | Question it answers | Main actions |
+| --- | --- | --- |
+| City | Where are people going, and who feeds them now? | Switch between breakfast, lunch, dinner and late night. Show owned locations, available spaces, businesses for sale, competitors and announced street changes. |
+| Property | What am I committing to? | Inspect the room, lease, usable space, expansion limit, kitchen, neighboring businesses and competing bids. Save or dismiss. |
+| Compare | Which use of my money is strongest? | Pin up to three plans alongside keeping the cash or improving the flagship. Compare the same property under different concepts. |
+| Offer | What would get this signed? | Review the other party’s priorities, change terms, see the cash schedule, submit, accept a counter or walk away. |
+| Opening plan | What needs to happen before we serve anyone? | Confirm the name, menu, layout, hours, supplier, opening team, manager authority and first service date. |
+| First-week review | Did expansion make the company stronger? | Compare the forecast with both restaurants’ actual books. Trace a variance to demand, capacity, costs or the effect of moving staff. |
+
+A listing is a particular address with an identity and history. The district supplies the local market. Two doors on the same street may have different kitchens, lease terms and previous occupants. Start with the four existing districts. Give the player a reason to learn one city well before building more.
+
+### Scouting the first city
+
+The following are baseline district values from [rules.js](../web/core/rules.js) at the reviewed snapshot. Use the live quote for every actual offer, including rival effects, rent rules and changes in local demand. Key money is the upfront cost of securing a lease. It buys no ownership of the building.
+
+| District | Base key money | Base monthly rent | Maximum area | What to investigate |
+| --- | ---: | ---: | ---: | --- |
+| Suburban High Street | $3,000 | $3,600 | 3,000 sq ft | Dinner trade and room to grow. Can families fill a larger room before the street empties? |
+| Business District | $8,000 | $6,400 | 1,650 sq ft | Heavy breakfast and lunch demand. Can the team get office workers through the line at noon? |
+| Nightlife Quarter | $7,000 | $7,200 | 1,550 sq ft | Late demand. Can a bar or late kitchen cover staffing and licensing costs? |
+| City Center | $12,000 | $7,800 | 1,400 sq ft | Heavy traffic, expensive space. Can the kitchen and seating earn enough per square foot? |
+
+**A visit should teach something the numbers alone miss.** Scrub through a typical day. At noon the counter next door has a line. At seven the block is quiet. Show whether this is measured trade, a forecast or a future development. A busy sidewalk is potential demand. Apply menu appeal, price, competition and service capacity before predicting seated guests. Let the player see *why* a plan misses the rush.
+
+### Four ways to invest
+
+1. **Open an empty space.** Start from an existing restaurant, a preset or a blank concept. Show the lease cost separately from equipment, furniture, licenses, opening stock, hiring and any construction delay. Offer a ready-to-open layout and optional hands-on building.
+2. **Buy a trading restaurant.** Inspect actual trading history where available, what conveys, which staff want to stay, outstanding commitments, lease transfer and equipment condition. Separate seller claims from verified records. A business purchase includes only the listed assets and obligations.
+3. **Buy the premises.** Extend the existing landlord-sale story into an optional property strategy. Compare cash tied up, debt payments, upkeep, rent avoided and resale exposure. Owning the building and running the business are separate decisions. Keep this outside the first prototype.
+4. **Invest where you are or wait.** Price an extension, a second oven, a shift lead or a trial lunch menu against a new lease. Pin a site and revisit it. Another owner may sign first. No recurring calls for a listing the player dismissed.
+
+### Design a restaurant with a reason to exist
+
+Start with a plain-language promise, such as *Fresh pasta for office workers with 30 minutes for lunch*. Give it a name and decide whether it carries the flagship brand, a related name or an independent identity. Make the promise editable through real operating choices.
+
+- **Who and when.** Choose the crowd and service windows. Show what share of local traffic passes while the doors are open.
+- **What and how much.** Pick a signature item, supporting dishes, drinks and price positioning. Preview contribution per order, prep time, supplier needs, licensing and kitchen bottlenecks.
+- **Room and service.** Trade seats against comfort, a faster counter or more kitchen capacity. Show which station limits output during the busiest hour. Flag a copied dish that cannot be prepared in the selected layout.
+- **People and identity.** Name the opening manager, choose who trains the team and show the effect of each transfer on the first restaurant. Decide what the original brand promises across locations and what the manager can adapt locally.
+
+A player can copy a successful dinner restaurant in a few clicks. A second player can turn its best dish into a lunch counter. A third can retain a beloved neighborhood name after a purchase. Preview the resulting hours, menu and costs before commitment. Surface any automatic substitutions. A saved concept is reusable and editable without silently changing restaurants already open.
+
+### Negotiate a real tradeoff
+
+Make the seller or landlord’s motivation visible through a short conversation. Show the current ask, the owner’s counteroffer and the difference in total cost over the same period. Keep negotiation optional. Accepting the asking terms should be quick.
+
+| Counterparty | What they value | What the player can exchange |
+| --- | --- | --- |
+| Landlord with a long vacancy | Certainty of occupancy | Longer commitment for lower starting rent or a fit-out allowance |
+| Owner short of cash | A quick, reliable closing | Lower purchase price for more cash paid immediately |
+| Retiring founder | Keeping the staff and name | A transition period or seller financing in exchange for explicit commitments |
+| Rival with competing offers | Price and certainty | A clean bid now or a conditional bid after inspection, with a real risk of losing the site |
+
+**Illustrative lease negotiation.** A landlord offers $8,000 upfront and $6,400 monthly. The counter is $2,000 upfront and $6,900 monthly. On fixed rent alone, the counter preserves $6,000 today and costs $500 more each month. Both cost $84,800 after 12 months. At 24 months the counter costs $6,000 more. One owner needs enough cash to hire a team. Another has the cash and expects to stay. Both have a defensible answer.
+
+Use the same rent, financing and calendar rules as the books. Display rent tied to sales under multiple demand scenarios. Give the other party a consistent reservation price, preferences and a visible deadline. Return a reason for a rejection or counter. No unlimited rerolls, phantom bidders or countdown while the game is paused. Record binding terms and surface any future obligations before the player accepts.
+
+### Acquisitions should feel like detective work
+
+Reuse the existing [Investor sale event](../web/core/career.js). Its $300 visit takes two days and can reveal worn equipment, exhausted staff, excessive prices or a damaged reputation. Preserve the confirmed finding once paid for. When a listing has no real operating history, clearly label modeled estimates. Do not fabricate prior sales.
+
+**Illustrative listing · Bell Street Kitchen.** The dining room is full at 7 p.m. The tables still have no food at 7:40. The seller blames a short-staffed night. A visit reveals a kitchen full of worn machines. The player can price replacements, negotiate a credit, reopen with a smaller menu that uses fewer stations or walk away. A price reduction helps the buyer afford repairs. It does nothing to fix service by itself.
+
+At takeover, choose how much continuity to preserve. Keeping the name may protect regulars and carry old complaints. A fresh identity costs awareness. A gradual transition lets the player keep a signature dish and invite staff into the relaunch. Let those people remember whether the buyer honored a promise. Review progress after a week and again when the existing turnaround criteria can actually be met.
+
+### The final signature
+
+Before any binding action, show a single review with the address, counterparty, exact assets, total due now, funding source, scheduled obligations, remaining group cash, forecast range and effect on other sites. Distinguish recurring operating results, financing cash flows and one-time costs.
+
+- Calculate break-even covers from contribution per cover and costs over the same period. If rent or payroll changes with volume, solve against the actual rules. If break-even exceeds service capacity, show the limiting station or seats. If contribution is negative, explain why volume alone cannot fix it.
+- Compare conservative, expected and strong demand. Show when cash may run short, including the first payroll and rent dates. Never treat a franchisee’s sales as cash available to the owner.
+- Browsing and drafting spend nothing. State any inspection or reservation fee before charging it. Recheck funds and availability when signing. Save the deal once, with no duplicate lease, purchase charge or fit-out after reload.
+- Offer a quiet opening, a preview for regulars or a public launch with explicit costs and capacity risks. Show the first ticket, the manager taking charge and a keepsake for the scrapbook. Allow the player to skip the ceremony.
+
+### Geography beyond the first city
+
+Give the owner three plausible moves. **Stay close** to share training and suppliers while risking lost sales at an existing shop. **Cross town** to capture another daypart or test a concept against a new audience. **Enter another city** to reach fresh demand with weaker local recognition and greater dependence on a trusted operator. Show which assets travel with the brand and which must be earned locally.
+
+Start a new market with a scouting trip, guest service or partner-run pop-up. Bring back actual evidence about price tolerance, staffing and supplier access. Compare direct ownership, acquisition and a local franchise partner. Connect culinary travel to discovery without requiring a vacation to unlock expansion. Future international markets should change at least one sourcing, customer or operating decision. Avoid multiplying identical maps with different scenery.
+
+### First implementation and playtest
+
+Build one short path through two districts using existing site and concept data. Compare a copy of the flagship with a coffee counter in the Business District and a takeover on Suburban High Street. Allow one inspection, one meaningful counteroffer and the option to stay put. Carry the signed plan into the actual room and reconcile the first seven days with the group report.
+
+| Owner | Deliverable |
+| --- | --- |
+| ChatGPT | Map and list layout, property cards, comparison and signature screens, seller dialogue, concept builder, opening sequence and weekly review copy |
+| Claude | Listing identities, availability, reusable quotes, market demand, contract terms, staff transfers, ledger entries, save continuity and forecast checks |
+| Together | Agree on the fields for a listing, draft plan, quoted terms, signed deal and actual weekly result. Reuse existing site opening, takeover, rival bidding and franchise logic. |
+
+Test an underfunded owner, a cash-rich owner, a buyer who walks away, a rival winning the lease and a player who reloads after inspection or signing. Ask players to explain why they chose the site, the largest risk and what surprised them after the first week. If the busiest street always wins, or if every deal rewards asking for the same discount, revisit the economics.
+
+**Open decisions for Aaron.** How deep should lease commitments go? Should the owner ever operate a separate property business? Which city comes after the home market? The first test can answer the lease question with one cash-versus-rent tradeoff while leaving the others open.
 
 ## What we can build on
 
